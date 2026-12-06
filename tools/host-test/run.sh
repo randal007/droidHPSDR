@@ -18,7 +18,8 @@ CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/ho
 renames() { grep -A2 "set_source_files_properties(\${UPSTREAM}/$1 PROPERTIES COMPILE_DEFINITIONS" android/native/CMakeLists.txt | grep -oE '[a-z_]+=droid_[a-z_]+' | sort -u | sed 's/^/-D/'; }
 for f in old_protocol old_discovery discovered message nw_toolset band mode filter receiver vfo store property appearance \
          buffered_audio transmitter tx_off vox sintab rigctl cw_engine tci tci_audio rtty_engine; do
-  gcc $CF $(renames $f.c) -c src/$f.c -o "$OUT/o/u_$f.o"
+  x=; [ $f = rigctl ] && x="-include android/native/app/cat_recv.h"
+  gcc $CF $(renames $f.c) $x -c src/$f.c -o "$OUT/o/u_$f.o"
 done
 for f in compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr app/transmit app/puresignal \
          app/cw app/cat app/tci_app app/autogain app/demo app/dsp app/radio_core app/display_bridge app/hl2 app/playback; do

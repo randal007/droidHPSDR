@@ -344,7 +344,10 @@ static void run(const cmd *c) {
     droid_dsp_apply(c->a, c->d);
     break;
   case CMD_TX:
-    if ((c->a == TX_PTT || c->a == TX_TUNE) && c->d != 0) droid_cat_operator();
+    if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
+      droid_cat_operator();
+      droid_tci_operator();
+    }
     droid_tx_apply(c->a, c->d);
     break;
   case CMD_CAT:
@@ -498,9 +501,7 @@ static void *loop(void *arg) {
       if (!have) break;
       run(&c);
     }
-    droid_tci_before();
     droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and TCI's commands */
-    droid_tci_after();
     droid_cat_poll();             /* CAT's commands */
     droid_tci_poll();
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */

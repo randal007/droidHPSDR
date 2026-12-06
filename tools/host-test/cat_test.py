@@ -109,6 +109,10 @@ try:
     try: c.w('POST / HTTP/1.1\r\nHost: x;\r\n\r\nFA00007010000;TX;'); time.sleep(.6); dead=c.k.recv(100)==b''
     except OSError: dead=True
     g=get(); ck('a web page cannot use it',dead and g['f']==d0 and g['onair']=='0',str(g))
+    c=C(); time.sleep(.3)
+    try: c.w('POST /'+'A'*2100+'; HTTP/1.1\r\nHost: x\r\n\r\n;FA00007010000;TX;'); time.sleep(.6)
+    except OSError: pass
+    g=get(); ck('nor with a long address',g['f']==d0 and g['onair']=='0',str(g))
     # --- CW text
     c=C(); time.sleep(.2); c.w('MD3;FA00014030000;'); time.sleep(.3); c.w('KY TEST;'); time.sleep(.8); a=get()['onair']; time.sleep(5); b=get()['onair']; ck('CW text keys, then stops',a=='1' and b=='0',a+b)
     cmd('cat 3 0'); time.sleep(.2); c.w('KY TEST;'); time.sleep(.9); ck('CW text refused when not allowed',get()['onair']=='0')

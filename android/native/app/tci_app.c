@@ -23,6 +23,7 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <stdatomic.h>
+#include <unistd.h>
 #include <gtk/gtk.h>
 #include <libwebsockets.h>
 
@@ -40,6 +41,7 @@
 #include "rx_panadapter.h"
 #include "sliders.h"
 #include "tci.h"
+#include "tci_audio.h"
 #include "transmitter.h"
 #include "vfo.h"
 
@@ -54,14 +56,20 @@ static atomic_int net_ok;       /* "My network too", for the server's thread */
 static atomic_int failed;       /* the port couldn't be opened */
 static atomic_int refused;      /* times a program was refused (the UI shows it when this grows) */
 static atomic_int held_count;   /* ... after the TX timeout */
-static atomic_int cw_text;      /* CW text from a TCI program is being sent */
-static atomic_llong cw_us;
 static atomic_int clients;      /* programs connected */
+static atomic_int closing;      /* the server is being shut down */
 int droid_tci_count;            /* tci.c's own count goes here, not into CAT's cat_control; not used */
 
-/* loop thread */
-static int keyed;               /* a TCI program has the radio transmitting */
-static long long keyed_us, held_us;
+static atomic_int keyed;        /* a TCI program has the radio transmitting */
+static atomic_llong keyed_us;
+static atomic_llong held_us;    /* the TX timeout ended that: when it last asked again; 0 = not held */
+
+/* CW text from a TCI program being sent, and the connection it came from: the poll stops it when that closes */
+static atomic_int cw_text, cw_gone;
+static atomic_llong cw_us;
+static struct lws *_Atomic cw_from;
+static __thread struct lws *here;   /* the server's thread: the connection it is serving */
+static __thread int on_server;      /* this is the server's thread */
 
 static int allowed(void) {
   if (atomic_load(&may_tx)) return 1;
@@ -71,93 +79,134 @@ static int allowed(void) {
 
 /* after the TX timeout: not until the program says RX, or stops asking for 5 s */
 static int is_held(void) {
-  long long t = g_get_monotonic_time();
-  if (held_us == 0 || t - held_us > 5000000) {
-    held_us = 0;
+  long long t = g_get_monotonic_time(), h = atomic_load(&held_us);
+  if (h == 0) return 0;
+  if (t - h > 5000000) {
+    atomic_store(&held_us, 0);
     return 0;
   }
-  held_us = t;
+  atomic_store(&held_us, t);
   atomic_fetch_add(&held_count, 1);
   return 1;
 }
 
-int droid_tci_keyed(void) { return keyed; }
+static void key_down(void) {
+  atomic_store(&keyed_us, g_get_monotonic_time());
+  atomic_store(&keyed, 1);
+}
 
-/* ---- the calls CMakeLists.txt renames in tci.c and rtty_engine.c ---- */
+int droid_tci_keyed(void) { return atomic_load(&keyed); }
+
+static void cw_stop(void) {
+  atomic_store(&cw_gone, 0);
+  atomic_store(&cw_from, NULL);
+  if (!atomic_exchange(&cw_text, 0)) return;
+  cw_engine_clear();
+  cw_engine_set_terminal(0);   /* else the CW engine holds MOX with nothing left to send */
+}
+
+static int rtty_abort_cb(void *data) {
+  (void)data;
+  if (rtty_engine_is_active()) rtty_engine_abort();
+  return G_SOURCE_REMOVE;
+}
+
+/* ---- the calls CMakeLists.txt renames in tci.c, rtty_engine.c and transmitter.c ---- */
 
 int droid_tci_mox(void *data) {   /* ext_mox_update(), on the loop thread */
   if (GPOINTER_TO_INT(data)) {
     if (!allowed() || is_held()) return G_SOURCE_REMOVE;
     if (tune && block_cat_rx_if_tune) return G_SOURCE_REMOVE;   /* "Ignore CAT during TUNE": not from here either */
     if (droid_tx_refuse_reason()) return G_SOURCE_REMOVE;
-    keyed = 1;
-    keyed_us = g_get_monotonic_time();
+    key_down();
   } else {
-    held_us = 0;
-    if (!keyed && !atomic_load(&may_tx)) return G_SOURCE_REMOVE;
+    atomic_store(&held_us, 0);
+    if (!atomic_load(&keyed)) return G_SOURCE_REMOVE;           /* the operator's own */
   }
   return ext_mox_update(data);
+}
+
+/* ext_mox_update_immediate(), only ever with 0: a program leaves or stops. tci.c may still take it for the one
+ * transmitting after a refusal, or after the operator took over. */
+int droid_tci_mox_now(void *data) {
+  if (!atomic_load(&keyed)) return G_SOURCE_REMOVE;
+  return ext_mox_update_immediate(data);
 }
 
 int ext_tune_update(void *data) {   /* tci.c only: the app's own TUNE, with its checks and the tuner start */
   int state = GPOINTER_TO_INT(data);
   if (state ? !allowed() || is_held() : !atomic_load(&may_tx)) return G_SOURCE_REMOVE;
-  if (state) {
-    keyed = 1;
-    keyed_us = g_get_monotonic_time();
-  } else {
-    held_us = 0;
-  }
+  if (state) key_down(); else atomic_store(&held_us, 0);
   droid_tx_apply(TX_TUNE, state);
   return G_SOURCE_REMOVE;
 }
 
-void droid_tci_rtty_mox(int state) {   /* rtty_engine.c's radio_set_mox(1), on the loop thread */
+void droid_tci_rtty_mox(int state) {   /* rtty_engine.c's radio_set_mox(1), on the loop thread, with its lock held */
   if (!state) {
     radio_set_mox(0);
     return;
   }
-  if (!allowed() || is_held() || droid_tx_refuse_reason()) return;
-  keyed = 1;
-  keyed_us = g_get_monotonic_time();
+  if (!allowed() || is_held() || droid_tx_refuse_reason()) {
+    g_idle_add(rtty_abort_cb, NULL);   /* or it would go out with the operator's next PTT */
+    return;
+  }
+  key_down();
   radio_mox_update(1);
 }
 
-int droid_tci_rtty_start(void) { return allowed() ? rtty_engine_start() : 0; }
-int droid_tci_rtty_text(const char *text) { return allowed() ? rtty_engine_queue_text(text) : 0; }
+static int rtty_ok(void) { return allowed() && !is_held() && droid_tx_refuse_reason() == 0; }
+int droid_tci_rtty_start(void) { return rtty_ok() ? rtty_engine_start() : 0; }
+int droid_tci_rtty_text(const char *text) { return rtty_ok() ? rtty_engine_queue_text(text) : 0; }
 
-static int cw_ok(void) {   /* the server's thread */
+static int cw_ok(void) {
   if (!allowed()) return 0;
-  atomic_store(&cw_text, 1);
+  if (here != NULL) {   /* else tci.c goes on with a message it began */
+    atomic_store(&cw_from, here);
+    atomic_store(&cw_gone, 0);
+  }
   atomic_store(&cw_us, g_get_monotonic_time());
+  atomic_store(&cw_text, 1);
   return 1;
 }
 int droid_tci_cw_text(const char *text) { return cw_ok() ? cw_engine_queue_text(text) : 0; }
 int droid_tci_cw_char(char c) { return cw_ok() ? cw_engine_queue_char(c) : 0; }
+void droid_tci_cw_terminal(int enabled) { if (!enabled || cw_ok()) cw_engine_set_terminal(enabled); }
 int droid_tci_sending_cw(void) { return atomic_load(&cw_text); }
 
 void droid_tci_drive(double value) {
   if (allowed()) radio_set_drive(value < 0 ? 0 : value > 100 ? 100 : value);
 }
 
-/* tci.c writes the tune drive itself, in a callback on the loop thread: put back what it wasn't allowed to
- * change. A band change in the same round brings that band's own (that is no program's doing). */
-static int td_then, tud_then, td_band;
-void droid_tci_before(void) {
-  if (transmitter == NULL) return;
-  td_then = transmitter->tune_drive;
-  tud_then = transmitter->tune_use_drive;
-  td_band = vfo[vfo_get_tx_vfo()].band;
-}
-void droid_tci_after(void) {
-  if (transmitter == NULL || atomic_load(&may_tx) || atomic_load(&clients) <= 0) return;
+/* transmitter.c: a program's audio replaces the microphone only in a transmission of its own. tci.c connects it
+ * before the radio has said yes, so a refused program's would go out with the operator's next PTT, or trigger VOX. */
+void droid_tci_mic(double *sample) { if (atomic_load(&keyed)) tci_get_next_mic_sample(sample); }
+int droid_tci_mic_on(void) { return atomic_load(&keyed) && tci_audio_tx_enabled(); }
+
+/* tci.c runs some commands on the loop thread between these two calls, one at a time. One of them writes the
+ * tune drive itself: put back what it wasn't allowed to change. (A band change brings that band's own.) */
+void sliders_set_popup_nonmodal(gboolean begin) {
+  static int drive, use_drive, band, bs_drive;
+  if (transmitter == NULL || !can_transmit) return;
   int b = vfo[vfo_get_tx_vfo()].band;
-  if (b != td_band || (transmitter->tune_drive == td_then && transmitter->tune_use_drive == tud_then)) return;
-  transmitter->tune_drive = td_then;
-  transmitter->tune_use_drive = tud_then;
   BANDSETTINGS *bs = band_get_settings(b);
-  if (bs != NULL) bs->tune_drive = td_then;
-  atomic_fetch_add(&refused, 1);
+  if (begin) {
+    drive = transmitter->tune_drive;
+    use_drive = transmitter->tune_use_drive;
+    band = b;
+    bs_drive = bs != NULL ? bs->tune_drive : 0;
+  } else if (!atomic_load(&may_tx) && b == band && (transmitter->tune_drive != drive || transmitter->tune_use_drive != use_drive)) {
+    transmitter->tune_drive = drive;
+    transmitter->tune_use_drive = use_drive;
+    if (bs != NULL) bs->tune_drive = bs_drive;
+    atomic_fetch_add(&refused, 1);
+  }
+}
+
+/* A program that sends hundreds of commands waits here for room in the table everything shares (and TCP slows
+ * it down), or others' callbacks, such as the radio's PTT release, would be lost. Only the server's thread. */
+guint droid_tci_idle_add(GSourceFunc function, gpointer data) {
+  while (on_server && !atomic_load(&closing) && droid_compat_free_sources() < 512) usleep(2000);
+  return g_idle_add(function, data);
 }
 
 /* ---- the server's socket ---- */
@@ -175,6 +224,7 @@ static int talking_slot(const struct lws *wsi) {
 }
 
 static int guard_cb(struct lws *wsi, enum lws_callback_reasons reason, void *user, void *in, size_t len) {
+  on_server = 1;
   if (reason == LWS_CALLBACK_FILTER_NETWORK_CONNECTION) {
     const struct lws_filter_network_conn_args *a = user;
     if (a != NULL && !droid_net_ok(a->accept_fd)) {
@@ -202,8 +252,12 @@ static int guard_cb(struct lws *wsi, enum lws_callback_reasons reason, void *use
     if (k < 0) return 0;
     talking[k] = NULL;
     atomic_fetch_sub(&clients, 1);
+    if (atomic_load(&cw_from) == wsi) atomic_store(&cw_gone, 1);
   }
-  return upstream_cb(wsi, reason, user, in, len);
+  here = wsi;
+  int r = upstream_cb(wsi, reason, user, in, len);
+  here = NULL;
+  return r;
 }
 
 struct lws_context *droid_tci_create_context(const struct lws_context_creation_info *info) {
@@ -232,9 +286,20 @@ struct lws_context *droid_tci_create_context(const struct lws_context_creation_i
 
 /* ---- start, stop, settings (loop thread, or with it stopped) ---- */
 
+static void unkey(const char *why) {
+  cw_stop();
+  if (rtty_engine_is_active()) rtty_engine_abort();
+  if (!atomic_exchange(&keyed, 0)) return;
+  droid_log("TCI: %s: back to receive", why);
+  droid_tx_off_now();
+}
+
 static void server_off(void) {
   if (!on) return;
+  unkey("the server is switched off");   /* shutdown_tci() forgets who transmits before they are gone */
+  atomic_store(&closing, 1);
   shutdown_tci();
+  atomic_store(&closing, 0);
   on = 0;
   atomic_store(&failed, 0);
   droid_log("TCI: server off");
@@ -252,19 +317,6 @@ static void server_update(void) {
   tci_port = want_port;
   launch_tci();
   droid_log("TCI: server on port %d, %s", want_port, want_net ? "the phone and the network" : "the phone only");
-}
-
-static void cw_stop(void) {
-  if (atomic_exchange(&cw_text, 0)) cw_engine_clear();
-}
-
-static void unkey(const char *why) {
-  cw_stop();
-  if (rtty_engine_is_active()) rtty_engine_abort();
-  if (!keyed) return;
-  keyed = 0;
-  droid_log("TCI: %s: back to receive", why);
-  droid_tx_off_now();
 }
 
 void droid_tci_apply(int field, double v) {
@@ -295,26 +347,29 @@ void droid_tci_apply(int field, double v) {
 
 void droid_tci_stop(void) {
   want_on = 0;
-  cw_stop();
-  if (rtty_engine_is_active()) rtty_engine_abort();
-  keyed = 0;
-  held_us = 0;
   server_off();
+  atomic_store(&held_us, 0);
 }
 
 void droid_tci_timeout(void) {   /* transmit.c: the TX timeout fires */
-  if (!keyed) return;
-  keyed = 0;
-  held_us = g_get_monotonic_time();
+  if (!atomic_exchange(&keyed, 0)) return;
+  atomic_store(&held_us, g_get_monotonic_time());
   cw_stop();
   if (rtty_engine_is_active()) rtty_engine_abort();
+}
+
+/* The operator presses PTT or TUNE, or the mic's PTT: the radio is theirs from here. */
+void droid_tci_operator(void) {
+  atomic_store(&keyed, 0);
+  cw_stop();
 }
 
 void droid_tci_poll(void) {
   long long t = g_get_monotonic_time();
-  if (keyed && !radio_is_transmitting() && t - keyed_us > 1000000) keyed = 0;
+  if (atomic_load(&keyed) && !radio_is_transmitting() && t - atomic_load(&keyed_us) > 1000000) atomic_store(&keyed, 0);
+  if (atomic_load(&keyed) && atomic_load(&clients) <= 0) unkey("no program is left");
   if (atomic_load(&cw_text)) {
-    if (atomic_load(&clients) <= 0) cw_stop();
+    if (atomic_load(&clients) <= 0 || atomic_load(&cw_gone)) cw_stop();
     else if (t - atomic_load(&cw_us) > 1000000 && cw_engine_buffer_used() == 0 && !atomic_load(&CAT_cw_is_active))
       atomic_store(&cw_text, 0);
   }
@@ -420,7 +475,6 @@ void pan_add_dx_spot_source(double freq_khz, const char *dxcall, PAN_SPOT_SOURCE
 void pan_delete_dx_spot(const char *dxcall) { (void)dxcall; }
 void pan_clear_labels(void) {}
 
-void sliders_set_popup_nonmodal(gboolean enabled) { (void)enabled; }
 void update_drive_scale(void) {}
 void update_slider_af_gain_btn(void) {}
 void update_slider_squelch(RECEIVER *rx) { (void)rx; }

@@ -267,6 +267,7 @@ void g_once_init_leave(volatile void *location, gsize result);
 /* Hook for the host program: runs queued g_idle_add/g_timeout_add callbacks
  * that are due. Call it regularly from one thread (the "UI" thread). */
 void droid_compat_run_pending(void);
+int droid_compat_free_sources(void);   /* how many more callbacks fit */
 
 #ifdef __cplusplus
 }

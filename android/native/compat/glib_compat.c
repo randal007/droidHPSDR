@@ -107,7 +107,7 @@ gint64 g_get_real_time(void) {
 
 /* ---- main loop replacement ---- */
 
-#define MAX_SOURCES 256
+#define MAX_SOURCES 1024
 
 struct _GSource {
   guint id;              /* 0 = free slot */
@@ -218,6 +218,14 @@ gboolean g_once_init_enter(volatile void *location) {
 void g_once_init_leave(volatile void *location, gsize result) {
   __atomic_store_n((volatile gsize *)location, result, __ATOMIC_RELEASE);
   pthread_mutex_unlock(&once_lock);
+}
+
+int droid_compat_free_sources(void) {
+  int n = 0;
+  pthread_mutex_lock(&sources_lock);
+  for (int i = 0; i < MAX_SOURCES; i++) n += sources[i].id == 0 && !sources[i].dispatching;
+  pthread_mutex_unlock(&sources_lock);
+  return n;
 }
 
 /* In the order they were added, as GTK does: what is added during a pass runs in the next one. Slots are

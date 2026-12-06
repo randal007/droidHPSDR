@@ -73,7 +73,7 @@ static atomic_int closing;      /* the server is being shut down */
 #define CONNS 8
 static struct {
   int fd, id;          /* id 0 = free */
-  int bad;             /* a web page, not a CAT program: ignored */
+  int started;         /* something came in on it already */
   long long held_us;   /* the TX timeout ended its transmission: when it last asked again; 0 = not held */
 } conns[CONNS];
 static int next_conn = 1;
@@ -85,7 +85,7 @@ static void conn_open(int fd) {
     if (conns[i].id) continue;
     conns[i].fd = fd;
     conns[i].id = next_conn++;
-    conns[i].bad = 0;
+    conns[i].started = 0;
     conns[i].held_us = 0;
     break;
   }
@@ -130,23 +130,30 @@ static int conn_held(int id, int ask, int hold) {
   return yes;
 }
 
-/* A page in a browser can send text to any port, with an HTTP request around it: whoever starts like one is
- * cut off, and nothing it sent runs. */
-static int is_web_page(int fd, const char *command) {
-  static const char *verbs[] = { "GET ", "POST ", "PUT ", "HEAD ", "OPTIONS ", "DELETE ", "PATCH ", "CONNECT ", NULL };
-  int bad = 0;
-  for (int k = 0; verbs[k]; k++) if (!strncmp(command, verbs[k], strlen(verbs[k]))) bad = 1;
+/* A page in a browser can send text to any port, with an HTTP request around it. Whoever starts like one is
+ * cut off before rigctl.c sees a byte (it skips what is too long for a command, so a long address would hide
+ * the request's start from it). The program's thread. */
+ssize_t droid_cat_recv(int fd, void *buf, size_t len, int flags) {
+  static const char *verbs[] = { "GET ", "POST ", "PUT ", "HEAD ", "OPTIONS ", "DELETE ", "PATCH ", "CONNECT ", "TRACE ", "PRI ", NULL };
+  ssize_t n = recv(fd, buf, len, flags);
+  if (n <= 0) return n;
+  int first = 0;
   pthread_mutex_lock(&conn_lock);
   for (int i = 0; i < CONNS; i++) {
     if (!conns[i].id || conns[i].fd != fd) continue;
-    if (bad && !conns[i].bad) {
-      conns[i].bad = 1;
-      shutdown(fd, SHUT_RDWR);
-    }
-    bad = conns[i].bad;
+    first = !conns[i].started;
+    conns[i].started = 1;
   }
   pthread_mutex_unlock(&conn_lock);
-  return bad;
+  for (int k = 0; first && verbs[k]; k++) {
+    size_t l = strlen(verbs[k]);
+    if ((size_t)n >= l && !memcmp(buf, verbs[k], l)) {
+      droid_log("CAT: refused a web page");
+      shutdown(fd, SHUT_RDWR);
+      return 0;
+    }
+  }
+  return n;
 }
 
 /* loop thread from here on */
@@ -169,14 +176,7 @@ int parse_cmd(void *data);   /* rigctl.c */
 
 guint droid_cat_idle_add(GSourceFunc function, gpointer data) {
   if (function != (GSourceFunc)parse_cmd) return g_idle_add(function, data);
-  /* rigctl.c: a COMMAND is its CLIENT, then the text; a CLIENT starts with its socket */
-  struct { int *client; char *text; } *c = data;
-  int conn = conn_of(*c->client);
-  if (is_web_page(*c->client, c->text)) {
-    free(c->text);
-    free(c);
-    return 1;
-  }
+  int conn = conn_of(**(int **)data);   /* rigctl.c: a COMMAND starts with its CLIENT, a CLIENT with its socket */
   for (;;) {
     pthread_mutex_lock(&q_lock);
     if (q_len < CAT_QUEUE) {
@@ -242,7 +242,8 @@ static void cw_stop(void) {
  * transmission that just ended, which would leave the next one with nobody to end it. */
 static void take(int conn) {
   if (owner && conn_is_open(owner) && owner != conn) return;
-  if (droid_tx_operator_ptt() || (tune && !owner) || droid_tci_keyed()) return;
+  if (droid_tx_operator_ptt() || droid_tci_keyed()) return;
+  if (!owner && (tune || transmitter->twotone || transmitter->noise)) return;   /* the operator's TUNE or PureSignal test */
   owner = conn;
   owner_us = g_get_monotonic_time();
 }
@@ -474,7 +475,10 @@ void droid_cat_stop(void) {
 void droid_cat_poll(void) {
   long long t = g_get_monotonic_time();
   run_commands();
-  if (radio_ptt) droid_cat_operator();   /* the HL2+ mic's PTT, or the paddle */
+  if (radio_ptt) {   /* the HL2+ mic's PTT, or the paddle */
+    droid_cat_operator();
+    droid_tci_operator();
+  }
   if (owner && !radio_is_transmitting() && t - owner_us > 1000000)
     owner = 0;                   /* ended, or refused on the way */
   if (owner && !conn_is_open(owner)) unkey("the program that was transmitting is gone");

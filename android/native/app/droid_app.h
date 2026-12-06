@@ -258,8 +258,7 @@ enum { TCIF_ON, TCIF_NET, TCIF_PORT, TCIF_TX, TCIF_RX_ATT, TCIF_TX_ATT, TCIF_TX_
 enum { TCIS_ON, TCIS_CLIENTS, TCIS_ERROR, TCIS_REFUSED, TCIS_HELD, TCIS_COUNT };     /* Native.tciGet */
 void droid_tci_set(int field, double v);       /* any thread: queued to the loop thread */
 void droid_tci_apply(int field, double v);     /* loop thread */
-void droid_tci_before(void);                   /* loop thread, around the queued callbacks */
-void droid_tci_after(void);
+void droid_tci_operator(void);                 /* the operator presses PTT or TUNE: no program owns that */
 void droid_tci_poll(void);                     /* loop thread, every round */
 void droid_tci_stop(void);                     /* radio_core.c's stop */
 void droid_tci_timeout(void);                  /* transmit.c: the TX timeout fires */
