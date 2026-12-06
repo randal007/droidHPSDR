@@ -258,6 +258,7 @@ enum { CATS_ON, CATS_CLIENTS, CATS_ERROR, CATS_REFUSED, CATS_COUNT };           
 void droid_cat_set(int field, double v);       /* any thread: queued to the loop thread */
 void droid_cat_apply(int field, double v);     /* loop thread */
 void droid_cat_poll(void);                     /* loop thread, every round */
+void droid_cat_timeout(void);                  /* transmit.c: the TX timeout fires */
 void droid_cat_stop(void);                     /* radio_core.c's stop */
 void droid_cat_get(double *o);                 /* CATS_COUNT values */
 int droid_tx_refuse_reason(void);              /* transmit.c: why a press can't transmit now; 0 = it may */

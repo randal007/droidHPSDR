@@ -1359,6 +1359,7 @@ void droid_tx_poll(void) {
     droid_cw_timeout();   /* in CW the radio's keyer may still be keying: disarm it (before the count: the UI's note) */
     atomic_fetch_add(&timeouts, 1);
     if (atomic_load(&ptt_screen)) atomic_store(&timed_out, 1);
+    droid_cat_timeout();   /* a program's repeated TX doesn't start the next one */
     droid_tx_off_now();
     tx_since_us = 0;
   }

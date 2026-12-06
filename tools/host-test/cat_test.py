@@ -72,6 +72,15 @@ try:
     time.sleep(.8); ck('60 fast TX;RX; pairs end in receive',get()['onair']=='0')
     c.w('TX;'); time.sleep(.4); a=get()['onair']; cmd('cat 3 0'); time.sleep(.4); ck('switch off while keyed: unkeys',a=='1' and get()['onair']=='0'); cmd('cat 3 1'); time.sleep(.2)
     c.w('TX;'); time.sleep(.4); a=get()['onair']; c.k.close(); time.sleep(1); ck('program vanishes while keyed: unkeys',a=='1' and get()['onair']=='0',get()['onair'])
+    # --- what the code review of e5b5e86 found
+    c=C(); time.sleep(.2); c.w('VX1;'); time.sleep(.5); g=get(); ck('VOX on arms it, does not key',g['onair']=='0' and g['vox']=='1',str(g)); c.w('VX0;'); time.sleep(.4); ck('VOX off again',get()['vox']=='0')
+    c.w('ZZZS0100000;ZZZP211;'); time.sleep(.5); ck('Andromeda commands do not crash it',app.poll() is None and c.q('ID;')=='ID019;')
+    c.w('FA;'*3000+'FA00014201000;'); time.sleep(3); ck('3000 commands at once: all done, in order',get()['f']=='14201000',get()['f'])
+    c.drain(); c.w('TX;'); time.sleep(.4); o=C(); time.sleep(.2); o.k.close(); time.sleep(.7); ck('another program leaving does not unkey',get()['onair']=='1'); c.w('RX;'); time.sleep(.6)
+    cmd('timeout 0 3'); c.w('TX;'); time.sleep(3.6); a=get()['onair']; c.w('TX;'*5); time.sleep(.5); b=get()['onair']; ck('TX timeout holds against repeats',a=='0' and b=='0',a+b)
+    c.w('RX;'); time.sleep(.3); c.w('TX;'); time.sleep(.4); ck('RX re-arms after the timeout',get()['onair']=='1'); c.w('RX;'); time.sleep(.6); cmd('timeout 0 120')
+    cmd('tune 0 1'); time.sleep(.5); a=get()['tune']; c.w('TX;RX;ZZTU0;'); time.sleep(.5); b=get()['tune']; cmd('tune 0 0'); time.sleep(.5); ck("no program ends the operator's TUNE",a=='1' and b=='1',a+b)
+    c.k.close(); time.sleep(.4)
     # --- CW text
     c=C(); time.sleep(.2); c.w('MD3;FA00014030000;'); time.sleep(.3); c.w('KY TEST;'); time.sleep(.8); a=get()['onair']; time.sleep(5); b=get()['onair']; ck('CW text keys, then stops',a=='1' and b=='0',a+b)
     cmd('cat 3 0'); time.sleep(.2); c.w('KY TEST;'); time.sleep(.9); ck('CW text refused when not allowed',get()['onair']=='0')
