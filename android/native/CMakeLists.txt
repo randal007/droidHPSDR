@@ -95,7 +95,8 @@ set_source_files_properties(${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_DEFINITIO
 # The same for TCI (tci_app.c).
 set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
   "ext_mox_update=droid_tci_mox;ext_mox_update_immediate=droid_tci_mox_now;g_idle_add=droid_tci_idle_add;cw_engine_set_terminal=droid_tci_cw_terminal;radio_set_drive=droid_tci_drive;cw_engine_queue_text=droid_tci_cw_text;cw_engine_queue_char=droid_tci_cw_char;rtty_engine_start=droid_tci_rtty_start;rtty_engine_queue_text=droid_tci_rtty_text;lws_create_context=droid_tci_create_context;cat_control=droid_tci_count;rigctl_debug=tci_debug")
-set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINITIONS "radio_set_mox=droid_tci_rtty_mox")
+set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINITIONS
+  "radio_set_mox=droid_tci_rtty_mox;radio_set_mox_immediate=droid_tci_rtty_off")
 set_source_files_properties(${UPSTREAM}/transmitter.c PROPERTIES COMPILE_DEFINITIONS
   "tci_get_next_mic_sample=droid_tci_mic;tci_audio_tx_enabled=droid_tci_mic_on")
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c

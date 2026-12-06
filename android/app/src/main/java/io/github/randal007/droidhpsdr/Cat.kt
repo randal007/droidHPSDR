@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -217,20 +218,25 @@ internal fun CatSheet() {
     }
 }
 
-/** The port, typed; deskHPSDR's range. Takes effect when it is one. */
+/** The port, typed; deskHPSDR's range. Takes effect on Done or on leaving the field: each change restarts the server. */
 @Composable
 internal fun PortField(port: Int, set: (Int) -> Unit) {
     var text by remember(port) { mutableStateOf("$port") }
     val ok = (text.toIntOrNull() ?: 0) in 1025..65535
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val apply by androidx.compose.runtime.rememberUpdatedState { text.toIntOrNull()?.let(set) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { apply() } }
     Box(Modifier.width(72.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0F1624))
         .border(1.dp, if (ok) Line else Red, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp)) {
         BasicTextField(
             value = text,
-            onValueChange = { t -> text = t.filter { it.isDigit() }.take(5); if (text.length >= 4) text.toIntOrNull()?.let(set) },
+            onValueChange = { t -> text = t.filter { it.isDigit() }.take(5) },
             singleLine = true,
             textStyle = TextStyle(color = Txt, fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
             cursorBrush = SolidColor(Acc),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { apply(); focus.clearFocus() }),
+            modifier = Modifier.onFocusChanged { if (!it.isFocused) apply() },
         )
     }
 }

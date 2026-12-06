@@ -315,6 +315,8 @@ int droid_cat_ext_mox(void *data) {
     if (!cw_owner && droid_tci_sending_cw()) return droid_tci_mox(data);   /* a TCI program's text: its own switch */
     if (!cw_owner || !may_key(cw_owner)) return G_SOURCE_REMOVE;
     take(cw_owner);
+  } else if (tune) {
+    return G_SOURCE_REMOVE;   /* the operator pressed TUNE over the text: its end doesn't end that */
   }
   return ext_mox_update(data);
 }

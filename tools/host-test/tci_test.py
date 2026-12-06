@@ -137,6 +137,12 @@ try:
     w.close(); time.sleep(.8); ck("nor does its leaving end the operator's transmission",get()['onair']=='1'); stop.set(); h.join(); cmd('ptt 0 0'); time.sleep(1.2); cmd('tci 3 1'); time.sleep(.3)
     w=W(); time.sleep(.6); w.send('modulation:0,cw;'); w.send('vfo:0,0,14030000;'); time.sleep(.6); w.send('cw_terminal:true;'); w.send('cw_macros:0,E;'); time.sleep(2); a=get()['onair']; w.close(); time.sleep(1.5); ck('CW terminal: leaving unkeys',get()['onair']=='0',a)
     w=W(); o=W(); time.sleep(.6); w.send('cw_macros:0,CQ CQ CQ CQ CQ DE TEST TEST TEST;'); time.sleep(1.2); a=get()['onair']; w.close(); time.sleep(1.5); ck('CW text stops though another program stays',a+get()['onair']=='10',a)
+    # --- and the review after that
+    w=W(); time.sleep(.6); w.send('cw_terminal:true;'); time.sleep(2.5); w.close(); time.sleep(1); cmd('cat 0 1'); cmd('cat 3 1'); time.sleep(.6); k=socket.create_connection(('127.0.0.1',19090)); time.sleep(.3); k.sendall(b'KY E;'); time.sleep(4); ck('CW terminal does not outlive its program',get()['onair']=='0')
+    w=W(); time.sleep(.6); w.send('cw_msg:0,CQ CQ CQ,VE7NHW,TU TU TU;'); time.sleep(1.2); a=get()['onair']; w.close(); time.sleep(1.2); k.sendall(b'KY E;'); t=time.time(); time.sleep(1); n=0
+    while time.time()-t<7: n+=get()['onair']=='1'; time.sleep(.25)
+    ck('the rest of a stopped CW message stays unsent',a=='1' and n<8,f'{n} of 24 looks on the air'); k.close()
+    w=W(); time.sleep(.6); w.send('cw_macros:0,CQ CQ CQ CQ DE TEST TEST;'); time.sleep(1.2); a=get()['onair']; cmd('tune 0 1'); time.sleep(1.2); b=get()['tune']; cmd('tune 0 0'); time.sleep(.8); ck("the operator's TUNE over CW text holds",a+b=='11',a+b); w.close(); time.sleep(.5)
     cmd('tci 3 0'); time.sleep(.3); w=W(); time.sleep(.6); d=get()['tunedrive']; w.send('vfo:0,1,7030000;'); time.sleep(.4)
     for i in range(4): w.send('split_enable:0,true;'); w.send('tune_drive:0,100;'); w.send('split_enable:0,false;')
     time.sleep(.8); a=get()['tunedrive']; w.send('split_enable:0,true;'); time.sleep(.5); w.send('split_enable:0,false;'); time.sleep(.5); ck('tune drive refused with split too',a==d and get()['tunedrive']!='100',a)

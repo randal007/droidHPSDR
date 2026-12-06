@@ -105,7 +105,7 @@ static void cw_stop(void) {
   atomic_store(&cw_from, NULL);
   if (!atomic_exchange(&cw_text, 0)) return;
   cw_engine_clear();
-  cw_engine_set_terminal(0);   /* else the CW engine holds MOX with nothing left to send */
+  if (cw_engine_get_terminal()) cw_engine_set_terminal(0);   /* else the CW engine holds MOX with nothing left to send */
 }
 
 static int rtty_abort_cb(void *data) {
@@ -157,15 +157,22 @@ void droid_tci_rtty_mox(int state) {   /* rtty_engine.c's radio_set_mox(1), on t
   radio_mox_update(1);
 }
 
+/* rtty_engine.c's radio_set_mox_immediate(0), when it is done or aborted: not if the operator has taken over */
+void droid_tci_rtty_off(int state) {
+  if (state || (!droid_tx_operator_ptt() && !tune)) radio_set_mox_immediate(state);
+}
+
 static int rtty_ok(void) { return allowed() && !is_held() && droid_tx_refuse_reason() == 0; }
 int droid_tci_rtty_start(void) { return rtty_ok() ? rtty_engine_start() : 0; }
 int droid_tci_rtty_text(const char *text) { return rtty_ok() ? rtty_engine_queue_text(text) : 0; }
 
 static int cw_ok(void) {
   if (!allowed()) return 0;
-  if (here != NULL) {   /* else tci.c goes on with a message it began */
+  if (here != NULL) {
     atomic_store(&cw_from, here);
     atomic_store(&cw_gone, 0);
+  } else if (!atomic_load(&cw_text)) {
+    return 0;   /* tci.c goes on with a message it began, but that was stopped since */
   }
   atomic_store(&cw_us, g_get_monotonic_time());
   atomic_store(&cw_text, 1);
@@ -185,9 +192,13 @@ void droid_tci_drive(double value) {
 static _Atomic double tx_gain = 0.70794578;   /* the TCI page's slider; tci_audio.c itself knows only 0 and -3 dB (deskHPSDR's default) */
 void droid_tci_mic(double *sample) {
   if (!atomic_load(&keyed)) return;
-  int program = tci_audio_tx_enabled();
+  if (!tci_audio_tx_enabled()) {
+    tci_get_next_mic_sample(sample);
+    return;
+  }
+  *sample = 0.0;   /* before the program's audio has arrived, and where it runs dry: silence, not the live mic */
   tci_get_next_mic_sample(sample);
-  if (program) *sample *= atomic_load(&tx_gain);
+  *sample *= atomic_load(&tx_gain);
 }
 int droid_tci_mic_on(void) { return atomic_load(&keyed) && tci_audio_tx_enabled(); }
 
@@ -208,6 +219,7 @@ void sliders_set_popup_nonmodal(gboolean begin) {
     transmitter->tune_use_drive = use_drive;
     if (bs != NULL) bs->tune_drive = bs_drive;
     atomic_fetch_add(&refused, 1);
+    tci_tune_drive_changed();   /* tci.c has already told everybody the other value */
   }
 }
 
@@ -360,16 +372,17 @@ void droid_tci_stop(void) {
 }
 
 void droid_tci_timeout(void) {   /* transmit.c: the TX timeout fires */
+  if (rtty_engine_is_active()) rtty_engine_abort();
   if (!atomic_exchange(&keyed, 0)) return;
   atomic_store(&held_us, g_get_monotonic_time());
   cw_stop();
-  if (rtty_engine_is_active()) rtty_engine_abort();
 }
 
 /* The operator presses PTT or TUNE, or the mic's PTT: the radio is theirs from here. */
 void droid_tci_operator(void) {
   atomic_store(&keyed, 0);
   cw_stop();
+  if (rtty_engine_is_active()) rtty_engine_abort();   /* its MOX off: droid_tci_rtty_off() */
 }
 
 void droid_tci_poll(void) {
@@ -378,7 +391,8 @@ void droid_tci_poll(void) {
   if (atomic_load(&keyed) && atomic_load(&clients) <= 0) unkey("no program is left");
   if (atomic_load(&cw_text)) {
     if (atomic_load(&clients) <= 0 || atomic_load(&cw_gone)) cw_stop();
-    else if (t - atomic_load(&cw_us) > 1000000 && cw_engine_buffer_used() == 0 && !atomic_load(&CAT_cw_is_active))
+    else if (t - atomic_load(&cw_us) > 1000000 && cw_engine_buffer_used() == 0 && !atomic_load(&CAT_cw_is_active) &&
+             !cw_engine_get_terminal())
       atomic_store(&cw_text, 0);
   }
 }

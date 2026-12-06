@@ -14,10 +14,10 @@ next, what's waiting on whom. Session history lives in git and in
   the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
   keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
 - **M8 steps 1 + 2, CAT and TCI: native side built, reviewed, findings fixed; host tests `tools/host-test/run.sh`
-  (CAT 54, TCI 50, against deskHPSDR's simulator), Hamlib works. NOT installed, NOT tried on the phone.** CAT's
+  (CAT 54, TCI 53, against deskHPSDR's simulator), Hamlib works. NOT installed, NOT tried on the phone.** CAT's
   page (Q1) is in; TCI's page (Q2, audio levels as sliders: Randal) too.
   Two switches, "CAT may transmit" and "TCI may transmit", both off at first (Randal). **Next review starts after
-  `7556335`.** On the phone, check that getifaddrs() lists wlan0 ("My network too"), that both answer over WiFi
+  `6549965`.** On the phone, check that getifaddrs() lists wlan0 ("My network too"), that both answer over WiFi
   while the app is bound to Ethernet, and TCI's 127.0.0.1 binding.
 - **Next, Randal's order:** MIDI, OC outputs, XVTR, one at a time, picture first, each code-reviewed.
 
