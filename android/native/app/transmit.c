@@ -126,8 +126,11 @@ static long long now_us(void) { return g_get_monotonic_time(); }
 
 /* The demo band and the safety switch hold the radio out of transmit, as
  * one more inhibit source next to upstream's hardware and serial ones. */
+static atomic_int tx_stopped;   /* from a stop to the next start's first round: a PTT the protocol thread queued
+                                 * meanwhile must not key the radio then (code review) */
+void droid_tx_stopped(int on) { atomic_store(&tx_stopped, on); }
 static int droid_blocked(void) {
-  return !atomic_load(&tx_enabled) || atomic_load(&droid_playback_on) || !can_transmit;
+  return !atomic_load(&tx_enabled) || atomic_load(&droid_playback_on) || !can_transmit || atomic_load(&tx_stopped);
 }
 
 /* ---- radio.c: TX inhibit (hardware input, serial input) ---- */
@@ -530,6 +533,7 @@ void radio_set_tune(int state) {
       }
       if (transmitter->puresignal && !transmitter->ps_oneshot) {
         tx_ps_resume(transmitter);
+        droid_ps_resumed();
       }
       // restore settings we switched off earlier
       tx_set_compressor(transmitter);
@@ -752,6 +756,7 @@ static void screen_ptt_off(void) {
 int ext_mox_update(void *data) {
   /* the HL2+ mic PTT and the radio's CW keyer (old_protocol.c, radio_ptt) */
   int state = GPOINTER_TO_INT(data);
+  if (state && atomic_load(&tx_stopped)) return G_SOURCE_REMOVE;   /* left over from the last run */
   if (state && radio_get_tx_inhibit()) {   /* droidHPSDR: say why */
     atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT);
     return G_SOURCE_REMOVE;

@@ -49,6 +49,7 @@
 #include "droid_app.h"
 
 static atomic_int cw_timed_out;   /* the timeout disarmed the keyer: off until TXC_REARM */
+static int cw_stuck;              /* the timeout ended a transmission the radio still keys: no PA in any mode until it lets go */
 static atomic_int cw_lock;        /* why the keyer isn't armed in a CW mode (TXR_*), for the UI */
 static int zb_pending;            /* loop thread: a zero beat is running */
 static long long zb_from;         /* the frequency it started on */
@@ -130,7 +131,9 @@ void droid_cw_poll(void) {
   /* the real lock: the paddle keys the HL2+ even with the keyer bit off. The CW timeout takes the PA only
    * from the keyer: voice and TUNE have their own timeout (code review) */
   int timed_out = atomic_load(&cw_timed_out);
-  droid_tx_pa_allow(why == TXR_NONE && !(timed_out && !tune && is_cw(vfo_get_tx_mode())));
+  if (cw_stuck && !radio_ptt) cw_stuck = 0;
+  int keyer_only = is_cw(vfo_get_tx_mode()) && !tune && !transmitter->twotone && !transmitter->noise;
+  droid_tx_pa_allow(why == TXR_NONE && !cw_stuck && !(timed_out && keyer_only));
   if (timed_out) why = TXR_TIMEOUT;
   atomic_store(&cw_lock, why);
   if (!tune) {
@@ -154,6 +157,7 @@ void droid_cw_poll(void) {
 void droid_cw_timeout(void) {
   if (!is_cw(vfo_get_tx_mode()) || tune) return;   /* TUNE: the keyer isn't what was sending */
   atomic_store(&cw_timed_out, 1);
+  cw_stuck = radio_ptt;   /* a stuck paddle keys in a voice mode too (code review) */
   droid_cw_poll();   /* disarm now, not on the next round */
 }
 

@@ -226,8 +226,11 @@ static void ps_off_on(void) {
     tx_ps_reset(transmitter);
     usleep(100000);
     tx_ps_resume(transmitter);
+    ps_off_by_user = 0;
   }
 }
+
+void droid_ps_resumed(void) { ps_off_by_user = 0; }
 
 /* ---- start (radio_core.c via transmit.c) ---- */
 
@@ -312,12 +315,12 @@ void droid_ps_generators_off(void) {
  * (ps_calibration_timer above), so after a change of drive the feedback stayed at 260-270 and the ADC
  * overloaded until the next Two Tone (Randal, 2026-12-06: an option, as Thetis does it). Same steps, but
  * only outside ps_menu.c's green range (128..181) so it doesn't hunt, on a new feedback level or an ADC
- * overload; after an overload it doesn't lower TX ATT below that for a minute at the same drive, or the two
+ * overload; after an overload it doesn't lower TX ATT below that for a minute (same band and drive), or the two
  * would chase each other. Not with OneShot (it would lose the held correction). Loop thread, as the timer. */
 static void voice_auto_att(void) {
   static long long next_us, quiet_until_us;   /* the next step; no overload counted before */
   static int step;                            /* 0 watching, 1 PS reset due, 2 PS resume due */
-  static int cals, level, ovf_att, ovf_drive;
+  static int tries, ovf_att, ovf_drive, ovf_band;
   static long long ovf_until_us;
   static gint ovf;
   static int was_on;
@@ -339,8 +342,7 @@ static void voice_auto_att(void) {
     quiet_until_us = t + 500000;
     next_us = t;
     tx_ps_getinfo(transmitter, info);
-    cals = info[5];
-    level = info[4];
+    tries = info[7];
   }
   if (t < next_us) return;
   next_us = t + 100000;
@@ -358,30 +360,31 @@ static void voice_auto_att(void) {
   gint events = g_atomic_int_get(&hl2_adc0_ovf_events);
   if (t < quiet_until_us) {
     ovf = events;
-    cals = info[5];
-    level = info[4];
+    tries = info[7];
     return;
   }
   int delta = 0;
   if (events != ovf) {
     delta = 6;
-    /* info[5] counts only calibrations that worked; a level far off may never give one (code review) */
-  } else if ((info[5] != cals || info[4] != level) && info[4] > 0 && (info[4] > 181 || info[4] < 128)) {
+    /* info[7] counts every calibration tried (info[5] only those that worked, which a level far off may never
+     * give); info[0] bit 0: that one didn't measure the level (code review) */
+  } else if (info[7] != tries && !(info[0] & 1) && (info[4] > 181 || info[4] < 128)) {
     if (info[4] > 275) delta = 15;
     else if (info[4] < 25) delta = -15;
     else delta = (int)lround(20.0 * log10((double)info[4] / 152.293));
   }
   int overload = events != ovf;
   ovf = events;
-  cals = info[5];
-  level = info[4];
+  tries = info[7];
+  int band = vfo[vfo_get_tx_vfo()].band;
   int att = transmitter->attenuation + delta;
   att = att < -29 ? -29 : att > 31 ? 31 : att;   /* the HL2's range */
   if (overload) {
     ovf_att = att;
     ovf_drive = transmitter->drive;
+    ovf_band = band;
     ovf_until_us = t + 60000000;
-  } else if (delta < 0 && t < ovf_until_us && transmitter->drive == ovf_drive && att < ovf_att) {
+  } else if (delta < 0 && t < ovf_until_us && band == ovf_band && transmitter->drive == ovf_drive && att < ovf_att) {
     att = transmitter->attenuation < ovf_att ? transmitter->attenuation : ovf_att;
   }
   if (att == transmitter->attenuation) return;

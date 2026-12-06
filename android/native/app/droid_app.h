@@ -252,6 +252,8 @@ int droid_ps_disp(float *out, int max);        /* AmpView, PSD_COUNT floats */
 /* cw.c */
 void droid_cw_create(void);                    /* with the transmitter: radio.c's props entries */
 void droid_cw_save(void);
+void droid_tx_stopped(int on);                 /* transmit.c: nothing transmits from a stop to the next start's first round */
+void droid_ps_resumed(void);                   /* puresignal.c: PS runs again (after TUNE), whatever its OFF button said */
 void droid_tx_pa_allow(int allow);             /* transmit.c: the PA is on only while transmitting is allowed */
 void droid_cw_poll(void);                      /* loop thread: arm the radio's keyer only while TX is allowed */
 void droid_cw_timeout(void);                   /* the TX timeout fired: in CW, disarm the keyer */

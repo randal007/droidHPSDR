@@ -465,6 +465,8 @@ static int newest_props(const char *dir, char *out, size_t len) {
 
 static void *loop(void *arg) {
   (void)arg;
+  droid_compat_run_pending();   /* what the last run left queued, still blocked from transmitting */
+  droid_tx_stopped(0);
   droid_ps_started();   /* radio.c: PureSignal back on if it was (it restarts the stream once) */
   while (atomic_load(&running)) {
     for (;;) {
@@ -756,6 +758,7 @@ void droid_radio_stop(void) {
   atomic_store(&running, 0);
   pthread_join(loop_thread, NULL);
   /* back to receive before the stream stops: with the loop thread stopped, nothing else runs upstream code */
+  droid_tx_stopped(1);
   droid_tx_off_now();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {
