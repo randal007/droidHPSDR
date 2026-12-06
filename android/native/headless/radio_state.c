@@ -135,7 +135,7 @@ int vox_enabled = 0;
 
 /* ---- from src/main.c, src/rigctl.c, src/transmitter.c (read by vfo.c's VFO bar) ---- */
 int freq_bgcolor_alter = 0;
-int cat_control = 0;
+/* cat_control: rigctl.c's (the app), tx_null.c's (m1-rx) */
 /* ctcss_frequencies: transmitter.c (app) or headless/tx_null.c (m1-rx) */
 /* from src/radio.c: the local-audio ring's latency settings (buffered_audio.c) */
 int rx_audio_network_reserve_enabled = 0;

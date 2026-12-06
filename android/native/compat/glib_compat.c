@@ -220,15 +220,31 @@ void g_once_init_leave(volatile void *location, gsize result) {
   pthread_mutex_unlock(&once_lock);
 }
 
+/* In the order they were added, as GTK does: what is added during a pass runs in the next one. Slots are
+ * reused, so going by slot could run a CAT "TX" and the "RX" after it the wrong way round. */
 void droid_compat_run_pending(void) {
   gint64 now = g_get_monotonic_time();
+  struct { guint id; int slot; } due[MAX_SOURCES];
+  int n = 0;
+  pthread_mutex_lock(&sources_lock);
   for (int i = 0; i < MAX_SOURCES; i++) {
+    if (sources[i].id == 0 || sources[i].due_us > now) continue;
+    int k = n++;
+    for (; k > 0 && due[k - 1].id > sources[i].id; k--) due[k] = due[k - 1];
+    due[k].id = sources[i].id;
+    due[k].slot = i;
+  }
+  pthread_mutex_unlock(&sources_lock);
+
+  for (int k = 0; k < n; k++) {
+    int i = due[k].slot;
     struct _GSource copy;
     pthread_mutex_lock(&sources_lock);
     copy = sources[i];
-    if (copy.id != 0 && copy.due_us <= now) sources[i].dispatching = TRUE;
+    gboolean go = copy.id == due[k].id;   /* else removed by one that ran before it */
+    if (go) sources[i].dispatching = TRUE;
     pthread_mutex_unlock(&sources_lock);
-    if (copy.id == 0 || copy.due_us > now) continue;
+    if (!go) continue;
 
     GSource handle = copy;
     current_source = &handle;
@@ -251,6 +267,79 @@ void droid_compat_run_pending(void) {
     pthread_mutex_unlock(&sources_lock);
     if (done && copy.notify) copy.notify(copy.data);
   }
+}
+
+/* ---- GAsyncQueue ---- */
+
+struct qnode { gpointer data; struct qnode *next; };
+struct _GAsyncQueue { pthread_mutex_t m; pthread_cond_t c; struct qnode *head, *tail; int len; };
+
+GAsyncQueue *g_async_queue_new(void) {
+  GAsyncQueue *q = calloc(1, sizeof *q);
+  pthread_mutex_init(&q->m, NULL);
+  pthread_condattr_t a;
+  pthread_condattr_init(&a);
+  pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
+  pthread_cond_init(&q->c, &a);
+  pthread_condattr_destroy(&a);
+  return q;
+}
+
+void g_async_queue_push(GAsyncQueue *q, gpointer data) {
+  struct qnode *n = malloc(sizeof *n);
+  n->data = data;
+  n->next = NULL;
+  pthread_mutex_lock(&q->m);
+  if (q->tail) q->tail->next = n; else q->head = n;
+  q->tail = n;
+  q->len++;
+  pthread_cond_signal(&q->c);
+  pthread_mutex_unlock(&q->m);
+}
+
+static gpointer q_pop(GAsyncQueue *q) {   /* locked */
+  struct qnode *n = q->head;
+  if (!n) return NULL;
+  q->head = n->next;
+  if (!q->head) q->tail = NULL;
+  q->len--;
+  gpointer d = n->data;
+  free(n);
+  return d;
+}
+
+gpointer g_async_queue_try_pop(GAsyncQueue *q) {
+  pthread_mutex_lock(&q->m);
+  gpointer d = q_pop(q);
+  pthread_mutex_unlock(&q->m);
+  return d;
+}
+
+gpointer g_async_queue_timeout_pop(GAsyncQueue *q, guint64 timeout_us) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  ts.tv_sec += (time_t)(timeout_us / 1000000);
+  ts.tv_nsec += (long)(timeout_us % 1000000) * 1000;
+  if (ts.tv_nsec >= 1000000000L) { ts.tv_sec++; ts.tv_nsec -= 1000000000L; }
+  pthread_mutex_lock(&q->m);
+  while (!q->head && pthread_cond_timedwait(&q->c, &q->m, &ts) == 0) {}
+  gpointer d = q_pop(q);
+  pthread_mutex_unlock(&q->m);
+  return d;
+}
+
+gint g_async_queue_length(GAsyncQueue *q) {
+  pthread_mutex_lock(&q->m);
+  int n = q->len;
+  pthread_mutex_unlock(&q->m);
+  return n;
+}
+
+gsize g_strlcat(gchar *dest, const gchar *src, gsize size) {
+  gsize d = strnlen(dest, size), s = strlen(src);
+  if (d == size) return d + s;
+  g_strlcpy(dest + d, src, size - d);
+  return d + s;
 }
 
 /* ---- GDK / GTK: no widgets exist, so these never have anything to do ---- */

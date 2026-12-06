@@ -108,6 +108,8 @@ __attribute__((format(printf, 1, 2))) static inline gchar *g_strdup_printf(const
   return out;
 }
 gsize g_strlcpy(gchar *dest, const gchar *src, gsize dest_size);
+gsize g_strlcat(gchar *dest, const gchar *src, gsize dest_size);
+static inline gdouble g_ascii_strtod(const gchar *s, gchar **end) { return strtod(s, end); }   /* Android's C locale */
 
 /* ---- locks ---- */
 typedef struct { pthread_mutex_t m; } GMutex;
@@ -132,6 +134,9 @@ static inline void g_cond_broadcast(GCond *cond) { pthread_cond_broadcast(&cond-
 #define g_atomic_int_get(p) __atomic_load_n((p), __ATOMIC_SEQ_CST)
 #define g_atomic_int_set(p, v) __atomic_store_n((p), (v), __ATOMIC_SEQ_CST)
 #define g_atomic_int_add(p, v) __atomic_fetch_add((p), (v), __ATOMIC_SEQ_CST)
+#define g_atomic_int_exchange(p, v) __atomic_exchange_n((p), (v), __ATOMIC_SEQ_CST)
+#define g_atomic_int_compare_and_exchange(p, o, n) \
+  ({ __typeof__(*(p)) o_ = (o); __atomic_compare_exchange_n((p), &o_, (n), 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); })
 
 /* ---- threads ---- */
 typedef struct _GThread GThread;
@@ -141,6 +146,31 @@ void g_thread_exit(gpointer retval);
 static inline void g_usleep(gulong usec) { usleep(usec); }
 gint64 g_get_monotonic_time(void);
 gint64 g_get_real_time(void);
+
+/* ---- a queue between threads (rigctl.c's replies) ---- */
+typedef struct _GAsyncQueue GAsyncQueue;
+GAsyncQueue *g_async_queue_new(void);
+void g_async_queue_push(GAsyncQueue *queue, gpointer data);
+gpointer g_async_queue_try_pop(GAsyncQueue *queue);
+gpointer g_async_queue_timeout_pop(GAsyncQueue *queue, guint64 timeout_us);
+gint g_async_queue_length(GAsyncQueue *queue);
+
+/* ---- starting another program (rigctl.c's rigctld): never on Android, always fails ---- */
+typedef pid_t GPid;
+typedef struct { gint code; gchar *message; } GError;
+enum { G_SPAWN_DEFAULT = 0, G_SPAWN_DO_NOT_REAP_CHILD = 2, G_SPAWN_SEARCH_PATH = 4, G_SPAWN_CHILD_INHERITS_STDIN = 32,
+       G_SPAWN_CLOEXEC_PIPES = 256 };
+static inline gboolean g_spawn_async(const gchar *dir, gchar **argv, gchar **env, int flags, gpointer setup, gpointer data,
+                                     GPid *pid, GError **error) {
+  (void)dir; (void)argv; (void)env; (void)flags; (void)setup; (void)data; (void)pid; (void)error;
+  return FALSE;
+}
+static inline gboolean g_spawn_sync(const gchar *dir, gchar **argv, gchar **env, int flags, gpointer setup, gpointer data,
+                                    gchar **out, gchar **err, gint *status, GError **error) {
+  (void)dir; (void)argv; (void)env; (void)flags; (void)setup; (void)data; (void)out; (void)err; (void)status; (void)error;
+  return FALSE;
+}
+static inline void g_error_free(GError *error) { (void)error; }
 
 /* ---- main loop (queued to the host program, see glib_compat.c) ---- */
 typedef struct _GMainContext GMainContext;

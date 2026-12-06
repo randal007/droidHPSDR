@@ -232,6 +232,7 @@ object Radio {
         Disp.init(ctx)
         Hl2.init(ctx)
         Tx.init(ctx)
+        Cat.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         style.value = prefs.getInt("style", 0)
@@ -350,13 +351,17 @@ object Radio {
         prefs.edit().putInt("rowDelay", rowDelayMs.value).apply()
     }
 
+    private var lastGainMs = 0L   // the operator's own AF / LNA change, before the poll follows the radio again
+
     fun setVolume(db: Double) {
+        lastGainMs = System.currentTimeMillis()
         volumeDb.value = db.coerceIn(-40.0, 0.0)
         if (running) Native.setVolumeDb(volumeDb.value)
         prefs.edit().putFloat("volume", volumeDb.value.toFloat()).apply()
     }
 
     fun setLna(db: Double) {
+        lastGainMs = System.currentTimeMillis()
         lnaDb.value = db.coerceIn(-12.0, 48.0)
         if (running) Native.setLnaDb(lnaDb.value)
         prefs.edit().putFloat("lna", lnaDb.value.toFloat()).apply()
@@ -654,7 +659,12 @@ object Radio {
                     }
                 }
                 Tx.poll(tv)   // the TX meter and the PTT chip: every tick
-                if (++tick % 4 == 0) pollPeaks(pk)
+                if (++tick % 4 == 0) { pollPeaks(pk); Cat.poll() }
+                // a CAT program moves these too: the sliders follow
+                if (Cat.clients.value > 0 && a[0] != 0.0 && System.currentTimeMillis() - lastGainMs > 800) {
+                    if (a[10] != volumeDb.value) volumeDb.value = a[10]
+                    if (a[9] != lnaDb.value) lnaDb.value = a[9]
+                }
                 if (tick % 20 == 0 && running && !playback.value) Hl2.readChannels()   // the 60 m markers, about once a second
                 // the radio changes these itself on a mode change (per-mode settings)
                 if (tick % 6 == 0 && running && System.currentTimeMillis() - lastDspMs > 800 &&

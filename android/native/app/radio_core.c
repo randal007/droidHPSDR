@@ -70,7 +70,7 @@ static void tx_follow_fps(void) {
 
 enum { CMD_FREQ, CMD_MODE, CMD_FILTER, CMD_VOLUME, CMD_LNA, CMD_PHONE_AUDIO, CMD_ZOOM, CMD_FPS, CMD_WINDOW, CMD_DETECTOR, CMD_PAN_FFT, CMD_HL2, CMD_ANT, CMD_RIT_STEP,
        CMD_FILTER_PRESET, CMD_BAND, CMD_BANDSTACK, CMD_VFO_OP, CMD_RIT, CMD_CTUN, CMD_LOCK, CMD_STEP, CMD_MEMORY,
-       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_NONE };
+       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_CAT, CMD_NONE };
 typedef struct { int type; long long i; double d; int a, b; } cmd;
 #define CMD_MAX 256
 static cmd cmds[CMD_MAX];
@@ -128,6 +128,7 @@ void droid_set_volume_db(double db) { post((cmd){ .type = CMD_VOLUME, .d = db })
 void droid_set_lna_db(double db) { post((cmd){ .type = CMD_LNA, .d = db }); }
 void droid_set_phone_audio(int on) { post((cmd){ .type = CMD_PHONE_AUDIO, .a = on }); }
 void droid_set_zoom(int zoom) { post((cmd){ .type = CMD_ZOOM, .a = zoom }); }
+void droid_cat_set(int field, double v) { post((cmd){ .type = CMD_CAT, .a = field, .d = v }); }
 void droid_set_fps(int fps) { post((cmd){ .type = CMD_FPS, .a = fps }); }
 void droid_set_window(int type) { post((cmd){ .type = CMD_WINDOW, .a = type }); }
 void droid_set_detector(int det) { post((cmd){ .type = CMD_DETECTOR, .a = det }); }
@@ -194,6 +195,14 @@ static void fhist_add(long long f) {
   fhist[fhist_n % FHIST].f = f;
   fhist_n++;
   pthread_mutex_unlock(&fhist_lock);
+}
+
+/* whatever moved the receiver's centre (a CAT program too), the rows' history knows */
+static void fhist_follow(void) {
+  pthread_mutex_lock(&fhist_lock);
+  int moved = fhist_n > 0 && fhist[(fhist_n - 1) % FHIST].f != vfo[0].frequency;
+  pthread_mutex_unlock(&fhist_lock);
+  if (moved && !atomic_load(&droid_playback_on)) fhist_add(vfo[0].frequency);
 }
 
 long long droid_freq_ago(int64_t age_us) {
@@ -335,6 +344,9 @@ static void run(const cmd *c) {
     break;
   case CMD_TX:
     droid_tx_apply(c->a, c->d);
+    break;
+  case CMD_CAT:
+    droid_cat_apply(c->a, c->d);
     break;
   case CMD_VOLUME:
     rx->volume = c->d;
@@ -481,8 +493,10 @@ static void *loop(void *arg) {
       if (!have) break;
       run(&c);
     }
-    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers */
+    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and CAT's commands */
+    fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
+    droid_cat_poll();
     usleep(4000);
   }
   return NULL;
@@ -759,6 +773,7 @@ void droid_radio_stop(void) {
   pthread_join(loop_thread, NULL);
   /* back to receive before the stream stops: with the loop thread stopped, nothing else runs upstream code */
   droid_tx_stopped(1);
+  droid_cat_stop();
   droid_tx_off_now();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {

@@ -1,0 +1,90 @@
+"""CAT on this PC, without a phone or a radio: the app's native side against deskHPSDR's radio simulator.
+Run by tools/host-test/run.sh."""
+import subprocess,socket,time,os,shutil,sys
+S=sys.argv[1]; NET=sys.argv[2]   # the build folder, and this PC's LAN address
+P=S+'/props'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
+sim=subprocess.Popen([S+'/hpsdrsim','-hermeslite2'],stdout=open(S+'/sim.log','w'),stderr=subprocess.STDOUT,cwd=S); time.sleep(1)
+app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app.log','w'),text=True,cwd=S)
+import threading,queue
+Q=queue.Queue()
+def rd():
+    o=open(S+'/out.log','w')
+    for l in app.stdout:
+        o.write(l); o.flush()
+        i=l.find('@@ ')
+        if i>=0: Q.put(l[i+3:].strip())
+    Q.put('EOF')
+threading.Thread(target=rd,daemon=True).start()
+def line(t=60):
+    try: return Q.get(timeout=t)
+    except queue.Empty: return 'TIMEOUT'
+def cmd(s): app.stdin.write(s+'\n'); app.stdin.flush()
+def get():
+    cmd('get 0 0'); l=line(); return dict(x.split('=') for x in l.replace('|',' ').replace('cat ','',1).split() if '=' in x)
+res=[]
+def ck(name,ok,info=''):
+    res.append(ok); print(('PASS ' if ok else 'FAIL ')+name+(f'   [{info}]' if info or not ok else ''),flush=True)
+class C:
+    def __init__(s,h='127.0.0.1',p=19090): s.k=socket.create_connection((h,p),3); s.k.settimeout(2)
+    def drain(s):
+        s.k.settimeout(.15)
+        try:
+            while s.k.recv(4096): pass
+        except OSError: pass
+        s.k.settimeout(2)
+    def q(s,m):
+        s.drain(); s.k.sendall(m.encode()); r=b''
+        try:
+            while not r.endswith(b';'): 
+                d=s.k.recv(500)
+                if not d: break
+                r+=d
+        except socket.timeout: pass
+        return r.decode()
+    def w(s,m): s.k.sendall(m.encode())
+def refused(h,p=19090):
+    try: socket.create_connection((h,p),2).close(); return False
+    except OSError: return True
+try:
+    l=line(); ck('radio starts',l.startswith('start 0'),l)
+    if not l.startswith('start 0'): raise SystemExit
+    ck('CAT off by default',refused('127.0.0.1'))
+    cmd('cat 0 1'); time.sleep(.6); c=C(); time.sleep(.3)
+    ck('identifies as TS-2000',c.q('ID;')=='ID019;',c.q('ID;'))
+    ck('reads frequency',c.q('FA;')=='FA00014074000;',c.q('FA;'))
+    c.w('FA00007074000;'); time.sleep(.3); g=get(); ck('sets frequency',g['f']=='7074000',g['f']); ck('client counted',g['clients']=='1')
+    c.w('MD3;'); time.sleep(.3); r=c.q('MD;'); ck('sets mode CW',r=='MD3;' ,r); c.w('MD2;'); time.sleep(.2)
+    r=c.q('IF;'); ck('status report (IF)',r.startswith('IF00007074000') and len(r)==38,r)
+    ck('phone only: network refused',refused(NET))
+    # --- transmit guard
+    cmd('txen 0 1'); time.sleep(.2); d0=get()['drive']
+    c.w('TX;'); time.sleep(.4); g=get(); ck('TX refused while not allowed',g['onair']=='0' and int(g['refused'])>=1,str(g))
+    c.w('PC100;'); time.sleep(.3); ck('drive change refused',get()['drive']==d0,get()['drive'])
+    c.w('ZZTU1;'); time.sleep(.3); ck('TUNE refused',get()['onair']=='0'); c.w('ZZUT1;'); time.sleep(.3); ck('two-tone refused',get()['onair']=='0')
+    c.w('VX1;'); time.sleep(.3); ck('VOX refused','VX0' in c.q('VX;'),c.q('VX;'))
+    cmd('cat 3 1'); time.sleep(.2); c.w('TX;'); time.sleep(.4); ck('TX works when allowed',get()['onair']=='1')
+    c.w('RX;'); time.sleep(.6); ck('RX ends it',get()['onair']=='0')
+    cmd('txen 0 0'); time.sleep(.2); c.w('TX;'); time.sleep(.4); ck('Transmit enabled off still wins',get()['onair']=='0'); cmd('txen 0 1'); time.sleep(.2)
+    c.w('FA00013000000;'); time.sleep(.3); c.w('TX;'); time.sleep(.4); ck('out of band refused',get()['onair']=='0'); c.w('FA00014200000;'); time.sleep(.3)
+    bad=0
+    for i in range(60):
+        c.w('TX;RX;'); time.sleep(.03 if i%2 else .12)
+    time.sleep(.8); ck('60 fast TX;RX; pairs end in receive',get()['onair']=='0')
+    c.w('TX;'); time.sleep(.4); a=get()['onair']; cmd('cat 3 0'); time.sleep(.4); ck('switch off while keyed: unkeys',a=='1' and get()['onair']=='0'); cmd('cat 3 1'); time.sleep(.2)
+    c.w('TX;'); time.sleep(.4); a=get()['onair']; c.k.close(); time.sleep(1); ck('program vanishes while keyed: unkeys',a=='1' and get()['onair']=='0',get()['onair'])
+    # --- CW text
+    c=C(); time.sleep(.2); c.w('MD3;FA00014030000;'); time.sleep(.3); c.w('KY TEST;'); time.sleep(.8); a=get()['onair']; time.sleep(5); b=get()['onair']; ck('CW text keys, then stops',a=='1' and b=='0',a+b)
+    cmd('cat 3 0'); time.sleep(.2); c.w('KY TEST;'); time.sleep(.9); ck('CW text refused when not allowed',get()['onair']=='0')
+    # --- network, junk, restart
+    cmd('cat 1 1'); time.sleep(1.2); n=C(NET); ck('my network too',n.q('ID;')=='ID019;'); n.k.close()
+    time.sleep(.4); c=C(); c.w('A'*5000+';'+'\x00\xff;;;ZZ;FA;'); time.sleep(.4); r=c.q('ID;'); ck('survives junk','ID019;' in r,r[-30:])
+    for i in range(6):
+        try: C().k.close()
+        except OSError: pass
+    time.sleep(.8)
+    cmd('stop 0 0'); l=line(); ck('stops',l=='stopped',l); ck('CAT closes with the radio',refused('127.0.0.1'))
+    cmd('start 0 0'); l=line(); ck('restarts',l.startswith('start 0'),l); cmd('cat 0 1'); time.sleep(.8); c=C(); ck('CAT back after restart',c.q('ID;')=='ID019;'); ck('not transmitting after restart',get()['onair']=='0')
+    s=socket.socket(); s.bind(('127.0.0.1',19777)); s.listen(); cmd('cat 2 19777'); time.sleep(1); g=get(); print('  port in use ->',g['err']); s.close()
+    ck('still alive',app.poll() is None)
+finally:
+    print(f'{sum(res)}/{len(res)} passed'); app.kill(); sim.kill()

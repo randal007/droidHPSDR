@@ -219,6 +219,18 @@ JNIEXPORT jstring JNICALL FN(channels60m)(JNIEnv *env, jobject self) {   /* "fre
   return (*env)->NewStringUTF(env, out);
 }
 
+/* M8: CAT (cat.c) */
+JNIEXPORT void JNICALL FN(catSet)(JNIEnv *env, jobject self, jint field, jdouble value) {
+  (void)env; (void)self;
+  droid_cat_set(field, value);
+}
+JNIEXPORT void JNICALL FN(catGet)(JNIEnv *env, jobject self, jdoubleArray out) {
+  (void)self;
+  double o[CATS_COUNT] = {0};
+  droid_cat_get(o);
+  if ((*env)->GetArrayLength(env, out) >= CATS_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, CATS_COUNT, o);
+}
+
 /* M6: HL2 settings and setup */
 JNIEXPORT void JNICALL FN(hl2Set)(JNIEnv *env, jobject self, jint field, jdouble value) {
   (void)env; (void)self;

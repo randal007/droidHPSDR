@@ -203,6 +203,7 @@ class RadioService : Service() {
                     Radio.setDisplay()
                     Hl2.apply()   // M6: the HL2 settings of the SDR Device sheet
                     Tx.apply()    // M7: the TX safety switch and the microphone
+                    Cat.apply()   // M8: the CAT server
                     lastNote = "Receiving on $net"
                     getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
                 } else {
