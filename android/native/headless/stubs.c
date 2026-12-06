@@ -134,6 +134,7 @@ void show_filter_low(int rx, int value) { (void)rx; (void)value; }
 void show_filter_shift(int rx, int value) { (void)rx; (void)value; }
 void show_filter_width(int rx, int value) { (void)rx; (void)value; }
 void set_pan(int rx, double value) { (void)rx; (void)value; }
+void set_pan_automatic(int rx, double value) { (void)rx; (void)value; }
 void schedule_action(enum ACTION action, enum ACTION_MODE mode, int val) { (void)action; (void)mode; (void)val; }
 void vfo_num_pad(int val, int v) { (void)val; (void)v; }
 gboolean rigctl_debug = FALSE;

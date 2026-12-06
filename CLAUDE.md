@@ -62,6 +62,22 @@ project exists to fill.
 
 ## Non-negotiable design decisions
 
+### 0. droidHPSDR is a phone UI for deskHPSDR, and matches it
+
+Randal, 2026-12-06: droidHPSDR is "just a UI" for deskHPSDR's protocol code and
+WDSP. **When deskHPSDR updates, we update to match**: take every upstream
+commit in order, not only the interesting ones, so that
+
+    git fetch upstream && git diff --stat HEAD upstream/master -- src wdsp-2.11
+
+prints nothing. Don't patch `src/` or `wdsp-2.11/` ourselves unless we really
+need to, and ask Randal first. A bug found in upstream code is reported to
+Randal (they can pass it to DL1BZ) and reaches us when upstream fixes it.
+
+After taking updates: a WDSP change needs `android/deps/build-deps.sh wdsp`
+(the app build only links the prebuilt library), and a new upstream UI call
+that fails to link gets a stand-in in `android/native/headless/stubs.c`.
+
 ### 1. Audio goes through the radio first
 
 Mic and speaker audio ride inside the Protocol 1 frames — mic samples up in the
@@ -176,7 +192,8 @@ DL1BZ's ongoing HL2 fixes.
 
 - `upstream` remote points at `dl1bz/deskhpsdr`, with a pristine tracking branch
   that is never modified locally.
-- Bring upstream fixes across by cherry-pick, never by merging `master`.
+- Bring upstream updates across by cherry-pick (`-x`, all of them, in order:
+  decision 0), never by merging `master`.
 - Do the `core/` and `ui/` restructure as explicit `git mv` commits so history
   follows the files. Restructure and edit in **separate** commits — a move plus
   a rewrite in one commit destroys the ability to follow either.
