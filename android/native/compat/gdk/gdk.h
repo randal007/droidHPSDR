@@ -55,6 +55,7 @@ typedef struct { int x, y, width, height; } GdkRectangle;
 
 /* vfo.c's VFO bar backing surface: there is no window, so no surface */
 struct _cairo_surface;
+static inline void gdk_window_get_frame_extents(GdkWindow *w, GdkRectangle *r) { (void)w; r->x = r->y = r->width = r->height = 0; }   /* actions.c */
 static inline struct _cairo_surface *gdk_window_create_similar_surface(GdkWindow *w, int content, int width,
                                                                        int height) {
   (void)w; (void)content; (void)width; (void)height;

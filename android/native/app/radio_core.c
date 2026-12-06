@@ -241,6 +241,7 @@ static void droid_radio_save_now(void) {
   SetPropI0("autogain_enabled", autogain_enabled);
   SetPropI0("autogain_time_enabled", autogain_time_enabled);
   droid_tx_save();
+  droid_midi_save();
   saveProperties(props_path);
 }
 
@@ -347,6 +348,7 @@ static void run(const cmd *c) {
     if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
       droid_cat_operator();
       droid_tci_operator();
+      droid_midi_operator();
     }
     droid_tx_apply(c->a, c->d);
     break;
@@ -504,6 +506,7 @@ static void *loop(void *arg) {
     droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and TCI's commands */
     droid_cat_poll();             /* CAT's commands */
     droid_tci_poll();
+    droid_midi_poll();            /* the MIDI controllers */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     usleep(4000);
@@ -668,6 +671,7 @@ setup:
     n2adr_oc_settings();
     memRestoreState();
     vfo_restore_state();
+    droid_midi_restore();
     if (!have_props && pb) pb_seeded = 1;
     if (!have_props) {
       /* first start: no deskHPSDR settings yet, start where the app was */
@@ -754,6 +758,7 @@ setup:
   if (pb) {
     snprintf(msg, msglen, "IQ recording at %.3f MHz, %d kHz wide", o->freq / 1e6, sample_rate / 1000);
     droid_playback_run();
+    droid_midi_reset();
     atomic_store(&running, 1);
     pthread_create(&loop_thread, NULL, loop, NULL);
     return 0;
@@ -768,6 +773,7 @@ setup:
     old_protocol_init(rx->sample_rate);
     p1_started = 1;
   }
+  droid_midi_reset();
   atomic_store(&running, 1);
   pthread_create(&loop_thread, NULL, loop, NULL);
   droid_autogain_run(1);   /* HL2 ADC auto gain, when it is on (RX page) */
@@ -785,6 +791,7 @@ void droid_radio_stop(void) {
   droid_cat_stop();
   droid_tci_stop();
   droid_tx_off_now();
+  droid_midi_reset();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {
     receiver[0]->local_audio = 0;

@@ -269,6 +269,30 @@ int droid_tci_keyed(void);                     /* a TCI program has the radio tr
 int droid_net_ok(int fd);                      /* cat.c: a connection from the phone or the operator's network */
 void droid_dsp_update_anf(void);               /* dsp.c */
 
+/* ---- M8 step 3, MIDI (midi_app.c): deskHPSDR's MIDI layers 2 and 3 ---- */
+#define MIDI_DEVICES 4                         /* controllers at once; Midi.kt numbers them */
+enum { MIDIF_TX, MIDIF_PAIRS };                /* Native.midiSet, Midi.kt */
+enum { MIDI_ASSIGN = 19, MIDI_LEARNED = 7 };   /* ints: droid_midi_assign(), droid_midi_learned() */
+void droid_midi_open(int dev);                 /* any thread: a controller is there */
+void droid_midi_bytes(int dev, const unsigned char *p, int n);   /* what it sends */
+void droid_midi_gone(int dev);                 /* it went away: what it held on the air ends */
+void droid_midi_set(int field, double v);      /* any thread */
+int droid_midi_refused(void);                  /* times "MIDI may transmit" was missing */
+int droid_midi_assign(const int *v);           /* 1 = done */
+void droid_midi_delete(int event, int channel, int note);
+void droid_midi_clear(void);
+void droid_midi_list(char *out, size_t len);   /* the assignments, as text */
+void droid_midi_actions(char *out, size_t len);
+void droid_midi_learn(int on);
+void droid_midi_learned(int *o);
+void droid_midi_poll(void);                    /* loop thread, every round */
+void droid_midi_reset(void);                   /* radio_core.c's start and stop */
+void droid_midi_operator(void);                /* PTT or TUNE on the screen */
+void droid_midi_tx_off(void);                  /* transmit.c's droid_tx_off_now() */
+int droid_midi_ptt(void);                      /* a controller has the radio transmitting */
+void droid_midi_save(void);                    /* radio_core.c: the props file */
+void droid_midi_restore(void);
+
 /* ---- M8 step 1, CAT (cat.c): deskHPSDR's CAT server ---- */
 enum { CAT_ON, CAT_NET, CAT_PORT, CAT_TX, CAT_REPORT, CAT_TUNE_BLOCK, CAT_DEBUG };   /* Native.catSet, Cat.kt */
 enum { CATS_ON, CATS_CLIENTS, CATS_ERROR, CATS_REFUSED, CATS_HELD, CATS_COUNT };              /* Native.catGet */

@@ -77,6 +77,10 @@ add_library(droidhpsdr SHARED
   ${UPSTREAM}/tci_audio.c
   ${UPSTREAM}/rtty_engine.c      #     RTTY from a TCI program
   app/tci_app.c                  #     who may connect, "TCI may transmit"
+  ${UPSTREAM}/midi2.c            #     deskHPSDR's MIDI (which control does what) and its actions, unchanged
+  ${UPSTREAM}/midi3.c
+  ${UPSTREAM}/actions.c
+  app/midi_app.c                 #     the controllers' messages, "MIDI may transmit"
   app/audio_aaudio.c
   app/autogain.c
   app/demo.c
@@ -99,6 +103,9 @@ set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINIT
   "radio_set_mox=droid_tci_rtty_mox;radio_set_mox_immediate=droid_tci_rtty_off")
 set_source_files_properties(${UPSTREAM}/transmitter.c PROPERTIES COMPILE_DEFINITIONS
   "tci_get_next_mic_sample=droid_tci_mic;tci_audio_tx_enabled=droid_tci_mic_on")
+# The same for MIDI (midi_app.c): its actions go through there.
+set_source_files_properties(${UPSTREAM}/midi3.c PROPERTIES COMPILE_DEFINITIONS "schedule_action=droid_midi_action")
+set_source_files_properties(${UPSTREAM}/midi2.c ${UPSTREAM}/midi3.c ${UPSTREAM}/actions.c PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)

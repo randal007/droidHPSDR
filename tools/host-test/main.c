@@ -2,7 +2,10 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <stdatomic.h>
 #include "droid_app.h"
+extern int cw_key_down;
+extern atomic_int MIDI_cw_is_active;
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
 int main(int c, char **v) {
   droid_start_opts o = {0}; char msg[256] = "";
@@ -17,6 +20,24 @@ int main(int c, char **v) {
     else if (!strcmp(k, "tci")) droid_tci_set(f, x);
     else if (!strcmp(k, "tgt")) { double s[TCIS_COUNT] = {0}; droid_tci_get(s); double t[TX_COUNT] = {0}; droid_tx_get(t); droid_status st; droid_get_status(&st);
       printf("@@ on=%.0f clients=%.0f err=%.0f refused=%.0f held=%.0f onair=%.0f tune=%.0f drive=%.0f tunedrive=%.0f f=%lld mode=%d alc=%.1f\n", s[0], s[1], s[2], s[3], s[4], t[TXS_ON_AIR], t[TX_TUNE], t[TX_DRIVE], t[TX_TUNE_DRIVE], st.freq, st.mode, t[TXS_ALC]); fflush(stdout); }
+    /* a simulated MIDI controller: "mo dev 0", "mg dev 0", "mset field v", "mlearn on 0"; "mb dev n" + n bytes in hex;
+     * "ma 0 0" + an assignment's 19 numbers; "mdel 0 0" + event channel note; mget: the state */
+    else if (!strcmp(k, "mo")) droid_midi_open(f);
+    else if (!strcmp(k, "mg")) droid_midi_gone(f);
+    else if (!strcmp(k, "mset")) droid_midi_set(f, x);
+    else if (!strcmp(k, "mlearn")) droid_midi_learn(f);
+    else if (!strcmp(k, "mclear")) droid_midi_clear();
+    else if (!strcmp(k, "mb")) { static unsigned char b[65536]; int n = (int)x; for (int i = 0; i < n; i++) { unsigned u; if (scanf("%2x", &u) != 1) return 2; b[i] = u; } droid_midi_bytes(f, b, n); }
+    else if (!strcmp(k, "ma")) { int a[MIDI_ASSIGN]; for (int i = 0; i < MIDI_ASSIGN; i++) if (scanf("%d", &a[i]) != 1) return 2; printf("@@ assign %d\n", droid_midi_assign(a)); fflush(stdout); }
+    else if (!strcmp(k, "mdel")) { int e, ch, no; if (scanf("%d %d %d", &e, &ch, &no) != 3) return 2; droid_midi_delete(e, ch, no); }
+    else if (!strcmp(k, "mlist") || !strcmp(k, "mactions")) { static char t[65536]; if (k[1] == 'l') droid_midi_list(t, sizeof t); else droid_midi_actions(t, sizeof t);
+      for (char *c = t; *c; c++) if (*c == '\n') *c = '~'; printf("@@ %s\n", t); fflush(stdout); }
+    else if (!strcmp(k, "mget")) { double t[TX_COUNT] = {0}; droid_tx_get(t); droid_status st; droid_get_status(&st); int l[MIDI_LEARNED]; droid_midi_learned(l);
+      printf("@@ refused=%d held=%d onair=%.0f tune=%.0f twotone=%.0f vox=%.0f drive=%.0f tunedrive=%.0f mic=%.0f comp=%.0f ps=%.0f cwspeed=%.0f f=%lld mode=%d vol=%.1f cwdown=%d cwact=%d learn=%d,%d,%d,%d,%d,%d,%d\n", droid_midi_refused(), droid_midi_ptt(),
+             t[TXS_ON_AIR], t[TX_TUNE], t[TXP_TWOTONE], t[TXA_VOX], t[TX_DRIVE], t[TX_TUNE_DRIVE], t[TX_MIC_GAIN], t[TXA_COMP], t[TXP_ENABLE], t[TXC_SPEED], st.freq, st.mode, st.volume_db, cw_key_down > 0, atomic_load(&MIDI_cw_is_active), l[0], l[1], l[2], l[3], l[4], l[5], l[6]); fflush(stdout); }
+    else if (!strcmp(k, "save")) droid_save();
+    else if (!strcmp(k, "freq")) droid_set_frequency((long long)x);
+    else if (!strcmp(k, "mode")) droid_set_mode(f);
     else if (!strcmp(k, "txen")) droid_tx_set(TX_ENABLED, x);
     else if (!strcmp(k, "timeout")) droid_tx_set(TX_TIMEOUT, x);
     else if (!strcmp(k, "ptt")) droid_tx_set(TX_PTT, x);

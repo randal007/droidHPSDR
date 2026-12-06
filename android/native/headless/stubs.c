@@ -135,7 +135,8 @@ void show_filter_shift(int rx, int value) { (void)rx; (void)value; }
 void show_filter_width(int rx, int value) { (void)rx; (void)value; }
 void set_pan(int rx, double value) { (void)rx; (void)value; }
 void set_pan_automatic(int rx, double value) { (void)rx; (void)value; }
-void schedule_action(enum ACTION action, enum ACTION_MODE mode, int val) { (void)action; (void)mode; (void)val; }
+/* weak: actions.c in the app */
+__attribute__((weak)) void schedule_action(enum ACTION action, enum ACTION_MODE mode, int val) { (void)action; (void)mode; (void)val; }
 void vfo_num_pad(int val, int v) { (void)val; (void)v; }
 /* rigctl_debug: rigctl.c's (the app), tx_null.c's (m1-rx) */
 
@@ -207,8 +208,8 @@ __attribute__((weak)) void tci_xit_offset_changed(void) {}
 __attribute__((weak)) void tci_split_changed(void) {}
 
 /* actions.c: the multifunction encoder shown in the VFO bar (no encoder here) */
-int GetMultifunctionStatus(void) { return 0; }
-void GetMultifunctionString(char *str, size_t len) { if (len) str[0] = 0; }
+__attribute__((weak)) int GetMultifunctionStatus(void) { return 0; }
+__attribute__((weak)) void GetMultifunctionString(char *str, size_t len) { if (len) str[0] = 0; }
 
 /* desktop UI refreshes: Compose reads the state itself */
 gboolean band_menu_update(gpointer data) { (void)data; return G_SOURCE_REMOVE; }

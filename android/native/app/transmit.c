@@ -105,8 +105,7 @@ int full_screen;
 int use_wayland;
 GtkWidget *top_window = NULL;
 GtkWidget *topgrid;
-/* actions.c, voice_keyer.c: audio capture and the voice keyer are not built yet */
-int is_cap = 0;
+/* voice_keyer.c: the voice keyer is not built yet (is_cap: actions.c) */
 int is_vk = 0;
 
 /* ---- droidHPSDR's transmit state ---- */
@@ -742,7 +741,7 @@ void droid_tx_pa_allow(int allow) {
 
 /* cw.c: the same "no" as a PTT, for the radio's keyer */
 int droid_tx_blocked(void) { return droid_blocked(); }
-int droid_tx_operator_ptt(void) { return atomic_load(&ptt_screen) || radio_ptt; }
+int droid_tx_operator_ptt(void) { return atomic_load(&ptt_screen) || radio_ptt || droid_midi_ptt(); }
 
 /* droid_tx_set (any thread, also while stopped): the switch counts from now; the queued TX_ENABLED
  * still does the rest (back to receive) on the loop thread. */
@@ -763,8 +762,8 @@ int ext_mox_update(void *data) {
     return G_SOURCE_REMOVE;
   }
   /* droidHPSDR: the screen PTT held in CW (Randal: as deskHPSDR, the paddle sends inside it) keeps
-   * transmit when the radio's PTT drops after the hang time; the finger's release ends it */
-  if (!state && atomic_load(&ptt_screen) && mox) return G_SOURCE_REMOVE;
+   * transmit when the radio's PTT drops after the hang time; the finger's release ends it (a MIDI PTT the same) */
+  if (!state && (atomic_load(&ptt_screen) || droid_midi_ptt()) && mox) return G_SOURCE_REMOVE;
   radio_mox_update(state);
   return G_SOURCE_REMOVE;
 }
@@ -946,6 +945,7 @@ void droid_tx_save(void) {
 void droid_tx_off_now(void) {
   if (!can_transmit || transmitter == NULL) return;
   atomic_store(&ptt_screen, 0);
+  droid_midi_tx_off();
   droid_ps_generators_off();   /* PureSignal's Two Tone / Noise end with it */
   if (tune) {
     radio_tune_update(0);
