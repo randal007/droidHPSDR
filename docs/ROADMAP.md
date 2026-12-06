@@ -6,6 +6,17 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-06 (newer than the list below).* Branch `m3-app`, local commits not pushed yet.
+
+- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer
+  bug CFC had (emnr.c): left for DL1BZ, Randal's call.
+- **On the phone:** 1f10198 (not CAT). Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
+  the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
+  keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
+- **M8 step 1, CAT: built (e5b5e86), host test `tools/host-test/run.sh` 31/31, NOT installed, NOT tried on the
+  phone.** Code review of `969a5ee..e5b5e86` was started: redo it, fix, then install.
+- **Next, Randal's order:** TCI, MIDI, OC outputs, XVTR, one at a time, picture first, each code-reviewed.
+
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 
 - **M7 (transmit) in progress.** Step 1 (SSB voice, PTT, drive, TUNE) is
