@@ -73,6 +73,10 @@ add_library(droidhpsdr SHARED
   ${UPSTREAM}/rigctl.c           # M8: deskHPSDR's CAT server, unchanged
   ${UPSTREAM}/cw_engine.c        #     CW text from a CAT program
   app/cat.c                      #     who may connect, "CAT may transmit"
+  ${UPSTREAM}/tci.c              #     deskHPSDR's TCI server and its audio, unchanged
+  ${UPSTREAM}/tci_audio.c
+  ${UPSTREAM}/rtty_engine.c      #     RTTY from a TCI program
+  app/tci_app.c                  #     who may connect, "TCI may transmit"
   app/audio_aaudio.c
   app/autogain.c
   app/demo.c
@@ -88,10 +92,15 @@ add_library(droidhpsdr SHARED
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
   "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text")
 set_source_files_properties(${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_DEFINITIONS "ext_mox_update=droid_cat_ext_mox")
-set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_OPTIONS "-Wno-everything")
-target_include_directories(droidhpsdr PRIVATE app)
+# The same for TCI (tci_app.c).
+set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
+  "ext_mox_update=droid_tci_mox;radio_set_drive=droid_tci_drive;cw_engine_queue_text=droid_tci_cw_text;cw_engine_queue_char=droid_tci_cw_char;rtty_engine_start=droid_tci_rtty_start;rtty_engine_queue_text=droid_tci_rtty_text;lws_create_context=droid_tci_create_context;cat_control=droid_tci_count;rigctl_debug=tci_debug")
+set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINITIONS "radio_set_mox=droid_tci_rtty_mox")
+set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
+  PROPERTIES COMPILE_OPTIONS "-Wno-everything")
+target_include_directories(droidhpsdr PRIVATE app ${DEPS}/lws/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
-target_link_libraries(droidhpsdr droidcore GLESv3 aaudio)
+target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a)
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.

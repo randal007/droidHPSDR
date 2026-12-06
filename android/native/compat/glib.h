@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 
 #ifdef __cplusplus
@@ -91,7 +92,7 @@ typedef void (*GDestroyNotify)(gpointer data);
 #define g_malloc(n) malloc(n)
 #define g_malloc0(n) calloc(1, (n))
 #define g_realloc(p, n) realloc((p), (n))
-#define g_free(p) free(p)
+static inline void g_free(gpointer p) { free(p); }   /* a function: tci.c passes it on */
 #define g_free_sized(p, n) free(p)
 static inline gpointer g_malloc_n(gsize n, gsize size) { return malloc(n * size); }
 static inline gpointer g_malloc0_n(gsize n, gsize size) { return calloc(n, size); }
@@ -143,9 +144,35 @@ typedef struct _GThread GThread;
 GThread *g_thread_new(const gchar *name, GThreadFunc func, gpointer data);
 gpointer g_thread_join(GThread *thread);
 void g_thread_exit(gpointer retval);
+/* only compared with another g_thread_self() */
+static inline GThread *g_thread_self(void) { return (GThread *)(uintptr_t)pthread_self(); }
 static inline void g_usleep(gulong usec) { usleep(usec); }
 gint64 g_get_monotonic_time(void);
 gint64 g_get_real_time(void);
+
+/* ---- lists and text (tci.c) ---- */
+#define G_PI 3.14159265358979323846
+typedef struct _GList GList;
+struct _GList { gpointer data; GList *next, *prev; };
+GList *g_list_append(GList *list, gpointer data);
+GList *g_list_remove(GList *list, gconstpointer data);
+GList *g_list_copy(GList *list);
+void g_list_free(GList *list);
+typedef struct { GList *head, *tail; guint length; } GQueue;
+GQueue *g_queue_new(void);
+void g_queue_free(GQueue *queue);
+void g_queue_push_tail(GQueue *queue, gpointer data);
+gpointer g_queue_pop_head(GQueue *queue);
+static inline gboolean g_queue_is_empty(GQueue *queue) { return queue->head == NULL; }
+static inline guint g_queue_get_length(GQueue *queue) { return queue->length; }
+gpointer g_memdup2(gconstpointer mem, gsize size);
+gchar *g_strrstr(const gchar *haystack, const gchar *needle);
+static inline gint g_ascii_strcasecmp(const gchar *a, const gchar *b) { return strcasecmp(a, b); }
+static inline gint g_ascii_strncasecmp(const gchar *a, const gchar *b, gsize n) { return strncasecmp(a, b, n); }
+static inline gchar g_ascii_tolower(gchar c) { return c >= 'A' && c <= 'Z' ? (gchar)(c + 32) : c; }
+static inline gint64 g_ascii_strtoll(const gchar *s, gchar **end, guint base) { return strtoll(s, end, (int)base); }
+static inline gboolean g_ascii_isspace(gchar c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+static inline gboolean g_str_has_prefix(const gchar *s, const gchar *prefix) { return strncmp(s, prefix, strlen(prefix)) == 0; }
 
 /* ---- a queue between threads (rigctl.c's replies) ---- */
 typedef struct _GAsyncQueue GAsyncQueue;
@@ -216,6 +243,10 @@ static inline GString *g_string_append_c(GString *s, gchar c) {
   }
   s->str[s->len++] = c;
   s->str[s->len] = 0;
+  return s;
+}
+static inline GString *g_string_append(GString *s, const gchar *t) {
+  while (*t) g_string_append_c(s, *t++);
   return s;
 }
 static inline GString *g_string_truncate(GString *s, gsize len) {

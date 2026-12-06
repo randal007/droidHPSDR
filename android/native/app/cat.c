@@ -242,7 +242,7 @@ static void cw_stop(void) {
  * transmission that just ended, which would leave the next one with nobody to end it. */
 static void take(int conn) {
   if (owner && conn_is_open(owner) && owner != conn) return;
-  if (droid_tx_operator_ptt() || (tune && !owner)) return;
+  if (droid_tx_operator_ptt() || (tune && !owner) || droid_tci_keyed()) return;
   owner = conn;
   owner_us = g_get_monotonic_time();
 }
@@ -311,6 +311,7 @@ int droid_cat_queue_text(const char *text) {
 /* cw_engine.c's MOX for that text, through g_idle_add: on the loop thread */
 int droid_cat_ext_mox(void *data) {
   if (GPOINTER_TO_INT(data)) {
+    if (!cw_owner && droid_tci_sending_cw()) return droid_tci_mox(data);   /* a TCI program's text: its own switch */
     if (!cw_owner || !may_key(cw_owner)) return G_SOURCE_REMOVE;
     take(cw_owner);
   }
@@ -379,14 +380,19 @@ static int is_private(uint32_t ip) {
   return (ip >> 24) == 127 || (ip >> 24) == 10 || (ip >> 20) == 0xAC1 || (ip >> 16) == 0xC0A8 || (ip >> 16) == 0xA9FE;
 }
 
+/* a connection CAT or TCI may serve: both ends on the phone or on a network of the operator's */
+int droid_net_ok(int fd) {
+  struct sockaddr_in peer, local;
+  socklen_t pl = sizeof peer, ll = sizeof local;
+  return getpeername(fd, (struct sockaddr *)&peer, &pl) == 0 && peer.sin_family == AF_INET &&
+         getsockname(fd, (struct sockaddr *)&local, &ll) == 0 && local.sin_family == AF_INET &&
+         is_private(ntohl(peer.sin_addr.s_addr)) && !is_mobile(ntohl(local.sin_addr.s_addr));
+}
+
 int droid_cat_accept(int fd, struct sockaddr *addr, socklen_t *len) {
   int c = accept(fd, addr, len);
   if (c < 0) return c;
-  const struct sockaddr_in *a = (const struct sockaddr_in *)addr;
-  struct sockaddr_in l;
-  socklen_t ll = sizeof l;
-  if (addr->sa_family != AF_INET || !is_private(ntohl(a->sin_addr.s_addr)) ||
-      getsockname(c, (struct sockaddr *)&l, &ll) != 0 || is_mobile(ntohl(l.sin_addr.s_addr))) {
+  if (!droid_net_ok(c)) {
     droid_log("CAT: refused a connection from outside");
     close(c);
     errno = ECONNABORTED;
@@ -542,12 +548,3 @@ void keyer_update(void) {}          /* iambic.c, the host's keyer: not compiled,
 void new_menu(void) {}
 void start_ps(void) {}
 void start_tx(void) {}
-
-/* tci.c comes next (M8 step 2) */
-void tci_agc_gain_changed(int id) { (void)id; }
-void tci_agc_mode_changed(int id) { (void)id; }
-void tci_drive_changed(void) {}
-void tci_rx_filter_band_changed(int id) { (void)id; }
-void tci_rx_mute_changed(int id) { (void)id; }
-void tci_tx_footswitch_changed(int state) { (void)state; }
-void tci_volume_changed(int id) { (void)id; }

@@ -219,6 +219,18 @@ JNIEXPORT jstring JNICALL FN(channels60m)(JNIEnv *env, jobject self) {   /* "fre
   return (*env)->NewStringUTF(env, out);
 }
 
+/* M8: TCI (tci_app.c) */
+JNIEXPORT void JNICALL FN(tciSet)(JNIEnv *env, jobject self, jint field, jdouble value) {
+  (void)env; (void)self;
+  droid_tci_set(field, value);
+}
+JNIEXPORT void JNICALL FN(tciGet)(JNIEnv *env, jobject self, jdoubleArray out) {
+  (void)self;
+  double o[TCIS_COUNT] = {0};
+  droid_tci_get(o);
+  if ((*env)->GetArrayLength(env, out) >= TCIS_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, TCIS_COUNT, o);
+}
+
 /* M8: CAT (cat.c) */
 JNIEXPORT void JNICALL FN(catSet)(JNIEnv *env, jobject self, jint field, jdouble value) {
   (void)env; (void)self;

@@ -96,6 +96,8 @@ static void update_anf(RECEIVER *rx) {
   g_idle_add(ext_vfo_update, NULL);
 }
 
+void droid_dsp_update_anf(void) { if (active_receiver != NULL) update_anf(active_receiver); }   /* tci.c */
+
 /* equalizer_menu.c: store the RX EQ per mode, then hand it to WDSP */
 static void eq_apply(RECEIVER *rx) {
   if (rx->id == 0) {

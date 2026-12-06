@@ -124,4 +124,5 @@ try:
     s=socket.socket(); s.bind(('127.0.0.1',19777)); s.listen(); cmd('cat 2 19777'); time.sleep(1); g=get(); print('  port in use ->',g['err']); s.close()
     ck('still alive',app.poll() is None)
 finally:
-    print(f'{sum(res)}/{len(res)} passed'); app.kill(); sim.kill()
+    print(f'CAT: {sum(res)}/{len(res)} passed'); app.kill(); sim.kill()
+sys.exit(0 if res and all(res) else 1)

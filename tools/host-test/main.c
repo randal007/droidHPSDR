@@ -14,6 +14,9 @@ int main(int c, char **v) {
   char k[16]; int f; double x;
   while (scanf("%15s %d %lf", k, &f, &x) == 3) {
     if (!strcmp(k, "cat")) droid_cat_set(f, x);
+    else if (!strcmp(k, "tci")) droid_tci_set(f, x);
+    else if (!strcmp(k, "tgt")) { double s[TCIS_COUNT] = {0}; droid_tci_get(s); double t[TX_COUNT] = {0}; droid_tx_get(t); droid_status st; droid_get_status(&st);
+      printf("@@ on=%.0f clients=%.0f err=%.0f refused=%.0f held=%.0f onair=%.0f tune=%.0f drive=%.0f tunedrive=%.0f f=%lld mode=%d alc=%.1f\n", s[0], s[1], s[2], s[3], s[4], t[TXS_ON_AIR], t[TX_TUNE], t[TX_DRIVE], t[TX_TUNE_DRIVE], st.freq, st.mode, t[TXS_ALC]); fflush(stdout); }
     else if (!strcmp(k, "txen")) droid_tx_set(TX_ENABLED, x);
     else if (!strcmp(k, "timeout")) droid_tx_set(TX_TIMEOUT, x);
     else if (!strcmp(k, "ptt")) droid_tx_set(TX_PTT, x);

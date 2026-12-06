@@ -70,7 +70,7 @@ static void tx_follow_fps(void) {
 
 enum { CMD_FREQ, CMD_MODE, CMD_FILTER, CMD_VOLUME, CMD_LNA, CMD_PHONE_AUDIO, CMD_ZOOM, CMD_FPS, CMD_WINDOW, CMD_DETECTOR, CMD_PAN_FFT, CMD_HL2, CMD_ANT, CMD_RIT_STEP,
        CMD_FILTER_PRESET, CMD_BAND, CMD_BANDSTACK, CMD_VFO_OP, CMD_RIT, CMD_CTUN, CMD_LOCK, CMD_STEP, CMD_MEMORY,
-       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_CAT, CMD_NONE };
+       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_CAT, CMD_TCI, CMD_NONE };
 typedef struct { int type; long long i; double d; int a, b; } cmd;
 #define CMD_MAX 256
 static cmd cmds[CMD_MAX];
@@ -128,6 +128,7 @@ void droid_set_volume_db(double db) { post((cmd){ .type = CMD_VOLUME, .d = db })
 void droid_set_lna_db(double db) { post((cmd){ .type = CMD_LNA, .d = db }); }
 void droid_set_phone_audio(int on) { post((cmd){ .type = CMD_PHONE_AUDIO, .a = on }); }
 void droid_set_zoom(int zoom) { post((cmd){ .type = CMD_ZOOM, .a = zoom }); }
+void droid_tci_set(int field, double v) { post((cmd){ .type = CMD_TCI, .a = field, .d = v }); }
 void droid_cat_set(int field, double v) { post((cmd){ .type = CMD_CAT, .a = field, .d = v }); }
 void droid_set_fps(int fps) { post((cmd){ .type = CMD_FPS, .a = fps }); }
 void droid_set_window(int type) { post((cmd){ .type = CMD_WINDOW, .a = type }); }
@@ -349,6 +350,9 @@ static void run(const cmd *c) {
   case CMD_CAT:
     droid_cat_apply(c->a, c->d);
     break;
+  case CMD_TCI:
+    droid_tci_apply(c->a, c->d);
+    break;
   case CMD_VOLUME:
     rx->volume = c->d;
     rx_set_af_gain(rx);
@@ -494,8 +498,11 @@ static void *loop(void *arg) {
       if (!have) break;
       run(&c);
     }
-    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers */
+    droid_tci_before();
+    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and TCI's commands */
+    droid_tci_after();
     droid_cat_poll();             /* CAT's commands */
+    droid_tci_poll();
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     usleep(4000);
@@ -775,6 +782,7 @@ void droid_radio_stop(void) {
   /* back to receive before the stream stops: with the loop thread stopped, nothing else runs upstream code */
   droid_tx_stopped(1);
   droid_cat_stop();
+  droid_tci_stop();
   droid_tx_off_now();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {

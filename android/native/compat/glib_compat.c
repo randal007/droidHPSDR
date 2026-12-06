@@ -335,6 +335,89 @@ gint g_async_queue_length(GAsyncQueue *q) {
   return n;
 }
 
+/* ---- GList, GQueue ---- */
+
+GList *g_list_append(GList *list, gpointer data) {
+  GList *n = calloc(1, sizeof *n), *l = list;
+  n->data = data;
+  if (!list) return n;
+  while (l->next) l = l->next;
+  l->next = n;
+  n->prev = l;
+  return list;
+}
+
+GList *g_list_remove(GList *list, gconstpointer data) {
+  for (GList *l = list; l; l = l->next) {
+    if (l->data != data) continue;
+    if (l->prev) l->prev->next = l->next; else list = l->next;
+    if (l->next) l->next->prev = l->prev;
+    free(l);
+    break;
+  }
+  return list;
+}
+
+GList *g_list_copy(GList *list) {
+  GList *head = NULL, *tail = NULL;
+  for (; list; list = list->next) {
+    GList *n = calloc(1, sizeof *n);
+    n->data = list->data;
+    n->prev = tail;
+    if (tail) tail->next = n; else head = n;
+    tail = n;
+  }
+  return head;
+}
+
+void g_list_free(GList *list) {
+  while (list) {
+    GList *n = list->next;
+    free(list);
+    list = n;
+  }
+}
+
+GQueue *g_queue_new(void) { return calloc(1, sizeof(GQueue)); }
+
+void g_queue_free(GQueue *q) {
+  g_list_free(q->head);
+  free(q);
+}
+
+void g_queue_push_tail(GQueue *q, gpointer data) {
+  GList *n = calloc(1, sizeof *n);
+  n->data = data;
+  n->prev = q->tail;
+  if (q->tail) q->tail->next = n; else q->head = n;
+  q->tail = n;
+  q->length++;
+}
+
+gpointer g_queue_pop_head(GQueue *q) {
+  GList *n = q->head;
+  if (!n) return NULL;
+  gpointer d = n->data;
+  q->head = n->next;
+  if (q->head) q->head->prev = NULL; else q->tail = NULL;
+  q->length--;
+  free(n);
+  return d;
+}
+
+gpointer g_memdup2(gconstpointer mem, gsize size) {
+  if (!mem || !size) return NULL;
+  gpointer p = malloc(size);
+  return p ? memcpy(p, mem, size) : NULL;
+}
+
+gchar *g_strrstr(const gchar *hay, const gchar *needle) {
+  const gchar *found = NULL;
+  if (!*needle) return (gchar *)hay;
+  for (const gchar *p = hay; (p = strstr(p, needle)) != NULL; p++) found = p;
+  return (gchar *)found;
+}
+
 gsize g_strlcat(gchar *dest, const gchar *src, gsize size) {
   gsize d = strnlen(dest, size), s = strlen(src);
   if (d == size) return d + s;

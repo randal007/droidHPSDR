@@ -148,13 +148,13 @@ void vfo_num_pad(int val, int v) { (void)val; (void)v; }
 
 /* ---- TCI and Protocol 2: not in M1 ---- */
 
-int tci_audio_is_active(void) { return 0; }
-void tci_audio_monitor_set_active(int active) { (void)active; }
-int tci_audio_tx_enabled(void) { return 0; }
-void tci_audio_rx_block(RECEIVER *rx, const float *samples, guint frames) { (void)rx; (void)samples; (void)frames; }
-void tci_rx_iq_block(RECEIVER *rx, const double *iq, guint frames) { (void)rx; (void)iq; (void)frames; }
-void tci_mute_changed(int receiver_id) { (void)receiver_id; }
-void tci_rx_bin_enable_changed(int receiver_id) { (void)receiver_id; }
+__attribute__((weak)) int tci_audio_is_active(void) { return 0; }
+__attribute__((weak)) void tci_audio_monitor_set_active(int active) { (void)active; }
+__attribute__((weak)) int tci_audio_tx_enabled(void) { return 0; }
+__attribute__((weak)) void tci_audio_rx_block(RECEIVER *rx, const float *samples, guint frames) { (void)rx; (void)samples; (void)frames; }
+__attribute__((weak)) void tci_rx_iq_block(RECEIVER *rx, const double *iq, guint frames) { (void)rx; (void)iq; (void)frames; }
+__attribute__((weak)) void tci_mute_changed(int receiver_id) { (void)receiver_id; }
+__attribute__((weak)) void tci_rx_bin_enable_changed(int receiver_id) { (void)receiver_id; }
 void new_protocol_audio_samples(short left_audio_sample, short right_audio_sample) {
   (void)left_audio_sample; (void)right_audio_sample;
 }
@@ -194,17 +194,17 @@ void schedule_general(void) {}
 void schedule_transmit_specific(void) {}
 
 /* TCI (M8) */
-int tci_is_applying(void) { return 0; }
-void tci_mode_changed(int id) { (void)id; }
-void tci_rit_enable_changed(int receiver_id) { (void)receiver_id; }
-void tci_rit_offset_changed(int receiver_id) { (void)receiver_id; }
-void tci_tune_drive_changed(void) {}
-void tci_tx_frequency_changed(void) {}
-void tci_vfo_changed(int id) { (void)id; }
-void tci_vfos_changed(void) {}
-void tci_xit_enable_changed(void) {}
-void tci_xit_offset_changed(void) {}
-void tci_split_changed(void) {}
+__attribute__((weak)) int tci_is_applying(void) { return 0; }
+__attribute__((weak)) void tci_mode_changed(int id) { (void)id; }
+__attribute__((weak)) void tci_rit_enable_changed(int receiver_id) { (void)receiver_id; }
+__attribute__((weak)) void tci_rit_offset_changed(int receiver_id) { (void)receiver_id; }
+__attribute__((weak)) void tci_tune_drive_changed(void) {}
+__attribute__((weak)) void tci_tx_frequency_changed(void) {}
+__attribute__((weak)) void tci_vfo_changed(int id) { (void)id; }
+__attribute__((weak)) void tci_vfos_changed(void) {}
+__attribute__((weak)) void tci_xit_enable_changed(void) {}
+__attribute__((weak)) void tci_xit_offset_changed(void) {}
+__attribute__((weak)) void tci_split_changed(void) {}
 
 /* actions.c: the multifunction encoder shown in the VFO bar (no encoder here) */
 int GetMultifunctionStatus(void) { return 0; }

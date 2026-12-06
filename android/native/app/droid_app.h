@@ -252,6 +252,24 @@ int droid_ps_disp(float *out, int max);        /* AmpView, PSD_COUNT floats */
 /* cw.c */
 void droid_cw_create(void);                    /* with the transmitter: radio.c's props entries */
 void droid_cw_save(void);
+/* ---- M8 step 2, TCI (tci_app.c): deskHPSDR's TCI server ---- */
+enum { TCIF_ON, TCIF_NET, TCIF_PORT, TCIF_TX, TCIF_RX_ATT, TCIF_TX_ATT, TCIF_TX_ONLY, TCIF_IQ_SWAP, TCIF_IQ_CONJ,
+       TCIF_UPPER, TCIF_DEBUG };                                                     /* Native.tciSet, Tci.kt */
+enum { TCIS_ON, TCIS_CLIENTS, TCIS_ERROR, TCIS_REFUSED, TCIS_HELD, TCIS_COUNT };     /* Native.tciGet */
+void droid_tci_set(int field, double v);       /* any thread: queued to the loop thread */
+void droid_tci_apply(int field, double v);     /* loop thread */
+void droid_tci_before(void);                   /* loop thread, around the queued callbacks */
+void droid_tci_after(void);
+void droid_tci_poll(void);                     /* loop thread, every round */
+void droid_tci_stop(void);                     /* radio_core.c's stop */
+void droid_tci_timeout(void);                  /* transmit.c: the TX timeout fires */
+void droid_tci_get(double *o);                 /* TCIS_COUNT values */
+int droid_tci_mox(void *data);
+int droid_tci_sending_cw(void);
+int droid_tci_keyed(void);                     /* a TCI program has the radio transmitting */
+int droid_net_ok(int fd);                      /* cat.c: a connection from the phone or the operator's network */
+void droid_dsp_update_anf(void);               /* dsp.c */
+
 /* ---- M8 step 1, CAT (cat.c): deskHPSDR's CAT server ---- */
 enum { CAT_ON, CAT_NET, CAT_PORT, CAT_TX, CAT_REPORT, CAT_TUNE_BLOCK, CAT_DEBUG };   /* Native.catSet, Cat.kt */
 enum { CATS_ON, CATS_CLIENTS, CATS_ERROR, CATS_REFUSED, CATS_HELD, CATS_COUNT };              /* Native.catGet */

@@ -811,21 +811,12 @@ void sort_tx_eq(TRANSMITTER *tx) {
 
 void get_screen_size(int *width, int *height) { *width = 1280; *height = 600; }
 
-/* ---- not built yet: Protocol 2, the RTTY engine, TCI audio, the voice keyer
+/* ---- not built yet: Protocol 2, the voice keyer
  *      (step 3), slider widgets (PureSignal's timer: puresignal.c) ---- */
 void new_protocol_iq_samples(int isample, int qsample) { (void)isample; (void)qsample; }
 void new_protocol_cw_audio_samples(short l, short r) { (void)l; (void)r; }
 uint64_t new_protocol_tx_fence_begin(void) { return 0; }
 int new_protocol_tx_fence_complete(uint64_t fence) { (void)fence; return 1; }
-void rtty_engine_render_iq(double *iq, int frames, int sample_rate, int txmode) {
-  (void)iq; (void)frames; (void)sample_rate; (void)txmode;
-}
-void rtty_engine_abort(void) {}
-/* tci_audio.c replaces the mic sample only while TCI TX audio plays; no TCI here: leave it alone
- * (the first version zeroed it: every mic was silent, Randal 2026-11-25) */
-void tci_get_next_mic_sample(double *micsample) { (void)micsample; }
-void tci_mox_changed(int state) { (void)state; }
-void tci_tune_changed(int state) { (void)state; }
 void voice_keyer_stop_for_ptt_takeover(void) {}
 void update_slider_mic_gain_btn(void) {}
 void update_slider_tune_drive_btn(void) {}
@@ -1361,6 +1352,7 @@ void droid_tx_poll(void) {
     atomic_fetch_add(&timeouts, 1);
     if (atomic_load(&ptt_screen)) atomic_store(&timed_out, 1);
     droid_cat_timeout();   /* a program's repeated TX doesn't start the next one */
+    droid_tci_timeout();
     droid_tx_off_now();
     tx_since_us = 0;
   }
