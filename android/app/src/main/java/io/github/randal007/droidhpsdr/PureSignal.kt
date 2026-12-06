@@ -125,6 +125,15 @@ private fun KeyButton(t: String, on: Boolean, modifier: Modifier = Modifier, onC
     ) { Text(t, color = if (on) Color.White else Txt, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
 }
 
+/** Two Tone or Noise, on and off: in the drawer and in AmpView (Randal, 2026-12-06: to watch it live). */
+@Composable
+private fun GeneratorButton(t: String, v: DoubleArray, field: Int, modifier: Modifier = Modifier) {
+    KeyButton(t, on(v, field), modifier) {
+        if (!live) Tx.note.value = "Start the radio first" to System.currentTimeMillis()
+        else setOn(field, !on(v, field))
+    }
+}
+
 // ---------------------------------------------------------------- the drawer (S1)
 
 @Composable
@@ -165,14 +174,8 @@ internal fun PsDrawer(close: () -> Unit) {
             )
             Label("CALIBRATE · keys the radio until switched off")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                KeyButton("Two Tone", on(v, Tx.PS_TWOTONE), Modifier.weight(1f)) {
-                    if (!en) Tx.note.value = "Start the radio first" to System.currentTimeMillis()
-                    else setOn(Tx.PS_TWOTONE, !on(v, Tx.PS_TWOTONE))
-                }
-                KeyButton("Noise", on(v, Tx.PS_NOISE), Modifier.weight(1f)) {
-                    if (!en) Tx.note.value = "Start the radio first" to System.currentTimeMillis()
-                    else setOn(Tx.PS_NOISE, !on(v, Tx.PS_NOISE))
-                }
+                GeneratorButton("Two Tone", v, Tx.PS_TWOTONE, Modifier.weight(1f))
+                GeneratorButton("Noise", v, Tx.PS_NOISE, Modifier.weight(1f))
                 Toggle("Auto att.", on(v, Tx.PS_AUTO), Modifier.weight(1.2f), enabled = en) { setOn(Tx.PS_AUTO, it) }
             }
             val auto = on(v, Tx.PS_AUTO)
@@ -232,6 +235,10 @@ private fun AmpViewPage(v: DoubleArray, back: () -> Unit) {
     val ps = on(v, Tx.PS_ENABLE)
     val fb = v[Tx.PS_FEEDBACK].toInt()
     PsPage("AmpView", back, right = {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GeneratorButton("Two Tone", v, Tx.PS_TWOTONE, Modifier.width(92.dp))
+            GeneratorButton("Noise", v, Tx.PS_NOISE, Modifier.width(76.dp))
+        }
         if (ps) Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusDot(on(v, Tx.PS_CORRECTING), "Correcting")
             Text("feedback $fb", color = if (fb > 0) psFeedbackColor(fb) else Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -240,7 +247,7 @@ private fun AmpViewPage(v: DoubleArray, back: () -> Unit) {
     }) {
         val tm = rememberTextMeasurer()
         val lab = TextStyle(color = Color(0xFFF2B3A6), fontSize = 10.sp)
-        Canvas(Modifier.fillMaxWidth().height(300.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(288.dp)) {
             if (frame < 0) return@Canvas   // reading it redraws on new data
             val left = 40.dp.toPx(); val right = 44.dp.toPx(); val top = 6.dp.toPx(); val bottom = 22.dp.toPx()
             val gw = size.width - left - right; val gh = size.height - top - bottom

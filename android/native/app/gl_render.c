@@ -26,8 +26,10 @@
  *
  * Transmitting (M7, Randal's pick A): the plot shows the TX spectrum (your
  * own signal, orange, at its real frequency on the same axis) instead of
- * the 2D/3D view, and the stopped waterfall is dimmed. The rows come from
- * transmitter.c's display timer (transmit.c, droid_tx_row).
+ * the 2D/3D view, and the same rows run down the waterfall (Randal,
+ * 2026-12-06; it used to stop, dimmed). They come from transmitter.c's
+ * display timer (transmit.c, droid_tx_row). The waterfall therefore has its
+ * own ring (wf_*): the 2D/3D history stays receive only.
  *
  * Text (frequency axis, band names) is drawn by Compose over this surface.
  *
@@ -64,6 +66,14 @@ static double base_hz;                 /* meta frequencies are stored relative t
 static double meta_cpu[NR][3];         /* fmin, hzpp, width: to re-base without loss */
 static float meta_gpu[NR][4];
 static uint16_t half_row[TEXW];
+
+/* the waterfall's own ring: receive rows, and the transmitter's rows while on the air */
+static GLuint wf_tex, wf_meta_tex;
+static int wf_head = -1, wf_valid;
+static double wf_base;
+static double wf_meta_cpu[NR][3];
+static float wf_meta_gpu[NR][4];
+#define TX_WF_DB 80.0f     /* TX rows are relative (0 = full drive): this many dB fill the colour range */
 
 /* peak hold, kept at the newest row's frequency grid and shifted with it */
 static float peak_db[TEXW], peak_tmp[TEXW];
@@ -173,8 +183,7 @@ static const char *WF_FS =
   "}\n";
 
 /* TX spectrum (M7 pick A): the transmitter's analyzer row, relative dB (0 =
- * full drive, as deskHPSDR's TX panadapter), filled orange; uMode 1 is a
- * plain dark veil over the stopped waterfall. */
+ * full drive, as deskHPSDR's TX panadapter), filled orange. */
 static const char *TX_FS =
   "#version 300 es\n"
   "precision highp float;\n"
@@ -182,11 +191,9 @@ static const char *TX_FS =
   "uniform vec3 uTxMeta;\n"   /* fmin relative to the view's left edge, hzpp, width */
   "uniform float uSpan, uLo, uHi;\n"
   "uniform vec2 uPlotPx;\n"
-  "uniform int uMode;\n"
   "in vec2 vUv;\n"
   "out vec4 o;\n"
   "void main() {\n"
-  "  if (uMode == 1) { o = vec4(0.0, 0.0, 0.0, 0.5); return; }\n"
   "  vec3 c = mix(vec3(0.043, 0.016, 0.020), vec3(0.078, 0.031, 0.039), vUv.y);\n"
   "  float dbHere = uHi - vUv.y * (uHi - uLo);\n"
   "  float gridPx = abs(fract(dbHere / 20.0 + 0.5) - 0.5) * 20.0 / (uHi - uLo) * uPlotPx.y;\n"
@@ -414,6 +421,38 @@ static void rebase(double hz) {
   glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, NR, 1, GL_RGBA, GL_FLOAT, meta_gpu);
 }
 
+/* one row into the waterfall's ring (half floats, w of them) */
+static void wf_push(const uint16_t *h, int w, double fmin, double hzpp) {
+  wf_head = (wf_head + 1) % NR;
+  if (wf_valid < NR) wf_valid++;
+  glBindTexture(GL_TEXTURE_2D, wf_tex);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, wf_head, w, 1, GL_RED, GL_HALF_FLOAT, h);
+  wf_meta_cpu[wf_head][0] = fmin;
+  wf_meta_cpu[wf_head][1] = hzpp;
+  wf_meta_cpu[wf_head][2] = w;
+  int all = wf_valid == 1 || fabs(fmin - wf_base) > 2e6;
+  if (all) wf_base = fmin;
+  for (int r = all ? 0 : wf_head; r < (all ? NR : wf_head + 1); r++) {
+    wf_meta_gpu[r][0] = (float)(wf_meta_cpu[r][0] - wf_base);
+    wf_meta_gpu[r][1] = (float)wf_meta_cpu[r][1];
+    wf_meta_gpu[r][2] = (float)wf_meta_cpu[r][2];
+    wf_meta_gpu[r][3] = 1.0f;
+  }
+  glBindTexture(GL_TEXTURE_2D, wf_meta_tex);
+  if (all) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, NR, 1, GL_RGBA, GL_FLOAT, wf_meta_gpu);
+  else glTexSubImage2D(GL_TEXTURE_2D, 0, wf_head, 0, 1, 1, GL_RGBA, GL_FLOAT, wf_meta_gpu[wf_head]);
+}
+
+/* a row arrived: the waterfall glides at the rate they come */
+static void row_tick(void) {
+  double t = now_s();
+  if (t_last_row > 0) {
+    double d = t - t_last_row;
+    if (d > 0.005 && d < 0.5) row_period += (d - row_period) * 0.05;
+  }
+  t_last_row = t;
+}
+
 static void peak_update(const droid_row *row) {
   double t = now_s();
   if (peak_w != row->width || fabs(peak_hzpp - row->hzpp) > 1e-6) {
@@ -452,18 +491,14 @@ static void peak_update(const droid_row *row) {
 
 static void take_row(const droid_row *row, void *ctx) {
   (void)ctx;
-  double t = now_s();
-  if (t_last_row > 0) {
-    double d = t - t_last_row;
-    if (d > 0.005 && d < 0.5) row_period += (d - row_period) * 0.05;
-  }
-  t_last_row = t;
+  row_tick();
   peak_update(row);
   head = (head + 1) % NR;
   if (valid < NR) valid++;
   for (int i = 0; i < row->width; i++) half_row[i] = to_half(row->db[i]);
   glBindTexture(GL_TEXTURE_2D, height_tex);
   glTexSubImage2D(GL_TEXTURE_2D, 0, 0, head, row->width, 1, GL_RED, GL_HALF_FLOAT, half_row);
+  wf_push(half_row, row->width, row->fmin, row->hzpp);
   meta_cpu[head][0] = row->fmin;
   meta_cpu[head][1] = row->hzpp;
   meta_cpu[head][2] = row->width;
@@ -484,6 +519,9 @@ void droid_gl_init(void) {
   valid = 0;
   seq = 0;
   memset(meta_cpu, 0, sizeof meta_cpu);
+  wf_head = -1;
+  wf_valid = 0;
+  memset(wf_meta_cpu, 0, sizeof wf_meta_cpu);
 
   glGenTextures(1, &height_tex);
   glBindTexture(GL_TEXTURE_2D, height_tex);
@@ -495,6 +533,20 @@ void droid_gl_init(void) {
 
   glGenTextures(1, &meta_tex);
   glBindTexture(GL_TEXTURE_2D, meta_tex);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, NR, 1, 0, GL_RGBA, GL_FLOAT, NULL);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+  glGenTextures(1, &wf_tex);
+  glBindTexture(GL_TEXTURE_2D, wf_tex);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_R16F, TEXW, NR, 0, GL_RED, GL_HALF_FLOAT, NULL);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+  glGenTextures(1, &wf_meta_tex);
+  glBindTexture(GL_TEXTURE_2D, wf_meta_tex);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, NR, 1, 0, GL_RGBA, GL_FLOAT, NULL);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -549,8 +601,40 @@ static void bind_common(GLuint p, const droid_view *v) {
   glUniform1f(U(p, "uViewSpan"), (float)(v->view_hi - v->view_lo));
 }
 
+/* The waterfall reads its own ring instead of the 2D/3D history. */
+static void bind_waterfall(const droid_view *v) {
+  bind_common(prog_wf, v);
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, wf_tex);
+  glActiveTexture(GL_TEXTURE1);
+  glBindTexture(GL_TEXTURE_2D, wf_meta_tex);
+  glUniform1i(U(prog_wf, "uHead"), wf_head < 0 ? 0 : wf_head);
+  glUniform1i(U(prog_wf, "uValid"), wf_valid);
+  glUniform1f(U(prog_wf, "uViewLo"), (float)(v->view_lo - wf_base));
+}
+
+/* Transmitting: the newest TX row, for the orange spectrum and the waterfall. */
+static void take_tx_row(const droid_view *v) {
+  int w = droid_tx_row(tx_buf, TEXW, &tx_fmin, &tx_hzpp, &tx_seq);
+  if (w <= 0) return;
+  for (int i = 0; i < w; i++) tx_half[i] = to_half(tx_buf[i]);
+  glBindTexture(GL_TEXTURE_2D, tx_tex);
+  glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, 1, GL_RED, GL_HALF_FLOAT, tx_half);
+  tx_w = w;
+  /* relative dB onto the receiver's colour range, as it is now */
+  for (int i = 0; i < w; i++) {
+    float s = (tx_buf[i] + TX_WF_DB) / TX_WF_DB;
+    s = !(s > 0.0f) ? 0.0f : s > 1.0f ? 1.0f : s;   /* a NaN counts as nothing */
+    half_row[i] = to_half(v->wf_lo + s * (v->wf_hi - v->wf_lo));
+  }
+  wf_push(half_row, w, tx_fmin, tx_hzpp);
+  row_tick();
+}
+
 void droid_gl_draw(const droid_view *v) {
   droid_rows_pull(&seq, take_row, NULL);
+  const int on_air = droid_tx_on_air();
+  if (on_air) take_tx_row(v);
 
   glDisable(GL_DEPTH_TEST);
   glClearColor(0.004f, 0.008f, 0.03f, 1.0f);
@@ -569,7 +653,7 @@ void droid_gl_draw(const droid_view *v) {
   /* ---- waterfall ---- */
   glDisable(GL_BLEND);
   glUseProgram(prog_wf);
-  bind_common(prog_wf, v);
+  bind_waterfall(v);
   glUniform1f(U(prog_wf, "uFrac"), frac);
   glActiveTexture(GL_TEXTURE2);
   glBindTexture(GL_TEXTURE_2D, pal_wf[theme]);
@@ -583,26 +667,12 @@ void droid_gl_draw(const droid_view *v) {
 
   float plot_h = (float)vh * (float)v->split;
 
-  /* ---- transmitting: veil over the stopped waterfall, TX spectrum on top ---- */
-  if (droid_tx_on_air()) {
-    int w = droid_tx_row(tx_buf, TEXW, &tx_fmin, &tx_hzpp, &tx_seq);
-    if (w > 0) {
-      for (int i = 0; i < w; i++) tx_half[i] = to_half(tx_buf[i]);
-      glBindTexture(GL_TEXTURE_2D, tx_tex);
-      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, 1, GL_RED, GL_HALF_FLOAT, tx_half);
-      tx_w = w;
-    }
+  /* ---- transmitting: the TX spectrum instead of the 2D/3D view ---- */
+  if (on_air) {
     glUseProgram(prog_tx);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glUniform1i(U(prog_tx, "uMode"), 1);
-    glUniform4f(U(prog_tx, "uRect"), -1.0f, -1.0f, 1.0f, split_ndc);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    glDisable(GL_BLEND);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tx_tex);
     glUniform1i(U(prog_tx, "uTx"), 0);
-    glUniform1i(U(prog_tx, "uMode"), 0);
     glUniform3f(U(prog_tx, "uTxMeta"), (float)(tx_fmin - v->view_lo), (float)tx_hzpp, (float)tx_w);
     glUniform1f(U(prog_tx, "uSpan"), (float)(v->view_hi - v->view_lo));
     glUniform1f(U(prog_tx, "uLo"), -100.0f);   /* full drive is 0 dB; a little headroom above */

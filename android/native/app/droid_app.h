@@ -268,7 +268,7 @@ void droid_tx_save(void);                      /* radio_core.c save: its props *
 void droid_tx_off_now(void);                   /* back to receive, now */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */
-/* 1 while transmitting: the renderer shows the TX spectrum over the stopped waterfall (M7 pick A) */
+/* 1 while transmitting: the renderer shows the TX spectrum (M7 pick A), also in the waterfall */
 int droid_tx_on_air(void);
 /* the phone mic's AAudio device (0: default) and whether it is a Bluetooth headset (audio_aaudio.c) */
 void droid_mic_route(int device_id, int bluetooth);
