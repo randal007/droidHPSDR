@@ -160,7 +160,6 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 InfoGaps(status, meterRect, pillRect, buttonsRect)
             }
             Flash(flash, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp))
-            TxWarnings(Modifier.align(Alignment.Center).padding(bottom = 40.dp))
 
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp).onGloballyPositioned { buttonsRect = it.boundsInParent() },
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -212,6 +211,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
             }
+            // over the sheets: AmpView keys the radio and covers the middle of the screen (code review)
+            TxWarnings(Modifier.align(Alignment.Center).padding(bottom = 40.dp))
             PsZeroAttWarning()   // M7 step 4: PureSignal on with TX ATT 0 dB (deskHPSDR's warning)
         }
     }

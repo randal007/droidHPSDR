@@ -71,7 +71,7 @@ static uint16_t half_row[TEXW];
 static GLuint wf_tex, wf_meta_tex;
 static int wf_head = -1, wf_valid;
 static double wf_base;
-static double wf_meta_cpu[NR][3];
+static double wf_meta_cpu[NR][4];      /* fmin, hzpp, width, 1 = receive / 2 = transmit */
 static float wf_meta_gpu[NR][4];
 #define TX_WF_DB 80.0f     /* TX rows are relative (0 = full drive): this many dB fill the colour range */
 
@@ -177,7 +177,16 @@ static const char *WF_FS =
   "out vec4 o;\n"
   "void main() {\n"
   "  int age = int(max(vUv.y * uRowsShown - uFrac, 0.0));\n"
-  "  float db = rowDb(age, uViewLo + vUv.x * uViewSpan);\n"
+  "  float f = uViewLo + vUv.x * uViewSpan;\n"
+  "  int r = (uHead - age + 1024) % 1024;\n"
+  "  vec4 m = texelFetch(uMeta, ivec2(r, 0), 0);\n"
+  "  if (age < uValid && m.w > 1.5) {\n"   /* a TX row: 0..1 already, and the colours' floor outside its span */
+  "    float px = (f - m.x) / m.y;\n"
+  "    float s = px < 0.5 || px > m.z - 0.5 ? 0.0 : texture(uHeight, vec2(px / 8192.0, (float(r) + 0.5) / 1024.0)).r;\n"
+  "    o = vec4(texture(uPal, vec2(s, 0.5)).rgb, 1.0);\n"
+  "    return;\n"
+  "  }\n"
+  "  float db = rowDb(age, f);\n"
   "  if (db < -190.0) { o = vec4(0.008, 0.016, 0.04, 1.0); return; }\n"
   "  o = vec4(texture(uPal, vec2(clamp((db - uLo) / (uHi - uLo), 0.0, 1.0), 0.5)).rgb, 1.0);\n"
   "}\n";
@@ -421,8 +430,8 @@ static void rebase(double hz) {
   glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, NR, 1, GL_RGBA, GL_FLOAT, meta_gpu);
 }
 
-/* one row into the waterfall's ring (half floats, w of them) */
-static void wf_push(const uint16_t *h, int w, double fmin, double hzpp) {
+/* one row into the waterfall's ring: w half floats, dBm, or for a TX row 0..1 of the colour range */
+static void wf_push(const uint16_t *h, int w, double fmin, double hzpp, int is_tx) {
   wf_head = (wf_head + 1) % NR;
   if (wf_valid < NR) wf_valid++;
   glBindTexture(GL_TEXTURE_2D, wf_tex);
@@ -430,13 +439,14 @@ static void wf_push(const uint16_t *h, int w, double fmin, double hzpp) {
   wf_meta_cpu[wf_head][0] = fmin;
   wf_meta_cpu[wf_head][1] = hzpp;
   wf_meta_cpu[wf_head][2] = w;
+  wf_meta_cpu[wf_head][3] = is_tx ? 2.0 : 1.0;
   int all = wf_valid == 1 || fabs(fmin - wf_base) > 2e6;
   if (all) wf_base = fmin;
   for (int r = all ? 0 : wf_head; r < (all ? NR : wf_head + 1); r++) {
     wf_meta_gpu[r][0] = (float)(wf_meta_cpu[r][0] - wf_base);
     wf_meta_gpu[r][1] = (float)wf_meta_cpu[r][1];
     wf_meta_gpu[r][2] = (float)wf_meta_cpu[r][2];
-    wf_meta_gpu[r][3] = 1.0f;
+    wf_meta_gpu[r][3] = (float)wf_meta_cpu[r][3];
   }
   glBindTexture(GL_TEXTURE_2D, wf_meta_tex);
   if (all) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, NR, 1, GL_RGBA, GL_FLOAT, wf_meta_gpu);
@@ -498,7 +508,7 @@ static void take_row(const droid_row *row, void *ctx) {
   for (int i = 0; i < row->width; i++) half_row[i] = to_half(row->db[i]);
   glBindTexture(GL_TEXTURE_2D, height_tex);
   glTexSubImage2D(GL_TEXTURE_2D, 0, 0, head, row->width, 1, GL_RED, GL_HALF_FLOAT, half_row);
-  wf_push(half_row, row->width, row->fmin, row->hzpp);
+  wf_push(half_row, row->width, row->fmin, row->hzpp, 0);
   meta_cpu[head][0] = row->fmin;
   meta_cpu[head][1] = row->hzpp;
   meta_cpu[head][2] = row->width;
@@ -617,23 +627,42 @@ static void bind_waterfall(const droid_view *v) {
 static void take_tx_row(const droid_view *v) {
   int w = droid_tx_row(tx_buf, TEXW, &tx_fmin, &tx_hzpp, &tx_seq);
   if (w <= 0) return;
+  /* a TX row is 6-24 kHz wide: zoomed out many points share a screen pixel and the shaders read one
+   * of them, so a carrier could fall between. Keep each pixel's strongest point. */
+  double view_hzpp = vw > 0 ? (v->view_hi - v->view_lo) / vw : 0;
+  int k = tx_hzpp > 0 ? (int)(view_hzpp / tx_hzpp) : 1;
+  if (k > w / 8) k = w / 8;
+  if (k > 1) {
+    int n = w / k;
+    for (int i = 0; i < n; i++) {
+      float m = tx_buf[i * k];
+      for (int j = 1; j < k; j++) if (tx_buf[i * k + j] > m) m = tx_buf[i * k + j];
+      tx_buf[i] = m;
+    }
+    w = n;
+    tx_hzpp *= k;
+  }
   for (int i = 0; i < w; i++) tx_half[i] = to_half(tx_buf[i]);
   glBindTexture(GL_TEXTURE_2D, tx_tex);
   glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, w, 1, GL_RED, GL_HALF_FLOAT, tx_half);
   tx_w = w;
-  /* relative dB onto the receiver's colour range, as it is now */
   for (int i = 0; i < w; i++) {
     float s = (tx_buf[i] + TX_WF_DB) / TX_WF_DB;
-    s = !(s > 0.0f) ? 0.0f : s > 1.0f ? 1.0f : s;   /* a NaN counts as nothing */
-    half_row[i] = to_half(v->wf_lo + s * (v->wf_hi - v->wf_lo));
+    half_row[i] = to_half(!(s > 0.0f) ? 0.0f : s > 1.0f ? 1.0f : s);   /* a NaN counts as nothing */
   }
-  wf_push(half_row, w, tx_fmin, tx_hzpp);
+  wf_push(half_row, w, tx_fmin, tx_hzpp, 1);
   row_tick();
 }
 
 void droid_gl_draw(const droid_view *v) {
   droid_rows_pull(&seq, take_row, NULL);
+  static int was_on_air;
   const int on_air = droid_tx_on_air();
+  if (on_air && !was_on_air) {   /* not a row left over from the last transmission */
+    tx_seq = droid_tx_rows_count();
+    tx_w = 0;
+  }
+  was_on_air = on_air;
   if (on_air) take_tx_row(v);
 
   glDisable(GL_DEPTH_TEST);

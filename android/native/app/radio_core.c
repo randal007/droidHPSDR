@@ -61,6 +61,13 @@
 
 /* ---- requests from the UI, run on the loop thread ---- */
 
+/* display_menu.c: the transmitter's display runs at the receivers' rate (the waterfall shows both) */
+static void tx_follow_fps(void) {
+  if (!can_transmit || transmitter == NULL || transmitter->fps == receiver[0]->fps) return;
+  transmitter->fps = receiver[0]->fps;
+  tx_set_framerate(transmitter);
+}
+
 enum { CMD_FREQ, CMD_MODE, CMD_FILTER, CMD_VOLUME, CMD_LNA, CMD_PHONE_AUDIO, CMD_ZOOM, CMD_FPS, CMD_WINDOW, CMD_DETECTOR, CMD_PAN_FFT, CMD_HL2, CMD_ANT, CMD_RIT_STEP,
        CMD_FILTER_PRESET, CMD_BAND, CMD_BANDSTACK, CMD_VFO_OP, CMD_RIT, CMD_CTUN, CMD_LOCK, CMD_STEP, CMD_MEMORY,
        CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_NONE };
@@ -351,6 +358,7 @@ static void run(const cmd *c) {
     if (c->a < 5 || c->a > 60 || c->a == rx->fps) break;
     rx->fps = c->a;
     rx_set_framerate(rx);
+    tx_follow_fps();
     break;
   case CMD_WINDOW:   /* 0 Rectangular .. 5 Kaiser (default) .. 6 7-term Blackman-Harris */
     if (c->a < 0 || c->a > 6) break;
@@ -709,6 +717,7 @@ setup:
    * its own frequency. */
   rx->display_average_mode = AVG_NONE;
   rx_set_framerate(rx);   /* also rx_set_average() */
+  tx_follow_fps();
 
   droid_log("HL2 at %s: %.3f MHz %s, LNA %+.0f dB, HL2+ codec %s, %d Hz, %d px at %d fps",
             inet_ntoa(radio->info.network.address.sin_addr), vfo[0].frequency / 1e6, mode_string[vfo[0].mode], o->lna_db,

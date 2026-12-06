@@ -349,6 +349,12 @@ object Tx {
     fun timeoutLabel(s: Double) = if (s <= 0) "off" else "${(s / 60).roundToInt()} min"
     /** deskHPSDR's drive slider on an HL2 reads watts as drive / 20 (sliders.c). */
     fun watts(drive: Double) = drive / 20.0
+    /** The HL2 makes the paddle's carrier itself: only its own 7.5 dB drive steps apply, not the sample
+     *  scaling, so CW never goes below about 1 W (1.01 W measured at 2 % drive, 2026-12-06). */
+    const val CW_MIN_W = 1.0
+    fun driveLabel(drive: Double, cw: Boolean) =
+        if (cw && watts(drive) < CW_MIN_W) "%.0f %% · ≈%.0f W, CW minimum".format(drive, CW_MIN_W)
+        else "%.0f %% · ≈%.1f W".format(drive, watts(drive))
 }
 
 // ---------------------------------------------------------------- the PTT chip
@@ -529,7 +535,7 @@ internal fun TxPanel(close: () -> Unit) {
                 Text("Transmit", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 Text("✕", color = Dim, fontSize = 16.sp, modifier = Modifier.clickable(onClick = close).padding(4.dp))
             }
-            Setting("DRIVE", v[Tx.DRIVE], 0f..100f, 1.0, { "%.0f %% · ≈%.1f W".format(it, Tx.watts(it)) }) { Tx.set(Tx.DRIVE, it) }
+            Setting("DRIVE", v[Tx.DRIVE], 0f..100f, 1.0, { Tx.driveLabel(it, v[Tx.CW_NOW] != 0.0) }) { Tx.set(Tx.DRIVE, it) }
             Toggle("Per band", v[Tx.DRIVE_PER_BAND] != 0.0, Modifier.fillMaxWidth()) { Tx.set(Tx.DRIVE_PER_BAND, if (it) 1.0 else 0.0) }
             Label("MICROPHONE")
             Seg(Tx.MIC_SOURCES, src, h = 30) { s ->

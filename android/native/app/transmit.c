@@ -827,6 +827,7 @@ void tx_panadapter_update(TRANSMITTER *tx) {
   int v = vfo_get_tx_vfo();
   /* tx_panadapter.c: the span is centred on the TX VFO (its CTUN frequency with CTUN) */
   long long f = vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency;
+  if (vfo[v].xit_enabled) f += vfo[v].xit;   /* old_protocol.c: where it really transmits */
   double span = tx_display_span_hz(tx);
   pthread_mutex_lock(&txrow_lock);
   memcpy(txrow, tx->pixel_samples, (size_t)w * sizeof(float));
