@@ -195,6 +195,7 @@ enum {
   TXP_DELAY,                       /* TX delay, ns */
   TXP_SETPK,
   TXP_ZERO_WARN,                   /* radio.c ps_zero_att_warning */
+  TXP_VOICE_ATT,                   /* droidHPSDR: Auto Attenuate on voice too, as Thetis (off: as deskHPSDR) */
   TXP_END,
   /* live, read-only */
   TXPS_FEEDBACK = TXP_END,         /* GetPSInfo: info[4], the feedback level */

@@ -53,6 +53,8 @@ static atomic_int gen_refused;         /* times Two Tone / Noise was refused (th
 static int ps_wanted;                  /* the props file's PS state, applied once the stream runs */
 static long long gen_since_us;         /* when Two Tone / Noise was switched on (loop thread) */
 static int gen_keyed;                  /* it has keyed the radio since */
+static int voice_att;                  /* Auto Attenuate on voice too (Thetis); off = deskHPSDR's way */
+static int ps_off_by_user;             /* the OFF button: PS stays reset until Restart, Two Tone / Noise or Enable */
 
 static void ps_warn_if_zero_att(void) {
   if (ps_zero_att_warning && transmitter->attenuation == 0) atomic_fetch_add(&warn_count, 1);
@@ -238,6 +240,7 @@ void droid_ps_create(int pixels) {
   receiver[PS_RX_FEEDBACK] = rx_create_pure_signal_receiver(PS_RX_FEEDBACK, receiver[0]->sample_rate, pixels,
                                                             transmitter->fps);
   GetPropI0("radio.ps_zero_att_warning", ps_zero_att_warning);
+  GetPropI0("droid_ps_voice_att", voice_att);
   ps_wanted = transmitter->puresignal;   /* transmitter.c restored it from the props file */
   transmitter->puresignal = 0;           /* old_protocol.c: only changed with the protocol stopped */
   transmitter->twotone = 0;
@@ -246,6 +249,7 @@ void droid_ps_create(int pixels) {
 
 void droid_ps_save(void) {
   SetPropI0("radio.ps_zero_att_warning", ps_zero_att_warning);
+  SetPropI0("droid_ps_voice_att", voice_att);
 }
 
 /* radio.c's radio_change_sample_rate(): the feedback receiver and PS follow the receivers' rate */
@@ -280,6 +284,7 @@ static void gen_set(int field, int state) {
       radio_tune_update(0);
       if (device == DEVICE_HERMES_LITE2 && hl2_pico_is_present()) hl2_iob_set_antenna_tuner(0);
     }
+    ps_off_by_user = 0;   /* deskHPSDR's calibration resumes PS */
     gen_since_us = g_get_monotonic_time();
     gen_keyed = 0;
   }
@@ -305,20 +310,24 @@ void droid_ps_generators_off(void) {
 
 /* droidHPSDR: Auto Attenuate on voice too. deskHPSDR's runs only with Two Tone / Noise
  * (ps_calibration_timer above), so after a change of drive the feedback stayed at 260-270 and the ADC
- * overloaded until the next Two Tone (Randal, 2026-12-06). Same steps, but only outside ps_menu.c's green
- * range (128..181) so it doesn't hunt, on a new calibration or an ADC overload. Loop thread, as the timer. */
+ * overloaded until the next Two Tone (Randal, 2026-12-06: an option, as Thetis does it). Same steps, but
+ * only outside ps_menu.c's green range (128..181) so it doesn't hunt, on a new feedback level or an ADC
+ * overload; after an overload it doesn't lower TX ATT below that for a minute at the same drive, or the two
+ * would chase each other. Not with OneShot (it would lose the held correction). Loop thread, as the timer. */
 static void voice_auto_att(void) {
   static long long next_us, quiet_until_us;   /* the next step; no overload counted before */
   static int step;                            /* 0 watching, 1 PS reset due, 2 PS resume due */
-  static int cals;
+  static int cals, level, ovf_att, ovf_drive;
+  static long long ovf_until_us;
   static gint ovf;
   static int was_on;
   long long t = g_get_monotonic_time();
   int mode = vfo_get_tx_mode();
-  int on = transmitter->puresignal && transmitter->auto_on && radio_is_transmitting() && !tune &&
+  int on = voice_att && !ps_off_by_user && !transmitter->ps_oneshot &&
+           transmitter->puresignal && transmitter->auto_on && radio_is_transmitting() && !tune &&
            !transmitter->twotone && !transmitter->noise && mode != modeCWU && mode != modeCWL;
   if (!on) {
-    if (step == 2 && transmitter->puresignal && !transmitter->twotone && !transmitter->noise && !tune)
+    if (step == 2 && transmitter->puresignal && !ps_off_by_user && !transmitter->twotone && !transmitter->noise && !tune)
       tx_ps_resume(transmitter);              /* the over ended between reset and resume */
     step = 0;
     was_on = 0;
@@ -331,6 +340,7 @@ static void voice_auto_att(void) {
     next_us = t;
     tx_ps_getinfo(transmitter, info);
     cals = info[5];
+    level = info[4];
   }
   if (t < next_us) return;
   next_us = t + 100000;
@@ -349,20 +359,31 @@ static void voice_auto_att(void) {
   if (t < quiet_until_us) {
     ovf = events;
     cals = info[5];
+    level = info[4];
     return;
   }
   int delta = 0;
   if (events != ovf) {
     delta = 6;
-  } else if (info[5] != cals && info[4] > 0 && (info[4] > 181 || info[4] < 128)) {
+    /* info[5] counts only calibrations that worked; a level far off may never give one (code review) */
+  } else if ((info[5] != cals || info[4] != level) && info[4] > 0 && (info[4] > 181 || info[4] < 128)) {
     if (info[4] > 275) delta = 15;
     else if (info[4] < 25) delta = -15;
     else delta = (int)lround(20.0 * log10((double)info[4] / 152.293));
   }
+  int overload = events != ovf;
   ovf = events;
   cals = info[5];
+  level = info[4];
   int att = transmitter->attenuation + delta;
   att = att < -29 ? -29 : att > 31 ? 31 : att;   /* the HL2's range */
+  if (overload) {
+    ovf_att = att;
+    ovf_drive = transmitter->drive;
+    ovf_until_us = t + 60000000;
+  } else if (delta < 0 && t < ovf_until_us && transmitter->drive == ovf_drive && att < ovf_att) {
+    att = transmitter->attenuation < ovf_att ? transmitter->attenuation : ovf_att;
+  }
   if (att == transmitter->attenuation) return;
   droid_log("PS auto att. on voice: feedback %d, TX ATT %d -> %d dB", info[4], transmitter->attenuation, att);
   transmitter->attenuation = att;
@@ -400,19 +421,21 @@ int droid_ps_apply(int field, double v) {
   int on = v != 0;
   switch (field) {
   case TXP_ENABLE:   /* enable_cb */
+    ps_off_by_user = 0;
     if (on != tx->puresignal) {
       if (on) ps_warn_if_zero_att();
       tx_ps_onoff(tx, on);
     }
     break;
   case TXP_RESET:    /* reset_cb, the "OFF" button */
-    if (tx->puresignal) tx_ps_reset(tx);
+    if (tx->puresignal) { tx_ps_reset(tx); ps_off_by_user = 1; }
     break;
   case TXP_RESUME:   /* resume_cb, "Restart" */
     // Set the attenuation to zero if auto-adjusting and resuming.
     // A very high attenuation value here could lead to no PS calculation
     // done in WDSP, and hence no attenuation adjustment.
     // If not auto-adjusting, do not change attenuation value.
+    ps_off_by_user = 0;
     if (tx->puresignal) {
       if ((tx->twotone || tx->noise) && tx->auto_on) {
         tx->attenuation = 0;
@@ -474,6 +497,9 @@ int droid_ps_apply(int field, double v) {
   case TXP_ZERO_WARN:
     ps_zero_att_warning = on;
     break;
+  case TXP_VOICE_ATT:
+    voice_att = on;
+    break;
   default:
     break;
   }
@@ -497,6 +523,7 @@ void droid_ps_get(double *o) {
   o[TXP_DELAY] = tx->ps_ampdelay;
   o[TXP_SETPK] = tx->ps_setpk;
   o[TXP_ZERO_WARN] = ps_zero_att_warning;
+  o[TXP_VOICE_ATT] = voice_att;
   o[TXPS_WARN] = atomic_load(&warn_count);
   o[TXPS_GEN_REFUSED] = atomic_load(&gen_refused);
   o[TXPS_BAND] = vfo[vfo_get_tx_vfo()].band;

@@ -757,6 +757,7 @@ void droid_radio_stop(void) {
   pthread_join(loop_thread, NULL);
   /* back to receive before the stream stops: with the loop thread stopped, nothing else runs upstream code */
   droid_tx_off_now();
+  if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {
     receiver[0]->local_audio = 0;
     audio_close_output(receiver[0]);

@@ -99,19 +99,19 @@ object Tx {
     const val PS_ENABLE = 169; const val PS_RESET = 170; const val PS_RESUME = 171; const val PS_TWOTONE = 172
     const val PS_NOISE = 173; const val PS_NOISE_LEVEL = 174; const val PS_AUTO = 175; const val PS_ATT = 176
     const val PS_MON = 177; const val PS_ONESHOT = 178; const val PS_TOLERANCE = 179; const val PS_DELAY = 180
-    const val PS_SETPK = 181; const val PS_ZERO_WARN = 182
+    const val PS_SETPK = 181; const val PS_ZERO_WARN = 182; const val PS_VOICE_ATT = 183
     /** live, the radio's: [PS_FEEDBACK] until [COUNT] */
-    const val PS_FEEDBACK = 183; const val PS_COR_COUNT = 184; const val PS_SLN_CHECK = 185; const val PS_DG_COUNT = 186
-    const val PS_CORRECTING = 187; const val PS_STATE = 188; const val PS_GETPK = 189; const val PS_WARN = 190
-    const val PS_GEN_REFUSED = 191; const val PS_BAND = 192
+    const val PS_FEEDBACK = 184; const val PS_COR_COUNT = 185; const val PS_SLN_CHECK = 186; const val PS_DG_COUNT = 187
+    const val PS_CORRECTING = 188; const val PS_STATE = 189; const val PS_GETPK = 190; const val PS_WARN = 191
+    const val PS_GEN_REFUSED = 192; const val PS_BAND = 193
     // step 3, CW (droid_app.h TXC_* / TXCS_*, cw.c = deskHPSDR's cw_menu.c for the HL2+'s keyer)
-    const val CW_SPEED = 193; const val CW_MODE = 194; const val CW_WEIGHT = 195; const val CW_SPACING = 196
-    const val CW_REVERSED = 197; const val CW_HANG = 198; const val CW_PTT_DELAY = 199; const val CW_SIDE_LEVEL = 200
-    const val CW_PITCH = 201; const val CW_ZB_CORR = 202; const val CW_ZB_START = 203; const val CW_REARM = 204
+    const val CW_SPEED = 194; const val CW_MODE = 195; const val CW_WEIGHT = 196; const val CW_SPACING = 197
+    const val CW_REVERSED = 198; const val CW_HANG = 199; const val CW_PTT_DELAY = 200; const val CW_SIDE_LEVEL = 201
+    const val CW_PITCH = 202; const val CW_ZB_CORR = 203; const val CW_ZB_START = 204; const val CW_REARM = 205
     /** live, the radio's: [CW_ARMED] until [COUNT] */
-    const val CW_ARMED = 205; const val CW_LOCK = 206; const val CW_ZB_ACTIVE = 207; const val CW_ZB_DONE = 208
-    const val CW_ZB_HZ = 209; const val CW_NOW = 210
-    const val COUNT = 211
+    const val CW_ARMED = 206; const val CW_LOCK = 207; const val CW_ZB_ACTIVE = 208; const val CW_ZB_DONE = 209
+    const val CW_ZB_HZ = 210; const val CW_NOW = 211
+    const val COUNT = 212
     /** the audio chain's fields: set only while the radio runs (they belong to the mode it is in), never kept for later */
     private const val AUDIO = COMP
 

@@ -971,9 +971,9 @@ static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > 
 
 /* ---- step 2: the TX audio chain ---- */
 
-_Static_assert(TXA_ADDGAIN_GAIN == 103 && TXP_ENABLE == 169 && TXP_ZERO_WARN == 182 && TXPS_FEEDBACK == 183 &&
-               TXPS_BAND == 192 && TXC_SPEED == 193 && TXC_REARM == 204 && TXCS_ARMED == 205 && TXCS_CW == 210 &&
-               TX_COUNT == 211, "TXA_* / TXP_* / TXC_* numbering: keep in step with Tx in Transmit.kt");
+_Static_assert(TXA_ADDGAIN_GAIN == 103 && TXP_ENABLE == 169 && TXP_ZERO_WARN == 182 && TXPS_FEEDBACK == 184 &&
+               TXPS_BAND == 193 && TXC_SPEED == 194 && TXC_REARM == 205 && TXCS_ARMED == 206 && TXCS_CW == 211 &&
+               TX_COUNT == 212, "TXA_* / TXP_* / TXC_* numbering: keep in step with Tx in Transmit.kt");
 
 static int clampi(double v, int lo, int hi) { int i = (int)lround(v); return i < lo ? lo : i > hi ? hi : i; }
 

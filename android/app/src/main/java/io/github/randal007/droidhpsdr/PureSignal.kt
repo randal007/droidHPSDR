@@ -181,6 +181,17 @@ internal fun PsDrawer(close: () -> Unit) {
             val auto = on(v, Tx.PS_AUTO)
             Setting(if (auto) "TX ATT · per band · set by Auto att." else "TX ATT · per band", v[Tx.PS_ATT], -29f..31f, 1.0,
                 { "%.0f dB".format(it) }, en && ps && !auto) { Tx.set(Tx.PS_ATT, it) }
+            // Randal, 2026-12-06: the user picks deskHPSDR's way or Thetis's
+            val voice = on(v, Tx.PS_VOICE_ATT)
+            Label("AUTO ATT. ADJUSTS")
+            Seg(listOf("Calibrating only", "Also on voice"), if (voice) 1 else 0, en && auto) { setOn(Tx.PS_VOICE_ATT, it == 1) }
+            Text(
+                if (!auto) "Turn Auto att. on to use this."
+                else if (voice) "As Thetis: also adjusts TX ATT while you talk, when the feedback leaves 128-181 or the ADC " +
+                    "overloads. PureSignal restarts for a moment each time. Not with OneShot or in CW."
+                else "As deskHPSDR: adjusts TX ATT only during Two Tone or Noise. Run one again after changing band or drive.",
+                color = Dim, fontSize = 10.sp,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Toggle("MON", on(v, Tx.PS_MON), Modifier.weight(1f), enabled = en, sub = "feedback") { setOn(Tx.PS_MON, it) }
                 Toggle("OneShot", on(v, Tx.PS_ONESHOT), Modifier.weight(1f), enabled = en) { setOn(Tx.PS_ONESHOT, it) }

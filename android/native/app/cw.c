@@ -101,19 +101,20 @@ static long long zb_freq(void) {
 }
 
 /* band.c's TransmitAllowed() logs every call: ask again only when its answer may have changed, or after
- * a second (the poll runs every few ms and filled the log) */
+ * ten seconds (the poll runs every few ms and filled the log) */
 static int in_band(void) {
   static long long f_then, t_then;
-  static int mode_then, low_then, high_then, answer;
+  static int mode_then, band_then, low_then, high_then, answer;
   long long f = vfo_get_tx_freq(), t = g_get_monotonic_time();
-  int mode = vfo_get_tx_mode();
+  int mode = vfo_get_tx_mode(), band = vfo[vfo_get_tx_vfo()].band;
   if (tx_out_of_band_allowed) return 1;
-  if (t_then == 0 || t - t_then > 1000000 || f != f_then || mode != mode_then ||
+  if (t_then == 0 || t - t_then > 10000000 || f != f_then || mode != mode_then || band != band_then ||
       transmitter->filter_low != low_then || transmitter->filter_high != high_then) {
     answer = TransmitAllowed();
     t_then = t;
     f_then = f;
     mode_then = mode;
+    band_then = band;
     low_then = transmitter->filter_low;
     high_then = transmitter->filter_high;
   }
@@ -124,11 +125,14 @@ static int in_band(void) {
  * would let a PTT through. TUNE handles the bit itself (radio_set_tune), so it's left alone then. */
 void droid_cw_poll(void) {
   int why = TXR_NONE;
-  if (atomic_load(&cw_timed_out)) why = TXR_TIMEOUT;
-  else if (radio_get_tx_inhibit()) why = droid_tx_blocked() ? TXR_DISABLED : TXR_INHIBIT;
+  if (radio_get_tx_inhibit()) why = droid_tx_blocked() ? TXR_DISABLED : TXR_INHIBIT;
   else if (!in_band()) why = TXR_BAND;
+  /* the real lock: the paddle keys the HL2+ even with the keyer bit off. The CW timeout takes the PA only
+   * from the keyer: voice and TUNE have their own timeout (code review) */
+  int timed_out = atomic_load(&cw_timed_out);
+  droid_tx_pa_allow(why == TXR_NONE && !(timed_out && !tune && is_cw(vfo_get_tx_mode())));
+  if (timed_out) why = TXR_TIMEOUT;
   atomic_store(&cw_lock, why);
-  droid_tx_pa_allow(why == TXR_NONE);   /* the real lock: the paddle keys the HL2+ even with the keyer bit off */
   if (!tune) {
     int arm = why == TXR_NONE;
     if (cw_keyer_internal != arm) {
