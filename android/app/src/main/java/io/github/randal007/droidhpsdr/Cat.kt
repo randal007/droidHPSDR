@@ -72,8 +72,9 @@ internal object Cat {
     private const val F_ON = 0; private const val F_NET = 1; private const val F_PORT = 2; private const val F_TX = 3
     private const val F_REPORT = 4; private const val F_TUNE_BLOCK = 5; private const val F_DEBUG = 6
 
-    private val buf = DoubleArray(4)          // CATS_*: on, clients, error, refused
+    private val buf = DoubleArray(5)          // CATS_*: on, clients, error, refused, held after the TX timeout
     private var refusedThen = 0
+    private var heldThen = 0
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("cat", Context.MODE_PRIVATE)
@@ -128,6 +129,9 @@ internal object Cat {
         val r = buf[3].toInt()
         if (r > refusedThen) Tx.note.value = "A CAT program tried to transmit: allow it in ☰ → CAT" to System.currentTimeMillis()
         refusedThen = r
+        val h = buf[4].toInt()
+        if (h > heldThen) Tx.note.value = "TX timeout: the CAT program keeps asking to transmit, so it has to stop first" to System.currentTimeMillis()
+        heldThen = h
     }
 
     /** The phone's address on the WiFi, for the other program; null without one. */

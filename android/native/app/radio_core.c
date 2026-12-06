@@ -493,10 +493,10 @@ static void *loop(void *arg) {
       if (!have) break;
       run(&c);
     }
-    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and CAT's commands */
+    droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers */
+    droid_cat_poll();             /* CAT's commands */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
-    droid_cat_poll();
     usleep(4000);
   }
   return NULL;

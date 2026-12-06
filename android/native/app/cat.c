@@ -63,21 +63,66 @@ static atomic_int may_tx;       /* "CAT may transmit" */
 static atomic_int net_ok;       /* "My network too", for the server's thread */
 static atomic_int bind_error;   /* errno when the port couldn't be opened, else 0 */
 static atomic_int refused;      /* times a program was refused (the UI shows it when this grows) */
-static atomic_int keyed;        /* a program has the radio transmitting */
-static atomic_int keyed_fd = -1;/* its connection */
-static atomic_int keyed_gone;   /* that connection closed */
-static atomic_int timed_out;    /* the TX timeout ended a program's transmission: not again until it sends RX */
+static atomic_int held_count;   /* times one was refused after the TX timeout (the UI shows that too) */
 static atomic_int closing;      /* the server is being shut down */
-static long long keyed_us;
-static int cur_fd = -1;         /* loop thread: the connection whose command runs now */
-static int cw_fd = -1;          /* the connection that sent the CW text */
+
+/* ---- the connections ----
+ * Each gets a number of its own (a socket's number is used again by the next one). What a program has going
+ * on the air belongs to its connection, and the poll ends it when that is no longer open: asking each round
+ * leaves nothing to miss, whichever thread was first. */
+#define CONNS 8
+static struct { int fd, id; } conns[CONNS];   /* id 0 = free */
+static int next_conn = 1;
+static pthread_mutex_t conn_lock = PTHREAD_MUTEX_INITIALIZER;
+
+static void conn_open(int fd) {
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) {
+    if (conns[i].id) continue;
+    conns[i].fd = fd;
+    conns[i].id = next_conn++;
+    break;
+  }
+  pthread_mutex_unlock(&conn_lock);
+}
+
+static void conn_close(int fd) {
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) if (conns[i].id && conns[i].fd == fd) conns[i].id = 0;
+  pthread_mutex_unlock(&conn_lock);
+}
+
+static int conn_of(int fd) {
+  int id = 0;
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) if (conns[i].id && conns[i].fd == fd) id = conns[i].id;
+  pthread_mutex_unlock(&conn_lock);
+  return id;
+}
+
+static int conn_is_open(int id) {
+  int yes = 0;
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) yes |= id && conns[i].id == id;
+  pthread_mutex_unlock(&conn_lock);
+  return yes;
+}
+
+/* loop thread from here on */
+static int cur;                 /* the connection whose command runs now */
+static int owner;               /* the connection that has the radio transmitting; 0: none (the operator, or receive) */
+static long long owner_us;      /* since when */
+static int cw_owner;            /* the connection whose CW text is being sent */
+static long long cw_us;
+static int held;                /* the TX timeout ended this connection's transmission: it must stop asking first */
+static long long held_us;       /* when it last asked */
 
 /* ---- the commands, from the programs' threads to the loop thread ----
  * Their own queue, in order. Not g_idle_add's table, which everything shares: a program that sends hundreds
  * at once would fill it, and others' callbacks (the radio's PTT release) would be lost. When this one is
  * full the program's thread waits, so TCP slows the program down. */
 #define CAT_QUEUE 64
-static struct { gpointer info; int fd; } queue[CAT_QUEUE];
+static struct { gpointer info; int conn; } queue[CAT_QUEUE];
 static int q_head, q_len;
 static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -85,13 +130,13 @@ int parse_cmd(void *data);   /* rigctl.c */
 
 guint droid_cat_idle_add(GSourceFunc function, gpointer data) {
   if (function != (GSourceFunc)parse_cmd) return g_idle_add(function, data);
+  int conn = conn_of(**(int **)data);   /* rigctl.c: a COMMAND starts with its CLIENT, a CLIENT with its socket */
   for (;;) {
     pthread_mutex_lock(&q_lock);
     if (q_len < CAT_QUEUE) {
       int k = (q_head + q_len++) % CAT_QUEUE;
       queue[k].info = data;
-      /* rigctl.c: a COMMAND starts with its CLIENT, a CLIENT with its socket */
-      queue[k].fd = **(int **)data;
+      queue[k].conn = conn;
       pthread_mutex_unlock(&q_lock);
       return 1;
     }
@@ -106,107 +151,134 @@ static void run_commands(void) {
     pthread_mutex_lock(&q_lock);
     int have = q_len > 0;
     gpointer info = have ? queue[q_head].info : NULL;
-    int fd = have ? queue[q_head].fd : -1;
+    int conn = have ? queue[q_head].conn : 0;
     if (have) {
       q_head = (q_head + 1) % CAT_QUEUE;
       q_len--;
     }
     pthread_mutex_unlock(&q_lock);
     if (!have) return;
-    cur_fd = fd;
+    cur = conn;
     parse_cmd(info);
-    cur_fd = -1;
+    cur = 0;
   }
 }
 
 /* ---- the calls CMakeLists.txt renames in rigctl.c and cw_engine.c ---- */
 
-static int tx_allowed(void) {
-  if (atomic_load(&timed_out)) return 0;
+static int allowed(void) {
   if (atomic_load(&may_tx)) return 1;
   atomic_fetch_add(&refused, 1);
   return 0;
 }
 
-static void key_down(int fd) {
-  keyed_us = g_get_monotonic_time();
-  atomic_store(&keyed_gone, 0);
-  atomic_store(&keyed_fd, fd);
-  atomic_store(&keyed, 1);
-}
-
-static void key_up(void) {
-  atomic_store(&keyed, 0);
-  atomic_store(&keyed_fd, -1);
-}
-
 /* the operator's TUNE, with "Ignore CAT during TUNE": no program ends it */
-static int tune_is_operators(void) { return tune && block_cat_rx_if_tune && !atomic_load(&keyed); }
+static int tune_is_operators(void) { return tune && block_cat_rx_if_tune && !owner; }
+
+/* may this connection start transmitting now? */
+static int may_key(int conn) {
+  if (!allowed() || !conn_is_open(conn) || tune_is_operators()) return 0;
+  if (held == conn) {   /* still asking after the TX timeout: not until it says RX, or stops asking for a while */
+    held_us = g_get_monotonic_time();
+    atomic_fetch_add(&held_count, 1);
+    return 0;
+  }
+  return 1;
+}
+
+/* Keyed for this connection, unless the radio transmits already: then it stays whose it was. */
+static void take(int conn) {
+  if (radio_is_transmitting()) return;
+  owner = conn;
+  owner_us = g_get_monotonic_time();
+}
+
+static void released(void) {   /* a program asks for receive */
+  if (held == cur) held = 0;
+  if (!atomic_load(&may_tx)) return;
+  owner = 0;
+}
 
 /* TX; RX; ZZTX: without leave to transmit, a program's RX doesn't end the operator's own transmission either */
 void droid_cat_mox(int state) {
-  if (!state) atomic_store(&timed_out, 0);
-  if (state ? !tx_allowed() : !atomic_load(&may_tx)) return;
-  if (tune_is_operators()) return;
-  if (tune) droid_tx_apply(TX_TUNE, 0);     /* with the IO board's tuner start */
   if (state) {
+    if (!may_key(cur)) return;
+    if (tune) droid_tx_apply(TX_TUNE, 0);   /* with the IO board's tuner start */
     if (droid_tx_refuse_reason()) return;   /* the same "no" as the screen PTT, kept for the UI */
-    key_down(cur_fd);
+    take(cur);
   } else {
-    key_up();
+    if (tune_is_operators()) return;
+    released();
+    if (!atomic_load(&may_tx)) return;
+    if (tune) droid_tx_apply(TX_TUNE, 0);
   }
   radio_mox_update(state);
 }
 
 void droid_cat_tune(int state) {   /* ZZTU: the app's own TUNE, its checks and the IO board's tuner start */
-  if (!state) atomic_store(&timed_out, 0);
-  if (state ? !tx_allowed() : !atomic_load(&may_tx)) return;
-  if (tune_is_operators()) return;
-  if (state) key_down(cur_fd); else key_up();
+  if (state) {
+    if (!may_key(cur)) return;
+    take(cur);
+  } else {
+    if (tune_is_operators()) return;
+    released();
+    if (!atomic_load(&may_tx)) return;
+  }
   droid_tx_apply(TX_TUNE, state);
 }
 
 void droid_cat_twotone(TRANSMITTER *tx, int state) {   /* with PureSignal's own checks (puresignal.c) */
   (void)tx;
-  if (!state) atomic_store(&timed_out, 0);
-  if (state ? !tx_allowed() : !atomic_load(&may_tx)) return;
-  if (state) key_down(cur_fd); else key_up();
+  if (state) {
+    if (!may_key(cur)) return;
+    take(cur);
+  } else {
+    if (tune_is_operators()) return;
+    released();
+    if (!atomic_load(&may_tx)) return;
+  }
   droid_ps_apply(TXP_TWOTONE, state);
 }
 
 void droid_cat_drive(double value) {   /* PC: a program could otherwise set an amplifier's drive to 100 % */
-  if (!tx_allowed()) return;
-  droid_tx_apply(TX_DRIVE, value);     /* as the drive slider: kept per band */
+  if (allowed()) droid_tx_apply(TX_DRIVE, value);   /* as the drive slider: kept per band */
+}
+
+static void cw_stop(void) {
+  if (!cw_owner) return;
+  cw_owner = 0;
+  cw_engine_clear();
 }
 
 /* KY: refused here, not only at MOX: the operator may be transmitting already, and the text would go out */
 int droid_cat_queue_text(const char *text) {
-  if (!tx_allowed()) return 0;
-  cw_fd = cur_fd;
+  if (!may_key(cur)) return 0;
+  cw_owner = cur;
+  cw_us = g_get_monotonic_time();
   return cw_engine_queue_text(text);
 }
 
 /* cw_engine.c's MOX for that text, through g_idle_add: on the loop thread */
 int droid_cat_ext_mox(void *data) {
   if (GPOINTER_TO_INT(data)) {
-    if (!tx_allowed()) return G_SOURCE_REMOVE;
-    key_down(cw_fd);
+    if (!cw_owner || !may_key(cw_owner)) return G_SOURCE_REMOVE;
+    take(cw_owner);
   }
   return ext_mox_update(data);
 }
 
-/* a connection ends: if it is the one transmitting, the poll ends that */
 int droid_cat_close(int fd) {
-  if (fd >= 0 && atomic_load(&keyed_fd) == fd) atomic_store(&keyed_gone, 1);
+  conn_close(fd);
   return close(fd);
 }
 
-/* transmit.c: the TX timeout fires (loop thread) */
+/* transmit.c: the TX timeout fires */
 void droid_cat_timeout(void) {
-  if (!atomic_load(&keyed)) return;
-  atomic_store(&timed_out, 1);
-  cw_engine_clear();
-  key_up();
+  if (!owner) return;
+  held = owner;
+  held_us = g_get_monotonic_time();
+  owner = 0;
+  cw_stop();
 }
 
 /* VX writes vox_enabled directly: rigctl.c gets this copy, the poll passes a change on */
@@ -238,7 +310,7 @@ int droid_cat_bind(int fd, const struct sockaddr *addr, socklen_t len) {
 
 /* the mobile network's side: carriers use private addresses too, so the interface decides */
 static int is_mobile(uint32_t local) {
-  static const char *names[] = { "rmnet", "ccmni", "v4-", "clat", "pdp", "wwan", "seth", "ppp", "tun", NULL };
+  static const char *names[] = { "rmnet", "ccmni", "v4-", "clat", "pdp", "wwan", "seth", NULL };
   struct ifaddrs *all = NULL;
   int mobile = (local >> 16) != 0xC0A8 && (local >> 24) != 127;   /* not listed: only what no carrier uses */
   if (getifaddrs(&all) != 0) return mobile;
@@ -278,6 +350,7 @@ int droid_cat_accept(int fd, struct sockaddr *addr, socklen_t *len) {
   setsockopt(c, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof intvl);
   setsockopt(c, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof cnt);
   setsockopt(c, IPPROTO_TCP, TCP_USER_TIMEOUT, &ms, sizeof ms);
+  conn_open(c);
   return c;
 }
 
@@ -309,10 +382,10 @@ static void server_update(void) {
 
 /* a program's transmission ends (it went away, or may no longer transmit) */
 static void unkey(const char *why) {
-  if (!atomic_load(&keyed)) return;
-  key_up();
+  cw_stop();
+  if (!owner) return;
+  owner = 0;
   droid_log("CAT: %s: back to receive", why);
-  cw_engine_clear();
   droid_tx_off_now();
 }
 
@@ -335,9 +408,8 @@ void droid_cat_apply(int field, double v) {
 /* radio_core.c's stop, the loop thread already gone; the next start's settings start it again */
 void droid_cat_stop(void) {
   want_on = 0;
-  key_up();
-  atomic_store(&timed_out, 0);
-  cw_engine_clear();
+  cw_stop();
+  owner = held = 0;
   server_off();
   pthread_mutex_lock(&q_lock);   /* what they still wanted isn't for the next start */
   q_len = 0;
@@ -345,17 +417,18 @@ void droid_cat_stop(void) {
 }
 
 void droid_cat_poll(void) {
+  long long t = g_get_monotonic_time();
   run_commands();
-  if (atomic_exchange(&keyed_gone, 0)) {
-    atomic_store(&timed_out, 0);
-    unkey("the program that was transmitting is gone");
+  if (owner && !radio_is_transmitting() && t - owner_us > 1000000)
+    owner = 0;                   /* refused on the way, or ended by the operator */
+  if (owner && !conn_is_open(owner)) unkey("the program that was transmitting is gone");
+  if (cw_owner) {
+    if (!conn_is_open(cw_owner)) cw_stop();
+    else if (t - cw_us > 1000000 && cw_engine_buffer_used() == 0 && !atomic_load(&CAT_cw_is_active)) cw_owner = 0;
   }
-  if (cat_control == 0) atomic_store(&timed_out, 0);
-  if (atomic_load(&keyed) && !radio_is_transmitting() && g_get_monotonic_time() - keyed_us > 1000000)
-    key_up();   /* refused on the way, or ended by the operator or the timeout */
-  if (droid_cat_vox != cat_vox_then) {
-    if (!droid_cat_vox ? atomic_load(&may_tx) : tx_allowed()) droid_tx_apply(TXA_VOX, droid_cat_vox != 0);   /* VOX armed, not triggered */
-  }
+  if (held && (!conn_is_open(held) || t - held_us > 5000000)) held = 0;
+  if (droid_cat_vox != cat_vox_then && (droid_cat_vox ? allowed() : atomic_load(&may_tx)))
+    droid_tx_apply(TXA_VOX, droid_cat_vox != 0);   /* VOX armed, not triggered */
   droid_cat_vox = cat_vox_then = vox_enabled;
 }
 
@@ -364,6 +437,7 @@ void droid_cat_get(double *o) {   /* any thread */
   o[CATS_CLIENTS] = cat_control;
   o[CATS_ERROR] = atomic_load(&bind_error);
   o[CATS_REFUSED] = atomic_load(&refused);
+  o[CATS_HELD] = atomic_load(&held_count);
 }
 
 /* ---- deskHPSDR's functions and variables rigctl.c uses, without the widgets ---- */

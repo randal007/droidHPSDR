@@ -13,8 +13,12 @@ next, what's waiting on whom. Session history lives in git and in
 - **On the phone:** 1f10198 (not CAT). Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
   the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
   keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
-- **M8 step 1, CAT: built (e5b5e86), host test `tools/host-test/run.sh` 31/31, NOT installed, NOT tried on the
-  phone.** Code review of `969a5ee..e5b5e86` was started: redo it, fix, then install.
+- **M8 step 1, CAT: built, host test `tools/host-test/run.sh` 47/47, Hamlib works against it. NOT installed, NOT
+  tried on the phone.** Reviewed twice, findings fixed; a third review (the connection-owner redesign in cat.c)
+  starts after `fc3f8a9`. On the phone, check that getifaddrs() lists wlan0 ("My network too") and that the
+  server answers over WiFi while the app is bound to Ethernet.
+- **M8 step 2, TCI:** libwebsockets and tci_audio.c build for Android (trial); tci.c needs GList / GQueue shims.
+  Waiting for Randal: libwebsockets yes/no, one "Programs may transmit" switch for CAT and TCI.
 - **Next, Randal's order:** TCI, MIDI, OC outputs, XVTR, one at a time, picture first, each code-reviewed.
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.

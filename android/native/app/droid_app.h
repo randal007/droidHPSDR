@@ -254,7 +254,7 @@ void droid_cw_create(void);                    /* with the transmitter: radio.c'
 void droid_cw_save(void);
 /* ---- M8 step 1, CAT (cat.c): deskHPSDR's CAT server ---- */
 enum { CAT_ON, CAT_NET, CAT_PORT, CAT_TX, CAT_REPORT, CAT_TUNE_BLOCK, CAT_DEBUG };   /* Native.catSet, Cat.kt */
-enum { CATS_ON, CATS_CLIENTS, CATS_ERROR, CATS_REFUSED, CATS_COUNT };                /* Native.catGet */
+enum { CATS_ON, CATS_CLIENTS, CATS_ERROR, CATS_REFUSED, CATS_HELD, CATS_COUNT };              /* Native.catGet */
 void droid_cat_set(int field, double v);       /* any thread: queued to the loop thread */
 void droid_cat_apply(int field, double v);     /* loop thread */
 void droid_cat_poll(void);                     /* loop thread, every round */
