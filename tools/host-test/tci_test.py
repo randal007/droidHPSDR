@@ -99,6 +99,9 @@ try:
         h=struct.unpack_from('<8I',fr[0][1]); n=sum((len(b)-64)//4//(struct.unpack_from('<8I',b)[7] or 2) for _,b in fr[1:]); r=n/(fr[-1][0]-fr[0][0]); ck('receive audio at 48 kHz',abs(r-48000)<2500,f'{len(fr)} frames, {r:.0f}/s, channels {h[7]}')
         p=b''.join(b[64:] for _,b in fr); s=struct.unpack(f'<{len(p)//4}f',p); ck('and it is sound, not silence',max(map(abs,s))>1e-6 and all(map(math.isfinite,s)),f'peak {max(map(abs,s)):.4f}')
     else: ck('receive audio at 48 kHz',False,'no frames')
+    def level(db):
+        cmd(f'tci 4 {db}'); time.sleep(.3); w.bin.clear(); time.sleep(1.2); p=b''.join(b[64:] for _,b in w.bin if struct.unpack_from('<8I',b)[6]==1); s=struct.unpack(f'<{len(p)//4}f',p); return 10*math.log10(sum(x*x for x in s)/len(s)+1e-20)
+    w.send('audio_start:0;'); time.sleep(.5); a=level(-20); b=level(0); c=level(20); cmd('tci 4 0'); w.send('audio_stop:0;'); ck('the receive level slider works',16<b-a<24 and 16<c-b<24,f'{a:.0f} / {b:.0f} / {c:.0f} dB'); time.sleep(.3)
     time.sleep(.3); n=len(w.bin); time.sleep(.6); ck('audio stops',len(w.bin)-n<3,len(w.bin)-n)
     # --- transmit guard
     cmd('txen 0 1'); time.sleep(.3); g0=get()
@@ -109,6 +112,7 @@ try:
     w.send('rtty_enable:1;'); w.send('rtty_start;'); w.send('rtty_text:RYRYRY;'); time.sleep(1); ck('RTTY refused',get()['onair']=='0')
     cmd('tci 3 1'); time.sleep(.3); w.send('modulation:0,digu;'); w.send('vfo:0,0,14074000;'); time.sleep(.8)
     w.bin.clear(); w.send('trx:0,true,tci;'); time.sleep(.7); a=get()['onair']; n=tone(w,60); g=get(); ck('TX works when allowed',a=='1'); ck('transmit audio goes through',n>=50 and float(g['alc'])>-20,f"{n} frames, ALC {g['alc']} dB")
+    cmd('tci 5 -20'); tone(w,40); lo=float(get()['alc']); cmd('tci 5 0'); tone(w,40); hi=float(get()['alc']); ck('the transmit level slider works',15<hi-lo<25,f'{lo} dB at -20, {hi} dB at 0')
     w.send('trx:0,false;'); time.sleep(1.6); ck('RX ends it',get()['onair']=='0')
     w.send('drive:0,40;'); time.sleep(.4); ck('drive works when allowed',get()['drive']=='40',get()['drive'])
     cmd('txen 0 0'); time.sleep(.3); w.send('trx:0,true,tci;'); time.sleep(.6); ck('Transmit enabled off still wins',get()['onair']=='0'); w.send('trx:0,false;'); cmd('txen 0 1'); time.sleep(.8)

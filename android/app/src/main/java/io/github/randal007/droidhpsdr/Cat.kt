@@ -146,7 +146,7 @@ internal object Cat {
 
 /** A switch with a line under its name saying what it does. */
 @Composable
-private fun SwitchRow(label: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x0DFFFFFF))
             .clickable { set(!on) }.padding(horizontal = 12.dp, vertical = 5.dp),
@@ -154,7 +154,7 @@ private fun SwitchRow(label: String, sub: String, on: Boolean, set: (Boolean) ->
     ) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Txt, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(sub, color = Dim, fontSize = 10.sp, lineHeight = 12.sp)
+            if (sub.isNotEmpty()) Text(sub, color = Dim, fontSize = 10.sp, lineHeight = 12.sp)
         }
         Box(Modifier.width(30.dp).height(18.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Acc.copy(alpha = 0.55f) else Color(0x29FFFFFF))) {
             Box(Modifier.padding(2.dp).offset(x = if (on) 12.dp else 0.dp).size(14.dp).clip(CircleShape)
@@ -219,7 +219,7 @@ internal fun CatSheet() {
 
 /** The port, typed; deskHPSDR's range. Takes effect when it is one. */
 @Composable
-private fun PortField(port: Int, set: (Int) -> Unit) {
+internal fun PortField(port: Int, set: (Int) -> Unit) {
     var text by remember(port) { mutableStateOf("$port") }
     val ok = (text.toIntOrNull() ?: 0) in 1025..65535
     Box(Modifier.width(72.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF0F1624))

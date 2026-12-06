@@ -112,7 +112,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -736,6 +736,7 @@ private fun VfoPill(
         }
         val txOn by Tx.v.collectAsState()
         val cat by Cat.clients.collectAsState()
+        val tci by Tci.clients.collectAsState()
         val on = buildList {
             if (st.ritOn) add("RIT %+d".format(st.rit) to Amb)
             if (st.split) add("SPLIT · TX B" to Color(0xFFC9A8FF))
@@ -743,6 +744,7 @@ private fun VfoPill(
             if (st.ctun) add("CTUN" to Acc)
             if (st.locked) add("🔒 LOCK" to Dim)
             if (cat > 0) add("CAT" to Grn)   // deskHPSDR's VFO bar shows it too
+            if (tci > 0) add("TCI" to Grn)
         }
         if (on.isNotEmpty()) {
             Box(Modifier.width(1.dp).height(46.dp).background(Line))
@@ -1030,6 +1032,7 @@ private fun SheetHost(
                 Sheet.TX -> TxSheet()
                 Sheet.PA -> PaSheet()
                 Sheet.CAT -> CatSheet()
+                Sheet.TCI -> TciSheet()
                 Sheet.VFO, Sheet.MENU, Sheet.LEVELS, Sheet.TXPANEL -> {}
             }
         }
@@ -1246,7 +1249,7 @@ private val MENU_COLUMNS = listOf(
         MenuItem("PureSignal", Sheet.PS), MenuItem("CW", Sheet.CW)),
     listOf(MenuItem("DSP", Sheet.DSP), MenuItem("WDSP EQ", Sheet.EQ), MenuItem("Ant", Sheet.ANT),
         MenuItem("OC Output", later = "M6"), MenuItem("Extras", later = "M8")),
-    listOf(MenuItem("Toolbar", Sheet.TOOLBAR), MenuItem("CAT", Sheet.CAT), MenuItem("TCI", later = "M8"), MenuItem("MIDI", later = "M8")),
+    listOf(MenuItem("Toolbar", Sheet.TOOLBAR), MenuItem("CAT", Sheet.CAT), MenuItem("TCI", Sheet.TCI), MenuItem("MIDI", later = "M8")),
 )
 
 /** The ☰ button: deskHPSDR's main menu grid. A menu opened from here comes back here when closed. */
@@ -1328,7 +1331,7 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT)
+private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable

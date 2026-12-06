@@ -81,6 +81,9 @@ object Native {
     // M8: CAT (droid_app.h CAT_*, CATS_*)
     external fun catSet(field: Int, value: Double)
     external fun catGet(out: DoubleArray)
+    // M8: TCI (droid_app.h TCIF_*, TCIS_*)
+    external fun tciSet(field: Int, value: Double)
+    external fun tciGet(out: DoubleArray)
     /** ANT menu: a band's RX antenna (0 ANT1 .. 3 EXT1 ..), deskHPSDR's band numbers. */
     external fun bandRxAnt(band: Int): Int
     external fun setBandRxAnt(band: Int, ant: Int)

@@ -22,6 +22,7 @@
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
+#include <math.h>
 #include <stdatomic.h>
 #include <unistd.h>
 #include <gtk/gtk.h>
@@ -70,6 +71,8 @@ static atomic_llong cw_us;
 static struct lws *_Atomic cw_from;
 static __thread struct lws *here;   /* the server's thread: the connection it is serving */
 static __thread int on_server;      /* this is the server's thread */
+
+static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 static int allowed(void) {
   if (atomic_load(&may_tx)) return 1;
@@ -179,7 +182,13 @@ void droid_tci_drive(double value) {
 
 /* transmitter.c: a program's audio replaces the microphone only in a transmission of its own. tci.c connects it
  * before the radio has said yes, so a refused program's would go out with the operator's next PTT, or trigger VOX. */
-void droid_tci_mic(double *sample) { if (atomic_load(&keyed)) tci_get_next_mic_sample(sample); }
+static _Atomic double tx_gain = 0.70794578;   /* the TCI page's slider; tci_audio.c itself knows only 0 and -3 dB (deskHPSDR's default) */
+void droid_tci_mic(double *sample) {
+  if (!atomic_load(&keyed)) return;
+  int program = tci_audio_tx_enabled();
+  tci_get_next_mic_sample(sample);
+  if (program) *sample *= atomic_load(&tx_gain);
+}
 int droid_tci_mic_on(void) { return atomic_load(&keyed) && tci_audio_tx_enabled(); }
 
 /* tci.c runs some commands on the loop thread between these two calls, one at a time. One of them writes the
@@ -329,13 +338,12 @@ void droid_tci_apply(int field, double v) {
     atomic_store(&may_tx, v != 0);
     if (v == 0) unkey("TCI may no longer transmit");
     break;
-  case TCIF_RX_ATT: {   /* rigctl_menu.c tci_rxaudio_gain_cb */
-    static const double scale[] = { 1.0, 0.70710678, 0.50118723, 0.25118864 };   /* 0, -3, -6, -12 dB */
-    int k = (int)v;
-    if (rx != NULL && k >= 0 && k < 4) rx->tci_rxaudio_scale = scale[k];
+  /* the two levels, dB: sliders (Randal), where deskHPSDR has 0 / -3 / -6 / -12 and 0 / -3 */
+  case TCIF_RX_GAIN: if (rx != NULL) rx->tci_rxaudio_scale = pow(10.0, 0.05 * clampd(v, -40.0, 20.0)); break;
+  case TCIF_TX_GAIN:
+    atomic_store(&tx_gain, pow(10.0, 0.05 * clampd(v, -40.0, 0.0)));
+    if (can_transmit) transmitter->tci_tx_audio_gain_db = 0;
     break;
-  }
-  case TCIF_TX_ATT: if (can_transmit) transmitter->tci_tx_audio_gain_db = v != 0 ? -3 : 0; break;
   case TCIF_TX_ONLY: tci_txonly = v != 0; break;
   case TCIF_IQ_SWAP: tci_iq_swap = v != 0; break;
   case TCIF_IQ_CONJ: tci_iq_conjugate = v != 0; break;
@@ -435,7 +443,6 @@ int ext_rx_filter_update(void *data) {
   return G_SOURCE_REMOVE;
 }
 
-static double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 int ext_set_af_gain(void *data) {
   EXT_AF_GAIN_UPDATE *u = data;

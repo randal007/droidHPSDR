@@ -253,7 +253,7 @@ int droid_ps_disp(float *out, int max);        /* AmpView, PSD_COUNT floats */
 void droid_cw_create(void);                    /* with the transmitter: radio.c's props entries */
 void droid_cw_save(void);
 /* ---- M8 step 2, TCI (tci_app.c): deskHPSDR's TCI server ---- */
-enum { TCIF_ON, TCIF_NET, TCIF_PORT, TCIF_TX, TCIF_RX_ATT, TCIF_TX_ATT, TCIF_TX_ONLY, TCIF_IQ_SWAP, TCIF_IQ_CONJ,
+enum { TCIF_ON, TCIF_NET, TCIF_PORT, TCIF_TX, TCIF_RX_GAIN, TCIF_TX_GAIN, TCIF_TX_ONLY, TCIF_IQ_SWAP, TCIF_IQ_CONJ,
        TCIF_UPPER, TCIF_DEBUG };                                                     /* Native.tciSet, Tci.kt */
 enum { TCIS_ON, TCIS_CLIENTS, TCIS_ERROR, TCIS_REFUSED, TCIS_HELD, TCIS_COUNT };     /* Native.tciGet */
 void droid_tci_set(int field, double v);       /* any thread: queued to the loop thread */
