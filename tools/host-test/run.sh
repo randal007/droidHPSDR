@@ -30,4 +30,4 @@ gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$
   -Wl,--wrap=old_protocol_audio_samples -lfftw3 -lfftw3f -lm -pthread
 gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm
 LAN=$(ip -4 -o route get 192.168.0.1 | grep -oE 'src [0-9.]+' | cut -d' ' -f2)
-exec timeout 200 python3 tools/host-test/cat_test.py "$OUT" "$LAN"
+exec timeout 400 python3 tools/host-test/cat_test.py "$OUT" "$LAN"

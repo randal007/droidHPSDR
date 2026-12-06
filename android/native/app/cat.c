@@ -71,7 +71,11 @@ static atomic_int closing;      /* the server is being shut down */
  * on the air belongs to its connection, and the poll ends it when that is no longer open: asking each round
  * leaves nothing to miss, whichever thread was first. */
 #define CONNS 8
-static struct { int fd, id; } conns[CONNS];   /* id 0 = free */
+static struct {
+  int fd, id;          /* id 0 = free */
+  int bad;             /* a web page, not a CAT program: ignored */
+  long long held_us;   /* the TX timeout ended its transmission: when it last asked again; 0 = not held */
+} conns[CONNS];
 static int next_conn = 1;
 static pthread_mutex_t conn_lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -81,6 +85,8 @@ static void conn_open(int fd) {
     if (conns[i].id) continue;
     conns[i].fd = fd;
     conns[i].id = next_conn++;
+    conns[i].bad = 0;
+    conns[i].held_us = 0;
     break;
   }
   pthread_mutex_unlock(&conn_lock);
@@ -108,14 +114,47 @@ static int conn_is_open(int id) {
   return yes;
 }
 
+/* must stop asking before it may transmit again? ask = it is asking now; hold < 0 / > 0: release / hold it */
+static int conn_held(int id, int ask, int hold) {
+  int yes = 0;
+  long long t = g_get_monotonic_time();
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) {
+    if (!id || conns[i].id != id) continue;
+    if (hold) conns[i].held_us = hold > 0 ? t : 0;
+    yes = conns[i].held_us && t - conns[i].held_us < 5000000;   /* 5 s without asking: it stopped */
+    if (yes && ask) conns[i].held_us = t;
+    if (!yes) conns[i].held_us = 0;
+  }
+  pthread_mutex_unlock(&conn_lock);
+  return yes;
+}
+
+/* A page in a browser can send text to any port, with an HTTP request around it: whoever starts like one is
+ * cut off, and nothing it sent runs. */
+static int is_web_page(int fd, const char *command) {
+  static const char *verbs[] = { "GET ", "POST ", "PUT ", "HEAD ", "OPTIONS ", "DELETE ", "PATCH ", "CONNECT ", NULL };
+  int bad = 0;
+  for (int k = 0; verbs[k]; k++) if (!strncmp(command, verbs[k], strlen(verbs[k]))) bad = 1;
+  pthread_mutex_lock(&conn_lock);
+  for (int i = 0; i < CONNS; i++) {
+    if (!conns[i].id || conns[i].fd != fd) continue;
+    if (bad && !conns[i].bad) {
+      conns[i].bad = 1;
+      shutdown(fd, SHUT_RDWR);
+    }
+    bad = conns[i].bad;
+  }
+  pthread_mutex_unlock(&conn_lock);
+  return bad;
+}
+
 /* loop thread from here on */
 static int cur;                 /* the connection whose command runs now */
 static int owner;               /* the connection that has the radio transmitting; 0: none (the operator, or receive) */
-static long long owner_us;      /* since when */
+static long long owner_us;      /* since when; 0: it has asked for receive */
 static int cw_owner;            /* the connection whose CW text is being sent */
 static long long cw_us;
-static int held;                /* the TX timeout ended this connection's transmission: it must stop asking first */
-static long long held_us;       /* when it last asked */
 
 /* ---- the commands, from the programs' threads to the loop thread ----
  * Their own queue, in order. Not g_idle_add's table, which everything shares: a program that sends hundreds
@@ -130,7 +169,14 @@ int parse_cmd(void *data);   /* rigctl.c */
 
 guint droid_cat_idle_add(GSourceFunc function, gpointer data) {
   if (function != (GSourceFunc)parse_cmd) return g_idle_add(function, data);
-  int conn = conn_of(**(int **)data);   /* rigctl.c: a COMMAND starts with its CLIENT, a CLIENT with its socket */
+  /* rigctl.c: a COMMAND is its CLIENT, then the text; a CLIENT starts with its socket */
+  struct { int *client; char *text; } *c = data;
+  int conn = conn_of(*c->client);
+  if (is_web_page(*c->client, c->text)) {
+    free(c->text);
+    free(c);
+    return 1;
+  }
   for (;;) {
     pthread_mutex_lock(&q_lock);
     if (q_len < CAT_QUEUE) {
@@ -178,25 +224,33 @@ static int tune_is_operators(void) { return tune && block_cat_rx_if_tune && !own
 /* may this connection start transmitting now? */
 static int may_key(int conn) {
   if (!allowed() || !conn_is_open(conn) || tune_is_operators()) return 0;
-  if (held == conn) {   /* still asking after the TX timeout: not until it says RX, or stops asking for a while */
-    held_us = g_get_monotonic_time();
+  if (conn_held(conn, 1, 0)) {   /* still asking after the TX timeout: not until it says RX, or stops asking */
     atomic_fetch_add(&held_count, 1);
     return 0;
   }
   return 1;
 }
 
-/* Keyed for this connection, unless the radio transmits already: then it stays whose it was. */
+static void cw_stop(void) {
+  if (!cw_owner) return;
+  cw_owner = 0;
+  cw_engine_clear();
+}
+
+/* What starts now belongs to this connection, unless another program or the operator (a PTT held, their own
+ * TUNE) already has the radio. Not asked of radio_is_transmitting(): that is also the speech tail of a
+ * transmission that just ended, which would leave the next one with nobody to end it. */
 static void take(int conn) {
-  if (radio_is_transmitting()) return;
+  if (owner && conn_is_open(owner) && owner != conn) return;
+  if (droid_tx_operator_ptt() || (tune && !owner)) return;
   owner = conn;
   owner_us = g_get_monotonic_time();
 }
 
-static void released(void) {   /* a program asks for receive */
-  if (held == cur) held = 0;
-  if (!atomic_load(&may_tx)) return;
+/* The operator presses PTT or TUNE (radio_core.c), or the mic's PTT: the radio is theirs from here. */
+void droid_cat_operator(void) {
   owner = 0;
+  cw_stop();
 }
 
 /* TX; RX; ZZTX: without leave to transmit, a program's RX doesn't end the operator's own transmission either */
@@ -207,10 +261,11 @@ void droid_cat_mox(int state) {
     if (droid_tx_refuse_reason()) return;   /* the same "no" as the screen PTT, kept for the UI */
     take(cur);
   } else {
-    if (tune_is_operators()) return;
-    released();
-    if (!atomic_load(&may_tx)) return;
+    conn_held(cur, 0, -1);
+    if (!atomic_load(&may_tx) || tune_is_operators()) return;
+    owner_us = 0;   /* the poll gives it up once the radio receives: until then it still has to end it */
     if (tune) droid_tx_apply(TX_TUNE, 0);
+    if (transmitter->twotone) droid_ps_apply(TXP_TWOTONE, 0);   /* also one that hasn't keyed yet */
   }
   radio_mox_update(state);
 }
@@ -220,9 +275,9 @@ void droid_cat_tune(int state) {   /* ZZTU: the app's own TUNE, its checks and t
     if (!may_key(cur)) return;
     take(cur);
   } else {
-    if (tune_is_operators()) return;
-    released();
-    if (!atomic_load(&may_tx)) return;
+    conn_held(cur, 0, -1);
+    if (!atomic_load(&may_tx) || !tune || tune_is_operators()) return;
+    owner_us = 0;
   }
   droid_tx_apply(TX_TUNE, state);
 }
@@ -233,9 +288,9 @@ void droid_cat_twotone(TRANSMITTER *tx, int state) {   /* with PureSignal's own 
     if (!may_key(cur)) return;
     take(cur);
   } else {
-    if (tune_is_operators()) return;
-    released();
-    if (!atomic_load(&may_tx)) return;
+    conn_held(cur, 0, -1);
+    if (!atomic_load(&may_tx) || !transmitter->twotone) return;
+    owner_us = 0;
   }
   droid_ps_apply(TXP_TWOTONE, state);
 }
@@ -244,15 +299,10 @@ void droid_cat_drive(double value) {   /* PC: a program could otherwise set an a
   if (allowed()) droid_tx_apply(TX_DRIVE, value);   /* as the drive slider: kept per band */
 }
 
-static void cw_stop(void) {
-  if (!cw_owner) return;
-  cw_owner = 0;
-  cw_engine_clear();
-}
-
 /* KY: refused here, not only at MOX: the operator may be transmitting already, and the text would go out */
 int droid_cat_queue_text(const char *text) {
   if (!may_key(cur)) return 0;
+  if (cw_owner && cw_owner != cur && conn_is_open(cw_owner)) return 0;   /* another program's text is going out */
   cw_owner = cur;
   cw_us = g_get_monotonic_time();
   return cw_engine_queue_text(text);
@@ -275,8 +325,7 @@ int droid_cat_close(int fd) {
 /* transmit.c: the TX timeout fires */
 void droid_cat_timeout(void) {
   if (!owner) return;
-  held = owner;
-  held_us = g_get_monotonic_time();
+  conn_held(owner, 0, 1);
   owner = 0;
   cw_stop();
 }
@@ -308,9 +357,9 @@ int droid_cat_bind(int fd, const struct sockaddr *addr, socklen_t len) {
   return r;
 }
 
-/* the mobile network's side: carriers use private addresses too, so the interface decides */
+/* the mobile network's side, or a VPN's: they use private addresses too, so the interface decides */
 static int is_mobile(uint32_t local) {
-  static const char *names[] = { "rmnet", "ccmni", "v4-", "clat", "pdp", "wwan", "seth", NULL };
+  static const char *names[] = { "rmnet", "ccmni", "v4-", "clat", "pdp", "wwan", "seth", "ppp", "tun", NULL };
   struct ifaddrs *all = NULL;
   int mobile = (local >> 16) != 0xC0A8 && (local >> 24) != 127;   /* not listed: only what no carrier uses */
   if (getifaddrs(&all) != 0) return mobile;
@@ -409,7 +458,7 @@ void droid_cat_apply(int field, double v) {
 void droid_cat_stop(void) {
   want_on = 0;
   cw_stop();
-  owner = held = 0;
+  owner = 0;
   server_off();
   pthread_mutex_lock(&q_lock);   /* what they still wanted isn't for the next start */
   q_len = 0;
@@ -419,14 +468,14 @@ void droid_cat_stop(void) {
 void droid_cat_poll(void) {
   long long t = g_get_monotonic_time();
   run_commands();
+  if (radio_ptt) droid_cat_operator();   /* the HL2+ mic's PTT, or the paddle */
   if (owner && !radio_is_transmitting() && t - owner_us > 1000000)
-    owner = 0;                   /* refused on the way, or ended by the operator */
+    owner = 0;                   /* ended, or refused on the way */
   if (owner && !conn_is_open(owner)) unkey("the program that was transmitting is gone");
   if (cw_owner) {
     if (!conn_is_open(cw_owner)) cw_stop();
     else if (t - cw_us > 1000000 && cw_engine_buffer_used() == 0 && !atomic_load(&CAT_cw_is_active)) cw_owner = 0;
   }
-  if (held && (!conn_is_open(held) || t - held_us > 5000000)) held = 0;
   if (droid_cat_vox != cat_vox_then && (droid_cat_vox ? allowed() : atomic_load(&may_tx)))
     droid_tx_apply(TXA_VOX, droid_cat_vox != 0);   /* VOX armed, not triggered */
   droid_cat_vox = cat_vox_then = vox_enabled;

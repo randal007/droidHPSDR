@@ -742,6 +742,7 @@ void droid_tx_pa_allow(int allow) {
 
 /* cw.c: the same "no" as a PTT, for the radio's keyer */
 int droid_tx_blocked(void) { return droid_blocked(); }
+int droid_tx_operator_ptt(void) { return atomic_load(&ptt_screen) || radio_ptt; }
 
 /* droid_tx_set (any thread, also while stopped): the switch counts from now; the queued TX_ENABLED
  * still does the rest (back to receive) on the loop thread. */

@@ -343,6 +343,7 @@ static void run(const cmd *c) {
     droid_dsp_apply(c->a, c->d);
     break;
   case CMD_TX:
+    if ((c->a == TX_PTT || c->a == TX_TUNE) && c->d != 0) droid_cat_operator();
     droid_tx_apply(c->a, c->d);
     break;
   case CMD_CAT:

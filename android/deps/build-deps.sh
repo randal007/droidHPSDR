@@ -5,6 +5,7 @@
 #   FFTW 3.3.11 (double + float)  ->  libfftw3.a, libfftw3f.a
 #   rnnoise   (DL1BZ's fork)      ->  librnnoise.a     (WDSP rnnr.c, NR3)
 #   libspecbleach (DL1BZ's fork)  ->  libspecbleach.a  (WDSP sbnr.c, NR4)
+#   libwebsockets (TCI)                        ->  libwebsockets.a
 #   WDSP (wdsp-2.11 from upstream deskHPSDR)  ->  libwdsp.a
 #
 # Same libraries and versions upstream's build-fftw.sh and update_libs.sh use,
@@ -14,7 +15,7 @@
 # Output:  build-android/arm64-v8a/{fftw-double,fftw-float,wdsp-libs,wdsp}
 # Sources: build-android/src
 #
-# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|wdsp|smoke]
+# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|lws|wdsp|smoke]
 
 set -euo pipefail
 
@@ -26,6 +27,8 @@ TRIPLE=aarch64-linux-android
 WDSP_DIR="$REPO/wdsp-2.11"
 FFTW_VERSION=3.3.11
 FFTW_MD5=40ec8d0447d03b8f01f8c90aa77bd16f   # fftw.org/fftw-3.3.11.tar.gz.md5sum
+# TCI (tci.c). deskHPSDR clones the newest; pinned here so a build doesn't change by itself. MIT licence.
+LWS_COMMIT=74631a5338e24407bc828d943840e3388a2fd4e7
 
 SRC="$REPO/build-android/src"
 OUT="$REPO/build-android/$ABI"
@@ -123,6 +126,28 @@ EOF
   )
 }
 
+build_lws() {
+  log "libwebsockets (${LWS_COMMIT:0:9})"
+  local d="$SRC/libwebsockets"
+  if [[ ! -d "$d/.git" ]]; then
+    git init -q "$d"
+    git -C "$d" remote add origin "${LWS_REPO:-https://libwebsockets.org/repo/libwebsockets}"
+  fi
+  git -C "$d" cat-file -e "$LWS_COMMIT^{commit}" 2>/dev/null || git -C "$d" fetch -q --depth=1 origin "$LWS_COMMIT"
+  git -C "$d" checkout -q --detach "$LWS_COMMIT"
+  local cm; cm="$(ls -d "$HOME"/Android/Sdk/cmake/*/bin | tail -1)"
+  rm -rf "$SRC/lws-build" "$OUT/lws"
+  # deskHPSDR's options (build-libwebsockets.sh) without TLS: TCI is plain ws://
+  "$cm/cmake" -S "$d" -B "$SRC/lws-build" -G Ninja -DCMAKE_MAKE_PROGRAM="$cm/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$OUT/lws" \
+    -DLWS_WITH_STATIC=ON -DLWS_WITH_SHARED=OFF -DLWS_WITH_SSL=OFF -DLWS_ROLE_QUIC=OFF -DLWS_WITH_HTTP3=OFF \
+    -DLWS_WITHOUT_TESTAPPS=ON -DLWS_WITHOUT_TEST_SERVER=ON -DLWS_WITHOUT_TEST_CLIENT=ON \
+    -DLWS_WITHOUT_TEST_PING=ON >"$SRC/lws-configure.log"
+  "$cm/cmake" --build "$SRC/lws-build" >"$SRC/lws-build.log"
+  "$cm/cmake" --install "$SRC/lws-build" >"$SRC/lws-install.log"
+}
+
 build_wdsp() {
   log "WDSP ($(basename "$WDSP_DIR"))"
   local obj="$OUT/wdsp/obj"
@@ -162,7 +187,7 @@ summary() {
   log "Result"
   local f
   for f in fftw-double/lib/libfftw3.a fftw-float/lib/libfftw3f.a \
-           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a wdsp/libwdsp.a; do
+           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a lws/lib/libwebsockets.a wdsp/libwdsp.a; do
     if [[ -f "$OUT/$f" ]]; then
       printf '%-34s %6s KB  %s\n' "$f" "$(( $(stat -c %s "$OUT/$f") / 1024 ))" \
         "$("$TC/bin/llvm-readelf" -h "$OUT/$f" | grep -m1 Machine | sed 's/ *Machine: *//')"
@@ -173,11 +198,12 @@ summary() {
 }
 
 case "${1:-all}" in
-  all)        build_fftw; build_rnnoise; build_specbleach; build_wdsp; build_smoke; summary ;;
+  all)        build_fftw; build_rnnoise; build_specbleach; build_lws; build_wdsp; build_smoke; summary ;;
   fftw)       build_fftw ;;
   rnnoise)    build_rnnoise ;;
   specbleach) build_specbleach ;;
+  lws)        build_lws; summary ;;
   wdsp)       build_wdsp; summary ;;
   smoke)      build_smoke ;;
-  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|wdsp|smoke]" >&2; exit 1 ;;
+  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|lws|wdsp|smoke]" >&2; exit 1 ;;
 esac

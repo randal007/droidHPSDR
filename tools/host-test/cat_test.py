@@ -93,7 +93,22 @@ try:
     b=get()['onair']; cmd('ptt 0 0'); time.sleep(.8); ck("a program leaving does not end the operator's transmission",a+b=='11' and get()['onair']=='0',a+b)
     c=C(); time.sleep(.3); c.w('MD3;FA00014030000;'); time.sleep(.4); c.w('KY CQ CQ CQ CQ DE TEST TEST;'); time.sleep(.01); c.k.close(); time.sleep(1.2); ck('CW text stops when its program leaves',get()['onair']=='0')
     c=C(); time.sleep(.3); cmd('tune 0 1'); time.sleep(.5); c.w('KY TEST;ZZUT1;'); time.sleep(.8); a=get()['tune']; cmd('tune 0 0'); time.sleep(.6); ck("CW text does not end the operator's TUNE",a=='1',a)
-    c.w('MD2;'); time.sleep(.3); c.k.close(); time.sleep(.4)
+    c.w('MD2;FA00014201000;'); time.sleep(.4)
+    # --- and the third review
+    c.w('TX;'); time.sleep(.5); c.w('RX;TX;'); time.sleep(.5); a=get()['onair']; c.k.close(); time.sleep(.8); ck('TX again in the speech tail still has an owner',a=='1' and get()['onair']=='0',a)
+    c=C(); time.sleep(.3); c.w('TX;'); time.sleep(.4); c.w('ZZTU0;ZZUT0;'); time.sleep(.3); c.k.close(); time.sleep(.8); ck('ZZTU0 during TX does not lose the owner',get()['onair']=='0')
+    c=C(); time.sleep(.3); c.w('ZZUT1;RX;'); time.sleep(1); ck('two-tone then RX at once ends in receive',get()['onair']=='0')
+    c.w('TX;'); time.sleep(.4); cmd('tune 0 1'); time.sleep(.6); a=get()['tune']; c.w('ZZTU0;RX;'); time.sleep(.3); c.k.close(); time.sleep(.7); b=get()['tune']; cmd('tune 0 0'); time.sleep(.6); ck("TUNE pressed over a program's TX is the operator's",a+b=='11',a+b)
+    c=C(); o=C(); time.sleep(.3); cmd('timeout 0 3'); n=0
+    for i in range(70):
+        try: c.w('TX;'); o.w('TX;')
+        except OSError: pass
+        time.sleep(.15); n+=i>50 and get()['onair']=='1'
+    ck('two stuck programs do not take turns past the timeout',n==0,n); cmd('timeout 0 120'); c.k.close(); o.k.close(); time.sleep(.6)
+    c=C(); time.sleep(.3); d0=get()['f']
+    try: c.w('POST / HTTP/1.1\r\nHost: x;\r\n\r\nFA00007010000;TX;'); time.sleep(.6); dead=c.k.recv(100)==b''
+    except OSError: dead=True
+    g=get(); ck('a web page cannot use it',dead and g['f']==d0 and g['onair']=='0',str(g))
     # --- CW text
     c=C(); time.sleep(.2); c.w('MD3;FA00014030000;'); time.sleep(.3); c.w('KY TEST;'); time.sleep(.8); a=get()['onair']; time.sleep(5); b=get()['onair']; ck('CW text keys, then stops',a=='1' and b=='0',a+b)
     cmd('cat 3 0'); time.sleep(.2); c.w('KY TEST;'); time.sleep(.9); ck('CW text refused when not allowed',get()['onair']=='0')
