@@ -14,8 +14,9 @@
  *   - the radio's keyer doesn't ask the app, so the app arms it only while
  *     transmitting is allowed: Transmit enabled on, no demo band, no TX
  *     inhibit, in band, and not stopped by the timeout. Otherwise
- *     cw_keyer_internal stays 0 and the paddle does nothing (iambic.c, the
- *     host keyer, isn't compiled: keyer_event() is a no-op stub);
+ *     cw_keyer_internal stays 0. That isn't enough: the HL2+ still keys
+ *     from the paddle (radio check 2026-12-06), so the PA goes off with it
+ *     (droid_tx_pa_allow): keyed, but no power;
  *   - the TX timeout can't end a key-down by dropping MOX: in CW it disarms
  *     the keyer until the user arms it again (TXC_REARM), so a stuck paddle
  *     can't key the radio again by itself.
@@ -99,14 +100,35 @@ static long long zb_freq(void) {
   return vfo[id].ctun ? vfo[id].ctun_frequency : vfo[id].frequency;
 }
 
+/* band.c's TransmitAllowed() logs every call: ask again only when its answer may have changed, or after
+ * a second (the poll runs every few ms and filled the log) */
+static int in_band(void) {
+  static long long f_then, t_then;
+  static int mode_then, low_then, high_then, answer;
+  long long f = vfo_get_tx_freq(), t = g_get_monotonic_time();
+  int mode = vfo_get_tx_mode();
+  if (tx_out_of_band_allowed) return 1;
+  if (t_then == 0 || t - t_then > 1000000 || f != f_then || mode != mode_then ||
+      transmitter->filter_low != low_then || transmitter->filter_high != high_then) {
+    answer = TransmitAllowed();
+    t_then = t;
+    f_then = f;
+    mode_then = mode;
+    low_then = transmitter->filter_low;
+    high_then = transmitter->filter_high;
+  }
+  return answer;
+}
+
 /* Loop thread, every round (transmit.c droid_tx_poll): arm the radio's keyer only while the app
  * would let a PTT through. TUNE handles the bit itself (radio_set_tune), so it's left alone then. */
 void droid_cw_poll(void) {
   int why = TXR_NONE;
   if (atomic_load(&cw_timed_out)) why = TXR_TIMEOUT;
   else if (radio_get_tx_inhibit()) why = droid_tx_blocked() ? TXR_DISABLED : TXR_INHIBIT;
-  else if (!TransmitAllowed() && !tx_out_of_band_allowed) why = TXR_BAND;
+  else if (!in_band()) why = TXR_BAND;
   atomic_store(&cw_lock, why);
+  droid_tx_pa_allow(why == TXR_NONE);   /* the real lock: the paddle keys the HL2+ even with the keyer bit off */
   if (!tune) {
     int arm = why == TXR_NONE;
     if (cw_keyer_internal != arm) {
@@ -136,6 +158,7 @@ void droid_cw_timeout(void) {
  * would otherwise report it against the next run's frequency). */
 void droid_cw_off(void) {
   cw_keyer_internal = 0;
+  droid_tx_pa_allow(0);
   zb_pending = 0;
 }
 

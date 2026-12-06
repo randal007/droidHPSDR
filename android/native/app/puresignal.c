@@ -34,6 +34,7 @@
 #include <wdsp.h>
 
 #include "band.h"
+#include "mode.h"
 #include "new_protocol.h"
 #include "old_protocol.h"
 #include "property.h"
@@ -302,10 +303,80 @@ void droid_ps_generators_off(void) {
   }
 }
 
+/* droidHPSDR: Auto Attenuate on voice too. deskHPSDR's runs only with Two Tone / Noise
+ * (ps_calibration_timer above), so after a change of drive the feedback stayed at 260-270 and the ADC
+ * overloaded until the next Two Tone (Randal, 2026-12-06). Same steps, but only outside ps_menu.c's green
+ * range (128..181) so it doesn't hunt, on a new calibration or an ADC overload. Loop thread, as the timer. */
+static void voice_auto_att(void) {
+  static long long next_us, quiet_until_us;   /* the next step; no overload counted before */
+  static int step;                            /* 0 watching, 1 PS reset due, 2 PS resume due */
+  static int cals;
+  static gint ovf;
+  static int was_on;
+  long long t = g_get_monotonic_time();
+  int mode = vfo_get_tx_mode();
+  int on = transmitter->puresignal && transmitter->auto_on && radio_is_transmitting() && !tune &&
+           !transmitter->twotone && !transmitter->noise && mode != modeCWU && mode != modeCWL;
+  if (!on) {
+    if (step == 2 && transmitter->puresignal && !transmitter->twotone && !transmitter->noise && !tune)
+      tx_ps_resume(transmitter);              /* the over ended between reset and resume */
+    step = 0;
+    was_on = 0;
+    return;
+  }
+  int info[INFO_SIZE];
+  if (!was_on) {                              /* the gain is still the receiver's for a moment */
+    was_on = 1;
+    quiet_until_us = t + 500000;
+    next_us = t;
+    tx_ps_getinfo(transmitter, info);
+    cals = info[5];
+  }
+  if (t < next_us) return;
+  next_us = t + 100000;
+  if (step == 1) {
+    tx_ps_reset(transmitter);
+    step = 2;
+    return;
+  }
+  if (step == 2) {
+    tx_ps_resume(transmitter);
+    step = 0;
+    quiet_until_us = t + 500000;
+  }
+  tx_ps_getinfo(transmitter, info);
+  gint events = g_atomic_int_get(&hl2_adc0_ovf_events);
+  if (t < quiet_until_us) {
+    ovf = events;
+    cals = info[5];
+    return;
+  }
+  int delta = 0;
+  if (events != ovf) {
+    delta = 6;
+  } else if (info[5] != cals && info[4] > 0 && (info[4] > 181 || info[4] < 128)) {
+    if (info[4] > 275) delta = 15;
+    else if (info[4] < 25) delta = -15;
+    else delta = (int)lround(20.0 * log10((double)info[4] / 152.293));
+  }
+  ovf = events;
+  cals = info[5];
+  int att = transmitter->attenuation + delta;
+  att = att < -29 ? -29 : att > 31 ? 31 : att;   /* the HL2's range */
+  if (att == transmitter->attenuation) return;
+  droid_log("PS auto att. on voice: feedback %d, TX ATT %d -> %d dB", info[4], transmitter->attenuation, att);
+  transmitter->attenuation = att;
+  store_tx_att_for_current_band();
+  schedule_high_priority();
+  schedule_transmit_specific();
+  step = 1;
+}
+
 /* The loop thread's poll: a generator that never keyed (refused upstream) or whose
  * transmission ended (PTT release, MOX off, the timeout) is switched off. */
 void droid_ps_poll(void) {
   if (transmitter == NULL || !can_transmit) return;
+  voice_auto_att();
   if (!transmitter->twotone && !transmitter->noise) return;
   if (radio_is_transmitting()) {
     gen_keyed = 1;

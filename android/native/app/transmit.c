@@ -722,6 +722,20 @@ void set_drive(double value) {
 
 /* ---- ext.c: the protocol thread's requests, run on the loop thread ---- */
 
+/* The paddle in the HL2+ keys the radio whatever the app says: with Transmit enabled off it still made
+ * about 1 W (Randal, 2026-12-06); the keyer bit doesn't stop it. With the PA off it makes no power (the
+ * amplifier is still keyed), so the PA is on only while transmitting is allowed (cw.c's poll).
+ * pa_wanted is the PA page's switch, the one that is saved. Loop thread. */
+static int pa_wanted, pa_allowed;
+void droid_tx_pa_allow(int allow) {
+  pa_allowed = allow;
+  int on = pa_wanted && allow;
+  if (pa_enabled == on) return;
+  pa_enabled = on;
+  schedule_high_priority();
+  droid_log("PA %s%s", on ? "on" : "off", pa_wanted && !allow ? " (transmitting isn't allowed)" : "");
+}
+
 /* cw.c: the same "no" as a PTT, for the radio's keyer */
 int droid_tx_blocked(void) { return droid_blocked(); }
 
@@ -869,8 +883,9 @@ void droid_tx_create(int pixels) {
   if (made) return;
   made = 1;
   pa_power = PA_5W;
-  pa_enabled = 1;   /* radio.c's default (radio_state.c keeps 0 for the RX-only m1-rx); the props file decides */
-  GetPropI0("pa_enabled", pa_enabled);
+  pa_wanted = 1;    /* radio.c's default; the props file decides */
+  GetPropI0("pa_enabled", pa_wanted);
+  pa_enabled = 0;   /* droid_tx_pa_allow() switches it on once transmitting is allowed */
   GetPropI0("pa_power", pa_power);
   GetPropI0("mic_boost", mic_boost);
   GetPropI0("tx_filter_low", tx_filter_low);
@@ -903,7 +918,7 @@ void droid_tx_create(int pixels) {
   radio_calc_drive_level();
   if (split_saved) radio_set_split(1);
   droid_log("transmitter: drive %d, tune drive %d, PA %s, mic gain %.1f dB, TX filter %d..%d, timeout %d s",
-            transmitter->drive, transmitter->tune_drive, pa_enabled ? "on" : "off", transmitter->mic_gain,
+            transmitter->drive, transmitter->tune_drive, pa_wanted ? "on" : "off", transmitter->mic_gain,
             transmitter->filter_low, transmitter->filter_high, atomic_load(&tx_timeout_s));
 }
 
@@ -912,7 +927,7 @@ void droid_tx_save(void) {
   if (transmitter == NULL || !can_transmit) return;
   droid_ps_save();
   droid_cw_save();
-  SetPropI0("pa_enabled", pa_enabled);
+  SetPropI0("pa_enabled", pa_wanted);
   SetPropI0("pa_power", pa_power);
   SetPropI0("mic_boost", mic_boost);
   SetPropI0("tx_filter_low", tx_filter_low);
@@ -1183,7 +1198,7 @@ void droid_tx_apply(int field, double v) {
   case TX_SWR_ALARM: transmitter->swr_alarm = clampd(v, 1.0, 10.0); break;
   case TX_OUT_OF_BAND: tx_out_of_band_allowed = v != 0; break;
   case TX_MUTE_RX: mute_rx_while_transmitting = v != 0; break;
-  case TX_PA: pa_enabled = v != 0; schedule_high_priority(); break;
+  case TX_PA: pa_wanted = v != 0; droid_tx_pa_allow(pa_allowed); break;
   case TX_PA_POWER: pa_power = (int)clampd(v, 0, 13); reassign_pa_trim(); break;
   /* radio_menu.c toggle_cb on enable_tx_inhibit; off again: the input no longer holds TX off
    * (old_protocol.c then clears the hardware source itself) */
@@ -1244,7 +1259,7 @@ void droid_tx_get(double *o) {
   o[TX_SWR_ALARM] = tx->swr_alarm;
   o[TX_OUT_OF_BAND] = tx_out_of_band_allowed;
   o[TX_MUTE_RX] = mute_rx_while_transmitting;
-  o[TX_PA] = pa_enabled;
+  o[TX_PA] = pa_wanted;
   o[TX_PA_POWER] = pa_power;
   for (int b = 0; b < BANDS && TX_PA_CAL0 + b < TX_COUNT; b++) o[TX_PA_CAL0 + b] = band_get_band(b)->pa_calibration;
   /* live, read-only */
