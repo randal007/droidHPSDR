@@ -1162,10 +1162,10 @@ static void tx_audio_get(const TRANSMITTER *tx, double *o) {
   o[TXS_SCREEN_PTT] = atomic_load(&ptt_screen);
 }
 
-/* On the loop thread (radio_core.c CMD_TX). */
 /* a drive kept for a band: 0 would mean "not set" (vfo.c, band.c), and the band come back with another one's */
 static int kept(int drive) { return drive < 1 ? 1 : drive; }
 
+/* On the loop thread (radio_core.c CMD_TX). */
 void droid_tx_apply(int field, double v) {
   if (field == TX_ENABLED) {
     atomic_store(&tx_enabled, v != 0);

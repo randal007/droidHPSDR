@@ -159,20 +159,34 @@ static int vfo_ok(int v) {
 /* The drive for the TX VFO's band: its own with the drive kept per band (vfo.c's way changes it for either VFO, and before
  * the VFO is there), and the level for its PA calibration. Every round, and as the radio goes to transmit. */
 void droid_xvtr_drive(int now) {
-  static int band_then = -1;
+  static int band_then = -1, told_drive = -1, told_tune = -1;
   if (!can_transmit || transmitter == NULL || droid_tx_moved()) return;   /* moved: once the transmission is over */
-  int b = vfo[vfo_get_tx_vfo()].band;
-  if (b == band_then && !now) return;
-  const BANDSETTINGS *bs = band_get_settings(b);
-  if (transmitter->drive_per_band && bs != NULL) {
-    int drive = transmitter->drive, tune_drive = transmitter->tune_drive;
-    if (bs->tx_drive > 0 && bs->tx_drive <= 100 && b != band_then) set_drive(bs->tx_drive);
-    if (bs->tune_drive > 0 && bs->tune_drive <= 100 && !transmitter->tune_drive_reset_on_band_change) transmitter->tune_drive = bs->tune_drive;
-    if (transmitter->drive != drive) tci_drive_changed();
-    if (transmitter->tune_drive != tune_drive) tci_tune_drive_changed();
+  int b = vfo[vfo_get_tx_vfo()].band, first = band_then < 0, changed = b != band_then;
+  BANDSETTINGS *bs = band_get_settings(b);
+  int per_band = transmitter->drive_per_band && bs != NULL;
+  if (changed || now) {
+    if (per_band) {
+      /* a 0 % set here, or kept over a restart, stays: the band keeps a 1 for it (transmit.c kept()) */
+      int zero = !changed || first;
+      if (changed && bs->tx_drive > 0 && bs->tx_drive <= 100 && !(zero && transmitter->drive == 0)) set_drive(bs->tx_drive);
+      if (bs->tune_drive > 0 && bs->tune_drive <= 100 && !transmitter->tune_drive_reset_on_band_change &&
+          !(zero && transmitter->tune_drive == 0)) transmitter->tune_drive = bs->tune_drive;
+    }
+    band_then = b;
+    radio_calc_drive_level();
+  } else if (per_band) {   /* a TCI program's 0 too */
+    if (bs->tx_drive < 1) bs->tx_drive = MAX(1, transmitter->drive);
+    if (bs->tune_drive < 1) bs->tune_drive = MAX(1, transmitter->tune_drive);
   }
-  band_then = b;
-  radio_calc_drive_level();
+  /* TCI programs show it, whoever changed it */
+  if (transmitter->drive != told_drive) {
+    told_drive = transmitter->drive;
+    tci_drive_changed();
+  }
+  if (transmitter->tune_drive != told_tune) {
+    told_tune = transmitter->tune_drive;
+    tci_tune_drive_changed();
+  }
 }
 
 /* Back to receive until PTT is let go; speech that is ending already (PTT was let go) just ends now. */
