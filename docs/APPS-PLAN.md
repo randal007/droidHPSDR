@@ -2,8 +2,8 @@
 
 **Randal, 2026-12-06:** an Apps box in the menu for built-in apps: the ones
 from the OpenX6100 project, with improved looks and made to handle nicely on
-the phone. **State: pictures round 1 made, waiting for Randal's pick. No code
-yet.** When it starts is Randal's call (it fits after M8 and before M10).
+the phone. **State: Randal picked A2 for the box (2026-12-06). The app screens
+(A5 FT8, A6 JS8, A7 SSTV) aren't picked yet. No code yet.** When it starts is Randal's call (it fits after M8 and before M10).
 
 ## Why built in
 
@@ -62,6 +62,6 @@ Each one: pictures, build, code review, radio test.
 `~/Pictures/droidhpsdr-mockups/apps-round1`, source `tools/mockups/layouts16.js`.
 
 - A1 the menu with an Apps button
-- The box, three ways: A2 cards in groups, A3 like a phone's home screen,
+- The box, three ways: **A2 cards in groups (picked)**, A3 like a phone's home screen,
   A4 a row that slides up over the waterfall
 - Examples: A5 FT8, A6 JS8 as a chat, A7 SSTV
