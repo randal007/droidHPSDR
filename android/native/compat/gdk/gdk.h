@@ -27,6 +27,7 @@ typedef enum {
 } GdkModifierType;
 typedef enum { GDK_SCROLL_UP, GDK_SCROLL_DOWN, GDK_SCROLL_LEFT, GDK_SCROLL_RIGHT,
                GDK_SCROLL_SMOOTH } GdkScrollDirection;
+#define GDK_BUTTON_PRESS 4   /* an event type */
 #define GDK_BUTTON_PRIMARY 1
 #define GDK_BUTTON_MIDDLE 2
 #define GDK_BUTTON_SECONDARY 3
