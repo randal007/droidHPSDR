@@ -48,8 +48,8 @@ PureSignal works remotely this way: its feedback never leaves the server.
 ## The server's settings page
 
 Randal's idea, 2026-12-06 ("maybe"): a little GUI on the server with a few
-settings, such as receive only and the Tailscale address or key. Proposed,
-not picked yet; pictures first.
+settings, such as receive only and the Tailscale address or key. Randal loved
+this outline (same day); still pictures first.
 
 - **A page in the browser**, opened from an icon, not a desktop window: the
   same page then works on a Pi without a screen. The server already needs
