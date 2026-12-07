@@ -109,7 +109,7 @@ static long long zb_freq(void) {
 
 /* band.c's TransmitAllowed() logs every call: ask again only when its answer may have changed, or after
  * ten seconds (the poll runs every few ms and filled the log) */
-static int in_band(void) {
+int droid_in_band(void) {
   static long long f_then, t_then, min_then, max_then;
   static int mode_then, band_then, low_then, high_then, answer;
   long long f = vfo_get_tx_freq(), t = g_get_monotonic_time();
@@ -136,7 +136,7 @@ static int in_band(void) {
 void droid_cw_poll(void) {
   int why = TXR_NONE;
   if (radio_get_tx_inhibit()) why = droid_tx_blocked() ? TXR_DISABLED : TXR_INHIBIT;
-  else if (!in_band()) why = TXR_BAND;
+  else if (!droid_in_band()) why = TXR_BAND;
   /* the real lock: the paddle keys the HL2+ even with the keyer bit off. The CW timeout takes the PA only
    * from the keyer: voice and TUNE have their own timeout (code review) */
   int timed_out = atomic_load(&cw_timed_out);

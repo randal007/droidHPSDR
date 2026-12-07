@@ -57,19 +57,20 @@ try:
     cmd('freq 0 144200000'); w(.3)
     # --- the edges (deskHPSDR drops the LO there)
     cmd('freq 0 148020000'); w(); ck('just past the edge (vfo.c allows 25 kHz)',f()==148020000 and rx()==32020000)
-    for x in (148030000,143900000,200000000,500000000,1000000000000,61440001,0,-5): cmd(f'freq 0 {x}'); w(.15)
+    for x in (200000000,500000000,1000000000000,61440001,0,-5): cmd(f'freq 0 {x}'); w(.15)
     w(.3); ck('past that: not taken',f()==148020000 and rx()==32020000,f'{f()} {rx()}'); cmd('freq 0 144200000'); w(.3)
     cmd('cat 0 1'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); w(.3); bad=[]
-    for x in (500000000,177500000,115999999,99999999999):
+    for x in (500000000,177500000,160000000,115999999,99999999999):
         k.sendall(b'FA%011d;'%x); w()
         if f()!=144200000 or rx()!=28200000: bad.append((x,f(),rx()))
     ck('a program sends it there: straight back',not bad,bad or '')
     g=[]
-    for x in (148500000,160000000,143000000,120000000): k.sendall(b'FA%011d;'%x); w(.4); g.append((f()==x,rx()==x-116*M,page()[0]['band']==X))
+    for x in (148500000,150000000,143000000,120000000): k.sendall(b'FA%011d;'%x); w(.4); g.append((f()==x,rx()==x-116*M,page()[0]['band']==X))
     k.sendall(b'FA00148500000;'); w(.4); cmd('ptt 0 1'); w(.3); cmd('ptt 0 1'); w(.3); a=onair(); cmd('ptt 0 0'); w(.4); ck('a program goes past the edge: receives there, does not transmit',all(all(x) for x in g) and not a,f'{g} {a}')
+    cmd('freq 0 148450000'); w(.4); ck('...the screen can still tune there, and back',f()==148450000 and (cmd('freq 0 144200000'),w(.4),f())[2]==144200000)
     cmd('ctun 1 0'); w(.3); k.sendall(b'FA00145500000;'); w(.4); cmd('freq 0 145510000'); w(.4); h=(f(),rx()); k.sendall(b'FA00999000000;'); w(.5); ck('CTUN: back to where it was',(f(),rx())==h,f'{h} {f()} {rx()}'); cmd('ctun 0 0'); w(.4)
     k.sendall(b'FA00145500000;'); w(); ck('a program tunes inside the band',f()==145500000 and rx()==29500000); fb,d=page()[0]['fb'],drive(); k.sendall(b'FB00999000000;'); w(); ck('VFO B the same, and the drive stays',page()[0]['fb']==fb and drive()==d,page()[0]); k.close(); cmd('cat 0 0','freq 0 147990000'); w(.4)
-    cmd('ctun 1 0'); w(.4); cmd('freq 0 148010000'); w(.4); a=(f(),rx()); cmd('freq 0 148060000'); w(); b=rx(); cmd('ctun 0 0'); w(.4); ck('CTUN over the edge: always tunable',28*M-25000<=a[1]<=32*M+25000 and 28*M-25000<=b<=32*M+25000 and 28*M-25000<=rx()<=32*M+25000,f'{a} {b} {rx()}')
+    cmd('ctun 1 0'); w(.4); cmd('freq 0 148010000'); w(.4); a=(f(),rx()); cmd('freq 0 148060000'); w(); b=rx(); cmd('ctun 0 0'); w(.4); ck('CTUN over the edge: always tunable',28*M-25000<=a[1]<=32*M+25000 and 28*M<=b<=32*M+100000 and 28*M<=rx()<=32*M+100000,f'{a} {b} {rx()}')
     # --- transmit
     cmd('freq 0 144200000'); w(.5); ptt(); a=onair(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('transmit: 28.200, the PA off',a and t==28200000 and p==0 and not onair(),f'{a} {t} {p}')
     cmd('tune 0 1'); w(.8); a=onair(); t,p=tx(),pa(); cmd('tune 0 0'); w(.8); ck('TUNE the same',a and t==28200000 and p==0,f'{t} {p}')
@@ -79,6 +80,11 @@ try:
     cmd('tx 7 0','freq 0 14200000','tx 4 100'); w(.5); a=td(); cmd('freq 0 144200000'); w(.5); b=td(); cmd('freq 0 14200000'); w(.5); c=td(); ck('the drive follows the band when a frequency is typed',a==240 and b==0 and c==240,f'{a} {b} {c}')
     cmd('freq 0 144200000'); w(.5); xv(0,'2_m',144*M,148*M,116*M,cal=38.8); w(.4); a=td(); xv(0,'2_m',144*M,148*M,116*M); w(.4); ck('...and when the calibration is changed',a==240 and td()==0,f'{a} {td()}')
     cmd('cat 0 1','freq 0 147990000'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); w(.3); ptt(.4); a=onair(); n=len(pas()); k.sendall(b'FA00148500000;'); ptt(1); b=onair(); cmd('freq 0 147990000'); ptt(.6); c=onair(); cmd('ptt 0 0'); w(.4); ptt(.5); e=onair(); cmd('ptt 0 0'); w(.8); ck('past the edge while transmitting: receive until PTT is let go, the PA never on',a and not b and not c and e and 1 not in pas()[n:],f'{a} {b} {c} {e} {pas()[n:]}')
+    cmd('freq 0 144200000'); w(.5); ptt(.4); a=onair(); n=len(pas()); k.sendall(b'FA00500000000;'); ptt(1); b=onair(); cmd('ptt 0 0'); w(.6); ck('a frequency out of reach while transmitting: receive, the PA never on',a and not b and f()==144200000 and 1 not in pas()[n:],f'{a} {b} {f()} {pas()[n:]}')
+    ptt(.4); a=onair(); n=len(pas()); cmd('freq 0 14200000'); w(.15); ptt(.8); b=onair(); cmd('ptt 0 0'); w(.6); ck('to 20 m while transmitting on 2 m: receive',a and not b,f'{a} {b}')
+    # a transverter for a band the app could also tune itself
+    xv(5,'6m',50*M,54*M,22*M); cmd('freq 0 53990000','mode 1 0'); w(.5); a=(page()[0]['band'],rx()); ptt(.4); b=onair(); n=len(pas()); k.sendall(b'FA00054100000;'); ptt(.8); c=onair(); cmd('ptt 0 0'); w(.6); d=(page()[0]['band'],f(),rx()); ck('6 m: past its edge the LO stays, and transmit ends',a==(29,31990000) and b and not c and d==(29,54100000,32100000) and 1 not in pas()[n:],f'{a} {b} {c} {d} {pas()[n:]}')
+    cmd('freq 0 14200000'); w(.4); a=rx(); k.sendall(b'FA00033000000;'); w(.4); ck('...and HF is the radio itself',a==14200000 and rx()==33000000,f'{a} {rx()}'); xv(5,'-'); w(.4)
     n=len(pas()); cmd('cat 3 1','freq 0 14200000','tx 4 100'); w(.5); k.sendall(b'FA00144200000;TX;'); w(.6); a,b=onair(),td(); k.sendall(b'RX;'); w(.8); ck('a frequency and TX in one go: the drive is right',a and b==0,f'{a} {b}'); cmd('cat 3 0'); k.close(); cmd('cat 0 0','ptt 0 0','tx 4 50','freq 0 144200000'); w(.8)
     cmd('vfoop 0 0'); w(.3); cmd('freq 0 14200000'); w(.3); cmd('vfoop 2 0'); w(.4); cmd('vfoop 3 0'); w(.6); s=page()[0]; ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split, 2 m receive and 20 m transmit: 14.200, the PA on',s['f']==144200000 and s['fb']==14200000 and r==28200000 and t==14200000 and p==1,f'{s} {r} {t} {p}')
     cmd('vfoop 2 0'); w(.6); ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split the other way: 28.200, the PA off',r==14200000 and t==28200000 and p==0,f'{r} {t} {p}'); cmd('vfoop 3 0'); w(.4); cmd('freq 0 144200000'); w(.5)

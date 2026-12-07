@@ -31,10 +31,10 @@
 #include "receiver.h"
 #include "transmitter.h"
 #include "vfo.h"
+#include "xvtr_band.h"
+#undef get_band_from_frequency
 
 #include "droid_app.h"
-
-#define RADIO_MAX 61440000LL   /* as everywhere in the app; radio->frequency_max is for new bands (vfo.c checks against it) */
 
 /* ---- what the page wants: kept here until the loop thread takes it ---- */
 typedef struct {
@@ -72,8 +72,9 @@ static void set_band(int b, const xvtr_band *x) {
   BAND *xvtr = band_get_band(b);
   BANDSTACK *bandstack = xvtr->bandstack;
   BANDSETTINGS *bs = band_get_settings(b);
-  if (xvtr->title[0] == 0 && bs != NULL) bs->tx_drive = bs->tune_drive = 1;   /* droidHPSDR: a new one starts low (band.c
-                                                                               * would take the drive of the band in use) */
+  if (xvtr->title[0] == 0 && bs != NULL) bs->tx_drive = bs->tune_drive = 1;   /* droidHPSDR: a new one starts low, with the
+                                                                               * drive kept per band (the default): band.c
+                                                                               * would take that of the band in use */
   g_strlcpy(xvtr->title, x->title, sizeof(xvtr->title));
   xvtr->frequencyMin = x->min;
   xvtr->frequencyMax = x->max;
@@ -136,15 +137,15 @@ static void clear_band(int b) {
 
 /* can the radio tune f? As vfo.c vfo_adjust_band() will choose the band (with its 25 kHz margin). */
 int droid_xvtr_reachable(long long f) {
-  const BAND *b = band_get_band(vfo[VFO_A].band);
-  if (f + 25000LL < b->frequencyMin || f - 25000LL > b->frequencyMax) b = band_get_band(get_band_from_frequency(f));
-  long long r = f - (b->frequencyLO + b->errorLO);
-  return r >= (b->frequencyLO == 0 ? 100000 : 0) && r <= RADIO_MAX;
+  int b = vfo[VFO_A].band;
+  const BAND *band = band_get_band(b);
+  if (f + 25000LL < band->frequencyMin || f - 25000LL > band->frequencyMax) b = droid_band_for(VFO_A, f);
+  return (b >= BANDS || f >= 100000) && droid_band_tunes(b, f);
 }
 
-static int vfo_ok(int v) {
-  long long r = vfo[v].frequency - vfo[v].lo;
-  return r >= 0 && r <= RADIO_MAX;
+static int vfo_ok(int v) {   /* with the LO it has now: a memory of a transverter that was removed has none */
+  long long f = vfo[v].frequency, lo = band_get_band(vfo[v].band)->frequencyLO + band_get_band(vfo[v].band)->errorLO;
+  return vfo[v].lo == lo && droid_band_tunes(vfo[v].band, f);
 }
 
 /* the TX VFO's band changed (or its calibration): the drive level for it. Also right after a tuning command, so that
@@ -169,25 +170,28 @@ static void check_vfos(void) {
       continue;
     }
     droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to where it was", 'A' + v, vfo[v].frequency / 1e6);
-    int mode = vfo[v].mode;
-    if (have_good[v]) vfo[v] = good[v];
+    int mode = vfo[v].mode, tx = radio_is_transmitting() && v == vfo_get_tx_vfo();
+    if (have_good[v]) {
+      vfo[v] = good[v];
+      if (v < receivers && vfo[v].mode != mode) vfo_apply_mode_settings(receiver[v]);
+      vfo[v] = good[v];   /* its filter and step, not the mode's */
+    }
     if (!vfo_ok(v)) {
       vfo[v].band = band20;
       vfo[v].frequency = 14200000LL;
       vfo[v].lo = vfo[v].offset = 0;
       vfo[v].ctun = 0;
     }
-    if (v < receivers && vfo[v].mode != mode) vfo_apply_mode_settings(receiver[v]);
     vfo_vfos_changed();
+    if (tx) droid_tx_off_hold(TXR_BAND);
   }
   droid_xvtr_drive(0);
-  /* tuned past the end of a transverter band while transmitting: receive, until PTT is let go */
-  int v = vfo_get_tx_vfo();
-  if (radio_is_transmitting() && vfo[v].band >= BANDS && !tx_out_of_band_allowed) {
-    const BAND *b = band_get_band(vfo[v].band);
-    long long f = vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency;
-    if (f < b->frequencyMin || f > b->frequencyMax) droid_tx_off_hold();
-  }
+  /* tuned out of a transverter band (or into one) while transmitting: receive, until PTT is let go */
+  static int on_air, tx_band;
+  int b = vfo[vfo_get_tx_vfo()].band, was = tx_band, still = on_air;
+  on_air = radio_is_transmitting();
+  tx_band = b;
+  if (on_air && ((still && b != was && (b >= BANDS || was >= BANDS)) || (b >= BANDS && !droid_in_band()))) droid_tx_off_hold(TXR_BAND);
 }
 
 /* loop thread: after anything that may have tuned */

@@ -317,7 +317,7 @@ object Tx {
         }
         nativeVox = buf[VOX]
         val vr = a[VOX_REFUSED].toInt()
-        if (vr > lastVoxRefused) note.value = "VOX stopped: out of band, the TX timeout, or the key or PTT on the radio is held down" to System.currentTimeMillis()
+        if (vr > lastVoxRefused) note.value = "VOX can't transmit: out of band, or the key or PTT on the radio is held down" to System.currentTimeMillis()
         lastVoxRefused = vr
         val pw = a[PS_WARN].toInt()
         if (pw > lastPsWarn && a[PS_ZERO_WARN] != 0.0) psWarn.value = true

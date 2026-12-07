@@ -244,6 +244,7 @@ void droid_ps_create(int pixels);              /* with the transmitter: the feed
 void droid_ps_save(void);
 void droid_ps_sample_rate(int rate);           /* the receivers' rate changed (stream stopped) */
 void droid_ps_started(void);                   /* loop thread, after a start: PS back on if it was */
+void droid_ps_refused(void);                   /* the screen shows why (TXS_REFUSED) */
 void droid_ps_poll(void);                      /* loop thread: Two Tone / Noise end with the transmission */
 void droid_ps_generators_off(void);
 int droid_ps_apply(int field, double v);       /* 1 if it was a PS field */
@@ -333,6 +334,7 @@ void droid_cw_released(void);
 void droid_cw_start(void);                     /* loop thread's start */
 int droid_cw_starting(void);                   /* the radio has only just started: a key that is down was so before */
 int droid_mox_request(void *data);             /* transmit.c: ext_mox_update() for all but the radio's own PTT */
+int droid_in_band(void);                       /* cw.c: band.c's TransmitAllowed(), not asked again for the same */
 int droid_cw_stuck(void);                      /* the key is held down: the PA is off until it lets go */
 void droid_cw_off(void);                       /* back to receive / stop: keyer disarmed until the next poll */
 void droid_tx_enabled_now(int on);             /* "Transmit enabled", from any thread, even while stopped */
@@ -346,8 +348,8 @@ void droid_tx_apply(int field, double value);  /* on the loop thread */
 void droid_tx_get(double *out);                /* TX_COUNT values */
 void droid_tx_create(int pixels);              /* radio_core.c start: upstream's transmitter */
 void droid_tx_save(void);                      /* radio_core.c save: its props */
-void droid_tx_off_hold(void);                  /* the same, and what holds PTT has to let go first */
 void droid_tx_off_now(void);                   /* back to receive, now */
+void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND) */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */
 /* 1 while transmitting: the renderer shows the TX spectrum (M7 pick A), also in the waterfall */

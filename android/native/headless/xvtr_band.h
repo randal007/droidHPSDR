@@ -15,5 +15,6 @@
 #include <gtk/gtk.h>
 #include "band.h"
 int droid_band_for(int v, long long f);
+int droid_band_tunes(int b, long long f);   /* the radio can tune a VFO at f on band b */
 #define get_band_from_frequency(f) droid_band_for(v, f)   /* vfo.c's only call: vfo_adjust_band(int v, long long f) */
 #endif

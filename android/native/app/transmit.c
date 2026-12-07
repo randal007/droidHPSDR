@@ -118,7 +118,7 @@ static atomic_int timeouts;            /* times the timeout ended a transmission
 static atomic_int refused;             /* last refusal reason, for the UI (TXR_*) */
 static long long tx_since_us;          /* when this transmission started (loop thread) */
 static atomic_int tx_since_s;          /* seconds on the air, for the UI */
-static atomic_int timed_out;           /* the timeout ended a screen PTT: no TX until it is released */
+static atomic_int timed_out;           /* why a screen PTT was ended (TXR_TIMEOUT, TXR_BAND): no TX until it is released */
 static atomic_int vox_refusals;        /* VOX refused out of band, for the UI */
 static atomic_int pa_file_ok;          /* last PA calibration Save (1, -1 failed) / Load (2, -2 failed) */
 
@@ -795,7 +795,7 @@ int ext_mox_update_immediate(void *data) {
  * screen PTT; 0 = it may. The reason is kept for the UI (TXS_REFUSED). */
 int droid_tx_refuse_reason(void) {
   int why = TXR_NONE;
-  if (atomic_load(&timed_out)) why = TXR_TIMEOUT;   /* the screen PTT the timeout stopped is still held */
+  if (atomic_load(&timed_out)) why = atomic_load(&timed_out);   /* the screen PTT the timeout stopped is still held */
   else if (radio_get_tx_inhibit()) why = droid_blocked() ? TXR_DISABLED : TXR_INHIBIT;
   else if (!TransmitAllowed() && !tx_out_of_band_allowed) why = TXR_BAND;
   else if (droid_cw_stuck()) why = TXR_KEY;
@@ -976,12 +976,15 @@ void droid_tx_off_now(void) {
 }
 
 /* Back to receive, and neither the finger still on PTT nor a program's repeated TX starts the next one. */
-void droid_tx_off_hold(void) {
-  if (atomic_load(&ptt_screen)) atomic_store(&timed_out, 1);
-  if (vox_enabled) atomic_fetch_add(&vox_refusals, 1);   /* VOX goes off with it: the screen says so */
+void droid_tx_off_hold(int why) {
+  if (atomic_load(&ptt_screen)) atomic_store(&timed_out, why);
   droid_cat_timeout();
   droid_tci_timeout();
   droid_tx_off_now();
+  if (why != TXR_TIMEOUT) {   /* that one has its own note */
+    atomic_store(&refused, why);
+    droid_ps_refused();
+  }
 }
 
 /* tx_menu.c's TX filter: the global values, then the transmitter's own (unless it follows RX) */
@@ -1162,7 +1165,7 @@ void droid_tx_apply(int field, double v) {
       atomic_store(&ptt_seen_us, now_us());
       if (atomic_load(&ptt_screen) && mox) break;   /* a repeat while held */
       /* still the finger the timeout stopped: wait for a release (code review: the repeats re-keyed) */
-      if (atomic_load(&timed_out)) { atomic_store(&refused, TXR_TIMEOUT); break; }
+      if (atomic_load(&timed_out)) { atomic_store(&refused, atomic_load(&timed_out)); break; }
       if (radio_get_tx_inhibit()) { atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT); break; }
       if (!TransmitAllowed() && !tx_out_of_band_allowed) { atomic_store(&refused, TXR_BAND); break; }
       if (droid_cw_stuck()) { atomic_store(&refused, TXR_KEY); break; }   /* it would go out without the PA */
@@ -1382,7 +1385,7 @@ void droid_tx_poll(void) {
     droid_log("TX timeout (%d s): back to receive", limit);
     droid_cw_timeout();   /* in CW the radio's keyer may still be keying: disarm it (before the count: the UI's note) */
     atomic_fetch_add(&timeouts, 1);
-    droid_tx_off_hold();
+    droid_tx_off_hold(TXR_TIMEOUT);
     tx_since_us = 0;
   }
 }
