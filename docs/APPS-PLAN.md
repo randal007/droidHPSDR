@@ -33,6 +33,10 @@ From OpenX6100 (read in test package 11, 732502ea):
 | Listen | WeFax, NAVTEX, DSC, CW reader |
 | Tools | SWR scan, Recorder, Channels, Log (one for all apps) |
 
+**Plus a web page card** (Randal agreed 2026-12-06): deskHPSDR's Extras → "User
+defined Window with Webaccess" goes here instead of Extras. The user sets its
+name and address, e.g. the ATU-100 tuner's page.
+
 Not carried over: Settings, WiFi, Bluetooth, GPS (the phone has them).
 Callsign and QTH become one "My station" setting. XARA: not now (its paid
 part can't go into a public APK).

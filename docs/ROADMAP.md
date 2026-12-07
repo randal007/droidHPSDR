@@ -501,6 +501,11 @@ the XPA125B, low drive first, Randal watching: no dummy load, 2026-11-25):
 - Running alongside digital-mode apps (see README "Wanted, but not solved").
 - MIDI controllers over USB (Android MIDI), DX cluster, RBN spots, solar
   data and greyline, band-plan/regulations overlays, text-to-speech.
+- **Extras (Randal agreed 2026-12-06, not started):** deskHPSDR's DX cluster,
+  spots on the spectrum and Reverse Beacon Network settings (`extras_menu.c`,
+  `dxcluster.c`, `rbn.c`) become one **Spots** page; **tap a callsign on the
+  spectrum to tune to it**. Its "User defined Window with Webaccess" becomes a
+  **web page card in the Apps box** (`docs/APPS-PLAN.md`). Pictures first.
 - FEATURES.md: Rigctl, MIDI, Extras, and the remaining actions.
 
 ### M9 — Finish
