@@ -1,17 +1,31 @@
 // droidHPSDR - GPL v3 or later.
 package io.github.randal007.droidhpsdr
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 
-/** The Spots engine on the PC, with a made-up cluster server: cd android; ./gradlew testDebugUnitTest */
+private fun check(ok: Boolean, what: String) { if (!ok) throw AssertionError(what) }
+private fun assertEquals(want: Any?, got: Any?) = check(want == got, "wanted $want, got $got")
+private fun assertTrue(ok: Boolean) = check(ok, "should be true")
+private fun assertTrue(what: String, ok: Boolean) = check(ok, what)
+private fun assertFalse(no: Boolean) = check(!no, "should be false")
+private fun assertNull(v: Any?) = check(v == null, "should be nothing: $v")
+private fun assertNull(what: String, v: Any?) = check(v == null, "$what: should be nothing: $v")
+
+fun main() {
+    val t = SpotFeedTest()
+    val all = listOf("lines" to t::lines, "oneStationOneSpot" to t::oneStationOneSpot, "reverseBeaconRules" to t::reverseBeaconRules,
+        "neverTooMany" to t::neverTooMany, "telnet" to t::telnet, "whichMode" to t::whichMode, "rows" to t::rows,
+        "connection" to t::connection, "quietServerAndNoServer" to t::quietServerAndNoServer, "fast" to t::fast)
+    var bad = 0
+    for ((name, f) in all) runCatching { f() }.onFailure { bad++; println("FAIL $name"); it.printStackTrace(System.out) }
+    println("Spots: ${all.size - bad}/${all.size}")
+    if (bad > 0) kotlin.system.exitProcess(1)
+}
+
+/** The Spots engine on the PC, with a made-up cluster server: cd android; ./gradlew spotTest */
 class SpotFeedTest {
     private val rbnLine = "DX de W3LPL-#:    14036.4  3B8XF          CW    22 dB  28 WPM  CQ      1832Z"
     private val dxLine = "DX de N7UA:       14010.5  VK9LX        up 2, big pileup               1833Z CN87"
@@ -23,7 +37,7 @@ class SpotFeedTest {
         return ok()
     }
 
-    @Test fun lines() {
+    fun lines() {
         assertEquals(DxLine("3B8XF", 14_036_400, "W3LPL", "CW 22 dB 28 WPM CQ"), DxLine.parse(rbnLine))
         assertEquals(DxLine("VK9LX", 14_010_500, "N7UA", "up 2, big pileup"), DxLine.parse(dxLine + "\u0007\u0007"))
         assertEquals(7_030_000L, DxLine.parse("DX de K1ABC:7030 w1aw")!!.hz)
@@ -36,7 +50,7 @@ class SpotFeedTest {
         assertNull(DxLine.parse(rbnLine.replace("CW", "FT8"))!!.rbnMode)
     }
 
-    @Test fun oneStationOneSpot() {
+    fun oneStationOneSpot() {
         val s = SpotStore()
         s.add(d("A1A", 14_000_000, "old"), SpotSource.CLUSTER, 0, 900_000)
         s.add(d("A1A", 14_000_400, "new"), SpotSource.CLUSTER, 1000, 900_000)
@@ -49,7 +63,7 @@ class SpotFeedTest {
         assertEquals(0, s.list(901_000).size)
     }
 
-    @Test fun reverseBeaconRules() {
+    fun reverseBeaconRules() {
         val s = SpotStore()
         s.add(d("A1A", 14_000_000), SpotSource.RBN, 0, 900_000)
         s.add(d("A1A", 14_000_000), SpotSource.RBN, 29_000, 900_000)      // too soon to count
@@ -69,7 +83,7 @@ class SpotFeedTest {
         s.remove(SpotSource.CLUSTER); assertEquals(0, s.list(400_000).size)
     }
 
-    @Test fun neverTooMany() {
+    fun neverTooMany() {
         val s = SpotStore(100)
         repeat(5000) { s.add(d("C$it", 14_000_000L + it * 1000), SpotSource.CLUSTER, it.toLong(), 1_000_000) }
         val l = s.list(5000)
@@ -82,7 +96,7 @@ class SpotFeedTest {
         assertEquals(90, s.list(0).size)   // the count starts over too
     }
 
-    @Test fun telnet() {
+    fun telnet() {
         val sent = ArrayList<Byte>()
         val t = Telnet { sent.addAll(it.toList()) }
         fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
@@ -96,7 +110,7 @@ class SpotFeedTest {
         assertEquals(b(255, 254, 86).toList(), sent)
     }
 
-    @Test fun whichMode() {
+    fun whichMode() {
         fun m(hz: Long, c: String, k: SegKind?, now: Int = Modes.USB) = SpotMode.of(spot(hz, c), k, now)
         assertEquals(SpotTune(14_020_000, Modes.CWU), m(14_020_000, "", SegKind.CW))
         assertEquals(SpotTune(14_020_000, Modes.CWL), m(14_020_000, "", SegKind.CW, Modes.CWL))
@@ -109,10 +123,20 @@ class SpotFeedTest {
         assertEquals(SpotTune(14_087_125, Modes.DIGL), m(14_085_000, "RTTY 12 dB 45 BPS CQ", SegKind.DIGITAL))
         assertEquals(SpotTune(14_074_000, Modes.DIGU), m(14_075_632, "FT8 -10 dB", null))
         assertEquals(SpotTune(14_070_500, Modes.DIGU), m(14_070_500, "", SegKind.DIGITAL))
+        // FT8 and FT4 dials 2 kHz apart: the word decides
+        assertEquals(SpotTune(3_573_000, Modes.DIGU), m(3_575_400, "FT8 -10 dB", null))
+        assertEquals(SpotTune(3_575_000, Modes.DIGU), m(3_575_400, "FT4", null))
+        assertEquals(SpotTune(7_047_500, Modes.DIGU), m(7_048_000, "FT4", null))
+        assertEquals(SpotTune(14_078_600, Modes.DIGU), m(14_078_600, "JS8", null))
+        assertEquals(SpotTune(29_600_000, Modes.FM), m(29_600_000, "FM", SegKind.PHONE))
+        assertEquals(SpotTune(29_600_000, Modes.FM), m(29_600_000, "", SegKind.PHONE))
+        assertEquals(SpotTune(14_200_000, Modes.USB), m(14_200_000, "tnx fm VE7", SegKind.PHONE))
+        assertEquals(SpotTune(3_885_000, Modes.AM), m(3_885_000, "AM net", SegKind.PHONE))
+        assertEquals(SpotTune(3_885_000, Modes.SAM), m(3_885_000, "AM net", SegKind.PHONE, Modes.SAM))
         assertEquals(SpotTune(9_400_000, null), m(9_400_000, "", null))
     }
 
-    @Test fun rows() {
+    fun rows() {
         val x = floatArrayOf(100f, 110f, 120f, 130f, 400f)
         val r = SpotRows.place(x, FloatArray(5) { 60f }, 3, 2f)
         assertEquals(listOf(0, 1, 2, -1, 0), r.toList())
@@ -131,7 +155,7 @@ class SpotFeedTest {
     private fun link(g: Got, port: Int, quiet: Int = 5000, retry: Long = 150) = LineLink("k", "VE7TEST", quiet, { Socket("127.0.0.1", port) },
         { g.states += it }, { g.text.append(it) }, { g.lines += it }, retry)
 
-    @Test fun connection() {
+    fun connection() {
         ServerSocket(0).use { srv ->
             val g = Got()
             val l = link(g, srv.localPort)
@@ -167,7 +191,7 @@ class SpotFeedTest {
         }
     }
 
-    @Test fun quietServerAndNoServer() {
+    fun quietServerAndNoServer() {
         ServerSocket(0).use { srv ->
             val g = Got()
             val l = link(g, srv.localPort, quiet = 200)
@@ -189,7 +213,7 @@ class SpotFeedTest {
     }
 
     /** A contest: the whole Reverse Beacon Network at once. */
-    @Test fun fast() {
+    fun fast() {
         val s = SpotStore()
         val t = System.nanoTime()
         repeat(60_000) {

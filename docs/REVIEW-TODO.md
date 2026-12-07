@@ -41,5 +41,6 @@ From the review of 9ab5b2b..b1936e9, by reading only. For whoever tests with a t
    band's stored one (tci.c saves the current drive even when ours refused it).
 3. **xvtr.c droid_xvtr_drive()** With the drive per band, the other VFO changing band changes the *tune* drive shown until the
    next transmission (vfo.c writes it directly; right again by the time it transmits).
+   Found again 2026-12-07 (review d67adc1..959cdbf), by reading: a tune drive of **0 %** doesn't come back, TUNE then sends 1 %.
 4. **cw.c / transmit.c inhibit_reason()** The wrong reason is shown while a held key keeps the radio on the old band.
 5. Changing band during VOX switches VOX off, and says so. On purpose: it would key again on the new band mid-word.

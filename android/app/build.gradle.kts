@@ -55,5 +55,12 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    testImplementation("junit:junit:4.13.2")   // the Spots engine, on the PC: ./gradlew testDebugUnitTest
 }
+
+// The Spots engine's tests on the PC, without a test library: ./gradlew spotTest
+tasks.register<JavaExec>("spotTest") {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
+    mainClass = "io.github.randal007.droidhpsdr.SpotFeedTestKt"
+}
+tasks.withType<Test>().configureEach { failOnNoDiscoveredTests = false }   // spotTest runs them

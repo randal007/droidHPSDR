@@ -170,5 +170,5 @@ main loop). Our loop thread also runs PTT, CAT and the TX timeout: a name lookup
 that takes seconds there would hold up a PTT release. So `SpotFeed.kt` has its own
 threads, with deskHPSDR's rules (how long, which spot wins, what counts as the
 same). It must also use a `Network` with the internet: the process is bound to the
-radio's Ethernet, which has none. Unit tests: `cd android; ./gradlew
-testDebugUnitTest` (JDK 21, ANDROID_HOME set, as in build-app.sh).
+radio's Ethernet, which has none. Its tests: `cd android; ./gradlew
+spotTest` (JDK 21, ANDROID_HOME set, as in build-app.sh; no test library).

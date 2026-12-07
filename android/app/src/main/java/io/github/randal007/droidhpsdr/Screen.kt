@@ -255,6 +255,11 @@ private fun SpectrumOverlay(modifier: Modifier) {
     // a single tap waits this long for a second one: double-tap puts the notch there (M5, D5)
     val tap = remember { arrayOfNulls<Job>(1) }
     val lastTap = remember { floatArrayOf(-1f, 0f, 0f) }   // uptime ms (as float), x, y
+    // a spot tuned to, here or in a list: a flick still coasting, or a tap still waiting, must not tune away again
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        Spots.beforeTune = { fling[0]?.cancel(); tap[0]?.cancel() }
+        onDispose { Spots.beforeTune = {} }
+    }
     // the AGC lines fade 3 s after their last change, and come back while dragged or when the AGC changes
     var agcTouch by remember { mutableStateOf(0L) }
     // (AGC Automatic moves the gain itself every 5 s: that alone doesn't bring them back)
@@ -290,6 +295,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 fling[0]?.cancel()
+                // the call under the finger now: by the time it lifts they may have moved
+                val spotHere = Spots.at(down.position, 8.dp.toPx())
                 val w = size.width.toFloat()
                 val sp0 = Radio.span.value
                 val hzpx = sp0 / w
@@ -398,9 +405,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
                         c.consume()
                     }
                 }
-                val spot = if (moved) null else Spots.at(down.position, 8.dp.toPx())
+                val spot = if (moved) null else spotHere
                 if (spot != null) {
-                    tap[0]?.cancel()
                     Spots.tap(spot)
                 } else if (!moved) {
                     val f = lo + down.position.x * hzpx

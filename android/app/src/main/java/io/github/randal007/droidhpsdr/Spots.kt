@@ -83,6 +83,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -246,15 +247,15 @@ internal object Spots {
 
     /** The cluster's text for its window: the last line may not be finished yet (a question it asks). */
     private fun clusterText(t: String) {
-        val lines = ((text.value.lastOrNull() ?: "") + t.replace("\r\n", "\n").replace('\r', '\n').filter { it >= ' ' || it == '\n' }).split('\n')
-        text.value = (text.value.dropLast(1) + lines).takeLast(300)
+        val clean = t.replace("\r\n", "\n").replace('\r', '\n').filter { it >= ' ' || it == '\n' }
+        text.update { was -> (was.dropLast(1) + ((was.lastOrNull() ?: "") + clean).split('\n')).takeLast(300) }
     }
 
     fun command(c: String) {
         val l = synchronized(this) { clusterLink }
         scope.launch {
-            val ok = l?.send(c) == true
-            clusterText(if (ok) "> $c\n" else "[not connected]\n")
+            clusterText("> $c\n")   // before its answer
+            if (l?.send(c) != true) clusterText("[not connected]\n")
         }
     }
 
@@ -263,15 +264,19 @@ internal object Spots {
         for (l in Native.spotsTake().lines()) {
             val p = l.split('|')
             if (p.size != 3) continue
+            val call = p[2].uppercase().take(15)   // as the cluster's
             when (p[0]) {
-                "A" -> if (p[2].isNotEmpty()) store.add(DxLine(p[2], p[1].toLong(), "", ""), SpotSource.TCI, now(), lifeMin.value * 60_000L)
-                "D" -> store.remove(p[2])
+                "A" -> if (call.isNotEmpty()) store.add(DxLine(call, p[1].toLong(), "", ""), SpotSource.TCI, now(), lifeMin.value * 60_000L)
+                "D" -> store.remove(call)
                 "C" -> store.clear()
             }
         }
     }
 
     // ---- using them ----
+
+    /** The spectrum's own tuning still under way: stopped first (SpectrumOverlay; the screen's thread, as tap()). */
+    var beforeTune: () -> Unit = {}
 
     /** Tune to a spot, and show what is known about it. */
     fun tap(s: Spot) {
@@ -284,9 +289,20 @@ internal object Spots {
         }
         if (why.isNotEmpty()) { Tx.note.value = why to System.currentTimeMillis(); return }
         val t = if (tapMode.value) SpotMode.of(s, BandPlan.segmentAt(Radio.region.value, s.hz)?.kind, st.mode) else SpotTune(s.hz, null)
+        beforeTune()
         Radio.tune(t.hz.toDouble(), exact = true)
         if (t.mode != null && t.mode != st.mode) Radio.setMode(t.mode)
+        tappedDial = t.hz
         tapped.value = s to now()
+    }
+
+    private var tappedDial = 0L
+
+    /** The radio is on this spot: at its frequency, or where a tap on it tuned (RTTY, FT8: beside it). */
+    fun tuned(s: Spot, freq: Long): Boolean {
+        if (abs(s.hz - freq) <= 150) return true
+        val t = tapped.value?.first ?: return false
+        return freq == tappedDial && t.call == s.call && abs(t.hz - s.hz) <= SpotStore.SAME_HZ
     }
 
     /** The spots on the band [freq] is in (off the bands: the ones in view), the newest first. */
@@ -320,7 +336,7 @@ internal object Spots {
         val fit = minOf(maxRows, ((bottom - top - 8.dp.toPx() - h) / pitch).toInt() + 1)
         if (bottom - top < h + 8.dp.toPx() || fit < 1) return
         val hzpx = span / size.width
-        fun on(s: Spot) = abs(s.hz - freq) <= 150
+        fun on(s: Spot) = tuned(s, freq)
         // some way past the edges too, so the rows don't jump as calls come into view
         val first = all.binarySearchBy((lo - span / 4).toLong()) { it.hz }.let { if (it < 0) -it - 1 else it }
         val view = all.subList(first, all.size).takeWhile { it.hz < lo + span * 1.25 }
@@ -428,7 +444,7 @@ private fun emptyText() = when {
 
 @Composable
 private fun SpotRow(s: Spot, freq: Long, wide: Boolean) {
-    val on = abs(s.hz - freq) <= 150
+    val on = Spots.tuned(s, freq)
     Row(
         Modifier.fillMaxWidth().height(31.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Color(0x2E3FD0FF) else Color(0x0AFFFFFF))
             .clickable { Spots.tap(s) }.padding(horizontal = 9.dp),
@@ -572,7 +588,8 @@ private fun SpotsSetup(back: () -> Unit) {
 private fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, set: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
     val focus = LocalFocusManager.current
-    val apply by rememberUpdatedState { if (text != value) set(text) }
+    // what wasn't taken (a port that isn't one) goes back to what it was; a change comes back as a new value
+    val apply by rememberUpdatedState { if (text != value) { set(text); text = value } }
     DisposableEffect(Unit) { onDispose { apply() } }
     Row(
         Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F1624))
