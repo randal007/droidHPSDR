@@ -28,7 +28,8 @@ next, what's waiting on whom. Session history lives in git and in
   **Next review starts after `6389857`.**
 - **Next, Randal's order:** XVTR (now; as deskHPSDR, transmit too, behind a "never tested, at your own risk" warning: pictures R3-R5), one at a time, picture first, each code-reviewed.
 - **Planned 2026-12-06, not started (the planning session is closed):** the **Apps box** (after XVTR is finished and committed: it changes the same
-  menu files; start at `docs/APPS-PLAN.md` "Next"), and **remote operation** (M10, after most features; `docs/REMOTE-PLAN.md`).
+  menu files; start at `docs/APPS-PLAN.md` "Next"), **Extras** as one Spots page (the M8 section; no place in the order yet), and **remote operation**
+  (M10, after most features; `docs/REMOTE-PLAN.md`).
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 
