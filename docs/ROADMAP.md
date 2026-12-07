@@ -10,7 +10,7 @@ next, what's waiting on whom. Session history lives in git and in
 
 - **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer
   bug CFC had (emnr.c): left for DL1BZ, Randal's call.
-- **On the phone:** the commit after f3cfc32 (CAT, TCI and MIDI in), installed 2026-12-06 17:20, not opened yet. Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
+- **On the phone:** 858942f (CAT, TCI and MIDI in), installed 2026-12-06 17:20, not opened yet; 848571d (MIDI fixes) still to install. Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
   the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
   keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
 - **M8 steps 1 + 2, CAT and TCI: native side built, reviewed, findings fixed; host tests `tools/host-test/run.sh`
