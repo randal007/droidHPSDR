@@ -222,7 +222,9 @@ internal object Midi {
         override fun onDeviceAdded(info: MidiDeviceInfo) { if (active) { arrived(info); work() } }
         override fun onDeviceRemoved(info: MidiDeviceInfo) {
             open.entries.filter { it.value.id == info.id }.map { it.key }.forEach(::close)
-            failed -= present.filter { it.value.id == info.id }.keys
+            val keys = present.filter { it.value.id == info.id }.keys.toSet()
+            failed -= keys
+            opening -= keys
             present.entries.removeAll { it.value.id == info.id }
             refresh()
         }
@@ -244,7 +246,7 @@ internal object Midi {
                 }
                 else -> return
             }
-            gone.forEach { close(it); present.remove(it); found.remove(it); opening.remove(it) }
+            gone.forEach { close(it); present.remove(it); found.remove(it); opening.remove(it); failed -= it }
             refresh()
         }
     }
@@ -317,8 +319,8 @@ internal object Midi {
 
     private fun failed(key: String) {
         opening.remove(key)
+        if (key in present || key in found) failed += key   // else it left meanwhile
         found.remove(key)   // Bluetooth: to be seen again first
-        failed += key
         retryAt[key] = now() + 8000
         refresh()
     }

@@ -795,6 +795,7 @@ void droid_radio_stop(void) {
   droid_cat_stop();
   droid_tci_stop();
   droid_tx_off_now();
+  droid_oc_poll();   /* a filter board chosen while transmitting: now, not at some later start */
   droid_midi_reset();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */
   if (receiver[0] && receiver[0]->local_audio) {

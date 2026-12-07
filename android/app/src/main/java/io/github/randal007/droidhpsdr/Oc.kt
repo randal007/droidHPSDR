@@ -68,14 +68,17 @@ private fun readOc(): OcState? {
     })
 }
 
-/** The filter board's choice, here and on the SDR Device page. "None" asks first. */
+/** The filter board's choice, here and on the SDR Device page. Only with the radio running: the choice in its settings
+ *  file counts, and leaving None clears outputs in the radio core. "None", and leaving it, asks first. */
 @Composable
 internal fun FilterBoard(h: Int = 34) {
     val board by Hl2.board.collectAsState()
     val tx by Tx.v.collectAsState()
-    val air = tx[Tx.ON_AIR] != 0.0
+    val status by Radio.status.collectAsState()
+    val playing by Radio.playback.collectAsState()
+    val can = status.phase == Phase.RUNNING && !playing && tx[Tx.ON_AIR] == 0.0
     var ask by remember { mutableStateOf(-1) }   // the choice that asks first: None, and back from it
-    Seg(listOf("RX + TX + HPF", "TX only", "None"), board, enabled = !air, h = h) {
+    Seg(listOf("RX + TX + HPF", "TX only", "None"), board, enabled = can, h = h) {
         if (it == board) ask = -1 else if (it == 2 || board == 2) ask = it else { ask = -1; Hl2.setBoard(it) }
     }
     if (ask >= 0) Column(
@@ -87,7 +90,7 @@ internal fun FilterBoard(h: Int = 34) {
             color = Amb, fontSize = 11.sp, lineHeight = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Btn("Cancel", Modifier.weight(1f)) { ask = -1 }
-            Btn(if (ask == 2) "It has none" else "Clear them", Modifier.weight(1f), color = Amb, enabled = !air) { Hl2.setBoard(ask); ask = -1 }
+            Btn(if (ask == 2) "It has none" else "Clear them", Modifier.weight(1f), color = Amb, enabled = can) { Hl2.setBoard(ask); ask = -1 }
         }
     }
 }
