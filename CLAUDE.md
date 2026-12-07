@@ -327,6 +327,13 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   (filter board never switched), `radio_set_alex_antennas()` (RX antenna per
   band never applied), `apply_ppm_ll()` (calibration did nothing). Now real
   copies. When a feature "does nothing", check stubs.c first.
+- **`ext_mox_update()` is the radio's own PTT only** (the HL2+ mic PTT and
+  the paddle). Whatever else asks to transmit goes through
+  `droid_mox_request()`; upstream callers are renamed in CMakeLists.txt.
+- **A transmission that crosses into or out of a transverter band isn't sent
+  to the radio until it's over**: old_protocol.c sees the VFOs through
+  `headless/xvtr_view.h`. "The radio doesn't follow the VFO" can be that (a
+  key or PTT held at the radio keeps it there).
 - The Gradle build is Debug: it keeps code the release build drops, so a
   missing upstream symbol may only show there (vfo.c's VFO bar did).
 - **Demo band**: `adb shell am start -n io.github.randal007.droidhpsdr/.MainActivity --ez demo true`
@@ -341,6 +348,12 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
 - Screenshots: `adb exec-out screencap -p`; screen video:
   `adb shell screenrecord --time-limit 40 /sdcard/Download/x.mp4`.
   Randal on Remote Control: send pictures with SendUserFile as JPEG.
+
+**Test without a phone or radio:** `tools/host-test/run.sh` builds the native
+side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX
+and XVTR at once (about 2 minutes; `TESTS="tx xvtr"` picks, `JOBS=1` shows
+everything). A new app or upstream .c file goes on its list too. Run it after
+any change under `android/native/`.
 
 How the native build works and why: `docs/PORTING-NOTES.md`. Hardware
 (HL2+ codec, IO board): `docs/HARDWARE.md`.

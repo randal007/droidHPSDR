@@ -140,3 +140,26 @@ Called from upstream, compiled: `radio_change_region()` and
 `old_protocol_audio_samples()` is wrapped at link time
 (`-Wl,--wrap=old_protocol_audio_samples`): `app/playback.c` drops the HL2+
 audio while an IQ recording plays and calls `__real_...` otherwise.
+
+## M8 (2026-12-06/07): CAT, TCI, MIDI, OC, XVTR
+
+Compiled unchanged since: `rigctl.c`, `cw_engine.c`, `tci.c`, `tci_audio.c`,
+`rtty_engine.c`, `midi2.c`, `midi3.c`, `actions.c`. Where one of them (or an
+older one) must do something else here, its calls are renamed for that file
+only in `android/native/CMakeLists.txt` (`radio_mox_update=droid_cat_mox` in
+rigctl.c), or a header is put in front of it with `-include` where a rename
+can't do it:
+
+| Header | In front of | What it does |
+|---|---|---|
+| `app/cat_recv.h` | rigctl.c | `recv()` (bionic's fortify makes it inline) |
+| `headless/xvtr_band.h` | vfo.c | a frequency the radio can't tune on the new band doesn't change the band: past a transverter band's edge vfo.c would go to "GEN", with no LO and the HF power |
+| `headless/xvtr_view.h` | old_protocol.c | a transmission that crosses into or out of a transverter band: the packets go on with the VFOs as they were until it is over (and 100 ms more) |
+
+vfo.c's `set_drive()` is renamed to nothing (`droid_band_drive()`): the drive
+kept per band is set by `xvtr.c` `droid_xvtr_drive()` when the **TX** VFO is on
+the band, with the level for its PA calibration. `radio_calc_drive_level()` and
+`radio_set_alex_antennas()` wait while such a transmission is ending.
+
+Copied, with attribution: `midi_menu.c`'s save/restore (`app/midi_app.c`),
+`oc_menu.c` (`app/oc.c`), `xvtr_menu.c`'s save and reset (`app/xvtr.c`).

@@ -19,7 +19,9 @@ Forked from [deskHPSDR](https://github.com/dl1bz/deskhpsdr) by DL1BZ, which was 
 - Display settings from deskHPSDR's Display and Screen menus, an info bar, and NASA background pictures for the 2D view.
 - A demo mode that plays an IQ recording through the real receiver, so the app can be tried without a radio.
 
-Transmit (milestone 7) is being built step by step and checked on the air at low drive: SSB voice with a hold-to-talk PTT, TUNE and the TX meter work on the radio; deskHPSDR's TX audio chain (processor, CFC, TX EQ, VOX, noise gate, monitor), PureSignal with AmpView, and CW with the HL2+'s own keyer are built and waiting for their on-air checks. Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+Transmit (milestone 7) is being built step by step and checked on the air at low drive: SSB voice with a hold-to-talk PTT, TUNE and the TX meter work on the radio; deskHPSDR's TX audio chain (processor, CFC, TX EQ, VOX, noise gate, monitor), PureSignal with AmpView, and CW with the HL2+'s own keyer are built and waiting for their on-air checks.
+
+Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ---
 

@@ -6,33 +6,41 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-06 (newer than the list below).* Branch `m3-app`, commits pushed; XVTR is in the working tree, uncommitted (another session's).
+*Offload 2026-12-07.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
-- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer
-  bug CFC had (emnr.c): left for DL1BZ, Randal's call.
-- **On the phone:** 858942f (CAT, TCI and MIDI in), installed 2026-12-06 17:20, not opened yet; the MIDI fixes and the OC page still to install. Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
-  the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
-  keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
-- **M8 steps 1 + 2, CAT and TCI: native side built, reviewed, findings fixed; host tests `tools/host-test/run.sh`
-  (CAT 54, TCI 53, against deskHPSDR's simulator), Hamlib works. Installed, NOT tried on the phone yet.** CAT's
-  page (Q1) is in; TCI's page (Q2, audio levels as sliders: Randal) too.
-  Two switches, "CAT may transmit" and "TCI may transmit", both off at first (Randal). On the phone, check that getifaddrs() lists wlan0 ("My network too"), that both answer over WiFi
-  while the app is bound to Ethernet, and TCI's 127.0.0.1 binding.
-- **M8 step 3, MIDI: built (midi_app.c, Midi.kt, pictures Q3 + Q4), reviewed twice, up to f3cfc32, findings fixed
-  after each; simulated controllers 105/105 (`TESTS=midi`).** No real controller tried:
-  Randal has none, a tester is wanted (pairing, reconnecting, the drop-out time). 
-- **M8 step 4, the OC outputs: built (oc.c, Oc.kt, pictures R1 + R2), reviewed up to f8b461b, findings fixed; simulator
-  28/28 (`TESTS=oc`).** Shown only with the filter board, set with the new "None" (asks first). Not tried on a radio.
-- **Code review:** 2026-12-06 found that 12 fix commits had never been reviewed (d6d0043 a13bace 922774f eb55688
-  eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): reviewed the same day, 10 findings, all fixed (`docs/REVIEW-TODO.md`), `TESTS=tx` 32/32 (the old code: 18).
-  **Next review starts after `d67adc1`.**
-- **M8 step 5, XVTR: built (xvtr.c, Xvtr.kt, pictures R3-R5), reviewed up to b1936e9, the serious findings fixed, five rare ones in `docs/REVIEW-TODO.md`; simulator 76/76 (`TESTS=xvtr`).** As
-  deskHPSDR, transmit too, behind "never tested, at your own risk" (Randal); but past a band's edge it keeps the band and only receives (xvtr_band.h), and
-  the OC page sets transverter bands with the filter board too. Never tried with a transverter: a tester is wanted.
-- **Host tests:** `tools/host-test/run.sh` runs all six at once, about 2 minutes (each in its own network namespace).
-- **Planned 2026-12-06, not started (the planning session is closed):** the **Apps box** (after XVTR is finished and committed: it changes the same
-  menu files; start at `docs/APPS-PLAN.md` "Next"), **Extras** as one Spots page (the M8 section; no place in the order yet), and **remote operation**
-  (M10, after most features; `docs/REMOTE-PLAN.md`).
+- **Next, in this order:**
+  1. **Install** HEAD's build: the phone was off the network at offload. Randal has said "install" (not while the app is in
+     front or the radio runs). `adb devices`, then `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`
+     (build it again first: `android/build-app.sh`).
+  2. **Radio checks** (below), receive first.
+  3. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next" (it waited for XVTR, now done).
+  4. Then **Extras** as one Spots page (the M8 section), M7 **step 3b voice keyer** and **step 5**. **Remote operation**
+     (M10, `docs/REMOTE-PLAN.md`) only once most features are done and Randal says so.
+- **On the phone: 858942f (2026-12-06), which must not transmit** (Randal was told): a stuck key or PTT can put out power
+  past the TX timeout or with the app showing receive, a PTT or TUNE pressed while stopping goes out at the next start,
+  and a drive changed while stopped can be lost. All fixed since (6389857 to 310eed0), not installed.
+- **Built since 2026-12-06, reviewed (all but 9a47ece), none of it tried on the radio or the phone:**
+  - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
+  - **MIDI** (midi_app.c, Midi.kt; Q3, Q4), Bluetooth and USB. Randal has no controller: **a tester is wanted**.
+  - **OC outputs** (oc.c, Oc.kt; R1, R2): shown only with the filter board; set with the new filter board "None".
+  - **XVTR** (xvtr.c, Xvtr.kt; R3-R5): as deskHPSDR, transmit too, behind "never tested, at your own risk" (Randal's words).
+    **A tester with a transverter is wanted.** How it keeps HF power out of a transverter: PORTING-NOTES "M8".
+  - Transmit safety: a key or PTT held at the radio while the app isn't transmitting keeps the PA off until it lets go.
+  - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
+- **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
+  TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
+- **Code review: next one starts after `d67adc1`** (9a47ece not reviewed yet). Fixes get reviewed too (CLAUDE.md). Five rare
+  XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
+- **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
+  no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
+  band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
+  bound to Ethernet, and TCI on 127.0.0.1); the Ant page (it showed no bands until 310eed0). Plus the M7 lists below.
+- **Waiting on Randal:** which digital program to use with it (standard WSJT-X likely has no TCI); a CW drive limit, yes or no.
+- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer bug CFC had
+  (emnr.c): left for DL1BZ, Randal's call. For DL1BZ too: vfo.c keeps the old band's drive level when a frequency is typed
+  onto another band, and sets a band's drive for either VFO; worked around here (xvtr.c).
+- **PureSignal works on the air.** The HL2+ paddle keys past the keyer bit; CW from it can't go below about 1 W (the radio
+  makes the carrier).
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 
@@ -43,11 +51,8 @@ next, what's waiting on whom. Session history lives in git and in
   step 3 CW (7de3d13 + 0249ff5). Each has its "radio check" list in the M7
   section below. Step 1 leftovers still to check: HL2+ jack mic and mic
   PTT, timeout, split/XIT, PA Save/Load, inhibit input.
-- **Next session:** install (the phone has only the step 2 build,
-  71d3881; adb wasn't connected at offload: wireless debugging off), then
-  Randal's radio checks (steps 2, 4, 3), then **step 3b voice keyer**
-  (Randal said yes: inventory + pictures first), then step 5 (AM / FM /
-  digital / test signals).
+- **Still to come in M7:** **step 3b voice keyer** (Randal said yes: inventory
+  + pictures first), then step 5 (AM / FM / digital / test signals).
 - **Feature count (2026-11-27,** page
   https://claude.ai/artifact/RjT8MD478BJFRKRedNaqcF, sorted by reading the
   code, not saved in FEATURES.md): 846 items, 33 ticked, 453 built and
@@ -61,10 +66,10 @@ next, what's waiting on whom. Session history lives in git and in
 - **Waiting on Randal:** the radio checks above; his own background
   pictures; gateware flashing from the phone (later); whether to delete the
   empty repo `randal007/DroidHPSDR-scaffold`; the 39 "decide" items.
-- **Phone:** debug build of 71d3881 (step 2); the test IQ recording
-  `demo_14225000Hz.wav` in `Android/data/io.github.randal007.droidhpsdr/files/`
-  (no licence: test only). adb over wireless debugging (it switches itself
-  off; the phone's WiFi address changes: `adb mdns services`).
+- **Phone:** the test IQ recording `demo_14225000Hz.wav` in
+  `Android/data/io.github.randal007.droidhpsdr/files/` (no licence: test
+  only). adb over wireless debugging (it switches itself off; the phone's
+  WiFi address changes: `adb mdns services`).
 - One receiver; RX2 later. Nothing is "not doing" without Randal: non-HL2
   items go on a **later** list (2026-11-24).
 
