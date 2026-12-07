@@ -10,7 +10,7 @@ next, what's waiting on whom. Session history lives in git and in
 
 - **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer
   bug CFC had (emnr.c): left for DL1BZ, Randal's call.
-- **On the phone:** 858942f (CAT, TCI and MIDI in), installed 2026-12-06 17:20, not opened yet. Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
+- **On the phone:** the commit after f3cfc32 (CAT, TCI and MIDI in), installed 2026-12-06 17:20, not opened yet. Radio checks waiting: the transmit lock (Transmit enabled off, PA on:
   the paddle must make no power), Auto att. "Also on voice". PureSignal itself works on the air; the HL2+ paddle
   keys past the keyer bit and CW can't go below about 1 W (the radio makes the carrier).
 - **M8 steps 1 + 2, CAT and TCI: native side built, reviewed, findings fixed; host tests `tools/host-test/run.sh`
@@ -18,9 +18,9 @@ next, what's waiting on whom. Session history lives in git and in
   page (Q1) is in; TCI's page (Q2, audio levels as sliders: Randal) too.
   Two switches, "CAT may transmit" and "TCI may transmit", both off at first (Randal). On the phone, check that getifaddrs() lists wlan0 ("My network too"), that both answer over WiFi
   while the app is bound to Ethernet, and TCI's 127.0.0.1 binding.
-- **M8 step 3, MIDI: built (midi_app.c, Midi.kt, pictures Q3 + Q4), reviewed up to d82f0fc, findings fixed in
-  858942f (those fixes not reviewed again); simulated controllers 100/100 (`TESTS=midi`).** No real controller tried:
-  Randal has none, a tester is wanted (pairing, reconnecting, the drop-out time). **Next review starts after `d82f0fc`.**
+- **M8 step 3, MIDI: built (midi_app.c, Midi.kt, pictures Q3 + Q4), reviewed twice, up to f3cfc32, findings fixed
+  after each; simulated controllers 105/105 (`TESTS=midi`).** No real controller tried:
+  Randal has none, a tester is wanted (pairing, reconnecting, the drop-out time). **Next review starts after `f3cfc32`.**
 - **Next, Randal's order:** OC outputs, XVTR, one at a time, picture first, each code-reviewed.
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.

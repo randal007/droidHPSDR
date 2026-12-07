@@ -122,6 +122,8 @@ internal object Midi {
     private val found = LinkedHashMap<String, Pair<BluetoothDevice, String>>()   // seen over Bluetooth, not connected
     private val opening = HashMap<String, Long>()                   // since when
     private val retryAt = HashMap<String, Long>()
+    private val failed = HashSet<String>()                          // the last try to connect didn't work
+    private const val FULL = "No more than $SLOTS controllers at once (one with several ports counts for each)"
     private val open = HashMap<String, Opened>()
     private var active = false
     private var refusedThen = 0
@@ -211,7 +213,7 @@ internal object Midi {
             runCatching { app.unregisterReceiver(bluetooth) }
             stopScan()
             open.keys.toList().forEach(::close)
-            present.clear(); found.clear(); opening.clear(); retryAt.clear()
+            present.clear(); found.clear(); opening.clear(); retryAt.clear(); failed.clear()
             refresh()
         }
     }
@@ -296,13 +298,10 @@ internal object Midi {
     private fun tryOpen(key: String): Boolean {
         val mm = manager ?: return false
         if (now() < (retryAt[key] ?: 0L)) return false
-        if (open.values.sumOf { it.ports.size } >= SLOTS) {
-            note.value = "No more than $SLOTS controllers at once (one with several ports counts for each)"
-            return false
-        }
         val info = present[key]
         val bt = found[key]?.first
         if (info == null && bt == null) return false
+        if (open.values.sumOf { it.ports.size } >= SLOTS) { note.value = FULL; return false }
         val since = now()
         opening[key] = since
         try {
@@ -318,6 +317,7 @@ internal object Midi {
     private fun failed(key: String) {
         opening.remove(key)
         found.remove(key)   // Bluetooth: to be seen again first
+        failed += key
         retryAt[key] = now() + 8000
         refresh()
     }
@@ -330,7 +330,7 @@ internal object Midi {
         for (n in 0 until d.info.outputPortCount) {
             val used = open.values.flatMap { it.ports }.map { it.rx.slot } + ports.map { it.rx.slot }
             val slot = (0 until SLOTS).firstOrNull { it !in used }
-            if (slot == null) break
+            if (slot == null) { note.value = FULL; break }
             val p = d.openOutputPort(n) ?: continue
             val rx = Rx(slot)
             Native.midiOpen(slot)
@@ -341,11 +341,13 @@ internal object Midi {
         Log.i("droidHPSDR", "MIDI: connected $key, ${ports.size} port(s)")
         open[key] = Opened(d, d.info.id, ports)
         retryAt.remove(key)
+        failed -= key
         refresh()
     }
 
     private fun close(key: String) {
         val o = open.remove(key) ?: return
+        if (note.value == FULL) note.value = ""
         for (p in o.ports) {
             p.rx.dead = true
             Native.midiGone(p.rx.slot)   // first: what it held on the air ends
@@ -373,6 +375,7 @@ internal object Midi {
         val bt = found[c.key]
         close(c.key)
         opening.remove(c.key)
+        failed -= c.key
         bt?.let { found[c.key] = it }
         refresh()
     }
@@ -386,7 +389,7 @@ internal object Midi {
             Controller(k, name, kindOf(k), when {
                 k in open -> State.ON
                 k in opening && k in wanted -> State.CONNECTING
-                k in wanted -> if (k in present || k in found) State.FAILED else State.MISSING
+                k in wanted -> if (k in present || k in found || k in failed) State.FAILED else State.MISSING
                 else -> State.OFF
             })
         }
@@ -436,6 +439,7 @@ internal object Midi {
         scanning = false
         finding.value = false
         scanEndedAt = now()
+        failed.removeAll { it.startsWith("bt:") && it !in found && it !in opening }   // not seen: it's off, or away
     }
 
     private fun stopScan() {
@@ -613,8 +617,9 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
             if (l[0] != seen && l[0] > 0) {
                 seen = l[0]
                 val same = l[1] == event && l[3] == note && (l[2] == heard || any)
-                // a wheel's touch sensor sends a note when it is let go: a release chooses nothing
-                val choose = !chosen && !same && !(l[1] == Midi.NOTE && l[4] == 0)
+                // a wheel's touch sensor sends a note when it is let go: only a press chooses (the highest value: a quick
+                // tap is over by the time this looks)
+                val choose = !chosen && !same && !(l[1] == Midi.NOTE && l[6] == 0)
                 if (choose) {
                     event = l[1]; heard = l[2]; note = l[3]
                     val known = Midi.maps().filter { it.event == event && it.note == note }

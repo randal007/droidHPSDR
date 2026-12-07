@@ -58,7 +58,9 @@ static atomic_int refused;      /* times it wasn't allowed (the UI shows it when
 /* ---- from Android's threads to the loop thread ---- */
 
 typedef struct { unsigned char event, chan, note; short val; } midi_event;
-enum { EV_GONE = 100 };         /* a controller went away, or may no longer transmit */
+enum { EV_GONE = 100,           /* a controller went away */
+       EV_NO_TX,                /* "MIDI may transmit" off */
+       EV_CHANGED };            /* what the buttons mean changed: a release may not come, or mean something else */
 #define RING 512
 static midi_event ring[RING];
 static int r_head, r_len;
@@ -197,7 +199,7 @@ static int assign(const int *v) {
 
 int droid_midi_assign(const int *v) {
   if (!assign(v)) return 0;
-  put(EV_GONE, 0, 0, 0);   /* what it held down may mean something else now */
+  put(EV_CHANGED, 0, 0, 0);   /* what it held down may mean something else now */
   return 1;
 }
 
@@ -206,14 +208,14 @@ void droid_midi_delete(int event, int channel, int note) {
   pthread_mutex_lock(&table_lock);
   remove_one(note, channel, event);
   pthread_mutex_unlock(&table_lock);
-  put(EV_GONE, 0, 0, 0);
+  put(EV_CHANGED, 0, 0, 0);
 }
 
 void droid_midi_clear(void) {
   pthread_mutex_lock(&table_lock);
   MidiReleaseCommands();
   pthread_mutex_unlock(&table_lock);
-  put(EV_GONE, 0, 0, 0);
+  put(EV_CHANGED, 0, 0, 0);
 }
 
 static void name_of(int action, char *out, size_t len) {   /* deskHPSDR's names have a line break for its buttons */
@@ -277,7 +279,7 @@ void droid_midi_learn(int on) {
   memset(learned, 0, sizeof learned);
   pthread_mutex_unlock(&learn_lock);
   atomic_store(&learning, on);
-  put(EV_GONE, 0, 0, 0);     /* a PTT held when learning starts: its release won't be seen */
+  put(EV_CHANGED, 0, 0, 0);     /* a PTT held when learning starts: its release won't be seen */
 }
 
 void droid_midi_learned(int *o) {
@@ -368,24 +370,36 @@ void droid_midi_tx_off(void) {
 
 static int vox_armed;           /* VOX is on because of a controller */
 
-/* what a controller leaves behind when its buttons count no more, apart from a transmission */
+/* the releases may never come */
 static void let_go(void) {
-  wait_release = 0;             /* the release may never come */
+  wait_release = 0;
   schedule_action(RIT_PLUS, RELEASED, 0);   /* actions.c: the one repeat timer of RIT+/-, XIT+/- */
-  if (receiver[0] != NULL) receiver[0]->local_audio_mute = 0;   /* "Mute Audio": nothing on the screen shows or ends it, and it is saved */
+}
+
+/* "Mute Audio": nothing on the screen shows or ends it, and it is saved */
+static void unmute(void) {
+  if (receiver[0] != NULL) receiver[0]->local_audio_mute = 0;
+}
+
+static int has_action(int action) {
+  int yes = 0;
+  pthread_mutex_lock(&table_lock);
+  for (int i = 0; i < 129 && !yes; i++)
+    for (struct desc *d = MidiCommandsTable[i]; d; d = d->next) yes |= d->action == action;
+  pthread_mutex_unlock(&table_lock);
+  return yes;
 }
 
 /* everything the controllers started on the air ends */
-static void all_off(const char *why) {
+static void all_off(const char *why, int vox_too) {
   if (atomic_load(&held)) {
     droid_log("MIDI: %s: back to receive", why);
     droid_tx_off_now();
   }
-  if (vox_armed && vox_enabled) {
+  if (vox_too && vox_armed && vox_enabled) {
     droid_log("MIDI: %s: VOX off", why);
     droid_tx_apply(TXA_VOX, 0);   /* also ends what it has on the air */
   }
-  vox_armed = 0;
   let_go();
 }
 
@@ -460,8 +474,11 @@ void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
     break;
   case TUNE_DRIVE:
     if (turn && allowed()) {
-      droid_tx_apply(TX_TUNE_USE_DRIVE, 0);   /* as actions.c: or the knob does nothing */
-      droid_tx_apply(TX_TUNE_DRIVE, knob(transmitter->tune_drive, mode, val, 0, 100));
+      /* as actions.c, "tune uses drive" goes off, or the knob does nothing: from the power in use, and the new
+       * one set first, so that no old tune drive goes on the air in between */
+      int now = transmitter->tune_use_drive ? transmitter->drive : transmitter->tune_drive;
+      droid_tx_apply(TX_TUNE_DRIVE, knob(now, mode, val, 0, 100));
+      droid_tx_apply(TX_TUNE_USE_DRIVE, 0);
     }
     break;
   case CW_KEYER_PTT:       /* actions.c, at once: a keyer's first dit may come right behind it */
@@ -510,11 +527,18 @@ void droid_midi_poll(void) {
     }
     pthread_mutex_unlock(&r_lock);
     if (!have) {
-      if (lost) all_off("too many messages at once, some lost");
+      if (lost) all_off("too many messages at once, some lost", 0);
       break;
     }
-    if (e.event == EV_GONE) all_off("a controller is gone, or its buttons changed");
-    else if (atomic_load(&learning)) learn(&e);
+    if (e.event == EV_GONE) {
+      all_off("a controller is gone", 1);
+      unmute();
+    } else if (e.event == EV_NO_TX) {
+      all_off("MIDI may no longer transmit", 1);
+    } else if (e.event == EV_CHANGED) {
+      all_off("its buttons changed", 0);
+      if (!has_action(MUTE_AUDIO)) unmute();
+    } else if (atomic_load(&learning)) learn(&e);
     else {
       pthread_mutex_lock(&table_lock);
       NewMidiEvent(e.event, e.chan, e.note, e.val);
@@ -531,10 +555,10 @@ void droid_midi_poll(void) {
 void droid_midi_set(int field, double v) {   /* any thread */
   if (field == MIDIF_TX) {
     atomic_store(&may_tx, v != 0);
-    if (v == 0) put(EV_GONE, 0, 0, 0);
+    if (v == 0) put(EV_NO_TX, 0, 0, 0);
   } else if (field == MIDIF_PAIRS) {
     midiIgnoreCtrlPairs = v != 0;
-    put(EV_GONE, 0, 0, 0);      /* a release may be among what it ignores now */
+    put(EV_CHANGED, 0, 0, 0);      /* a release may be among what it ignores now */
   }
 }
 
@@ -545,6 +569,7 @@ void droid_midi_reset(void) {
   forget();
   vox_armed = 0;                /* VOX is off at every start */
   let_go();
+  unmute();
   pthread_mutex_lock(&r_lock);
   r_len = r_lost = 0;
   pthread_mutex_unlock(&r_lock);

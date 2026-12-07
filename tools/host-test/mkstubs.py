@@ -8,4 +8,5 @@ for m in re.finditer(r'(?:extern\s+)?([\w ]+?[\w\*])\s+(\**audio_backend_\w+)\s*
     print(f"{ret} {name}({args}) {{ {'' if ret == 'void' and name[0] != '*' else 'return 0;'} }}")
 print('''unsigned droid_mic_frames(void) { return 0; }
 float droid_mic_peak(void) { return 0; }
+int droid_test_mute(void) { return receiver[0]->local_audio_mute; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); fprintf(stderr, "[droid] "); vfprintf(stderr, f, a); fputc('\\n', stderr); va_end(a); }''')
