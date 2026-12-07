@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><title>droidHPSDR server</title>
+<!-- M10 (docs/REMOTE-PLAN.md): the server's settings page in the PC's browser. A picture only.
+     chromium (headless) with window-size 1280,800 and screenshot, device scale factor 1.5 -->
+<style>
+*{box-sizing:border-box;margin:0}body{width:1280px;height:800px;background:#0b0f18;color:#e8eef8;font:14px Roboto,Inter,sans-serif;overflow:hidden}
+.bar{height:44px;background:#1a2030;display:flex;align-items:center;gap:12px;padding:0 16px;color:#8b97ad;font-size:13px}
+.bar i{width:12px;height:12px;border-radius:50%;background:#333c50}.url{flex:1;background:#0f1522;border-radius:14px;height:28px;display:flex;align-items:center;padding:0 14px;margin:0 60px}
+.top{display:flex;align-items:center;gap:14px;padding:18px 28px 12px}h1{font-size:22px;font-weight:600}.sp{flex:1}
+.stat{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:0 28px 16px}.stat div{background:#131a29;border-radius:14px;padding:11px 16px}
+.stat small,.dim{color:#8b97ad;font-size:12px}.stat b{display:block;font-size:19px;font-weight:600;margin-top:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:0 28px}.card{background:#131a29;border-radius:18px;padding:16px 18px;height:520px}
+h2{font-size:12px;letter-spacing:.1em;color:#8b97ad;font-weight:600;margin-bottom:12px}
+.row{display:flex;align-items:center;justify-content:space-between;background:#1a2234;border-radius:12px;padding:11px 14px;margin-bottom:9px}
+.row span small{display:block;margin-top:2px}.sw{width:40px;height:23px;border-radius:12px;background:#3a4356;position:relative;flex:none}.sw:after{content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#a7b2c6}
+.sw.on{background:#2a93b8}.sw.on:after{left:20px;background:#fff}.v{font-weight:600}.btn{background:#1f3d52;color:#3fd0ff;border-radius:12px;padding:11px;text-align:center;font-weight:500}
+.stop{background:#d8343a;color:#fff;border-radius:14px;padding:17px;text-align:center;font-size:17px;font-weight:700;letter-spacing:.04em;margin-bottom:12px}
+.sl{height:6px;border-radius:3px;background:linear-gradient(90deg,#3fd0ff 30%,#333c50 30%);margin-top:10px;position:relative}.sl:after{content:'';position:absolute;left:29%;top:-6px;width:18px;height:18px;border-radius:50%;background:#fff}
+.g{color:#3ee07a}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3ee07a;box-shadow:0 0 8px #3ee07a;margin-right:8px}.box{background:#1a2234;border-radius:12px;padding:11px 14px;margin-bottom:9px}
+</style>
+<div class="bar"><i></i><i></i><i></i><div class="url">localhost:8073 &nbsp;·&nbsp; droidHPSDR server</div></div>
+<div class="top"><h1>droidHPSDR server</h1><span class="dim">only this computer can open this page</span><div class="sp"></div><span><span class="dot"></span>Phone connected</span></div>
+<div class="stat"><div><small>RADIO</small><b class="g">Receiving</b></div><div><small>FREQUENCY</small><b>14.200.000 USB</b></div><div><small>DELAY TO PHONE</small><b>48 ms</b></div><div><small>DATA RATE</small><b>0.15 Mbit/s</b></div><div><small>AUDIO BUFFER</small><b>Good</b></div></div>
+<div class="grid">
+<div class="card"><h2>SAFETY</h2><div class="stop">STOP TRANSMIT</div>
+<div class="row"><span>Receive only<small class="dim">whatever the phone asks</small></span><div class="sw on"></div></div>
+<div class="box" style="opacity:.55"><div style="display:flex;justify-content:space-between"><span>Highest drive</span><span class="v">30 %</span></div><div class="sl"></div><div style="height:6px"></div></div>
+<div class="row" style="opacity:.55"><span>Longest transmission</span><span class="v">2 min</span></div>
+<div class="box"><span class="g">✓</span> Phone still there?<small class="dim" style="display:block;margin-top:3px">Always on. If the phone drops out, the radio goes back to receive.</small></div>
+</div>
+<div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;margin-bottom:11px"><svg id="q" width="150" height="150" style="background:#fff;border-radius:12px;flex:none"></svg><div class="dim" style="line-height:19px;font-size:13px;padding-top:4px">In droidHPSDR:<br><b style="color:#e8eef8;font-weight:500">Discovery → Remote</b>,<br>then scan this, or type the address and key.</div></div>
+<div class="row"><span>At home<small class="dim">same WiFi</small></span><span class="v">192.168.1.20</span></div>
+<div class="row"><span>Away<small class="dim">through Tailscale</small></span><span class="v">100.64.0.12</span></div>
+<div class="row"><span>Port</span><span class="v">8074</span></div>
+<div class="row"><span>Key</span><span class="v" style="letter-spacing:.08em">K7QM-4XPA</span></div>
+<div class="btn">New key (locks out the old phone)</div></div>
+<div class="card"><h2>RADIO</h2><div class="box"><span class="dot"></span>Hermes Lite 2 found<small class="dim" style="display:block;margin-top:3px">169.254.19.221 · gateware 75.0</small></div>
+<div class="row"><span>Find it at</span><span class="v">Automatic</span></div>
+<div class="row"><span>Mute the shack speaker</span><div class="sw on"></div></div>
+<div class="btn" style="margin-bottom:20px">Stop the radio</div>
+<h2>COMPUTER</h2><div class="row"><span>Start by itself<small class="dim">when the computer starts</small></span><div class="sw on"></div></div>
+<div class="row"><span>Stay awake<small class="dim">while a phone is connected</small></span><div class="sw on"></div></div></div></div>
+<script>
+// looks like a QR code, isn't one
+let s=7,r=()=>(s=s*16807%2147483647)/2147483647,n=25,u=126/n,h='';const f=(x,y)=>x<8&&y<8||x>n-9&&y<8||x<8&&y>n-9;
+for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!f(x,y)&&r()>.5)h+=`<rect x="${12+x*u}" y="${12+y*u}" width="${u+.2}" height="${u+.2}"/>`;
+for(const[x,y]of[[0,0],[n-7,0],[0,n-7]])h+=`<rect x="${12+x*u}" y="${12+y*u}" width="${7*u}" height="${7*u}"/><rect x="${12+(x+1)*u}" y="${12+(y+1)*u}" width="${5*u}" height="${5*u}" fill="#fff"/><rect x="${12+(x+2)*u}" y="${12+(y+2)*u}" width="${3*u}" height="${3*u}"/>`;
+document.getElementById('q').innerHTML=h</script>

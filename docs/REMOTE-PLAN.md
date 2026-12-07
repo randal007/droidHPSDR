@@ -50,6 +50,8 @@ PureSignal works remotely this way: its feedback never leaves the server.
 Randal's idea, 2026-12-06 ("maybe"): a little GUI on the server with a few
 settings, such as receive only and the Tailscale address or key. Randal loved
 this outline (same day); still pictures first.
+First picture (2026-12-07, not picked yet): `~/Pictures/droidhpsdr-mockups/remote-round1/V1`,
+source `tools/mockups/server.html`.
 
 - **A page in the browser**, opened from an icon, not a desktop window: the
   same page then works on a Pi without a screen. The server already needs
