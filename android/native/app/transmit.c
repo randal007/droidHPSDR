@@ -1163,6 +1163,9 @@ static void tx_audio_get(const TRANSMITTER *tx, double *o) {
 }
 
 /* On the loop thread (radio_core.c CMD_TX). */
+/* a drive kept for a band: 0 would mean "not set" (vfo.c, band.c), and the band come back with another one's */
+static int kept(int drive) { return drive < 1 ? 1 : drive; }
+
 void droid_tx_apply(int field, double v) {
   if (field == TX_ENABLED) {
     atomic_store(&tx_enabled, v != 0);
@@ -1210,13 +1213,13 @@ void droid_tx_apply(int field, double v) {
     /* sliders.c's drive slider; with "per band" the band keeps it (band.c, vfo.c) */
     set_drive(clampd(v, 0, drive_max));
     BANDSETTINGS *bs = band_get_settings(vfo[vfo_get_tx_vfo()].band);
-    if (bs != NULL && transmitter->drive_per_band) bs->tx_drive = transmitter->drive;
+    if (bs != NULL && transmitter->drive_per_band) bs->tx_drive = kept(transmitter->drive);
     break;
   }
   case TX_TUNE_DRIVE: {
     transmitter->tune_drive = (int)clampd(v, 0, 100);
     BANDSETTINGS *bs = band_get_settings(vfo[vfo_get_tx_vfo()].band);
-    if (bs != NULL && transmitter->drive_per_band) bs->tune_drive = transmitter->tune_drive;
+    if (bs != NULL && transmitter->drive_per_band) bs->tune_drive = kept(transmitter->tune_drive);
     if (tune) radio_calc_drive_level();
     break;
   }
@@ -1224,8 +1227,8 @@ void droid_tx_apply(int field, double v) {
   case TX_DRIVE_PER_BAND: {
     BANDSETTINGS *bs = band_get_settings(vfo[vfo_get_tx_vfo()].band);
     if (v != 0 && !transmitter->drive_per_band && bs != NULL) {   /* from what is set now, not what the band had once */
-      bs->tx_drive = transmitter->drive;
-      bs->tune_drive = transmitter->tune_drive;
+      bs->tx_drive = kept(transmitter->drive);
+      bs->tune_drive = kept(transmitter->tune_drive);
     }
     transmitter->drive_per_band = v != 0;
     break;

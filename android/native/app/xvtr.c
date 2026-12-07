@@ -31,6 +31,7 @@
 #include "radio.h"
 #include "receiver.h"
 #include "sliders.h"
+#include "tci.h"
 #include "transmitter.h"
 #include "vfo.h"
 #include "xvtr_band.h"
@@ -164,8 +165,11 @@ void droid_xvtr_drive(int now) {
   if (b == band_then && !now) return;
   const BANDSETTINGS *bs = band_get_settings(b);
   if (transmitter->drive_per_band && bs != NULL) {
-    if (bs->tx_drive > 0 && bs->tx_drive <= 100 && b != band_then && band_then >= 0) set_drive(bs->tx_drive);
-    if (bs->tune_drive > 0 && bs->tune_drive <= 100) transmitter->tune_drive = bs->tune_drive;
+    int drive = transmitter->drive, tune_drive = transmitter->tune_drive;
+    if (bs->tx_drive > 0 && bs->tx_drive <= 100 && b != band_then) set_drive(bs->tx_drive);
+    if (bs->tune_drive > 0 && bs->tune_drive <= 100 && !transmitter->tune_drive_reset_on_band_change) transmitter->tune_drive = bs->tune_drive;
+    if (transmitter->drive != drive) tci_drive_changed();
+    if (transmitter->tune_drive != tune_drive) tci_tune_drive_changed();
   }
   band_then = b;
   radio_calc_drive_level();

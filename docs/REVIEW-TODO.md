@@ -29,3 +29,17 @@ All 10 fixed. 1, 2, 3, 6 were confirmed with a simulated key (`tools/host-test/t
 9. **Radio.kt:552** Demo off and on (or the radio) while a recording opens: the old one can stop the new one. Fix: a number
    per native start.
 10. **transmit.c:1208** A failed PA calibration Save loses the old file. Fix: rename it aside first.
+
+
+# To do: left from the XVTR reviews (2026-12-07), all rare
+
+From the review of 9ab5b2b..b1936e9, by reading only. For whoever tests with a transverter.
+
+1. **transmit.c radio_get_tx_inhibit()** A program's TX sent within 100 ms of a change into or out of a transverter band is
+   refused and not tried again ("RX;FA00144200000;TX;"): that transmission is lost.
+2. **tci.c / droid_tci_drive()** In those 100 ms a TCI program that may not transmit can make the HF drive the transverter
+   band's stored one (tci.c saves the current drive even when ours refused it).
+3. **xvtr.c droid_xvtr_drive()** With the drive per band, the other VFO changing band changes the *tune* drive shown until the
+   next transmission (vfo.c writes it directly; right again by the time it transmits).
+4. **cw.c / transmit.c inhibit_reason()** The wrong reason is shown while a held key keeps the radio on the old band.
+5. Changing band during VOX switches VOX off, and says so. On purpose: it would key again on the new band mid-word.
