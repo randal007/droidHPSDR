@@ -33,8 +33,9 @@ PureSignal works remotely this way: its feedback never leaves the server.
 - **The phone app stays one app.** Discovery gets **Direct** (as today) and
   **Remote** (the server's address + a key, typed once). Same radio screens.
   Pictures of the Remote page before building it.
-- **droidhpsdr-server:** one program without a window, started in the
-  background; mostly the app's native code compiled for Linux. Same repo.
+- **droidhpsdr-server:** one program running in the background, with a small
+  settings page (below); mostly the app's native code compiled for Linux.
+  Same repo.
 - **Tailscale (or WireGuard)** on the PC and the phone for encryption and
   away-from-home access; not needed on the home WiFi. No crypto of our own.
 - **Opus** for the audio. Randal, 2026-12-06: the library may be added if
@@ -43,6 +44,29 @@ PureSignal works remotely this way: its feedback never leaves the server.
 - Radio settings (props file) live on the server, display settings on the
   phone. App and server versions must match: checked when connecting.
 - Only one program can use the HL2: deskHPSDR closed while the server runs.
+
+## The server's settings page
+
+Randal's idea, 2026-12-06 ("maybe"): a little GUI on the server with a few
+settings, such as receive only and the Tailscale address or key. Proposed,
+not picked yet; pictures first.
+
+- **A page in the browser**, opened from an icon, not a desktop window: the
+  same page then works on a Pi without a screen. The server already needs
+  libwebsockets (TCI), which can serve it. It answers **only on the server
+  itself**, so a lost phone can't change what's allowed. (Reaching it on a
+  Pi without a screen: to be decided.)
+- **Safety:** Receive only (on at first; enforced by the server, whatever
+  the phone asks), highest drive, TX time limit, a STOP TRANSMIT button.
+  The "phone still there?" check is not a setting: always on.
+- **Connect a phone:** the home and Tailscale addresses, the port, our own
+  pairing key with "New key" (locks out the old phone), a QR code. Tailscale's
+  own login stays in Tailscale; we never store it.
+- **Radio:** the HL2 found or its IP, start / stop, mute the shack speaker.
+- **Computer:** start by itself, stay awake while a phone is connected.
+- **Status:** phone connected, delay, data rate, buffer level, on the air.
+
+Everything else (bands, filters, power, waterfall quality) stays on the phone.
 
 ## The waterfall stays
 
