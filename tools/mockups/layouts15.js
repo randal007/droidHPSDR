@@ -1,5 +1,5 @@
 // M8 step 1 (CAT), 2026-12-06: deskHPSDR's CAT server (rigctl.c, unchanged) on the phone.
-// Q1 the CAT page, Q2 the TCI page, Q3 + Q4 MIDI. Pictures only.
+// Q1 the CAT page, Q2 the TCI page, Q3 + Q4 MIDI, R1 + R2 OC outputs. Pictures only.
 'use strict';
 (() => {
 const H = window.M7H;
@@ -16,6 +16,30 @@ const map = (k, w, a, tx) => `<div class="row" style="justify-content:space-betw
 const rng = (t, v) => `<div class="row" style="justify-content:space-between;padding:5px 9px;border-radius:8px;background:rgba(255,255,255,.05);font-size:11px"><span class="dim">${t}</span><span>${v}</span></div>`;
 const act = (t, on, tx) => `<div style="height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11.5px;${on ? 'background:rgba(63,208,255,.25);color:#3fd0ff' : 'background:rgba(255,255,255,.06)'};${tx ? 'color:#ff6b6b' : ''}">${t}</div>`;
 const rxSpec = () => ({ ...H.rxSpec(), f0: 14.055e6, f1: 14.095e6, vfo: V, filt: [100, 2900] });
+const OCB = [['GEN', 0], ['136', 0], ['472', 0], ['160', 1], ['80', 66], ['60', 68], ['40', 68], ['30', 72], ['20', 72], ['17', 80], ['15', 80], ['12', 96], ['10', 96]];
+const OCN = { 160: [0, 1], 80: [0, 1], 40: [0, 2], 20: [8, 12], 10: [0, 16] };
+const dots = (m, c) => [0, 1, 2, 3, 4, 5, 6].map(k => `<i style="width:8px;height:8px;border-radius:50%;background:${m >> k & 1 ? c : 'rgba(255,255,255,.12)'}"></i>`).join('');
+const pins = (m, c, dis) => `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px">${[0, 1, 2, 3, 4, 5, 6].map(k => `<div style="height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;opacity:${dis ? .5 : 1};${m >> k & 1 ? `background:${c}40;color:${c};box-shadow:inset 0 0 0 1px ${c}88` : 'background:rgba(255,255,255,.06);color:#8b97ad'}">${k + 1}</div>`).join('')}</div>`;
+const oc = lock => {
+  const rows = OCB.map(([b, m]) => { const [r, t] = lock ? [m, m] : (OCN[b] || [0, 0]); const on = b === '20';
+    return `<div style="display:flex;align-items:center;gap:10px;height:19.5px;padding:0 9px;border-radius:7px;${on ? 'background:rgba(63,208,255,.2)' : ''}"><span style="width:32px;flex:none;font-size:12px;font-weight:600;${on ? 'color:#3fd0ff' : ''}">${b}</span><span style="display:flex;gap:4px;width:80px;flex:none">${dots(r, '#3ee07a')}</span><span style="display:flex;gap:4px;margin-left:8px">${dots(t, '#ff6b6b')}</span></div>`; }).join('');
+  const [r, t] = lock ? [72, 72] : OCN[20];
+  return { html: cv('c', 0, 0, 832, 384) + H.panel('OC outputs', 'seven switches that follow the band', `
+      <div class="row" style="gap:20px;margin-top:4px;align-items:flex-start">
+        <div style="width:236px;flex:none">
+          <div style="display:flex;gap:10px;padding:0 9px 3px;font-size:10px;color:#8b97ad"><span style="width:32px;flex:none">BAND</span><span style="width:80px;flex:none;color:#3ee07a">RX 1–7</span><span style="margin-left:8px;color:#ff6b6b">TX 1–7</span></div>
+          ${rows}
+        </div>
+        <div style="flex:1">
+          ${lbl('FILTER BOARD', '0 0 4px')}${segN(['RX + TX + HPF', 'TX only', 'None'], lock ? 0 : 2)}
+          <div style="font-size:11px;margin:6px 0 2px;line-height:14px;color:${lock ? '#8b97ad' : '#ffb341'}">${lock ? 'The filter board uses all seven, so they are only shown here.' : 'Choose None only if your radio has no filter board.'}</div>
+          ${lbl('20 m, RECEIVE' + (lock ? '' : ' · on now: 4'), '7px 0 4px')}${pins(r, '#3ee07a', lock)}
+          ${lbl('20 m, TRANSMIT', '8px 0 4px')}${pins(t, '#ff6b6b', lock)}
+          ${lbl('ALL BANDS, ADDED DURING TUNE', '8px 0 4px')}${pins(lock ? 0 : 64, '#ffb341', lock)}
+          <div class="row" style="gap:6px;margin-top:8px"><div style="flex:1">${rng('Full tune', '2800 ms')}</div><div style="flex:1">${rng('Memory tune', '550 ms')}</div></div>
+        </div>
+      </div>`, 96, 640), canvases: [['#c', rxSpec()]] };
+};
 Object.assign(LAYOUTS, {
   Q1: () => ({
     html: cv('c', 0, 0, 832, 384) + H.panel('CAT control', 'lets a logger or digital program run the radio', `
@@ -106,5 +130,8 @@ Object.assign(LAYOUTS, {
       </div>`, 96, 640),
     canvases: [['#c', rxSpec()]],
   }),
+  // M8 step 4 (OC outputs): R1 with the filter board (only shown), R2 with none (set by hand)
+  R1: () => oc(true),
+  R2: () => oc(false),
 });
 })();
