@@ -59,6 +59,7 @@ internal fun cwLockText(r: Int): String = when (r) {
     2 -> "The external TX inhibit input (IO1) is active"
     4 -> "Out of band: no transmit here"
     5 -> "The TX timeout switched the keyer off"
+    6 -> "The key or PTT on the radio is held down: let it go first"
     else -> ""
 }
 

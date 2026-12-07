@@ -33,5 +33,5 @@ gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$
 gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm
 LAN=$(ip -4 -o route get 192.168.0.1 | grep -oE 'src [0-9.]+' | cut -d' ' -f2)
 rc=0
-for t in ${TESTS:-cat tci midi oc}; do timeout 400 python3 tools/host-test/${t}_test.py "$OUT" "$LAN" || rc=1; done
+for t in ${TESTS:-cat tci midi oc tx}; do timeout 400 python3 tools/host-test/${t}_test.py "$OUT" "$LAN" || rc=1; done
 exit $rc

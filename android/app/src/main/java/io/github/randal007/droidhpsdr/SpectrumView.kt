@@ -27,8 +27,9 @@ class SpectrumView(ctx: Context) : GLSurfaceView(ctx) {
         private var bgLoaded = -1   // which picture the texture holds (-1: none uploaded in this context)
         private var bgTex = 0
         // decoded on a background thread; the GL thread only uploads it
-        @Volatile private var pending: Pair<Int, android.graphics.Bitmap?>? = null
-        @Volatile private var decoding = -1
+        /** a decoded picture on its way to the GL thread; whoever takes it out owns the bitmap */
+        private val pending = java.util.concurrent.atomic.AtomicReference<Pair<Int, android.graphics.Bitmap?>?>()
+        private var decoding = -1
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             Native.glInit()
@@ -45,22 +46,21 @@ class SpectrumView(ctx: Context) : GLSurfaceView(ctx) {
             val file = backgroundFiles(ctx).getOrNull(want - 1)
             var bmp: android.graphics.Bitmap? = null
             if (file != null) {
-                val ready = pending
+                val ready = pending.getAndSet(null)
                 if (ready == null || ready.first != want) {
+                    ready?.second?.recycle()   // not this one any more
                     if (decoding != want) {
                         decoding = want
                         Thread {
                             val b = runCatching {
                                 ctx.assets.open("backgrounds/$file").use { android.graphics.BitmapFactory.decodeStream(it) }
                             }.getOrNull()
-                            pending?.second?.recycle()   // an older one nobody took
-                            pending = want to b
+                            pending.getAndSet(want to b)?.second?.recycle()   // an older one nobody took
                         }.start()
                     }
                     return   // the old picture stays until the new one is decoded
                 }
                 bmp = ready.second
-                pending = null
                 decoding = -1
             }
             if (bgTex != 0) { android.opengl.GLES30.glDeleteTextures(1, intArrayOf(bgTex), 0); bgTex = 0 }

@@ -121,6 +121,17 @@ static void post(cmd c) {
   pthread_mutex_unlock(&cmd_lock);
 }
 
+/* With the loop thread stopped, or before its first round: what would transmit is not for the next start (a PTT
+ * repeat or a TUNE tap that came while the radio was stopping). Releases stay. */
+static void drop_tx_commands(void) {
+  pthread_mutex_lock(&cmd_lock);
+  for (int k = cmd_tail; k != cmd_head; k = (k + 1) % CMD_MAX)
+    if (cmds[k].type == CMD_TX && cmds[k].d != 0 &&
+        (cmds[k].a == TX_PTT || cmds[k].a == TX_TUNE || cmds[k].a == TXP_TWOTONE || cmds[k].a == TXP_NOISE || cmds[k].a == TXA_VOX))
+      cmds[k].type = CMD_NONE;
+  pthread_mutex_unlock(&cmd_lock);
+}
+
 void droid_set_frequency(long long hz) { post((cmd){ .type = CMD_FREQ, .i = hz }); }
 void droid_set_mode(int mode) { post((cmd){ .type = CMD_MODE, .a = mode }); }
 void droid_set_filter(int low, int high) { post((cmd){ .type = CMD_FILTER, .a = low, .b = high }); }
@@ -492,6 +503,7 @@ static int newest_props(const char *dir, char *out, size_t len) {
 static void *loop(void *arg) {
   (void)arg;
   droid_compat_run_pending();   /* what the last run left queued, still blocked from transmitting */
+  drop_tx_commands();
   droid_tx_stopped(0);
   droid_ps_started();   /* radio.c: PureSignal back on if it was (it restarts the stream once) */
   while (atomic_load(&running)) {

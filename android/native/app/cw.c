@@ -49,7 +49,8 @@
 #include "droid_app.h"
 
 static atomic_int cw_timed_out;   /* the timeout disarmed the keyer: off until TXC_REARM */
-static int cw_stuck;              /* the timeout ended a transmission the radio still keys: no PA in any mode until it lets go */
+static int cw_stuck;              /* the radio's key or PTT is down but the app isn't transmitting (the timeout ended it, or it was already
+                                   * down when transmitting became allowed): no MOX, so no TX timeout. No PA in any mode until it lets go */
 static atomic_int cw_lock;        /* why the keyer isn't armed in a CW mode (TXR_*), for the UI */
 static int zb_pending;            /* loop thread: a zero beat is running */
 static long long zb_from;         /* the frequency it started on */
@@ -131,17 +132,25 @@ void droid_cw_poll(void) {
   /* the real lock: the paddle keys the HL2+ even with the keyer bit off. The CW timeout takes the PA only
    * from the keyer: voice and TUNE have their own timeout (code review) */
   int timed_out = atomic_load(&cw_timed_out);
+  /* a press switches the app to transmit at once (ext_mox_update, run before this in every round) */
+  static int alone;
+  alone = radio_ptt && !radio_is_transmitting() ? alone + 1 : 0;
+  if (alone >= 5 && !cw_stuck) {
+    cw_stuck = 1;
+    droid_log("CW: the radio's key or PTT is down without the app transmitting: no PA until it lets go");
+  }
   if (cw_stuck && !radio_ptt) cw_stuck = 0;
   int keyer_only = is_cw(vfo_get_tx_mode()) && !tune && !transmitter->twotone && !transmitter->noise;
   droid_tx_pa_allow(why == TXR_NONE && !cw_stuck && !(timed_out && keyer_only));
   if (timed_out) why = TXR_TIMEOUT;
+  else if (why == TXR_NONE && cw_stuck) why = TXR_KEY;
   atomic_store(&cw_lock, why);
   if (!tune) {
     int arm = why == TXR_NONE;
     if (cw_keyer_internal != arm) {
       cw_keyer_internal = arm;
       droid_log("CW: radio keyer %s%s", arm ? "armed" : "off",
-                arm ? "" : why == TXR_TIMEOUT ? " (timeout)" : why == TXR_BAND ? " (out of band)" :
+                arm ? "" : why == TXR_TIMEOUT ? " (timeout)" : why == TXR_KEY ? " (the key is held down)" : why == TXR_BAND ? " (out of band)" :
                 why == TXR_INHIBIT ? " (TX inhibit)" : " (transmit not enabled / demo)");
     }
   }
@@ -155,11 +164,13 @@ void droid_cw_poll(void) {
 
 /* The TX timeout ended a transmission (transmit.c): in CW the radio's keyer may still be keying. */
 void droid_cw_timeout(void) {
+  cw_stuck = radio_ptt;   /* a stuck paddle keys in any mode (code review) */
   if (!is_cw(vfo_get_tx_mode()) || tune) return;   /* TUNE: the keyer isn't what was sending */
   atomic_store(&cw_timed_out, 1);
-  cw_stuck = radio_ptt;   /* a stuck paddle keys in a voice mode too (code review) */
   droid_cw_poll();   /* disarm now, not on the next round */
 }
+
+int droid_cw_stuck(void) { return cw_stuck; }
 
 /* droid_tx_off_now (stop, Transmit enabled off, the timeout): disarm at once; with the radio running
  * the next poll arms it again if transmitting is allowed. A zero beat in progress is forgotten (a stop

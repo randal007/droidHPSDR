@@ -48,6 +48,7 @@
 #include <string.h>
 #include <sys/time.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <gtk/gtk.h>
 #include <wdsp.h>
 
@@ -768,6 +769,13 @@ int ext_mox_update(void *data) {
   return G_SOURCE_REMOVE;
 }
 
+/* transmitter.c's Two Tone / Noise queue their MOX (CMakeLists.txt): not for one that was switched off again before it
+ * ran (TUNE, or back to receive), or the open microphone would go out */
+int droid_tx_gen_mox(void *data) {
+  if (GPOINTER_TO_INT(data) && !transmitter->twotone && !transmitter->noise) return G_SOURCE_REMOVE;
+  return ext_mox_update(data);
+}
+
 int ext_mox_update_immediate(void *data) {
   int state = GPOINTER_TO_INT(data);
   radio_mox_update_immediate(state);
@@ -781,6 +789,7 @@ int droid_tx_refuse_reason(void) {
   if (atomic_load(&timed_out)) why = TXR_TIMEOUT;   /* the screen PTT the timeout stopped is still held */
   else if (radio_get_tx_inhibit()) why = droid_blocked() ? TXR_DISABLED : TXR_INHIBIT;
   else if (!TransmitAllowed() && !tx_out_of_band_allowed) why = TXR_BAND;
+  else if (droid_cw_stuck()) why = TXR_KEY;
   atomic_store(&refused, why);
   return why;
 }
@@ -1121,6 +1130,7 @@ void droid_tx_apply(int field, double v) {
     if (v == 0) droid_tx_off_now();
     return;
   }
+  if (field == TX_PTT && v == 0) atomic_store(&timed_out, 0);   /* released, perhaps with the radio stopped: the next press may transmit */
   if (field == TX_TIMEOUT) { atomic_store(&tx_timeout_s, (int)clampd(v, 0, 3600)); return; }
   if (transmitter == NULL || !can_transmit) return;
   switch (field) {
@@ -1132,11 +1142,11 @@ void droid_tx_apply(int field, double v) {
       if (atomic_load(&timed_out)) { atomic_store(&refused, TXR_TIMEOUT); break; }
       if (radio_get_tx_inhibit()) { atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT); break; }
       if (!TransmitAllowed() && !tx_out_of_band_allowed) { atomic_store(&refused, TXR_BAND); break; }
+      if (droid_cw_stuck()) { atomic_store(&refused, TXR_KEY); break; }   /* it would go out without the PA */
       atomic_store(&refused, TXR_NONE);
       atomic_store(&ptt_screen, 1);
       radio_mox_update(1);
     } else {
-      atomic_store(&timed_out, 0);   /* released: the next press may transmit */
       if (atomic_load(&ptt_screen)) {
         atomic_store(&ptt_screen, 0);
         screen_ptt_off();
@@ -1149,6 +1159,7 @@ void droid_tx_apply(int field, double v) {
     if (want == state) break;
     if (want && radio_get_tx_inhibit()) { atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT); break; }
     if (want && !TransmitAllowed() && !tx_out_of_band_allowed) { atomic_store(&refused, TXR_BAND); break; }
+    if (want && droid_cw_stuck()) { atomic_store(&refused, TXR_KEY); break; }
     atomic_store(&refused, TXR_NONE);
     atomic_store(&ptt_screen, 0);
     if (want) droid_ps_generators_off();   /* TUNE's carrier replaces PureSignal's Two Tone / Noise */
@@ -1205,9 +1216,11 @@ void droid_tx_apply(int field, double v) {
     for (size_t i = 0; name[i]; i++) if (!isalnum((unsigned char)name[i])) name[i] = '_';
     snprintf(file, sizeof file, "pa_calibration_%s.props", name);   /* band.c make_pa_calibration_filename() */
     if (v == 1) {
-      unlink(file);   /* so only a fresh write counts as saved */
+      /* property.c writes a new file and puts it in the old one's place once complete: another inode = saved */
+      struct stat was, is;
+      int had = stat(file, &was) == 0;
       PaCalibrationSave();
-      atomic_store(&pa_file_ok, access(file, R_OK) == 0 ? 1 : -1);
+      atomic_store(&pa_file_ok, stat(file, &is) == 0 && (!had || is.st_ino != was.st_ino) ? 1 : -1);
     } else if (v == 2) {
       int ok = PaCalibrationLoad(file);
       atomic_store(&pa_file_ok, ok ? 2 : -2);

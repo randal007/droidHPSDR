@@ -147,8 +147,8 @@ object Tx {
     private lateinit var appCtx: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var lastSetMs = 0L
-    /** settings changed while the radio was stopped: sent at the next start (code review) */
-    private val pending = mutableSetOf<Int>()
+    /** settings changed while the radio was stopped, field to value: sent at the next start (code review) */
+    private val pending = LinkedHashMap<Int, Double>()
     private var pttJob: Job? = null
     /** the finger is down; checked and sent under [pttLock], so a repeat can't follow the release */
     private var pttHeld = false
@@ -181,7 +181,7 @@ object Tx {
         if (running) Native.txSet(field, value)
         // events and the VFO's XIT are never kept for later: they'd land on the radio at the next start
         else if (field != PTT && field != TUNE && field != PA_FILE && field != XIT && field != XIT_ON && field < LIVE)   // not AUDIO either
-            synchronized(pending) { pending.add(field) }
+            synchronized(pending) { pending[field] = value }
     }
 
     fun setEnabled(on: Boolean) {
@@ -191,12 +191,15 @@ object Tx {
         Native.txSet(ENABLED, if (on) 1.0 else 0.0)
     }
 
+    /** The radio has just started, before the app says so: its poll would otherwise bring back the old values first. */
+    fun sendPending() {
+        synchronized(pending) { pending.forEach { (f, x) -> Native.txSet(f, x) }; pending.clear() }
+        lastSetMs = System.currentTimeMillis()   // the poll doesn't overwrite them with the props' values meanwhile
+    }
+
     /** After every start: the safety switch and the mic (the rest comes back from deskHPSDR's props file). */
     fun apply() {
         Native.txSet(ENABLED, if (enabled.value) 1.0 else 0.0)
-        val a = v.value
-        synchronized(pending) { pending.forEach { Native.txSet(it, a[it]) }; pending.clear() }
-        lastSetMs = System.currentTimeMillis()   // the poll doesn't overwrite them with the props' values meanwhile
         applyMic()
     }
 
@@ -284,7 +287,7 @@ object Tx {
         synchronized(pttLock) {
             val was = pttHeld
             pttHeld = false
-            if (was && running) Native.txSet(PTT, 0.0)
+            if (was) Native.txSet(PTT, 0.0)   // also with the radio stopped: after a TX timeout it waits for this
         }
         pttJob?.cancel()
         pttJob = null
@@ -343,6 +346,7 @@ object Tx {
         2 -> "External TX inhibit input (IO1) is active: see ☰ → TX"
         4 -> "Out of band: no transmit here"
         5 -> "TX timeout: let go of PTT, then press again"
+        6 -> "The key or PTT on the radio is held down: let it go first"
         else -> ""
     }
 

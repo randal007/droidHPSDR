@@ -103,7 +103,7 @@ set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINITIONS
   "radio_set_mox=droid_tci_rtty_mox;radio_set_mox_immediate=droid_tci_rtty_off")
 set_source_files_properties(${UPSTREAM}/transmitter.c PROPERTIES COMPILE_DEFINITIONS
-  "tci_get_next_mic_sample=droid_tci_mic;tci_audio_tx_enabled=droid_tci_mic_on")
+  "tci_get_next_mic_sample=droid_tci_mic;tci_audio_tx_enabled=droid_tci_mic_on;ext_mox_update=droid_tx_gen_mox")
 # The same for MIDI (midi_app.c): its actions go through there.
 set_source_files_properties(${UPSTREAM}/midi3.c PROPERTIES COMPILE_DEFINITIONS "schedule_action=droid_midi_action")
 set_source_files_properties(${UPSTREAM}/midi2.c ${UPSTREAM}/midi3.c ${UPSTREAM}/actions.c PROPERTIES COMPILE_OPTIONS "-Wno-everything")

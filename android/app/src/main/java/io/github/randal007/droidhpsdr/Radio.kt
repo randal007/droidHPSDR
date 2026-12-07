@@ -545,13 +545,9 @@ object Radio {
         val gen = ++playbackGen
         setPhase(Phase.CONNECTING, "IQ recording ${file.name}")
         scope.launch {
-            val err = Native.startPlayback(file.absolutePath, centre, mode, PIXELS, fps.value, appCtx.filesDir.absolutePath)
-            synchronized(playbackLock) {
-                if (gen != playbackGen) {   // stopped while opening
-                    // stopDemo may have run before the native start did: stop what it then started
-                    if (err.isEmpty()) Native.stop()
-                    return@launch
-                }
+            synchronized(playbackLock) {   // stopDemo waits until it is open, then stops it
+                if (gen != playbackGen) return@launch   // stopped before it began
+                val err = Native.startPlayback(file.absolutePath, centre, mode, PIXELS, fps.value, appCtx.filesDir.absolutePath)
                 if (err.isNotEmpty()) { playback.value = false; setPhase(Phase.ERROR, err); return@launch }
                 startedPlayback(centre)
             }

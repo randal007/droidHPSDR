@@ -504,9 +504,10 @@ internal object BgThumbs {
     @Volatile private var started = false
     suspend fun load(ctx: android.content.Context) {
         if (started) return
-        started = true
-        list.value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            backgroundFiles(ctx).map { f ->
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // all of it in here: closing the page cancels the caller, not this
+            started = true
+            list.value = backgroundFiles(ctx).map { f ->
                 runCatching {
                     val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 16 }
                     ctx.assets.open("backgrounds/$f").use { android.graphics.BitmapFactory.decodeStream(it, null, opts) }

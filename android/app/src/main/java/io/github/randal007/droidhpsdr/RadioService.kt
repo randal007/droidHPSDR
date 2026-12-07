@@ -193,6 +193,7 @@ class RadioService : Service() {
                     synchronized(this@RadioService) { Native.stop() }
                     Radio.setPhase(Phase.IDLE)
                 } else if (err.isEmpty()) {
+                    Tx.sendPending()   // first: the drive, the PA...
                     Native.setVolumeDb(Radio.volumeDb.value)
                     Native.setLnaDb(Radio.lnaDb.value)   // it may have changed while connecting
                     Native.setRowDelayMs(Radio.rowDelayMs.value)

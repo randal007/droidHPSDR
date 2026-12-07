@@ -4,7 +4,7 @@
 #include <unistd.h>
 #include <stdatomic.h>
 #include "droid_app.h"
-extern int cw_key_down;
+extern int cw_key_down, pa_enabled, mox;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
@@ -36,6 +36,9 @@ int main(int c, char **v) {
     else if (!strcmp(k, "mget")) { double t[TX_COUNT] = {0}; droid_tx_get(t); droid_status st; droid_get_status(&st); int l[MIDI_LEARNED]; droid_midi_learned(l);
       printf("@@ refused=%d held=%d onair=%.0f tune=%.0f twotone=%.0f vox=%.0f drive=%.0f tunedrive=%.0f mic=%.0f comp=%.0f ps=%.0f cwspeed=%.0f f=%lld mode=%d vol=%.1f cwdown=%d cwact=%d rit=%lld thr=%.2f mute=%d tuse=%.0f learn=%d,%d,%d,%d,%d,%d,%d\n", droid_midi_refused(), droid_midi_ptt(),
              t[TXS_ON_AIR], t[TX_TUNE], t[TXP_TWOTONE], t[TXA_VOX], t[TX_DRIVE], t[TX_TUNE_DRIVE], t[TX_MIC_GAIN], t[TXA_COMP], t[TXP_ENABLE], t[TXC_SPEED], st.freq, st.mode, st.volume_db, cw_key_down > 0, atomic_load(&MIDI_cw_is_active), (long long)st.rit, t[TXA_VOX_THRESH], droid_test_mute(), t[TX_TUNE_USE_DRIVE], l[0], l[1], l[2], l[3], l[4], l[5], l[6]); fflush(stdout); }
+    else if (!strcmp(k, "txget")) { double t[TX_COUNT] = {0}; droid_tx_get(t);
+      printf("@@ onair=%.0f pa=%d tune=%.0f twotone=%.0f noise=%.0f mox=%d vox=%.0f refused=%.0f lock=%.0f armed=%.0f timeouts=%.0f rptt=%.0f drive=%.0f pafile=%.0f\n", t[TXS_ON_AIR], pa_enabled, t[TX_TUNE], t[TXP_TWOTONE], t[TXP_NOISE], mox, t[TXA_VOX],
+             t[TXS_REFUSED], t[TXCS_LOCK], t[TXCS_ARMED], t[TXS_TIMEOUTS], t[TXS_RADIO_PTT], t[TX_DRIVE], t[TXS_PA_FILE_OK]); fflush(stdout); }
     /* the OC outputs: "oc field value" + band; "board n 0"; ocget */
     else if (!strcmp(k, "oc")) { int b; if (scanf("%d", &b) != 1) return 2; droid_oc_set(f, b, (int)x); }
     else if (!strcmp(k, "board")) droid_hl2_set(HL2_FILTER_BOARD, f);

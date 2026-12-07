@@ -1,7 +1,6 @@
-# To do: findings from the review of the 12 missed fix commits (2026-12-06)
+# Done 2026-12-06: findings from the review of the 12 missed fix commits (2026-12-06)
 
-Randal: after the next part (XVTR). From reading the code only: check each by hand before fixing. Then review the
-fixes, then install. Line numbers are at cad34ea.
+All 10 fixed. 1, 2, 3, 6 were confirmed with a simulated key (`tools/host-test/tx_test.py`). Line numbers are at cad34ea.
 
 ## Transmit (do these first)
 

@@ -320,13 +320,14 @@ void droid_ps_resumed(void);                   /* puresignal.c: PS runs again (a
 void droid_tx_pa_allow(int allow);             /* transmit.c: the PA is on only while transmitting is allowed */
 void droid_cw_poll(void);                      /* loop thread: arm the radio's keyer only while TX is allowed */
 void droid_cw_timeout(void);                   /* the TX timeout fired: in CW, disarm the keyer */
+int droid_cw_stuck(void);                      /* the key is held down: the PA is off until it lets go */
 void droid_cw_off(void);                       /* back to receive / stop: keyer disarmed until the next poll */
 void droid_tx_enabled_now(int on);             /* "Transmit enabled", from any thread, even while stopped */
 int droid_cw_apply(int field, double v);       /* 1 if it was a CW field */
 void droid_cw_get(double *out);
 int droid_tx_blocked(void);                    /* transmit.c: Transmit enabled off, demo band, or no transmitter */
 /* why the last PTT / TUNE did not transmit */
-enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT };
+enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY };
 void droid_tx_set(int field, double value);    /* queued to the loop thread */
 void droid_tx_apply(int field, double value);  /* on the loop thread */
 void droid_tx_get(double *out);                /* TX_COUNT values */
