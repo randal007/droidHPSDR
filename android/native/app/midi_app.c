@@ -246,7 +246,7 @@ full:
 
 /* one line each: action|types (1 key, 2 knob, 4 wheel)|transmits|name */
 static int is_tx(int a) {
-  return a == PTT || a == MOX || a == TUNE || a == TUNE_T || a == TWO_TONE || a == VOX || a == DRIVE || a == TUNE_DRIVE ||
+  return a == PTT || a == MOX || a == TUNE || a == TUNE_T || a == TWO_TONE || a == VOX || a == VOXLEVEL || a == DRIVE || a == TUNE_DRIVE ||
          a == CW_KEYER_KEYDOWN || a == CW_KEYER_PTT;
 }
 
@@ -366,13 +366,27 @@ void droid_midi_tx_off(void) {
   forget();
 }
 
+static int vox_armed;           /* VOX is on because of a controller */
+
+/* what a controller leaves behind when its buttons count no more, apart from a transmission */
+static void let_go(void) {
+  wait_release = 0;             /* the release may never come */
+  schedule_action(RIT_PLUS, RELEASED, 0);   /* actions.c: the one repeat timer of RIT+/-, XIT+/- */
+  if (receiver[0] != NULL) receiver[0]->local_audio_mute = 0;   /* "Mute Audio": nothing on the screen shows or ends it, and it is saved */
+}
+
 /* everything the controllers started on the air ends */
 static void all_off(const char *why) {
   if (atomic_load(&held)) {
     droid_log("MIDI: %s: back to receive", why);
     droid_tx_off_now();
   }
-  wait_release = 0;             /* the release may never come */
+  if (vox_armed && vox_enabled) {
+    droid_log("MIDI: %s: VOX off", why);
+    droid_tx_apply(TXA_VOX, 0);   /* also ends what it has on the air */
+  }
+  vox_armed = 0;
+  let_go();
 }
 
 void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
@@ -433,16 +447,27 @@ void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
     }
     break;
   case VOX:
-    if (press && (vox_enabled || allowed())) droid_tx_apply(TXA_VOX, !vox_enabled);
+    if (press && (vox_enabled || allowed())) {
+      droid_tx_apply(TXA_VOX, !vox_enabled);
+      vox_armed = vox_enabled;
+    }
+    break;
+  case VOXLEVEL:           /* turned down, any noise keys the radio */
+    if (turn && allowed()) schedule_action(VOXLEVEL, mode, val);
     break;
   case DRIVE:
     if (turn && allowed()) droid_tx_apply(TX_DRIVE, knob(transmitter->drive, mode, val, 0, 100));
     break;
   case TUNE_DRIVE:
-    if (turn && allowed()) droid_tx_apply(TX_TUNE_DRIVE, knob(transmitter->tune_drive, mode, val, 0, 100));
+    if (turn && allowed()) {
+      droid_tx_apply(TX_TUNE_USE_DRIVE, 0);   /* as actions.c: or the knob does nothing */
+      droid_tx_apply(TX_TUNE_DRIVE, knob(transmitter->tune_drive, mode, val, 0, 100));
+    }
     break;
   case CW_KEYER_PTT:       /* actions.c, at once: a keyer's first dit may come right behind it */
     if (press && may_start(H_CW)) {
+      if (tune) droid_tx_apply(TX_TUNE, 0);
+      had(H_TUNE);
       hold(H_CW);
       atomic_store(&MIDI_cw_is_active, 1);
       cw_key_hit = 1;
@@ -496,6 +521,7 @@ void droid_midi_poll(void) {
       pthread_mutex_unlock(&table_lock);
     }
   }
+  if (!vox_enabled) vox_armed = 0;
   if (atomic_load(&held)) {
     if (radio_is_transmitting()) seen_on_air = 1;
     else if (seen_on_air || g_get_monotonic_time() - held_us > 1000000) forget();   /* ended another way, or refused on the way */
@@ -508,6 +534,7 @@ void droid_midi_set(int field, double v) {   /* any thread */
     if (v == 0) put(EV_GONE, 0, 0, 0);
   } else if (field == MIDIF_PAIRS) {
     midiIgnoreCtrlPairs = v != 0;
+    put(EV_GONE, 0, 0, 0);      /* a release may be among what it ignores now */
   }
 }
 
@@ -516,8 +543,8 @@ int droid_midi_refused(void) { return atomic_load(&refused); }
 /* radio_core.c's start and stop, with no loop thread: nothing from before counts */
 void droid_midi_reset(void) {
   forget();
-  wait_release = 0;
-  if (receiver[0] != NULL) receiver[0]->local_audio_mute = 0;   /* "Mute Audio": nothing on the screen shows or ends it, and it is saved */
+  vox_armed = 0;                /* VOX is off at every start */
+  let_go();
   pthread_mutex_lock(&r_lock);
   r_len = r_lost = 0;
   pthread_mutex_unlock(&r_lock);

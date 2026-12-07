@@ -72,13 +72,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.UUID
@@ -99,7 +101,7 @@ internal object Midi {
     private const val F_TX = 0; private const val F_PAIRS = 1       // droid_app.h MIDIF_*
     private val SERVICE = UUID.fromString("03B80E5A-EDE8-4B33-A751-6CE34EC4C700")   // Bluetooth MIDI's
 
-    enum class State { OFF, MISSING, CONNECTING, ON }
+    enum class State { OFF, MISSING, FAILED, CONNECTING, ON }
     class Controller(val key: String, val name: String, val kind: String, val state: State)
 
     private lateinit var app: Context
@@ -294,6 +296,10 @@ internal object Midi {
     private fun tryOpen(key: String): Boolean {
         val mm = manager ?: return false
         if (now() < (retryAt[key] ?: 0L)) return false
+        if (open.values.sumOf { it.ports.size } >= SLOTS) {
+            note.value = "No more than $SLOTS controllers at once (one with several ports counts for each)"
+            return false
+        }
         val info = present[key]
         val bt = found[key]?.first
         if (info == null && bt == null) return false
@@ -324,7 +330,7 @@ internal object Midi {
         for (n in 0 until d.info.outputPortCount) {
             val used = open.values.flatMap { it.ports }.map { it.rx.slot } + ports.map { it.rx.slot }
             val slot = (0 until SLOTS).firstOrNull { it !in used }
-            if (slot == null) { note.value = "No more than $SLOTS controllers at once"; break }
+            if (slot == null) break
             val p = d.openOutputPort(n) ?: continue
             val rx = Rx(slot)
             Native.midiOpen(slot)
@@ -380,7 +386,7 @@ internal object Midi {
             Controller(k, name, kindOf(k), when {
                 k in open -> State.ON
                 k in opening && k in wanted -> State.CONNECTING
-                k in wanted -> State.MISSING
+                k in wanted -> if (k in present || k in found) State.FAILED else State.MISSING
                 else -> State.OFF
             })
         }
@@ -549,6 +555,7 @@ private fun MidiControllers(running: Boolean) {
                     Midi.State.ON -> Grn to "Connected"
                     Midi.State.CONNECTING -> Acc to "Connecting"
                     Midi.State.MISSING -> Amb to if (c.kind == "Bluetooth") "Not here: connects when it's on" else "Not plugged in"
+                    Midi.State.FAILED -> Amb to "Couldn't connect: trying again"
                     Midi.State.OFF -> Dim to "Off"
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -585,18 +592,30 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
     var before by remember { mutableStateOf(old) }                   // the assignment this one replaces
     var failed by remember { mutableStateOf(false) }
 
-    // nothing the controller does runs meanwhile
-    DisposableEffect(Unit) { Native.midiLearn(true); onDispose { Native.midiLearn(false) } }
+    var chosen by remember { mutableStateOf(old != null) }           // the operator set something: another control that moves doesn't take over
+
+    // nothing the controller does runs meanwhile; with the app in the background it all runs as usual
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = LifecycleEventObserver { _, e ->
+            if (e == Lifecycle.Event.ON_RESUME) Native.midiLearn(true) else if (e == Lifecycle.Event.ON_PAUSE) Native.midiLearn(false)
+        }
+        lifecycle.addObserver(obs)   // it hears ON_RESUME at once
+        onDispose { lifecycle.removeObserver(obs); Native.midiLearn(false) }
+    }
     BackHandler { done() }
     LaunchedEffect(Unit) {
         val l = IntArray(7)   // count, event, channel, note, value, lowest, highest
         var seen = 0
         while (true) {
             Native.midiLearned(l)
+            if (l[0] == 0) seen = 0   // learning started again
             if (l[0] != seen && l[0] > 0) {
                 seen = l[0]
                 val same = l[1] == event && l[3] == note && (l[2] == heard || any)
-                if (old == null && !same) {
+                // a wheel's touch sensor sends a note when it is let go: a release chooses nothing
+                val choose = !chosen && !same && !(l[1] == Midi.NOTE && l[4] == 0)
+                if (choose) {
                     event = l[1]; heard = l[2]; note = l[3]
                     val known = Midi.maps().filter { it.event == event && it.note == note }
                         .let { m -> m.firstOrNull { it.channel == heard } ?: m.firstOrNull { it.channel < 0 } }
@@ -609,7 +628,7 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
                     wheel = known?.v?.copyOfRange(7, 19) ?: WHEEL_DEFAULT
                     live = ""
                 }
-                if (old == null || same) live = when (event) {
+                if (choose || same) live = when (event) {
                     Midi.NOTE -> if (l[4] != 0) "pressed" else "released"
                     else -> "value ${l[4]}, so far ${l[5]} to ${l[6]}"
                 }
@@ -633,24 +652,27 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
                     Text(if (old == null) "This one moved" else "This control", color = Dim, fontSize = 10.sp)
                     Text(where(event, note).replace("CC", "Controller") + if (heard < 0) "" else " · channel ${heard + 1}",
                         color = Txt, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (live.isEmpty() && before != null && old == null) "does: ${before!!.name}" else live, color = Dim, fontSize = 11.sp)
+                    Text(listOfNotNull(before?.takeIf { old == null }?.let { "now: ${it.name}" }, live.ifEmpty { null }).joinToString(" · "),
+                        color = Dim, fontSize = 11.sp)
+                    if (old == null && chosen) Text("Choose another control", color = Acc, fontSize = 12.sp,
+                        modifier = Modifier.clickable { chosen = false }.padding(vertical = 4.dp))
                 }
             }
             if (event != 0) {
                 Label("IT IS A")
                 val kinds = when (event) { Midi.NOTE -> listOf(Midi.KEY); Midi.PITCH -> listOf(Midi.KNOB); else -> listOf(Midi.KEY, Midi.KNOB, Midi.WHEEL) }
                 Seg(kinds.map(::kind), kinds.indexOf(type)) { i ->
-                    type = kinds[i]
+                    type = kinds[i]; chosen = true
                     if (actions.none { it.id == action && it.types and type != 0 }) action = 0
                 }
                 if (heard >= 0) {
                     Label("LISTEN ON")
-                    Seg(listOf("Channel ${heard + 1}", "Any channel"), if (any) 1 else 0) { any = it == 1 }
+                    Seg(listOf("Channel ${heard + 1}", "Any channel"), if (any) 1 else 0) { any = it == 1; chosen = true }
                 }
                 if (event == Midi.CTRL && type == Midi.KEY)
-                    SwitchRow("Toggle button", "for one that sends on, then off at the next press", toggle) { toggle = it }
+                    SwitchRow("Toggle button", "for one that sends on, then off at the next press", toggle) { toggle = it; chosen = true }
                 if (event != Midi.NOTE && !(type == Midi.KEY && toggle))
-                    SwitchRow(if (type == Midi.KEY) "Reverse (pressed is 0)" else "Reverse direction", "", invert) { invert = it }
+                    SwitchRow(if (type == Midi.KEY) "Reverse (pressed is 0)" else "Reverse direction", "", invert) { invert = it; chosen = true }
                 if (type == Midi.WHEEL) {
                     Label("WHEEL VALUES (from, to)")
                     listOf("Left" to 4, "Right" to 6, "Fast left" to 2, "Fast right" to 8, "Very fast left" to 0, "Very fast right" to 10).chunked(2).forEach { r ->
@@ -659,9 +681,9 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
                                 Row(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Text(t, color = Dim, fontSize = 10.sp, lineHeight = 11.sp, modifier = Modifier.weight(1f))
-                                    ValueField(wheel[i], "$event $note $heard $i") { v -> wheel = wheel.copyOf().also { it[i] = v } }
+                                    ValueField(wheel[i], "$event $note $heard $i") { v -> chosen = true; wheel = wheel.copyOf().also { it[i] = v } }
                                     Text("–", color = Dim, fontSize = 11.sp)
-                                    ValueField(wheel[i + 1], "$event $note $heard ${i + 1}") { v -> wheel = wheel.copyOf().also { it[i + 1] = v } }
+                                    ValueField(wheel[i + 1], "$event $note $heard ${i + 1}") { v -> chosen = true; wheel = wheel.copyOf().also { it[i + 1] = v } }
                                 }
                             }
                         }
@@ -675,7 +697,7 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
                 if (event == 0) Text("First turn or press the control.", color = Dim, fontSize = 12.sp)
                 else actions.filter { it.types and type != 0 }.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        row.forEach { a -> Btn(a.name, Modifier.weight(1f), on = a.id == action, color = if (a.tx) Red else Txt) { action = a.id } }
+                        row.forEach { a -> Btn(a.name, Modifier.weight(1f), on = a.id == action, color = if (a.tx) Red else Txt) { action = a.id; chosen = true } }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }

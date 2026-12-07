@@ -25,6 +25,7 @@ res=[]
 def ck(name,ok,info=''):
     res.append(ok); print(('PASS ' if ok else 'FAIL ')+name+(f'   [{info}]' if info or not ok else ''),flush=True)
 def mb(*b,dev=0): cmd(f'mb {dev} {len(b)} '+' '.join('%02x'%x for x in b))
+VOX=96   # droid_app.h TXA_VOX
 NOTE,CTRL,PITCH=1,2,3; KEY,KNOB,WHEEL=1,2,4
 A={}
 WH=[-1,-1,-1,-1,0,63,65,127,-1,-1,-1,-1]
@@ -43,7 +44,7 @@ try:
     acts=[x.split('|') for x in line().strip('~').split('~')]
     for a,ty,tx,name in acts: A[name]=int(a)
     ck('the list of actions',len(acts)>90 and not any(x in A for x in ('EXIT App','RX2','Voice Keyer')),len(acts))
-    ck('those that transmit are marked',{x[3] for x in acts if x[2]=='1'}=={'PTT','MOX','Tune','Tune (toggle)','Two-Tone','VOX On/Off','TX Drive','Tune Drv','CW Key (Keyer)','PTT (CW Keyer)'},str({x[3] for x in acts if x[2]=='1'}))
+    ck('those that transmit are marked',{x[3] for x in acts if x[2]=='1'}=={'PTT','MOX','Tune','Tune (toggle)','Two-Tone','VOX On/Off','VOX Level','TX Drive','Tune Drv','CW Key (Keyer)','PTT (CW Keyer)'},str({x[3] for x in acts if x[2]=='1'}))
     # --- assignments
     ck('assign: a key',assign(NOTE,0,10,KEY,'PTT'))
     ck('assign: a knob as a key action is refused',not assign(CTRL,0,11,KNOB,'PTT'))
@@ -52,12 +53,12 @@ try:
     ck('assign: bad numbers are refused',not any([assign(NOTE,16,11,KEY,'PTT'),assign(NOTE,0,128,KEY,'PTT'),assign(NOTE,0,-1,KEY,'PTT'),assign(0,0,1,KEY,'PTT'),assign(NOTE,-2,1,KEY,'PTT'),assign(CTRL,0,1,KEY,99999),assign(CTRL,0,1,KEY,-5)]))
     others=[a for a in range(1,260) if a not in A.values() and assign(NOTE,0,99,KEY,a)]
     ck('assign: no action outside the list (EXIT_APP...)',not others,str(others))
-    for n,name in ((20,'A<>B'),(21,'Mode +'),(22,'Tune'),(23,'Tune (toggle)'),(24,'Two-Tone'),(25,'VOX On/Off'),(26,'MOX'),(27,'PTT (CW Keyer)'),(28,'CW Key (Keyer)'),(29,'Band 20'),(30,'Lock'),(31,'Cmpr On/Off'),(32,'PS On/Off'),(33,'Band 40')):
+    for n,name in ((20,'A<>B'),(21,'Mode +'),(22,'Tune'),(23,'Tune (toggle)'),(24,'Two-Tone'),(25,'VOX On/Off'),(26,'MOX'),(27,'PTT (CW Keyer)'),(28,'CW Key (Keyer)'),(29,'Band 20'),(30,'Lock'),(31,'Cmpr On/Off'),(32,'PS On/Off'),(33,'Band 40'),(34,'RIT +')):
         assert assign(NOTE,-1,n,KEY,name),name
     for n,name in ((1,'AF Gain'),(2,'TX Drive'),(3,'Tune Drv'),(4,'Mic Gain'),(5,'CW Speed')): assert assign(CTRL,0,n,KNOB,name),name
     assert assign(CTRL,0,6,WHEEL,'VFO') and assign(CTRL,0,7,WHEEL,'VFO',inv=1) and assign(CTRL,0,8,WHEEL,'TX Drive')
-    assert assign(CTRL,0,9,KEY,'PTT') and assign(CTRL,0,12,KEY,'Cmpr On/Off',tog=1) and assign(PITCH,0,128,KNOB,'AF Gain') and assign(CTRL,0,13,KEY,'PTT',inv=1)
-    w(.2); cmd('mlist 0 0'); L=line().strip('~').split('~'); ck('the list of assignments',len(L)==28 or len(L)==27,len(L))
+    assert assign(CTRL,0,14,WHEEL,'VOX Level') and assign(CTRL,0,9,KEY,'PTT') and assign(CTRL,0,12,KEY,'Cmpr On/Off',tog=1) and assign(PITCH,0,128,KNOB,'AF Gain') and assign(CTRL,0,13,KEY,'PTT',inv=1)
+    w(.2); cmd('mlist 0 0'); L=line().strip('~').split('~'); ck('the list of assignments',len(L)==29,len(L))
     # --- before a controller is open, its bytes mean nothing
     f0=get()['mode']; on(21); w(); ck('no controller open: nothing happens',get()['mode']==f0); cmd('mo 0 0')
     # --- receive controls
@@ -80,6 +81,7 @@ try:
     on(10); w(); g=get(); ck('PTT refused while not allowed',g['onair']=='0' and int(g['refused'])==1,str(g)); off(10)
     for n in (22,23,24,25,26,27): on(n); w(.2); off(n)
     w(); g=get(); ck('TUNE, Two-Tone, VOX, MOX, CW PTT refused',g['onair']+g['tune']+g['twotone']+g['vox']+g['cwact']=='00000' and int(g['refused'])==7,str(g))
+    a=get()['thr']; cc(14,10); cc(14,10); w(.2); ck('VOX level refused',get()['thr']==a)
     cc(2,127); cc(3,127); cc(8,70); w(.2); g=get(); ck('drive and tune drive refused',(g['drive'],g['tunedrive'])==(d0,t0)); 
     cmd('ptt 0 1'); w(.3); off(10); cc(9,0); w(.3); ck("a release doesn't end the operator's PTT",air())
     cmd('ptt 0 1'); w(.1); on(26); w(.6); ck('MOX off is always allowed',get()['onair']=='0'); cmd('ptt 0 0'); w(.5)
@@ -124,6 +126,15 @@ try:
     on(27); on(28); w(.3); cmd('mg 0 0'); w(.5); g=get(); ck('gone with the key down: key up, unkeyed',g['cwdown']+g['cwact']+g['onair']=='000',str(g)); cmd('mo 0 0')
     on(27); on(28); w(.3); cmd('ptt 0 1'); w(.2); g=get(); cmd('ptt 0 0'); off(28); off(27); w(.6); ck('the screen PTT with the key down: key up',g['cwdown']+g['cwact']=='00' and not air(),str(g))
     on(27); on(28); w(.3); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(.6); g=get(); ck('a stop with the key down: key up, unkeyed',g['cwdown']+g['cwact']+g['onair']=='000',str(g)); off(28); off(27); cmd('mode 1 0'); w(.3)
+    # --- what the code review of d82f0fc found
+    on(34); w(.8); a=int(get()['rit']); off(34); w(.5); b=int(get()['rit']); w(.6); c=int(get()['rit']); ck('RIT+ repeats while held, then stops',0<a<=b==c,f'{a} {b} {c}')
+    on(34); w(.6); cmd('mg 0 0'); w(.4); a=get()['rit']; w(1); ck('gone with RIT+ down: it stops',get()['rit']==a,f"{a} {get()['rit']}"); cmd('mo 0 0')
+    on(34); w(.6); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(.6); a=get()['rit']; w(1); ck('a stop with RIT+ down: it stops',get()['rit']==a); off(34)
+    on(25); w(.2); a=get()['vox']; cmd('mg 0 0'); w(.4); ck('gone with VOX armed: VOX off',a=='1' and get()['vox']=='0'); cmd('mo 0 0')
+    on(25); w(.2); a=get()['vox']; cmd('mset 0 0'); w(.3); b=get()['vox']; cmd('mset 0 1'); w(.2); ck('"MIDI may transmit" off with VOX armed: VOX off',a=='1' and b=='0')
+    cmd('tx %d 1'%VOX); w(.3); cmd('mg 0 0'); w(.4); a=get()['vox']; cmd('tx %d 0'%VOX); w(.2); cmd('mo 0 0'); ck("the operator's own VOX stays",a=='1')
+    assert assign(CTRL,0,40,KEY,'PTT'); w(.2); cc(40,127); w(); a=air(); cmd('mset 1 1'); w(.5); b=air(); cc(40,0); cmd('mset 1 0'); cmd('mdel 0 0 2 0 40'); w(.2); ck('"ignore controller pairs" while held: unkeys',a and not b)
+    cmd('tune 0 1'); w(.5); on(27); w(.4); g=get(); off(27); w(.6); ck('the keyer PTT during TUNE: TUNE ends, and it ends',g['tune']=='0' and g['onair']=='1' and not air(),str(g))
     # --- with a CAT program
     cmd('cat 3 1'); cmd('cat 0 1'); w(.6); k=socket.create_connection(('127.0.0.1',19090),3); w(.3)
     k.sendall(b'TX;'); w(); on(10); w(.3); k.close(); w(.8); a=air(); off(10); w(.6); ck('a program leaving does not end a controller PTT',a and not air()); cmd('cat 0 0'); w(.3)
