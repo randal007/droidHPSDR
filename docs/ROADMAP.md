@@ -509,6 +509,12 @@ the XPA125B, low drive first, Randal watching: no dummy load, 2026-11-25):
   HL2 users without the HL2+.
 - Releases: signed APK on GitHub.
 
+### Apps — the OpenX6100 apps, built in *(pictures, waiting for Randal)*
+
+An Apps box in the menu: FT8, JS8, SSTV, WeFax and the rest, redrawn for the
+phone (Randal, 2026-12-06). Plan: `docs/APPS-PLAN.md`; pictures A1-A7 in
+`~/Pictures/droidhpsdr-mockups/apps-round1`. No code before the pick.
+
 ### M10 — Remote operation *(planned, not started)*
 
 The radio engine on a PC (later a Pi) beside the HL2; the phone gets audio,

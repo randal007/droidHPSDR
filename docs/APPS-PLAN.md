@@ -1,0 +1,67 @@
+# The Apps box: the plan
+
+**Randal, 2026-12-06:** an Apps box in the menu for built-in apps: the ones
+from the OpenX6100 project, with improved looks and made to handle nicely on
+the phone. **State: pictures round 1 made, waiting for Randal's pick. No code
+yet.** When it starts is Randal's call (it fits after M8 and before M10).
+
+## Why built in
+
+It answers README's "Wanted, but not solved" (digital-mode apps alongside
+droidHPSDR): Android has no virtual audio cable, but an app inside ours needs
+none.
+
+## The apps
+
+From OpenX6100 (read in test package 11, 732502ea):
+
+| Group | Apps |
+|---|---|
+| Talk | FT8 / FT4 / FT2, JS8, PSK31, RTTY, Olivia, JTTY, WSPR, SSTV |
+| Listen | WeFax, NAVTEX, DSC, CW reader |
+| Tools | SWR scan, Recorder, Channels, Log (one for all apps) |
+
+Not carried over: Settings, WiFi, Bluetooth, GPS (the phone has them).
+Callsign and QTH become one "My station" setting. XARA: not now (its paid
+part can't go into a public APK).
+
+## How
+
+- **The engines (decoders, encoders) come over, the screens are new.** SSTV,
+  WeFax, NAVTEX, JTTY, WSPR's decoder and the CW reader have no LVGL in their
+  engine folders; DSC, FT8 and JS8 have it in two or three files. The X6100
+  screens (LVGL, 5", knobs) become Compose screens.
+- **Engines in the native core**, not in Kotlin: in remote mode (M10) they
+  then run on the server, on clean audio instead of Opus.
+- **Audio, to prove first:** deskHPSDR's TCI audio path looks like the way in
+  and out without editing `src/` (`tci_audio_rx_block()` from receiver.c, the
+  TX side in tci_audio.c; a linker wrap as for `old_protocol_audio_samples`).
+  Check: not affected by the volume; NR off while a digital app is open.
+- **Transmit:** nothing transmits when an app opens. Every app goes through
+  transmit.c like PTT: Transmit enabled, band limits, TX timeout. SWR scan
+  sweeps a carrier into whatever is connected, the amplifier included: last.
+- **JS8 behaves like desktop JS8Call-improved** (the X6100 project's rule).
+- **Licences:** the app and engine files checked are LGPL-2.1-or-later or
+  GPL-3 (a few have no header: check each when it's taken). Fine in a GPLv3
+  app; keep headers and credit the authors (R1CBU, R2RFE, SP2KMO, Hany El
+  Imam / the Murus team, VE7NHW, K1JT and the WSJT team, JS8Call) in About.
+
+## Suggested order
+
+1. The Apps box, My station, and the audio path, with **FT8 receiving only**
+   (easy to check against WSJT-X on the same signals).
+2. FT8 transmit, the log.
+3. JS8.
+4. SSTV and WeFax (the phone's screen shows these off).
+5. The rest, one at a time; SWR scan last.
+
+Each one: pictures, build, code review, radio test.
+
+## Pictures, round 1
+
+`~/Pictures/droidhpsdr-mockups/apps-round1`, source `tools/mockups/layouts16.js`.
+
+- A1 the menu with an Apps button
+- The box, three ways: A2 cards in groups, A3 like a phone's home screen,
+  A4 a row that slides up over the waterfall
+- Examples: A5 FT8, A6 JS8 as a chat, A7 SSTV
