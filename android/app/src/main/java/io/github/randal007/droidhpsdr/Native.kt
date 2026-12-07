@@ -84,6 +84,8 @@ object Native {
     // M8: TCI (droid_app.h TCIF_*, TCIS_*)
     external fun tciSet(field: Int, value: Double)
     external fun tciGet(out: DoubleArray)
+    /** The spots a TCI program sent since the last call: A, D or C|Hz|call a line (tci_app.c, Spots.kt). */
+    external fun spotsTake(): String
     // M8: transverter bands (xvtr.c, Xvtr.kt)
     external fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean
     external fun xvtrGet(): String

@@ -112,7 +112,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -130,6 +130,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
         val done = { sheet = null; fromMenu = false }
         BackHandler(enabled = sheet != null) { dismiss() }
         var flash by remember { mutableStateOf("" to 0L) }
+        var spotList by remember { mutableStateOf(false) }   // the band's spots over the waterfall (U9)
+        BackHandler(enabled = spotList && sheet == null) { spotList = false }
 
         Box(Modifier.fillMaxSize().background(Bg)) {
             AndroidView(factory = { SpectrumView(it) }, modifier = Modifier.fillMaxSize())
@@ -176,10 +178,17 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
             // the chips scroll; PTT stays put at the right end, under the right thumb (M7 picture M1)
             val playingNow by Radio.playback.collectAsState()
             val pttShown = status.phase == Phase.RUNNING && !playingNow
-            if (showChips && sheet != Sheet.TOOLBAR) ChipRow(status, { sheet = it; fromMenu = false },
+            if (showChips && sheet != Sheet.TOOLBAR) ChipRow(status, { if (it == Sheet.SPOTLIST) spotList = !spotList else { sheet = it; fromMenu = false } },
                 Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp, top = 10.dp,
                     end = if (pttShown) 152.dp else 10.dp))
             if (pttShown) PttChip(Modifier.align(Alignment.BottomEnd).padding(10.dp))
+
+            if (spotList) SpotList(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 10.dp)) { spotList = false }
+            val splitAt by Radio.split.collectAsState()
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // under the frequency scale, but always clear of the chips
+                SpotCard(Modifier.align(Alignment.TopCenter).padding(top = (maxHeight * splitAt + 22.dp).coerceIn(84.dp, maxOf(84.dp, maxHeight - 150.dp))))
+            }
 
             val playing by Radio.playback.collectAsState()
             val waitHl2 by Radio.waitingForHl2.collectAsState()
@@ -238,6 +247,9 @@ private fun SpectrumOverlay(modifier: Modifier) {
     val contestOn by Hl2.contestFree.collectAsState()
     val showBandBar by Disp.showBandBar.collectAsState()
     val measurer = rememberTextMeasurer()
+    val spots by Spots.list.collectAsState()
+    val spotRows by Spots.rows.collectAsState()
+    val spotMeasurer = rememberTextMeasurer(256)   // a busy band's calls, kept measured
     val scope = rememberCoroutineScope()
     val fling = remember { arrayOfNulls<Job>(1) }
     // a single tap waits this long for a second one: double-tap puts the notch there (M5, D5)
@@ -386,7 +398,11 @@ private fun SpectrumOverlay(modifier: Modifier) {
                         c.consume()
                     }
                 }
-                if (!moved) {
+                val spot = if (moved) null else Spots.at(down.position, 8.dp.toPx())
+                if (spot != null) {
+                    tap[0]?.cancel()
+                    Spots.tap(spot)
+                } else if (!moved) {
                     val f = lo + down.position.x * hzpx
                     val t = down.uptimeMillis.toFloat()
                     val again = tap[0]?.isActive == true && t - lastTap[0] < 300f &&
@@ -562,6 +578,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
             drawLine(Color(0x66FFFFFF), Offset(px, y + h), Offset(px, top - 2.dp.toPx()), 1.dp.toPx())
             drawText(t, topLeft = Offset(cx - t.size.width / 2, y + 1.5.dp.toPx()))
         }
+
+        with(Spots) { drawSpots(spotMeasurer, spots, freq, lo, span, splitY, spotRows) }
     }
 }
 
@@ -938,7 +956,12 @@ private fun ChipRow(st: Status, open: (Sheet) -> Unit, modifier: Modifier) {
     // more chips than fit: the row scrolls sideways instead of squashing the last ones together
     Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         // the CW chip only in CWU / CWL (M7 step 3, C1)
-        ids.filter { it != "CW" || isCwMode(st.mode) }.forEach { ChipFor(it, st, open) }
+        // and SPOTS only while something can bring spots, or there are some
+        val cluster by Spots.cluster.collectAsState()
+        val rbn by Spots.rbn.collectAsState()
+        val spots by Spots.list.collectAsState()
+        val withSpots = cluster || rbn || spots.isNotEmpty()
+        ids.filter { (it != "CW" || isCwMode(st.mode)) && (it != "SPOTS" || withSpots) }.forEach { ChipFor(it, st, open) }
     }
 }
 
@@ -1039,7 +1062,8 @@ private fun SheetHost(
                 Sheet.MIDI -> MidiSheet()
                 Sheet.OC -> OcSheet()
                 Sheet.XVTR -> XvtrSheet(dismiss)
-                Sheet.VFO, Sheet.MENU, Sheet.LEVELS, Sheet.TXPANEL -> {}
+                Sheet.SPOTS -> SpotsSheet()
+                Sheet.VFO, Sheet.MENU, Sheet.SPOTLIST, Sheet.LEVELS, Sheet.TXPANEL -> {}
             }
         }
     }
@@ -1254,7 +1278,7 @@ private val MENU_COLUMNS = listOf(
     listOf(MenuItem("TX", Sheet.TX), MenuItem("PA", Sheet.PA), MenuItem("TX audio", Sheet.TXAUDIO), MenuItem("VOX", Sheet.TXVOX),
         MenuItem("PureSignal", Sheet.PS), MenuItem("CW", Sheet.CW)),
     listOf(MenuItem("DSP", Sheet.DSP), MenuItem("WDSP EQ", Sheet.EQ), MenuItem("Ant", Sheet.ANT),
-        MenuItem("OC Output", Sheet.OC), MenuItem("Extras", later = "M8")),
+        MenuItem("OC Output", Sheet.OC), MenuItem("Spots", Sheet.SPOTS)),
     listOf(MenuItem("Toolbar", Sheet.TOOLBAR), MenuItem("CAT", Sheet.CAT), MenuItem("TCI", Sheet.TCI), MenuItem("MIDI", Sheet.MIDI)),
 )
 
@@ -1337,7 +1361,7 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR)
+private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable

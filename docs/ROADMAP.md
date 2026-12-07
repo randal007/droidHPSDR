@@ -510,11 +510,21 @@ the XPA125B, low drive first, Randal watching: no dummy load, 2026-11-25):
 - Running alongside digital-mode apps (see README "Wanted, but not solved").
 - MIDI controllers over USB (Android MIDI), DX cluster, RBN spots, solar
   data and greyline, band-plan/regulations overlays, text-to-speech.
-- **Extras (Randal agreed 2026-12-06, not started):** deskHPSDR's DX cluster,
-  spots on the spectrum and Reverse Beacon Network settings (`extras_menu.c`,
-  `dxcluster.c`, `rbn.c`) become one **Spots** page; **tap a callsign on the
-  spectrum to tune to it**. Its "User defined Window with Webaccess" becomes a
-  **web page card in the Apps box** (`docs/APPS-PLAN.md`). Pictures first.
+- **Extras = ☰ → Spots (built 2026-12-07, not on the phone yet):** deskHPSDR's DX
+  cluster, spots on the spectrum and Reverse Beacon Network (`extras_menu.c`,
+  `dxcluster.c`, `rbn.c`). **Randal's picks** (pictures U1-U10,
+  `~/Pictures/droidhpsdr-mockups/spots-round1`): U2 tags on lines down to their
+  signals, U6 a card about the call just tapped, U8 the page (list beside the
+  settings, U10 the cluster's text window behind it), U9 a SPOTS chip with a list
+  over the waterfall, and **a tap also sets the mode**. `SpotFeed.kt` (the engine,
+  unit tests in `src/test`), `Spots.kt` (the screens), tci_app.c (a TCI program's
+  spots). Why it isn't deskHPSDR's own rbn.c: PORTING-NOTES "M8".
+  Its "User defined Window with Webaccess" becomes a **web page card in the Apps
+  box** (`docs/APPS-PLAN.md`).
+  **Check:** the callsign once (☰ → Spots → Callsign and addresses), then DX cluster
+  and Reverse Beacon on, with the radio on Ethernet: "connected" over WiFi, and with
+  WiFi off over mobile data; tap a CW call from SSB and back; a call on another
+  band from the list; the calls in 2D and 3D; LOCK on = no tuning.
 - FEATURES.md: Rigctl, MIDI, Extras, and the remaining actions.
 
 ### M9 — Finish

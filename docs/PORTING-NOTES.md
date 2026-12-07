@@ -163,3 +163,12 @@ the band, with the level for its PA calibration. `radio_calc_drive_level()` and
 
 Copied, with attribution: `midi_menu.c`'s save/restore (`app/midi_app.c`),
 `oc_menu.c` (`app/oc.c`), `xvtr_menu.c`'s save and reset (`app/xvtr.c`).
+
+**Spots (2026-12-07)** is the one M8 piece that doesn't compile deskHPSDR's files
+(`dxcluster.c` is a GTK window; `rbn.c` looks its server up and reads it on GTK's
+main loop). Our loop thread also runs PTT, CAT and the TX timeout: a name lookup
+that takes seconds there would hold up a PTT release. So `SpotFeed.kt` has its own
+threads, with deskHPSDR's rules (how long, which spot wins, what counts as the
+same). It must also use a `Network` with the internet: the process is bound to the
+radio's Ethernet, which has none. Unit tests: `cd android; ./gradlew
+testDebugUnitTest` (JDK 21, ANDROID_HOME set, as in build-app.sh).

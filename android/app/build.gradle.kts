@@ -55,4 +55,5 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    testImplementation("junit:junit:4.13.2")   // the Spots engine, on the PC: ./gradlew testDebugUnitTest
 }

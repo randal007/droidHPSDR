@@ -295,6 +295,7 @@ static jstring long_text(JNIEnv *env, void (*fill)(char *, size_t)) {
   return s;
 }
 JNIEXPORT jstring JNICALL FN(midiList)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_midi_list); }
+JNIEXPORT jstring JNICALL FN(spotsTake)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_spots_take); }
 JNIEXPORT jstring JNICALL FN(xvtrGet)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_xvtr_get); }
 JNIEXPORT jstring JNICALL FN(ocGet)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_oc_get); }
 JNIEXPORT jstring JNICALL FN(midiActions)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_midi_actions); }

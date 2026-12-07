@@ -519,7 +519,7 @@ internal val ALL_CHIPS = listOf(
     "BINAURAL" to "BINAURAL", "CWPEAK" to "CW PEAK", "BAND" to "BAND", "MODE" to "MODE", "AF" to "AF", "LNA" to "LNA",
     "PHONE" to "PHONE", "FILTER" to "FILTER", "AGC" to "AGC", "STEP" to "STEP", "SPAN" to "SPAN", "RIT" to "RIT",
     "CTUN" to "CTUN", "LOCK" to "LOCK", "AB" to "A⇄B", "LEVELS" to "LEVELS", "TX" to "TX",
-    "PROC" to "PROC", "VOX" to "VOX", "MON" to "MON", "PS" to "PS", "CW" to "CW",
+    "PROC" to "PROC", "VOX" to "VOX", "MON" to "MON", "PS" to "PS", "CW" to "CW", "SPOTS" to "SPOTS",
 )
 
 /** One chip of the bottom row. Toggles: tap = on/off, hold = their settings. */
@@ -549,6 +549,11 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
         }
         "CWPEAK" -> Chip("CW PEAK", if (on(d, Dsp.CW_PEAK)) "On" else "Off", on(d, Dsp.CW_PEAK), modifier, { open(Sheet.DSP) }) {
             set(Dsp.CW_PEAK, !on(d, Dsp.CW_PEAK))
+        }
+        "SPOTS" -> {   // M8 (U9): tap for the band's spots over the waterfall, hold for the Spots page
+            val spots by Spots.list.collectAsState()
+            val n = androidx.compose.runtime.remember(spots, BandPlan.band(freq)?.name) { Spots.here(spots, freq).size }
+            Chip("SPOTS", "$n", n > 0, modifier, { open(Sheet.SPOTS) }) { open(Sheet.SPOTLIST) }
         }
         "BAND" -> Chip("BAND", BandPlan.band(freq)?.name ?: "GEN", modifier = modifier) { open(Sheet.BAND) }
         "LEVELS" -> {   // the levels panel (pick A): spectrum and waterfall high / low, in view

@@ -154,7 +154,7 @@ object Radio {
     const val PIXELS = 2048
     const val FPS = 30
     const val SAMPLE_RATE = 384000   // default; the HL2 does 48/96/192/384 kHz
-    val DEFAULT_CHIPS = listOf("NR", "BAND", "AF", "LNA", "PHONE", "FILTER", "AGC", "STEP", "SPAN", "LEVELS", "PROC", "VOX", "MON", "CW", "PS", "TX")
+    val DEFAULT_CHIPS = listOf("NR", "BAND", "SPOTS", "AF", "LNA", "PHONE", "FILTER", "AGC", "STEP", "SPAN", "LEVELS", "PROC", "VOX", "MON", "CW", "PS", "TX")
 
     val status = MutableStateFlow(Status())
     val freq = MutableStateFlow(14_074_000L)
@@ -235,6 +235,7 @@ object Radio {
         Cat.init(ctx)
         Tci.init(ctx)
         Midi.init(ctx)
+        Spots.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         style.value = prefs.getInt("style", 0)
@@ -297,6 +298,14 @@ object Radio {
             }
             prefs.edit().putBoolean("chipsCwAdded", true).apply()
         }
+        // M8: the SPOTS chip (shown only while there are spots to show), once, after BAND
+        if (!prefs.getBoolean("chipsSpotsAdded", false)) {
+            if ("SPOTS" !in chips.value) {
+                val at = chips.value.indexOf("BAND") + 1
+                setChips(chips.value.take(at) + "SPOTS" + chips.value.drop(at))
+            }
+            prefs.edit().putBoolean("chipsSpotsAdded", true).apply()
+        }
     }
 
     val running get() = status.value.phase == Phase.RUNNING
@@ -331,6 +340,9 @@ object Radio {
         if (here != null && !(typed && hz in own)) return hz.coerceIn(range(here))
         return hz.coerceIn(own)
     }
+
+    /** Whether a spot's frequency is one the radio (or a transverter) has. */
+    fun canTune(hz: Long) = hz in 100_000L..61_440_000L || (running && !playback.value && xvtr.value.any { hz in it.fmin..it.fmax })
 
     /** deskHPSDR's mode change: the mode brings back its own filter, AGC and step (vfo.c). */
     fun setMode(m: Int) {
@@ -675,7 +687,7 @@ object Radio {
                     }
                 }
                 Tx.poll(tv)   // the TX meter and the PTT chip: every tick
-                if (++tick % 4 == 0) { pollPeaks(pk); Cat.poll(); Tci.poll(); Midi.poll() }
+                if (++tick % 4 == 0) { pollPeaks(pk); Cat.poll(); Tci.poll(); Midi.poll(); Spots.pollTci() }
                 // a CAT or TCI program, or a MIDI controller, moves these too: the sliders follow
                 if (Cat.clients.value + Tci.clients.value + Midi.connected.value > 0 && a[0] != 0.0 && System.currentTimeMillis() - lastGainMs > 800) {
                     if (a[10] != volumeDb.value) volumeDb.value = a[10]

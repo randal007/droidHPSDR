@@ -149,6 +149,13 @@ try:
     for i in range(3000): w.send(f'volume:{-10-i%20};')
     w.send('vfo:0,0,14033000;'); time.sleep(3); ck('3000 commands at once',get()['f']=='14033000',get()['f'])
     w.close(); o.close(); cmd('tci 3 1'); time.sleep(1)
+    # --- spots (☰ -> Spots)
+    def spots(): cmd('spots 0 0'); return line()[6:].strip()
+    w=W(); time.sleep(.6); spots(); w.send('spot:VK9LX,cw,14010500,16777215,hello;'); w.send('spot:K1ABC,usb,14250000;'); time.sleep(.5); a=spots(); ck('spots arrive',a=='A|14010500|VK9LX~A|14250000|K1ABC~',a); ck('and only once',spots()=='',a)
+    w.send('spot_delete:K1ABC;'); w.send('spot:A|B\x01\xe9C,cw,7000000;'); w.send('spot:X,cw,-5;'); w.send('spot:X,cw,nan;'); time.sleep(.5); a=spots(); ck('spot deleted; odd characters left out',a=='D|0|K1ABC~A|7000000|ABC~',a)
+    for i in range(400): w.send(f'spot:T{i}X,cw,{7000000+i};')
+    time.sleep(4); a=spots().split('~'); ck('400 spots at once: the newest 256',len(a)==257 and a[0].endswith('T144X') and a[255].endswith('T399X'),f'{len(a)} {a[0]}')
+    w.send('spot:X1X,cw,7000000;'); w.send('spot_clear;'); time.sleep(.5); a=spots(); ck('spots cleared',a=='C|0|~',a); w.close(); time.sleep(.5)
     # --- network, junk, restart
     cmd('tci 1 1'); time.sleep(1.5); n=W(NET); time.sleep(.5); ck('my network too',len(n.text)>0); n.close(); time.sleep(.5)
     w=W(); time.sleep(.3); w.send('x'*60000+';'); w.send(';;;:,,;vfo;vfo:;vfo:9,9,9;trx:;drive:0;'); w.send(os.urandom(5000),2); w.send(struct.pack('<16I',0,0,3,0,0,0xffffffff,2,0xffff,*[0]*8),2); time.sleep(.6); ck('survives junk',app.poll() is None and 'vfo' in w.ask('vfo:0,0;','vfo:0,0'))

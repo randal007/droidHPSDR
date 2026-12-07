@@ -264,6 +264,7 @@ void droid_tci_poll(void);                     /* loop thread, every round */
 void droid_tci_stop(void);                     /* radio_core.c's stop */
 void droid_tci_timeout(void);                  /* transmit.c: the TX timeout fires */
 void droid_tci_get(double *o);                 /* TCIS_COUNT values */
+void droid_spots_take(char *b, size_t size);   /* the spots a TCI program sent since the last call (Spots.kt) */
 int droid_tci_mox(void *data);
 int droid_tci_sending_cw(void);
 int droid_tci_keyed(void);                     /* a TCI program has the radio transmitting */

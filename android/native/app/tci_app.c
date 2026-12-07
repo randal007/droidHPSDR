@@ -491,10 +491,45 @@ int ext_set_iq_samplerate(void *data) {
 void update_anf(void) { droid_dsp_update_anf(); }          /* noise_menu.c */
 void update_notch(void) { rx_set_notch(active_receiver); }
 
-/* spots on the spectrum: later in M8 */
-void pan_add_dx_spot_source(double freq_khz, const char *dxcall, PAN_SPOT_SOURCE source) { (void)freq_khz; (void)dxcall; (void)source; }
-void pan_delete_dx_spot(const char *dxcall) { (void)dxcall; }
-void pan_clear_labels(void) {}
+/* Spots from a TCI program (its log, its cluster window): queued here, taken a few times a second by
+ * Spots.kt, which keeps all spots. Full: the oldest goes. */
+#define SPOTQ 256
+static pthread_mutex_t spot_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { char what; long long hz; char call[32]; } spotq[SPOTQ];
+static int spot_first, spot_count;
+
+static void spot_put(char what, long long hz, const char *call) {
+  pthread_mutex_lock(&spot_lock);
+  if (what == 'C') spot_count = 0;   /* all gone anyway */
+  if (spot_count == SPOTQ) { spot_first = (spot_first + 1) % SPOTQ; spot_count--; }
+  int i = (spot_first + spot_count++) % SPOTQ, n = 0;
+  spotq[i].what = what;
+  spotq[i].hz = hz;
+  /* plain characters only: it becomes a Java string, with | and a new line between the parts */
+  for (; *call && n < (int)sizeof spotq[i].call - 1; call++)
+    if (*call > ' ' && *call < 127 && *call != '|') spotq[i].call[n++] = *call;
+  spotq[i].call[n] = 0;
+  pthread_mutex_unlock(&spot_lock);
+}
+
+void droid_spots_take(char *b, size_t size) {   /* one a line: A (add), D (delete) or C (clear all)|Hz|call */
+  size_t n = 0;
+  b[0] = 0;
+  pthread_mutex_lock(&spot_lock);
+  while (spot_count > 0 && n + 64 < size) {
+    n += (size_t)snprintf(b + n, size - n, "%c|%lld|%s\n", spotq[spot_first].what, spotq[spot_first].hz, spotq[spot_first].call);
+    spot_first = (spot_first + 1) % SPOTQ;
+    spot_count--;
+  }
+  pthread_mutex_unlock(&spot_lock);
+}
+
+void pan_add_dx_spot_source(double freq_khz, const char *dxcall, PAN_SPOT_SOURCE source) {
+  (void)source;   /* only TCI's come this way */
+  if (dxcall != NULL && freq_khz > 0.0 && freq_khz < 1e9) spot_put('A', (long long)(freq_khz * 1000.0 + 0.5), dxcall);
+}
+void pan_delete_dx_spot(const char *dxcall) { if (dxcall != NULL && dxcall[0]) spot_put('D', 0, dxcall); }
+void pan_clear_labels(void) { spot_put('C', 0, ""); }
 
 void update_drive_scale(void) {}
 void update_slider_af_gain_btn(void) {}
