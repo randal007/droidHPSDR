@@ -30,6 +30,7 @@
 #include "mode.h"
 #include "radio.h"
 #include "receiver.h"
+#include "sliders.h"
 #include "transmitter.h"
 #include "vfo.h"
 #include "xvtr_band.h"
@@ -154,13 +155,18 @@ static int vfo_ok(int v) {
   return vfo[v].lo == lo && droid_band_tunes(vfo[v].band, f);
 }
 
-/* the TX VFO's band changed (or its calibration): the drive level for it. Also right after a tuning command, so that
- * a PTT behind it finds it done. */
+/* The drive for the TX VFO's band: its own with the drive kept per band (vfo.c's way changes it for either VFO, and before
+ * the VFO is there), and the level for its PA calibration. Every round, and as the radio goes to transmit. */
 void droid_xvtr_drive(int now) {
   static int band_then = -1;
   if (!can_transmit || transmitter == NULL || droid_tx_moved()) return;   /* moved: once the transmission is over */
   int b = vfo[vfo_get_tx_vfo()].band;
   if (b == band_then && !now) return;
+  const BANDSETTINGS *bs = band_get_settings(b);
+  if (transmitter->drive_per_band && bs != NULL) {
+    if (bs->tx_drive > 0 && bs->tx_drive <= 100 && b != band_then && band_then >= 0) set_drive(bs->tx_drive);
+    if (bs->tune_drive > 0 && bs->tune_drive <= 100) transmitter->tune_drive = bs->tune_drive;
+  }
   band_then = b;
   radio_calc_drive_level();
 }
@@ -200,6 +206,7 @@ static void check_vfos(void) {
   droid_xvtr_drive(0);
   /* tuned out of a transverter band (or into one) while transmitting: the radio doesn't know yet (headless/xvtr_view.h) */
   if (!radio_is_transmitting()) {
+    if (!droid_tx_moved()) droid_tx_follow();
     if (droid_tx_over()) {   /* what waited for that */
       droid_xvtr_drive(1);
       radio_set_alex_antennas();

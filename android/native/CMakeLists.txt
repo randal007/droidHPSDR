@@ -35,7 +35,7 @@ add_library(droidcore STATIC
   headless/net_target.c
   headless/n2adr.c
   headless/xvtr_band.c)
-# a VFO tuned out of a transverter band (headless/xvtr_band.h), and its band's drive (transmit.c)
+# a VFO tuned out of a transverter band (headless/xvtr_band.h), and its band's drive (transmit.c, xvtr.c)
 set_source_files_properties(${UPSTREAM}/vfo.c PROPERTIES COMPILE_DEFINITIONS
   "set_drive=droid_band_drive")
 set_property(SOURCE ${UPSTREAM}/vfo.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/headless/xvtr_band.h)

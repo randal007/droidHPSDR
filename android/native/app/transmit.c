@@ -137,13 +137,16 @@ static int droid_blocked(void) {
 
 /* ---- radio.c: TX inhibit (hardware input, serial input) ---- */
 
+static int inhibit_reason(void) { return droid_blocked() ? TXR_DISABLED : droid_tx_moved() ? TXR_MOVED : TXR_INHIBIT; }
+
 #define TX_INHIBIT_SOURCE_HARDWARE 0x01
 #define TX_INHIBIT_SOURCE_SERIAL   0x02
 
 static gint tx_inhibit_sources = 0;
 
 int radio_get_tx_inhibit(void) {
-  return g_atomic_int_get(&tx_inhibit_sources) != 0 || droid_blocked();   /* droidHPSDR: || droid_blocked() */
+  /* droidHPSDR: || the rest. Moved: the radio is still on the old band (headless/xvtr_view.h) */
+  return g_atomic_int_get(&tx_inhibit_sources) != 0 || droid_blocked() || droid_tx_moved();
 }
 
 static void radio_set_tx_inhibit_source(gint source, int state) {
@@ -196,6 +199,7 @@ static void rxtx(int state) {
   if (state) droid_tx_begins();   /* headless/xvtr_view.h */
   if (state) {
     droid_xvtr_drive(1);   /* droidHPSDR: this band's; a program may have tuned here just now */
+    radio_set_alex_antennas();
     // switch to tx
     RECEIVER *rx_feedback = receiver[PS_RX_FEEDBACK];
     RECEIVER *tx_feedback = receiver[PS_TX_FEEDBACK];
@@ -729,17 +733,9 @@ void set_drive(double value) {
   radio_set_drive(value);
 }
 
-/* vfo.c's set_drive() (CMakeLists.txt): the new band's own drive, set before the VFO is on that band. While transmitting
- * it only counts from the next drive level on: for another HF band at once (xvtr.c), else once the transmission is over. */
-void droid_band_drive(double value) {
-  if (!radio_is_transmitting()) {
-    set_drive(value);
-    return;
-  }
-  int txmode = vfo_get_tx_mode();
-  if ((txmode == modeDIGU || txmode == modeDIGL) && value > drive_digi_max) { value = drive_digi_max; }
-  if (can_transmit) transmitter->drive = (int) value;
-}
+/* vfo.c's set_drive() (CMakeLists.txt): a band's own drive, whichever VFO changes to it and before it has. Not from there:
+ * xvtr.c droid_xvtr_drive() sets it when the TX VFO is on another band. */
+void droid_band_drive(double value) { (void)value; }
 
 /* ---- ext.c: the protocol thread's requests, run on the loop thread ---- */
 
@@ -775,7 +771,7 @@ int droid_mox_request(void *data) {
   int state = GPOINTER_TO_INT(data);
   if (state && atomic_load(&tx_stopped)) return G_SOURCE_REMOVE;   /* left over from the last run */
   if (state && radio_get_tx_inhibit()) {   /* droidHPSDR: say why */
-    atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT);
+    atomic_store(&refused, inhibit_reason());
     return G_SOURCE_REMOVE;
   }
   /* droidHPSDR: the screen PTT held in CW (Randal: as deskHPSDR, the paddle sends inside it) keeps
@@ -812,7 +808,7 @@ int ext_mox_update_immediate(void *data) {
 int droid_tx_refuse_reason(void) {
   int why = TXR_NONE;
   if (atomic_load(&timed_out)) why = atomic_load(&timed_out);   /* the screen PTT the timeout stopped is still held */
-  else if (radio_get_tx_inhibit()) why = droid_blocked() ? TXR_DISABLED : TXR_INHIBIT;
+  else if (radio_get_tx_inhibit()) why = inhibit_reason();
   else if (!TransmitAllowed() && !tx_out_of_band_allowed) why = TXR_BAND;
   else if (droid_cw_stuck()) why = TXR_KEY;
   atomic_store(&refused, why);
@@ -1183,7 +1179,7 @@ void droid_tx_apply(int field, double v) {
       if (atomic_load(&ptt_screen) && mox) break;   /* a repeat while held */
       /* still the finger the timeout stopped: wait for a release (code review: the repeats re-keyed) */
       if (atomic_load(&timed_out)) { atomic_store(&refused, atomic_load(&timed_out)); break; }
-      if (radio_get_tx_inhibit()) { atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT); break; }
+      if (radio_get_tx_inhibit()) { atomic_store(&refused, inhibit_reason()); break; }
       if (!TransmitAllowed() && !tx_out_of_band_allowed) { atomic_store(&refused, TXR_BAND); break; }
       if (droid_cw_stuck()) { atomic_store(&refused, TXR_KEY); break; }   /* it would go out without the PA */
       atomic_store(&refused, TXR_NONE);
@@ -1200,7 +1196,7 @@ void droid_tx_apply(int field, double v) {
     int state = radio_get_tune();
     int want = v != 0;
     if (want == state) break;
-    if (want && radio_get_tx_inhibit()) { atomic_store(&refused, droid_blocked() ? TXR_DISABLED : TXR_INHIBIT); break; }
+    if (want && radio_get_tx_inhibit()) { atomic_store(&refused, inhibit_reason()); break; }
     if (want && !TransmitAllowed() && !tx_out_of_band_allowed) { atomic_store(&refused, TXR_BAND); break; }
     if (want && droid_cw_stuck()) { atomic_store(&refused, TXR_KEY); break; }
     atomic_store(&refused, TXR_NONE);
@@ -1225,7 +1221,15 @@ void droid_tx_apply(int field, double v) {
     break;
   }
   case TX_TUNE_USE_DRIVE: transmitter->tune_use_drive = v != 0; if (tune) radio_calc_drive_level(); break;
-  case TX_DRIVE_PER_BAND: transmitter->drive_per_band = v != 0; break;
+  case TX_DRIVE_PER_BAND: {
+    BANDSETTINGS *bs = band_get_settings(vfo[vfo_get_tx_vfo()].band);
+    if (v != 0 && !transmitter->drive_per_band && bs != NULL) {   /* from what is set now, not what the band had once */
+      bs->tx_drive = transmitter->drive;
+      bs->tune_drive = transmitter->tune_drive;
+    }
+    transmitter->drive_per_band = v != 0;
+    break;
+  }
   case TX_MIC_GAIN: transmitter->mic_gain = clampd(v, -12.0, 50.0); tx_set_mic_gain(transmitter); break;
   case TX_MIC_BOOST: mic_boost = v != 0; schedule_high_priority(); break;
   case TX_MIC_LOCAL:   /* the phone's (or Bluetooth) mic: deskHPSDR's local microphone */

@@ -37,7 +37,7 @@ def drive(): cmd('txget 0 0'); return line().split('drive=')[1].split()[0]
 def mark(): return os.path.getsize(S+'/sim-xvtr.log')
 def radio_on(m,ok):
     """since the mark m, while the radio transmitted: only on frequencies that are ok, with the PA and the drive as they were"""
-    t=open(S+'/sim-xvtr.log',errors='replace').read(); ptt=f_=p_=None; bad=[]
+    t=open(S+'/sim-xvtr.log',errors='replace').read(); ptt=f_=None; bad=[]
     for x in re.finditer(r'( PTT|HermesLite2 PA enable|TX FREQ|TX DRIVE)= [0-9a-f]+ \( *(\d+)\)',t):
         n,v=x[1],int(x[2]); new=x.start()>=m
         if n==' PTT': ptt=v
@@ -105,9 +105,10 @@ try:
     cmd('freq 0 144200000'); w(.4); cmd('vfoop 0 0'); w(.3); cmd('freq 0 14200000','vfoop 3 0'); w(.6); ptt(.4); a=onair(); m=mark(); cmd('vfoop 3 0'); ptt(.6); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.8); ck('split off while transmitting on 2 m: receive, and not a moment on 20 m',a and not b and not q,f'{a} {b} {q}'); xv(0,'2_m',144*M,148*M,116*M)
     cmd('freq 0 14200000'); w(.4); ptt(.4); a=onair(); cmd('freq 0 7100000'); ptt(.5); b=onair(); p=pa(); cmd('ptt 0 0'); w(.8); ck('from 20 m to 40 m: goes on, as in deskHPSDR',a and b and p==1)
     cmd('tx 7 1','freq 0 14200000'); w(.4); cmd('tx 4 100'); w(.3); cmd('freq 0 144200000'); w(.4); cmd('tx 4 1'); w(.3); xv(0,'2_m',144*M,148*M,116*M,cal=38.8); ptt(.4); a=onair(); m=mark(); cmd('band 7 0'); ptt(.6); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.8); ck('drive per band, 1 % on 2 m and 100 % on 20 m: the change sends no drive to 2 m',a and not b and not q and td()==240,f'{a} {b} {q} {td()}')
-    xv(0,'2_m',144*M,148*M,116*M); cmd('tx 7 0','tx 4 100','cat 3 1','freq 0 14200000'); w(.5); k.sendall(b'TX;'); w(.5); a=td(); k.sendall(b'RX;'); w(.03); k.sendall(b'FA00144200000;TX;'); w(.7); b,c=onair(),td(); k.sendall(b'RX;'); w(.8); ck('RX, another band and TX right behind each other: its own drive',a==240 and c==0,f'{a} {b} {c}'); cmd('cat 3 0','tx 4 50')
-    cmd("mode 1 0"); w(.3)
-    cmd('freq 0 14200000'); w(.6); sim.stdin.write(b'p'); sim.stdin.flush(); w(.5); a=onair(); m=mark(); cmd('freq 0 144200000'); w(.8); b,t,r_=onair(),tx(),pa(); sim.stdin.write(b'p'); sim.stdin.flush(); w(.6); ck('the radio\'s own PTT held over the change: the radio stays on 20 m until it is let go',a and not b and t==14200000 and tx()==28200000,f'{a} {b} {t} {tx()}')
+    xv(0,'2_m',144*M,148*M,116*M); cmd('tx 7 0','tx 4 100','cat 3 1','freq 0 14200000'); w(.5); k.sendall(b'TX;'); w(.5); a=td(); k.sendall(b'RX;'); w(.03); m=mark(); k.sendall(b'FA00144200000;TX;'); w(.7); q=radio_on(m,lambda x: x==14200000); k.sendall(b'RX;'); w(.6); k.sendall(b'TX;'); w(.5); b,c=onair(),td(); k.sendall(b'RX;'); w(.8); ck('RX, another band and TX right behind each other: not while 20 m is still going, then with its own drive',a==240 and not q and b and c==0,f'{a} {b} {c}'); cmd('cat 3 0','tx 4 50')
+    cmd('tx 7 1','freq 0 14200000'); w(.4); cmd('tx 4 100'); w(.3); cmd('freq 0 144200000'); w(.4); cmd('tx 4 1'); w(.3); k.sendall(b'FB00144300000;'); w(.3); k.sendall(b'FB00014200000;'); w(.4); ck('the other VFO goes to 20 m: the drive on 2 m stays',drive()=='1',drive())
+    cmd('freq 0 14200000'); w(.4); a=drive(); cmd('freq 0 144200000'); w(.4); ck('drive per band: each its own when tuned there',a=='100' and drive()=='1',f'{a} {drive()}'); cmd('tx 7 0','tx 4 50')
+    cmd('freq 0 14200000'); w(.6); sim.stdin.write(b'p'); sim.stdin.flush(); w(.5); a=onair(); m=mark(); cmd('freq 0 144200000'); w(.8); b,t=onair(),tx(); q=radio_on(m,lambda x: x==14200000); sim.stdin.write(b'p'); sim.stdin.flush(); w(.6); ck('the radio\'s own PTT held over the change: the radio stays on 20 m until it is let go',a and not b and not q and t==14200000 and tx()==28200000,f'{a} {b} {t} {tx()}')
     xv(4,'vlf',10000,500000,-20*M); cmd('freq 0 136000'); w(.4); a=rx(); cmd('freq 0 1000000'); w(.4); ck('from a low-band converter to what the radio tunes itself',a==20136000 and rx()-1000000 in (0,500),f'{a} {rx()}'); xv(4,'-'); w(.4); cmd('mode 1 0')
     # a transverter for a band the app could also tune itself
     xv(5,'6m',50*M,54*M,22*M); cmd('freq 0 53990000','mode 1 0'); w(.5); a=(page()[0]['band'],rx()); ptt(.4); b=onair(); n=len(pas()); k.sendall(b'FA00054100000;'); ptt(.8); c=onair(); cmd('ptt 0 0'); w(.6); d=(page()[0]['band'],f(),rx()); ck('6 m: past its edge the LO stays, and transmit ends',a==(29,31990000) and b and not c and d==(29,54100000,32100000) and 1 not in pas()[n:],f'{a} {b} {c} {d} {pas()[n:]}')
