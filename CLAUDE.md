@@ -227,7 +227,8 @@ tools/mockups/    the UI pictures (HTML/canvas; shoot.sh renders at 3120x1440)
 tools/iq_convert.py, push-demo-iq.sh   the demo's IQ recording (convert, put on the phone)
 docs/             ROADMAP.md (status), RADIO-TEST.md (the test before M7),
                   FEATURES.md, PORTING-NOTES.md, HARDWARE.md,
-                  M4-M7-INVENTORY.md, M1-PLAN.md (history)
+                  M4-M7-INVENTORY.md, APPS-PLAN.md (the Apps box), REMOTE-PLAN.md
+                  (remote operation), M1-PLAN.md (history)
 build-android/    build output, ignored
 ```
 

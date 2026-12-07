@@ -5,6 +5,18 @@ from the OpenX6100 project, with improved looks and made to handle nicely on
 the phone. **State: Randal picked A2 for the box (2026-12-06). The app screens
 (A5 FT8, A6 JS8, A7 SSTV) aren't picked yet. No code yet.** When it starts is Randal's call (it fits after M8 and before M10).
 
+## Next
+
+Randal agreed to this on 2026-12-06 ("solid plan"), to continue later. Wait
+until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
+
+1. Build the Apps button in the menu (A1) and the box (A2): the 16 cards,
+   the ones not built yet greyed out, and "My station" (callsign and grid,
+   once for all apps).
+2. Prove the audio path ("How" below).
+3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
+4. FT8 receive only, checked against WSJT-X on the same signals.
+
 ## Why built in
 
 It answers README's "Wanted, but not solved" (digital-mode apps alongside

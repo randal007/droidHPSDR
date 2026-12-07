@@ -134,6 +134,8 @@ time. Milestone 1 (headless receive on the phone) is done.
 
 ### Running alongside digital mode apps
 
+Planned instead: FT8, JS8 and other digital modes built into droidHPSDR ([docs/APPS-PLAN.md](docs/APPS-PLAN.md)). For apps from elsewhere:
+
 The goal is to leave droidHPSDR running in the background while FT8CN, a Winlink client, or similar uses the radio. Android has no virtual audio cable, and the two directions are not equivalent:
 
 - Capturing another app's playback is possible via AudioPlaybackCapture on Android 10+, behind a MediaProjection consent prompt, and only where the source app has not opted out.

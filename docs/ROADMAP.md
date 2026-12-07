@@ -6,7 +6,7 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-06 (newer than the list below).* Branch `m3-app`, local commits not pushed yet.
+*2026-12-06 (newer than the list below).* Branch `m3-app`, commits pushed; XVTR is in the working tree, uncommitted (another session's).
 
 - **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 2f69d0c (CLAUDE.md decision 0). NR2 has the ring-buffer
   bug CFC had (emnr.c): left for DL1BZ, Randal's call.
@@ -27,6 +27,8 @@ next, what's waiting on whom. Session history lives in git and in
   eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): reviewed the same day, 10 findings, all fixed (`docs/REVIEW-TODO.md`), `TESTS=tx` 32/32 (the old code: 18).
   **Next review starts after `6389857`.**
 - **Next, Randal's order:** XVTR (now; as deskHPSDR, transmit too, behind a "never tested, at your own risk" warning: pictures R3-R5), one at a time, picture first, each code-reviewed.
+- **Planned 2026-12-06, not started (the planning session is closed):** the **Apps box** (after XVTR is finished and committed: it changes the same
+  menu files; start at `docs/APPS-PLAN.md` "Next"), and **remote operation** (M10, after most features; `docs/REMOTE-PLAN.md`).
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 
