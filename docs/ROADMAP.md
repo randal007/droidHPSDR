@@ -24,9 +24,9 @@ next, what's waiting on whom. Session history lives in git and in
 - **M8 step 4, the OC outputs: built (oc.c, Oc.kt, pictures R1 + R2), reviewed up to f8b461b, findings fixed; simulator
   28/28 (`TESTS=oc`).** Shown only with the filter board, set with the new "None" (asks first). Not tried on a radio.
 - **Code review:** 2026-12-06 found that 12 fix commits had never been reviewed (d6d0043 a13bace 922774f eb55688
-  eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): that review is running. **Next review starts after
-  `76ebe5c`.**
-- **Next, Randal's order:** XVTR (receive first? asked), one at a time, picture first, each code-reviewed.
+  eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c). **TO DO (Randal 2026-12-06: after the next part):** go through that review's findings (it was
+  started on 12-06), fix, review the fixes, then install; transmit ones first. **Next review starts after `76ebe5c`.**
+- **Next, Randal's order:** XVTR (now; receive first, transmit locked there), one at a time, picture first, each code-reviewed.
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 
