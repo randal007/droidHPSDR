@@ -37,6 +37,7 @@ add_library(droidcore STATIC
   headless/xvtr_band.c)
 # a VFO tuned out of a transverter band (headless/xvtr_band.h)
 set_property(SOURCE ${UPSTREAM}/vfo.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/headless/xvtr_band.h)
+set_property(SOURCE ${UPSTREAM}/old_protocol.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/headless/xvtr_pa.h)
 # compat/ first so <gtk/gtk.h>, <glib.h>, <gdk/gdk.h>, <cairo.h> are the shims.
 target_include_directories(droidcore PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/compat

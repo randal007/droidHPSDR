@@ -6,7 +6,8 @@
  * out with the old band's PA calibration: on a transverter band that could be
  * 14 dB too much. And tuned past the end of a transverter band, vfo.c would
  * change to its "GEN" band, with no LO and the HF power: headless/xvtr_band.h
- * keeps the band, so past the end it only receives. What the radio can't tune
+ * keeps the band, so past the end it only receives (above what the radio tunes
+ * itself; below that, GEN is right). What the radio can't tune
  * at all goes back to where it was, whoever sent it (CAT, TCI, MIDI, a memory).
  *
  * Nobody has tried this with a transverter (Randal has none): simulator only,
@@ -31,7 +32,6 @@
 #include "receiver.h"
 #include "transmitter.h"
 #include "vfo.h"
-#include "vox.h"
 #include "xvtr_band.h"
 #undef get_band_from_frequency
 
@@ -137,14 +137,14 @@ static void clear_band(int b) {
 }
 
 /* the band VFO A will be on at f, as vfo.c vfo_adjust_band() chooses it (with its 25 kHz margin) */
-int droid_xvtr_band(long long f) {
+static int band_at(long long f) {
   int b = vfo[VFO_A].band;
   const BAND *band = band_get_band(b);
   return f + 25000LL < band->frequencyMin || f - 25000LL > band->frequencyMax ? droid_band_for(VFO_A, f) : b;
 }
 
 int droid_xvtr_reachable(long long f) {
-  int b = droid_xvtr_band(f);
+  int b = band_at(f);
   return (b >= BANDS || f >= 100000) && droid_band_tunes(b, f);
 }
 
@@ -165,16 +165,10 @@ void droid_xvtr_drive(int now) {
   radio_calc_drive_level();
 }
 
-/* Back to receive until PTT is let go. Not that for what is already ending by itself (the last of the speech, VOX's hang):
- * only now, and VOX stays on. */
+/* Back to receive until PTT is let go; speech that is ending already (PTT was let go) just ends now. */
 static void end_tx(int why) {
-  droid_tx_pa_allow(0);   /* first: it takes a moment */
-  if (tune || radio_get_mox()) {
-    droid_tx_off_hold(why);
-  } else {
-    vox_cancel();
-    radio_set_mox_immediate(0);
-  }
+  if (mox && !radio_get_mox()) radio_set_mox_immediate(0);
+  else droid_tx_off_hold(why);
 }
 
 static struct _vfo good[MAX_VFOS];   /* as they were when the radio could tune them */
@@ -204,21 +198,13 @@ static void check_vfos(void) {
     if (tx) end_tx(TXR_MOVED);
   }
   droid_xvtr_drive(0);
-  /* tuned out of a transverter band (or into one) while transmitting */
-  static int on_air, tx_band;
-  int b = vfo[vfo_get_tx_vfo()].band, was = tx_band, still = on_air;
-  on_air = radio_is_transmitting();
-  tx_band = b;
-  if (!on_air) return;
-  if (still && b != was && (b >= BANDS || was >= BANDS)) end_tx(TXR_MOVED);
-  else if (b >= BANDS && !droid_in_band()) end_tx(TXR_BAND);
-}
-
-/* a command from the screen that changes the band: end a transmission first, not after */
-void droid_xvtr_leaving(int to) {
-  if (to >= 0 && vfo_get_tx_vfo() != VFO_A) return;   /* split: it's the receive VFO that moves */
-  int here = vfo[vfo_get_tx_vfo()].band;
-  if (radio_is_transmitting() && here != to && (here >= BANDS || to >= BANDS)) end_tx(TXR_MOVED);
+  /* tuned out of a transverter band (or into one) while transmitting: its PA is off already (headless/xvtr_pa.h) */
+  if (!radio_is_transmitting()) {
+    atomic_store(&droid_tx_began, -1);
+    return;
+  }
+  if (droid_tx_moved()) end_tx(TXR_MOVED);
+  else if (vfo[vfo_get_tx_vfo()].band >= BANDS && !droid_in_band()) end_tx(TXR_BAND);
 }
 
 /* loop thread: after anything that may have tuned */

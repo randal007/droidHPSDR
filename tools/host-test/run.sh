@@ -19,7 +19,7 @@ renames() { grep -A2 "set_source_files_properties(\${UPSTREAM}/$1 PROPERTIES COM
 # all files at once, on every core
 one() {
   case $1 in
-    u:*) f=${1#u:}; x=; [ "$f" = rigctl ] && x="-include android/native/app/cat_recv.h"; [ "$f" = vfo ] && x="-include android/native/headless/xvtr_band.h"
+    u:*) f=${1#u:}; x=; [ "$f" = rigctl ] && x="-include android/native/app/cat_recv.h"; [ "$f" = vfo ] && x="-include android/native/headless/xvtr_band.h"; [ "$f" = old_protocol ] && x="-include android/native/headless/xvtr_pa.h"
          gcc $CF $(renames "$f.c") $x -c "src/$f.c" -o "$OUT/o/u_$f.o" ;;
     *) gcc $CF -c "$1" -o "$OUT/o/$(basename "$1" .c).o" ;;
   esac

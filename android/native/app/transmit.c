@@ -74,6 +74,8 @@
 #include "vox.h"
 
 #include "droid_app.h"
+#include "xvtr_band.h"
+#undef get_band_from_frequency
 
 /* ---- radio.c globals the transmit side uses (radio_state.c has the rest) ---- */
 _Atomic int mox = 0;
@@ -191,6 +193,7 @@ static void rxtx(int state) {
     break;
   }
   pre_mox = state && !duplex;
+  if (state) atomic_store(&droid_tx_began, vfo[vfo_get_tx_vfo()].band);   /* until xvtr.c sees it over: going back to receive takes a moment */
   if (state) {
     droid_xvtr_drive(0);   /* droidHPSDR: a program may have tuned to another band just now */
     // switch to tx

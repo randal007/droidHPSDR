@@ -275,10 +275,8 @@ int droid_xvtr_set(int slot, const char *title, long long min, long long max, lo
                    int disable_pa, double pa_cal);   /* any thread; 0: the radio can't tune that */
 void droid_xvtr_get(char *out, size_t len);    /* for the page, as text */
 void droid_xvtr_poll(void);                    /* loop thread, every round */
-void droid_xvtr_leaving(int to);               /* loop thread: the screen changes to band `to` (-1: some other) */
 void droid_xvtr_check(void);                   /* loop thread: after anything that may have tuned */
 void droid_xvtr_drive(int now);                /* loop thread: the drive level follows the TX band */
-int droid_xvtr_band(long long f);              /* loop thread: the band VFO A will be on at f */
 int droid_xvtr_reachable(long long f);         /* loop thread: the radio can tune f, through a transverter band or itself */
 
 /* ---- M8 step 4, the OC outputs (oc.c): deskHPSDR's OC menu ---- */

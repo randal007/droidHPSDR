@@ -30,3 +30,12 @@ int droid_band_for(int v, long long f) {
   if (here >= BANDS && f > radio_max() && droid_band_tunes(here, f)) return here;
   return droid_band_tunes(b, f) ? b : here;
 }
+
+atomic_int droid_tx_began = -1;
+
+int droid_tx_moved(void) {
+  int began = atomic_load(&droid_tx_began), now = vfo[vfo_get_tx_vfo()].band;
+  return began >= 0 && now != began && (now >= BANDS || began >= BANDS);
+}
+
+int droid_pa_now(void) { return pa_enabled && !droid_tx_moved(); }   /* old_protocol.c's thread */

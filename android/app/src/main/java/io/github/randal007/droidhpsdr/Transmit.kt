@@ -355,7 +355,7 @@ object Tx {
         4 -> "Out of band: no transmit here"
         5 -> "TX timeout: let go of PTT, then press again"
         6 -> "The key or PTT on the radio is held down: let it go first"
-        7 -> "The band changed while transmitting: let go of PTT, then press again"
+        7 -> "Back to receive: the band or frequency changed while transmitting"
         else -> ""
     }
 
