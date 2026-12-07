@@ -94,6 +94,8 @@ internal object Hl2 {
         Native.hl2Set(F_FORCE, if (forceIob.value) 1.0 else 0.0)
         Native.hl2Set(F_CODEC, if (codec.value) 1.0 else 0.0)
         Native.hl2Set(F_HPF, if (hpf.value) 1.0 else 0.0)
+        // never chosen here: what the radio's settings file says (a copied deskHPSDR profile)
+        if (!prefs.contains("hl2.board") && !prefs.contains("hl2.txOnly")) board.value = Native.ocGet().substringBefore('|').toIntOrNull() ?: 0
         Native.hl2Set(F_FILTER, board.value.toDouble())
         Native.hl2Set(F_PPM, ppm.value)
         Native.hl2Set(F_ADC, adcCal.value.toDouble())
@@ -113,7 +115,7 @@ internal object Hl2 {
 
     private fun send(f: Int, v: Double) { if (Radio.running) Native.hl2Set(f, v) }
     fun setCodec(on: Boolean) { codec.value = on; prefs.edit().putBoolean("hl2.codec", on).apply(); send(F_CODEC, if (on) 1.0 else 0.0) }
-    fun setBoard(b: Int) { board.value = b; prefs.edit().putInt("hl2.board", b).apply(); send(F_FILTER, b.toDouble()); Radio.save() }
+    fun setBoard(b: Int) { board.value = b; prefs.edit().putInt("hl2.board", b).apply(); if (!Radio.playback.value) send(F_FILTER, b.toDouble()); Radio.save() }   // not from the demo: the next start sends it
     fun setHpf(on: Boolean) { hpf.value = on; prefs.edit().putBoolean("hl2.hpf", on).apply(); send(F_HPF, if (on) 1.0 else 0.0) }
     fun setPpm(v: Double) { ppm.value = v; prefs.edit().putFloat("hl2.ppm", v.toFloat()).apply(); send(F_PPM, v) }
     fun setAdcCal(v: Int) { adcCal.value = v; prefs.edit().putInt("hl2.adcCal", v).apply(); send(F_ADC, v.toDouble()) }

@@ -222,6 +222,7 @@ internal object Midi {
         override fun onDeviceAdded(info: MidiDeviceInfo) { if (active) { arrived(info); work() } }
         override fun onDeviceRemoved(info: MidiDeviceInfo) {
             open.entries.filter { it.value.id == info.id }.map { it.key }.forEach(::close)
+            failed -= present.filter { it.value.id == info.id }.keys
             present.entries.removeAll { it.value.id == info.id }
             refresh()
         }
@@ -506,6 +507,7 @@ internal fun MidiSheet() {
         Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             var maps by remember(running) { mutableStateOf(Midi.maps()) }
             var sure by remember { mutableStateOf(false) }
+            LaunchedEffect(sure) { if (sure) { delay(4000); sure = false } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Label("WHAT EACH CONTROL DOES")
                 if (running && maps.isNotEmpty()) Text(if (sure) "Tap again to delete all" else "Delete all", color = if (sure) Red else Dim, fontSize = 11.sp,

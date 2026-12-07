@@ -54,7 +54,7 @@ import kotlinx.coroutines.delay
 private class OcBand(val band: Int, val title: String, val rx: Int, val tx: Int)
 private class OcState(val board: Int, val tune: Int, val fullMs: Int, val memoryMs: Int, val useMemory: Boolean, val now: Int, val bands: List<OcBand>)
 
-// Native.ocSet fields (droid_app.h OC_*)
+// Native.ocSet fields (droid_app.h OC_*); RX, TX, TUNE: the bit to change over
 private const val RX = 0; private const val TX = 1; private const val TUNE = 2; private const val FULL_MS = 3
 private const val MEMORY_MS = 4; private const val USE_MEMORY = 5; private const val ALL_OFF = 6
 
@@ -73,19 +73,21 @@ private fun readOc(): OcState? {
 internal fun FilterBoard(h: Int = 34) {
     val board by Hl2.board.collectAsState()
     val tx by Tx.v.collectAsState()
-    var ask by remember { mutableStateOf(false) }
-    Seg(listOf("RX + TX + HPF", "TX only", "None"), board, enabled = tx[Tx.ON_AIR] == 0.0, h = h) {
-        if (it == 2) ask = board != 2 else { ask = false; Hl2.setBoard(it) }
+    val air = tx[Tx.ON_AIR] != 0.0
+    var ask by remember { mutableStateOf(-1) }   // the choice that asks first: None, and back from it
+    Seg(listOf("RX + TX + HPF", "TX only", "None"), board, enabled = !air, h = h) {
+        if (it == board) ask = -1 else if (it == 2 || board == 2) ask = it else { ask = -1; Hl2.setBoard(it) }
     }
-    if (ask) Column(
+    if (ask >= 0) Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).border(1.dp, Amb, RoundedCornerShape(10.dp)).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Does your radio really have no filter board? With one fitted, None can make it transmit through the wrong filter.",
+        Text(if (ask == 2) "Does your radio really have no filter board? With one fitted, None can make it transmit through the wrong filter."
+            else "This clears the OC outputs you set by hand, on all bands.",
             color = Amb, fontSize = 11.sp, lineHeight = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("Cancel", Modifier.weight(1f)) { ask = false }
-            Btn("It has none", Modifier.weight(1f), color = Amb, enabled = tx[Tx.ON_AIR] == 0.0) { ask = false; Hl2.setBoard(2) }
+            Btn("Cancel", Modifier.weight(1f)) { ask = -1 }
+            Btn(if (ask == 2) "It has none" else "Clear them", Modifier.weight(1f), color = Amb, enabled = !air) { Hl2.setBoard(ask); ask = -1 }
         }
     }
 }
@@ -144,11 +146,11 @@ internal fun OcSheet() {
             val name = if (b.title.firstOrNull()?.isDigit() == true && b.title.length < 3 || b.title == "160") "${b.title} M" else b.title
             fun now(which: Boolean) = if (b.band == o.now && which) " · on now" else ""
             Label("$name, RECEIVE${now(!onAir)}")
-            Pins(b.rx, Grn, can) { set(RX, b.band, b.rx xor it) }
+            Pins(b.rx, Grn, can) { set(RX, b.band, it) }
             Label("$name, TRANSMIT")
-            Pins(b.tx, Red, can) { set(TX, b.band, b.tx xor it) }
+            Pins(b.tx, Red, can) { set(TX, b.band, it) }
             Label("ALL BANDS, ADDED DURING TUNE")
-            Pins(if (o.board == 2) o.tune else 0, Amb, can) { set(TUNE, 0, o.tune xor it) }
+            Pins(if (o.board == 2) o.tune else 0, Amb, can) { set(TUNE, 0, it) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TuneTime("Full tune", o.fullMs, !o.useMemory, can, Modifier.weight(1f), { set(USE_MEMORY, 0, 0) }) { set(FULL_MS, 0, it) }
                 TuneTime("Memory tune", o.memoryMs, o.useMemory, can, Modifier.weight(1f), { set(USE_MEMORY, 0, 1) }) { set(MEMORY_MS, 0, it) }
@@ -156,6 +158,7 @@ internal fun OcSheet() {
             if (o.board == 2) {
                 Text("How long they stay on in TUNE: tap the one to use. 0 ms: as long as TUNE is on.", color = Dim, fontSize = 10.sp, lineHeight = 12.sp)
                 var sure by remember { mutableStateOf(false) }
+                LaunchedEffect(sure) { if (sure) { delay(4000); sure = false } }
                 Btn(if (sure) "Tap again: all bands off" else "Switch all off", Modifier.fillMaxWidth(), color = if (sure) Red else Txt, enabled = can) {
                     if (sure) set(ALL_OFF, 0, 0)
                     sure = !sure

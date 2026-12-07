@@ -64,13 +64,13 @@ enum { EV_GONE = 100,           /* a controller went away */
 #define RING 512
 static midi_event ring[RING];
 static int r_head, r_len;
-static int r_lost;              /* one didn't fit, perhaps a release: what the controllers hold on the air ends */
+static int r_lost;              /* 1: one didn't fit, perhaps a release: what the controllers hold on the air ends. 2: one of EV_* */
 static pthread_mutex_t r_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void put(int event, int chan, int note, int val) {
   pthread_mutex_lock(&r_lock);
   if (r_len < RING) ring[(r_head + r_len++) % RING] = (midi_event){ (unsigned char)event, (unsigned char)chan, (unsigned char)note, (short)val };
-  else r_lost = 1;
+  else r_lost |= event >= EV_GONE ? 2 : 1;
   pthread_mutex_unlock(&r_lock);
 }
 
@@ -527,7 +527,8 @@ void droid_midi_poll(void) {
     }
     pthread_mutex_unlock(&r_lock);
     if (!have) {
-      if (lost) all_off("too many messages at once, some lost", 0);
+      if (lost) all_off("too many messages at once, some lost", lost & 2);
+      if (lost & 2) unmute();
       break;
     }
     if (e.event == EV_GONE) {

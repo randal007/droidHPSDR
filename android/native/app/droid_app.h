@@ -271,8 +271,9 @@ void droid_dsp_update_anf(void);               /* dsp.c */
 
 /* ---- M8 step 4, the OC outputs (oc.c): deskHPSDR's OC menu ---- */
 enum { OC_RX, OC_TX, OC_TUNE, OC_FULL_MS, OC_MEMORY_MS, OC_USE_MEMORY, OC_ALL_OFF };   /* Native.ocSet, Oc.kt */
-void droid_oc_set(int field, int band, int value);   /* any thread: queued to the loop thread */
+void droid_oc_set(int field, int band, int value);   /* any thread: queued to the loop thread; RX, TX, TUNE: the bits to change over */
 void droid_oc_apply(int field, int band, int value); /* loop thread */
+void droid_oc_poll(void);                      /* loop thread, every round */
 void droid_oc_board(int choice);               /* the filter board: 0 RX + TX + HPF, 1 TX only, 2 none */
 void droid_oc_get(char *out, size_t len);      /* for the page, as text */
 void droid_oc_restore(void);                   /* radio_core.c: the props file */

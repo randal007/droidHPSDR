@@ -510,6 +510,7 @@ static void *loop(void *arg) {
     droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and TCI's commands */
     droid_cat_poll();             /* CAT's commands */
     droid_tci_poll();
+    droid_oc_poll();
     droid_midi_poll();            /* the MIDI controllers */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */

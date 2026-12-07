@@ -79,8 +79,15 @@ void droid_oc_save(void) {   /* the bands' own: bandSaveState() */
   SetPropI0("droid_oc_use_memory", use_memory);
 }
 
+static int board_wanted = -1;   /* chosen while transmitting: not until it ends */
+
 /* 0 RX + TX + HPF, 1 TX only, 2 none (loop thread) */
 void droid_oc_board(int choice) {
+  board_wanted = -1;
+  if (radio_is_transmitting()) {
+    board_wanted = choice;
+    return;
+  }
   int board = choice == 2 ? NO_FILTER_BOARD : choice == 1 ? N2ADR_TX : N2ADR;
   if (filter_board == NO_FILTER_BOARD && board != NO_FILTER_BOARD) {
     all_off();
@@ -90,7 +97,11 @@ void droid_oc_board(int choice) {
   board_update();
 }
 
-/* loop thread */
+void droid_oc_poll(void) {   /* loop thread, every round */
+  if (board_wanted >= 0 && !radio_is_transmitting()) droid_oc_board(board_wanted);
+}
+
+/* loop thread; the outputs: the bits that change over */
 void droid_oc_apply(int field, int b, int value) {
   if (filter_board != NO_FILTER_BOARD || radio_is_transmitting()) return;
   switch (field) {
@@ -98,11 +109,11 @@ void droid_oc_apply(int field, int b, int value) {
   case OC_TX: {
     if (b < 0 || b >= BANDS + XVTRS) break;
     BAND *band = band_get_band(b);
-    if (field == OC_RX) band->OCrx = value & 0x7F;
-    else band->OCtx = value & 0x7F;
+    if (field == OC_RX) band->OCrx ^= value & 0x7F;
+    else band->OCtx ^= value & 0x7F;
     break;
   }
-  case OC_TUNE: tune_mask = value & 0x7F; break;
+  case OC_TUNE: tune_mask ^= value & 0x7F; break;
   case OC_FULL_MS: full_ms = CLAMP(value, 0, 9999); break;
   case OC_MEMORY_MS: memory_ms = CLAMP(value, 0, 9999); break;
   case OC_USE_MEMORY: use_memory = value != 0; break;
