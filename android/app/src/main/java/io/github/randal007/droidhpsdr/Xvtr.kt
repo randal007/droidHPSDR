@@ -134,14 +134,17 @@ internal fun XvtrSheet(close: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (slot < 0) Text("Pick a band on the left, or add one.", color = Dim, fontSize = 12.sp)
             else androidx.compose.runtime.key(slot) {
-                XvtrEdit(slot, list.firstOrNull { it.slot == slot }, tx[Tx.ON_AIR] != 0.0) { slot = -1 }
+                XvtrEdit(slot, list.firstOrNull { it.slot == slot }, tx[Tx.ON_AIR] != 0.0) { b ->
+                    list = (list.filter { it.slot != slot } + listOfNotNull(b)).sortedBy { it.slot }   // now: "Add" looks for a free slot
+                    slot = -1
+                }
             }
         }
     }
 }
 
 @Composable
-private fun XvtrEdit(slot: Int, old: XvtrBand?, onAir: Boolean, done: () -> Unit) {
+private fun XvtrEdit(slot: Int, old: XvtrBand?, onAir: Boolean, done: (XvtrBand?) -> Unit) {
     var name by remember { mutableStateOf(old?.title ?: "") }
     var lo by remember { mutableStateOf(old?.let { Xvtr.mhz(it.lo) } ?: "") }
     var from by remember { mutableStateOf(old?.let { Xvtr.mhz(it.min) } ?: "") }
@@ -194,10 +197,11 @@ private fun XvtrEdit(slot: Int, old: XvtrBand?, onAir: Boolean, done: () -> Unit
     if (onAir) Text("Not while transmitting.", color = Amb, fontSize = 12.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (old != null) Btn(if (sure) "Tap again" else "Remove", Modifier.weight(1f), color = Red, enabled = !onAir) {
-            if (sure) { Xvtr.remove(slot); done() } else sure = true
+            if (sure) { Xvtr.remove(slot); done(null) } else sure = true
         }
         Btn("Save", Modifier.weight(2f), on = true, enabled = problem == null && !onAir) {
-            if (Xvtr.save(XvtrBand(slot, name.trim(), a!!, b!!, loHz!!, e!!, g!!, disablePa, c!!))) done() else refused = true
+            val x = XvtrBand(slot, name.trim(), a!!, b!!, loHz!!, e!!, g!!, disablePa, c!!)
+            if (Xvtr.save(x)) done(x) else refused = true
         }
     }
 }

@@ -1,8 +1,10 @@
 /*
  * xvtr.c — M8 step 5, transverter bands: deskHPSDR's XVTR menu (xvtr_menu.c).
  * The bands, their LO and the switching are band.c's and vfo.c's, compiled
- * unchanged; here: the page's settings, and one thing deskHPSDR doesn't do.
- * Tuned past the end of a transverter band, vfo.c changes to its "GEN" band,
+ * unchanged; here: the page's settings, and two things deskHPSDR doesn't do.
+ * Tuned to another band by its frequency, vfo.c keeps the drive level worked
+ * out with the old band's PA calibration: on a transverter band that could be
+ * 14 dB too much. And tuned past the end of a transverter band, vfo.c changes to its "GEN" band,
  * which has no LO: the radio would be asked for the transverter's frequency
  * itself. droid_xvtr_poll() goes back to the last one the radio can tune,
  * whoever moved it (the screen, CAT, TCI, MIDI).
@@ -26,6 +28,7 @@
 #include "filter.h"
 #include "mode.h"
 #include "radio.h"
+#include "transmitter.h"
 #include "vfo.h"
 
 #include "droid_app.h"
@@ -107,7 +110,12 @@ static void clear_band(int b) {
   /* droidHPSDR: also what the next transverter in this slot mustn't inherit */
   xvtr->pa_calibration = 53.0;   /* band.c's default */
   xvtr->OCrx = xvtr->OCtx = 0;
-  xvtr->alexRxAntenna = 0;
+  xvtr->alexRxAntenna = xvtr->alexTxAntenna = xvtr->alexAttenuation = 0;
+  BANDSETTINGS *bs = band_get_settings(b);
+  if (bs != NULL) {
+    bs->tx_drive = bs->tune_drive = 0;   /* not set: the drive stays as it is */
+    bs->ps_tx_att = PS_TX_ATT_UNSET;
+  }
   bandstack->current_entry = 0;
   for (int s = 0; s < bandstack->entries; s++) {
     BANDSTACK_ENTRY *entry = &bandstack->entry[s];
@@ -135,7 +143,42 @@ static int vfo_ok(int v) {
   return r >= 0 && r <= RADIO_MAX;
 }
 
-static long long good[MAX_VFOS];   /* the last frequency the radio could tune */
+/* the TX VFO's band changed (or its calibration): the drive level for it. Also right after a tuning command, so that
+ * a PTT behind it finds it done. */
+void droid_xvtr_drive(int now) {
+  static int band_then = -1;
+  if (!can_transmit || transmitter == NULL) return;
+  int b = vfo[vfo_get_tx_vfo()].band;
+  if (b == band_then && !now) return;
+  band_then = b;
+  radio_calc_drive_level();
+}
+
+static long long good[MAX_VFOS];   /* the last frequency the radio could tune (inside the band's edges: vfo.c's margin
+                                    * only counts while the VFO is still on that band) */
+
+static void check_vfos(void) {
+  for (int v = 0; v < MAX_VFOS; v++) {
+    if (vfo_ok(v)) {
+      const BAND *b = band_get_band(vfo[v].band);
+      good[v] = vfo[v].band < BANDS ? vfo[v].frequency : CLAMP(vfo[v].frequency, b->frequencyMin, b->frequencyMax);
+      continue;
+    }
+    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to %.6f", 'A' + v, vfo[v].frequency / 1e6, good[v] / 1e6);
+    /* first the band, so that another one's PA and drive don't go into the transverter; then receive */
+    int tx = radio_is_transmitting() && v == vfo_get_tx_vfo();
+    if (vfo[v].ctun) vfo_ctun_update(v, 0);
+    if (good[v] > 0) vfo_set_frequency(v, good[v]);
+    if (!vfo_ok(v)) vfo_set_frequency(v, 14200000LL);   /* its transverter band is gone */
+    if (tx) droid_tx_off_now();
+  }
+  droid_xvtr_drive(0);
+}
+
+/* loop thread: after anything that may have tuned */
+void droid_xvtr_check(void) {
+  if (!atomic_load(&droid_playback_on) && radio != NULL) check_vfos();
+}
 
 void droid_xvtr_poll(void) {
   if (atomic_load(&droid_playback_on) || radio == NULL) return;
@@ -153,19 +196,11 @@ void droid_xvtr_poll(void) {
     }
     if (changed) {
       vfo_xvtr_changed();
+      droid_xvtr_drive(1);
       droid_save();
     }
   }
-  for (int v = 0; v < MAX_VFOS; v++) {
-    if (vfo_ok(v)) {
-      good[v] = vfo[v].frequency;
-      continue;
-    }
-    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to %.6f", 'A' + v, vfo[v].frequency / 1e6, good[v] / 1e6);
-    if (vfo[v].ctun) vfo_ctun_update(v, 0);
-    if (good[v] > 0) vfo_set_frequency(v, good[v]);
-    if (!vfo_ok(v)) vfo_set_frequency(v, 14200000LL);   /* its transverter band is gone */
-  }
+  check_vfos();
 }
 
 /* For the page: first line the highest frequency the radio tunes; then a line per band in use:

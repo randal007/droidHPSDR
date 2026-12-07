@@ -31,6 +31,8 @@ def onair(): cmd('txget 0 0'); return 'onair=1' in line()
 def ptt(t=.8):
     e=time.time()+t
     while time.time()<e: cmd('ptt 0 1'); time.sleep(.2)
+td=lambda: wire('TX DRIVE')
+def pas(): return [int(x) for x in re.findall(r'HermesLite2 PA enable= [0-9a-f]+ \( *(\d+)\)',open(S+'/sim-xvtr.log',errors='replace').read())]
 M=1000000; X=24
 res=[]
 def ck(name,ok,info=''):
@@ -61,6 +63,9 @@ try:
         k.sendall(b'FA%011d;'%x); w()
         if f()!=144200000 or rx()!=28200000: bad.append((x,f(),rx()))
     ck('a program sends it there: straight back',not bad,bad or '')
+    cmd('freq 0 147990000'); w(.4); g=[]
+    for x in range(147995000,148060000,5000): k.sendall(b'FA%011d;'%x); w(.12); g.append(rx())
+    w(.3); ck('a program steps over the edge: stops there',f()==148000000 and rx()==32000000 and all(28*M-25000<=x<=32*M+25000 for x in g),f'{f()} {rx()} {g}')
     k.sendall(b'FA00145500000;'); w(); ck('a program tunes inside the band',f()==145500000 and rx()==29500000); k.sendall(b'FB00999000000;'); w(); ck('VFO B the same',0<page()[0]['fb']<=148*M,page()[0]); k.close(); cmd('cat 0 0','freq 0 147990000'); w(.4)
     cmd('ctun 1 0'); w(.4); cmd('freq 0 148010000'); w(.4); a=(f(),rx()); cmd('freq 0 148060000'); w(); b=rx(); cmd('ctun 0 0'); w(.4); ck('CTUN over the edge: always tunable',28*M-25000<=a[1]<=32*M+25000 and 28*M-25000<=b<=32*M+25000 and 28*M-25000<=rx()<=32*M+25000,f'{a} {b} {rx()}')
     # --- transmit
@@ -68,6 +73,10 @@ try:
     cmd('tune 0 1'); w(.8); a=onair(); t,p=tx(),pa(); cmd('tune 0 0'); w(.8); ck('TUNE the same',a and t==28200000 and p==0,f'{t} {p}')
     cmd('freq 0 148010000'); w(.4); ptt(.5); a=onair(); cmd('ptt 0 0'); w(.5); ck('past the edge: no transmit',not a); cmd('freq 0 14200000'); w(.5); ptt(); a=onair(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('20 m: 14.200, the PA on',a and t==14200000 and p==1,f'{t} {p}')
     xv(0,'2_m',144*M,148*M,116*M,dis=0); cmd('freq 0 144200000'); w(.5); ptt(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('"Disable PA" off: the PA on',t==28200000 and p==1,f'{t} {p}'); xv(0,'2_m',144*M,148*M,116*M); w(.4); ck('...and on again: off',pa()==0)
+    # --- the drive: worked out with each band's PA calibration
+    cmd('tx 7 0','freq 0 14200000','tx 4 100'); w(.5); a=td(); cmd('freq 0 144200000'); w(.5); b=td(); cmd('freq 0 14200000'); w(.5); c=td(); ck('the drive follows the band when a frequency is typed',a==240 and b==0 and c==240,f'{a} {b} {c}')
+    cmd('freq 0 144200000'); w(.5); xv(0,'2_m',144*M,148*M,116*M,cal=38.8); w(.4); a=td(); xv(0,'2_m',144*M,148*M,116*M); w(.4); ck('...and when the calibration is changed',a==240 and td()==0,f'{a} {td()}')
+    cmd('cat 0 1','freq 0 147990000'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); w(.3); ptt(.4); a=onair(); n=len(pas()); k.sendall(b'FA00148500000;'); w(.5); b=onair(); ck('sent out of the band while transmitting: receive, the PA never on',a and not b and 1 not in pas()[n:] and f()==147990000,f'{a} {b} {pas()[n:]} {f()}'); k.close(); cmd('cat 0 0','ptt 0 0','tx 4 50','freq 0 144200000'); w(.8)
     cmd('vfoop 0 0'); w(.3); cmd('freq 0 14200000'); w(.3); cmd('vfoop 2 0'); w(.4); cmd('vfoop 3 0'); w(.6); s=page()[0]; ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split, 2 m receive and 20 m transmit: 14.200, the PA on',s['f']==144200000 and s['fb']==14200000 and r==28200000 and t==14200000 and p==1,f'{s} {r} {t} {p}')
     cmd('vfoop 2 0'); w(.6); ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split the other way: 28.200, the PA off',r==14200000 and t==28200000 and p==0,f'{r} {t} {p}'); cmd('vfoop 3 0'); w(.4); cmd('freq 0 144200000'); w(.5)
     cmd('ptt 0 1'); w(.4); xv(0,'2_m',144*M,148*M,114*M); cmd('ptt 0 1'); w(.3); a,t=onair(),tx(); cmd('ptt 0 0'); w(1); ck('a change while transmitting waits',a and t==28200000 and rx()==30200000,f'{t} {rx()}')
@@ -77,7 +86,7 @@ try:
     cmd('freq 0 144200000','mode 1 0'); w(.6)
     # --- memories, the filter outputs
     cmd('mem 1 3'); w(.3); cmd('freq 0 7100000'); w(.4); cmd('mem 0 3'); w(); ck('a memory on 2 m',f()==144200000 and rx()==28200000,f'{f()} {rx()}')
-    ck('2 m: no filter outputs',oc()==0,oc()); cmd('oc 0 64 24','oc 1 96 24','oc 0 64 7'); w(); ck('...they can be set with the filter board, the other bands not',oc()==64 and (cmd('freq 0 14200000'),w(),oc())[2]==72,oc()); cmd('freq 0 144200000'); w(.4); ptt(); o=oc(); cmd('ptt 0 0'); w(.9); ck('...and for transmit',o==96,o)
+    ck('2 m: no filter outputs',oc()==0,oc()); cmd('oc 0 64 24','oc 1 96 24','oc 0 64 7'); w(); ck('...they can be set with the filter board, the other bands not',oc()==64 and (cmd('freq 0 14200000'),w(),oc())[2]==72,oc()); cmd('board 2 0'); w(.3); cmd('board 0 0'); w(.3); cmd('freq 0 144200000'); w(.4); ck('...and they stay when the filter board is set to None and back',oc()==64,oc()); ptt(); o=oc(); cmd('ptt 0 0'); w(.9); ck('...and for transmit',o==96,o)
     # --- saved
     cmd('save 0 0'); w(.6); a=page(); app.stdin.close(); app.wait(20); sim.kill(); w(); start_sim(); launch(); line(); w(1.2); b=page(); ck('all back after a restart, on 2 m',a==b and rx()==28200000 and oc()==64,f'{a} {b} {rx()}')
     cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.2); ck('a stop and start on 2 m',f()==144200000 and rx()==28200000,rx())
@@ -86,7 +95,8 @@ try:
     xv(0,'-'); w(.8); s,l=page(); ck('remove the one in use: both VFOs leave it',l==[] and s['band']!=X and 0<s['f']<=61440000 and rx()-s['f'] in (0,500) and 0<s['fb']<=61440000,f'{s} {l} {rx()}')
     cmd('freq 0 144200000'); w(.4); ck('...and 144 MHz is out of reach',f()<=61440000); cmd('mem 0 3'); w(); ck('...also from the memory',0<=rx()<=61440000 and f()<=61440000,f'{f()} {rx()}')
     cmd('txen 0 1','freq 0 14200000','mode 1 0'); w(1); ptt(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('20 m as ever',rx()==14200000 and t==14200000 and p==1)
-    xv(0,'70cm',432*M,436*M,404*M); cmd('band 24 0'); w(); s,l=page(); ck('the slot used again: nothing left of the old one',l[0][6:]==['0','1','53.0'] and 432*M<=s['f']<=436*M and rx()==s['f']-404*M and oc()==0,f'{s} {l} {oc()}')
+    cmd('tx 7 1'); xv(0,'2_m',144*M,148*M,116*M); cmd('band 24 0'); w(); cmd('tx 4 100'); w(.3); xv(0,'-'); w(.6); cmd('freq 0 14200000','tx 4 20'); w(.5)
+    xv(0,'70cm',432*M,436*M,404*M); cmd('band 24 0'); w(); cmd('txget 0 0'); d=line(); ck('...not its drive either','drive=20 ' in d,d); s,l=page(); ck('the slot used again: nothing left of the old one',l[0][6:]==['0','1','53.0'] and 432*M<=s['f']<=436*M and rx()==s['f']-404*M and oc()==0,f'{s} {l} {oc()}')
     ck('still alive',app.poll() is None)
 finally:
     for p in (app,sim):

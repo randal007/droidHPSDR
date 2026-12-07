@@ -49,8 +49,8 @@ static void board_update(void) {
   tune_update();
 }
 
-static void all_off(void) {
-  for (int b = 0; b < BANDS + XVTRS; b++) {
+static void all_off(int bands) {
+  for (int b = 0; b < bands; b++) {
     BAND *band = band_get_band(b);
     band->OCrx = band->OCtx = 0;
   }
@@ -90,7 +90,7 @@ void droid_oc_board(int choice) {
   }
   int board = choice == 2 ? NO_FILTER_BOARD : choice == 1 ? N2ADR_TX : N2ADR;
   if (filter_board == NO_FILTER_BOARD && board != NO_FILTER_BOARD) {
-    all_off();
+    all_off(BANDS);   /* the transverter bands keep theirs: the page sets those with the board too */
     tune_mask = 0;
   }
   filter_board = board;
@@ -121,7 +121,7 @@ void droid_oc_apply(int field, int b, int value) {
   case OC_MEMORY_MS: memory_ms = CLAMP(value, 0, 9999); break;
   case OC_USE_MEMORY: use_memory = value != 0; break;
   case OC_ALL_OFF:
-    all_off();
+    all_off(BANDS + XVTRS);
     tune_mask = 0;
     break;
   default: break;

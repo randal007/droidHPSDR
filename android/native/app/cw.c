@@ -110,18 +110,21 @@ static long long zb_freq(void) {
 /* band.c's TransmitAllowed() logs every call: ask again only when its answer may have changed, or after
  * ten seconds (the poll runs every few ms and filled the log) */
 static int in_band(void) {
-  static long long f_then, t_then;
+  static long long f_then, t_then, min_then, max_then;
   static int mode_then, band_then, low_then, high_then, answer;
   long long f = vfo_get_tx_freq(), t = g_get_monotonic_time();
   int mode = vfo_get_tx_mode(), band = vfo[vfo_get_tx_vfo()].band;
+  const BAND *txband = band_get_band(band);   /* a transverter band's edges can be edited */
   if (tx_out_of_band_allowed) return 1;
   if (t_then == 0 || t - t_then > 10000000 || f != f_then || mode != mode_then || band != band_then ||
-      transmitter->filter_low != low_then || transmitter->filter_high != high_then) {
+      txband->frequencyMin != min_then || txband->frequencyMax != max_then || transmitter->filter_low != low_then || transmitter->filter_high != high_then) {
     answer = TransmitAllowed();
     t_then = t;
     f_then = f;
     mode_then = mode;
     band_then = band;
+    min_then = txband->frequencyMin;
+    max_then = txband->frequencyMax;
     low_then = transmitter->filter_low;
     high_then = transmitter->filter_high;
   }
@@ -143,7 +146,7 @@ void droid_cw_poll(void) {
     cw_stuck = 1;
     droid_log("CW: the radio's key or PTT is down without the app transmitting: no PA until it lets go");
   }
-  if (starting == 2 && droid_rows_count() != start_rows) {
+  if (starting == 2 && (droid_rows_count() + droid_tx_rows_count()) != start_rows) {
     starting = 1;
     data_us = g_get_monotonic_time();
   } else if (starting == 1 && g_get_monotonic_time() - data_us > 1000000) {
@@ -194,7 +197,7 @@ void droid_cw_released(void) {
  * be stuck): no PA until it lets go. */
 void droid_cw_start(void) {
   starting = 2;
-  start_rows = droid_rows_count();
+  start_rows = (droid_rows_count() + droid_tx_rows_count());
   cw_stuck = radio_ptt;
 }
 int droid_cw_starting(void) { return starting; }

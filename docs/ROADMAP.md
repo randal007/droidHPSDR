@@ -25,8 +25,8 @@ next, what's waiting on whom. Session history lives in git and in
   28/28 (`TESTS=oc`).** Shown only with the filter board, set with the new "None" (asks first). Not tried on a radio.
 - **Code review:** 2026-12-06 found that 12 fix commits had never been reviewed (d6d0043 a13bace 922774f eb55688
   eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): reviewed the same day, 10 findings, all fixed (`docs/REVIEW-TODO.md`), `TESTS=tx` 32/32 (the old code: 18).
-  **Next review starts after `ff4b859`.**
-- **M8 step 5, XVTR: built (xvtr.c, Xvtr.kt, pictures R3-R5), simulator 45/45 (`TESTS=xvtr`); its review is next.** As
+  **Next review starts after `310eed0`.**
+- **M8 step 5, XVTR: built (xvtr.c, Xvtr.kt, pictures R3-R5), reviewed up to 310eed0, findings fixed; simulator 51/51 (`TESTS=xvtr`).** As
   deskHPSDR, transmit too, behind "never tested, at your own risk" (Randal); but no tuning past a band's edge (xvtr.c), and
   the OC page sets transverter bands with the filter board too. Never tried with a transverter: a tester is wanted.
 - **Host tests:** `tools/host-test/run.sh` runs all six at once, about 2 minutes (each in its own network namespace).

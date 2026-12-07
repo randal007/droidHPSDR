@@ -326,6 +326,7 @@ object Radio {
         val own = 100_000L..61_440_000L
         val x = if (running && !playback.value) xvtr.value else emptyList()
         if (x.any { hz in range(it) }) return hz
+        if (running && x.isEmpty() && freq.value !in own) return hz   // just started on one, not read yet: xvtr.c checks
         val here = x.firstOrNull { it.index == status.value.band }
         if (here != null && !(typed && hz in own)) return hz.coerceIn(range(here))
         return hz.coerceIn(own)
@@ -629,6 +630,7 @@ object Radio {
             val dv = DoubleArray(Dsp.COUNT)
             val tv = DoubleArray(Tx.COUNT)
             var tick = 0
+            if (running && !playback.value) xvtr.value = bands().filter { it.index >= XVTR0 }
             while (isActive) {
                 Native.status(a)
                 if (status.value.phase == Phase.DEMO) {

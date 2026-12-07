@@ -286,6 +286,7 @@ static void run(const cmd *c) {
      * frequency, leaves the band stacks alone. Like vfo_move(), not when locked. */
     if (locked || !droid_xvtr_reachable(c->i)) break;   /* the HL2's range, or a transverter band's */
     vfo_set_frequency(VFO_A, c->i);
+    droid_xvtr_drive(0);
     /* the rows' centre: with CTUN only ctun_frequency moves (receiver.c) */
     fhist_add(vfo[0].frequency);
     break;
@@ -521,7 +522,9 @@ static void *loop(void *arg) {
       run(&c);
     }
     droid_compat_run_pending();   /* g_idle_add / g_timeout_add, incl. the display timers and TCI's commands */
+    droid_xvtr_check();
     droid_cat_poll();             /* CAT's commands */
+    droid_xvtr_check();
     droid_tci_poll();
     droid_oc_poll();
     droid_midi_poll();            /* the MIDI controllers */

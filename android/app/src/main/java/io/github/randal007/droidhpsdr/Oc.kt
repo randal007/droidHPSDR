@@ -86,7 +86,7 @@ internal fun FilterBoard(h: Int = 34) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(if (ask == 2) "Does your radio really have no filter board? With one fitted, None can make it transmit through the wrong filter."
-            else "This clears the OC outputs you set by hand, on all bands.",
+            else "This clears the OC outputs you set by hand (not the transverter bands').",
             color = Amb, fontSize = 11.sp, lineHeight = 14.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Btn("Cancel", Modifier.weight(1f)) { ask = -1 }
@@ -143,9 +143,9 @@ internal fun OcSheet() {
             Label("FILTER BOARD")
             FilterBoard()
             Text(
-                if (o.board != 2 && xvtr) "A transverter band: pick the filter for the frequency the radio itself tunes."
+                if (onAir && (o.board == 2 || xvtr)) "Not while transmitting."
+                else if (o.board != 2 && xvtr) "A transverter band: pick the filter for the frequency the radio itself tunes."
                 else if (o.board != 2) "The filter board uses all seven, so they are only shown here."
-                else if (onAir) "Not while transmitting."
                 else "Choose None only if your radio has no filter board.",
                 color = if (o.board == 2) Amb else Dim, fontSize = 11.sp,
             )
