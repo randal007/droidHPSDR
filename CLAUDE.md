@@ -261,7 +261,10 @@ Decided; don't widen these without a reason.
   next: mock-ups and his pick before UI code, a radio test before a tick.
 - **After every build (Randal, 2026-11-25):** `/code-review high
   <last-reviewed>..HEAD`, check each finding by hand, fix, commit, then
-  install. ROADMAP "Now" says where the next review starts. Ask before
+  install. **The fixes get reviewed too:** the next review starts after the
+  newest commit the last review *saw*, never after the fix commit (until
+  2026-12-06 it did, and 12 fix commits went unreviewed). ROADMAP "Now" says
+  where the next review starts. Ask before
   installing while the app is in front or the radio is streaming.
 - **One receiver for now; RX2 later** (Randal, 2026-11-24): don't build or
   show RX2 until he asks. `receiver[1]` already exists in code because

@@ -20,9 +20,12 @@ next, what's waiting on whom. Session history lives in git and in
   while the app is bound to Ethernet, and TCI's 127.0.0.1 binding.
 - **M8 step 3, MIDI: built (midi_app.c, Midi.kt, pictures Q3 + Q4), reviewed twice, up to f3cfc32, findings fixed
   after each; simulated controllers 105/105 (`TESTS=midi`).** No real controller tried:
-  Randal has none, a tester is wanted (pairing, reconnecting, the drop-out time). **Next review starts after `f8b461b`.**
+  Randal has none, a tester is wanted (pairing, reconnecting, the drop-out time). 
 - **M8 step 4, the OC outputs: built (oc.c, Oc.kt, pictures R1 + R2), reviewed up to f8b461b, findings fixed; simulator
   28/28 (`TESTS=oc`).** Shown only with the filter board, set with the new "None" (asks first). Not tried on a radio.
+- **Code review:** 2026-12-06 found that 12 fix commits had never been reviewed (d6d0043 a13bace 922774f eb55688
+  eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): that review is running. **Next review starts after
+  `76ebe5c`.**
 - **Next, Randal's order:** XVTR (receive first? asked), one at a time, picture first, each code-reviewed.
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
@@ -44,9 +47,8 @@ next, what's waiting on whom. Session history lives in git and in
   code, not saved in FEATURES.md): 846 items, 33 ticked, 453 built and
   waiting for a radio check, 168 left to build (85 of them M8), 140 on the
   later list, 39 waiting for Randal's "not doing / keep", 13 headings.
-- **Code review:** every commit up to `0249ff5` reviewed (`/code-review
-  high`), findings checked by hand and fixed. **Next review starts after
-  `0249ff5`.** Workflow (Randal): build → `/code-review` the new commits →
+- **Code review:** up to `0249ff5` every commit except the fix commits (found
+  2026-12-06: see the top). Workflow (Randal): build → `/code-review` the new commits →
   fix → install (ask first if the app is in front or streaming).
 - **Pictures:** `~/Pictures/droidhpsdr-mockups/m7-round1..4` (round 4 = CW
   C1-C6, picked C1 + C4).
