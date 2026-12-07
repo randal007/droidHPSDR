@@ -12,13 +12,15 @@
  */
 #ifndef XVTR_BAND_H
 #define XVTR_BAND_H
-#include <stdatomic.h>
 #include <gtk/gtk.h>
 #include "band.h"
 int droid_band_for(int v, long long f);
-/* the TX VFO's band when this transmission began (transmit.c), -1 on receive: see xvtr_pa.h */
-extern atomic_int droid_tx_began;
-int droid_tx_moved(void);                   /* ...and it is on another now, one of the two a transverter's */
+/* a transmission into or out of a transverter band: see xvtr_view.h (all but moved: the loop thread) */
+void droid_tx_begins(void);                 /* transmit.c: the radio goes to transmit */
+void droid_tx_follow(void);                 /* it transmits, and hasn't moved */
+int droid_tx_over(void);                    /* it receives; 1: the packets now see the VFOs as they are */
+int droid_tx_moved(void);                   /* it began on a transverter band and is elsewhere now, or the other way round */
+int droid_tx_past_edge(void);               /* ...but on the same band, past its edge */
 int droid_band_tunes(int b, long long f);   /* the radio can tune a VFO at f on band b */
 #define get_band_from_frequency(f) droid_band_for(v, f)   /* vfo.c's only call: vfo_adjust_band(int v, long long f) */
 #endif

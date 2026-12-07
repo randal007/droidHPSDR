@@ -198,13 +198,15 @@ static void check_vfos(void) {
     if (tx) end_tx(TXR_MOVED);
   }
   droid_xvtr_drive(0);
-  /* tuned out of a transverter band (or into one) while transmitting: its PA is off already (headless/xvtr_pa.h) */
+  /* tuned out of a transverter band (or into one) while transmitting: the radio doesn't know yet (headless/xvtr_view.h) */
   if (!radio_is_transmitting()) {
-    atomic_store(&droid_tx_began, -1);
-    return;
+    if (droid_tx_over()) droid_xvtr_drive(1);
+  } else if (droid_tx_moved()) {
+    end_tx(droid_tx_past_edge() ? TXR_BAND : TXR_MOVED);
+  } else {
+    droid_tx_follow();
+    if (vfo[vfo_get_tx_vfo()].band >= BANDS && !droid_in_band()) end_tx(TXR_BAND);   /* its sideband is past the edge */
   }
-  if (droid_tx_moved()) end_tx(TXR_MOVED);
-  else if (vfo[vfo_get_tx_vfo()].band >= BANDS && !droid_in_band()) end_tx(TXR_BAND);
 }
 
 /* loop thread: after anything that may have tuned */

@@ -1,6 +1,8 @@
-/* xvtr_band.c — see xvtr_band.h. GPL v3 or later, like the rest of droidHPSDR. */
+/* xvtr_band.c — see xvtr_band.h and xvtr_view.h. GPL v3 or later, like the rest of droidHPSDR. */
 #include "xvtr_band.h"
 #undef get_band_from_frequency
+
+#include <stdatomic.h>
 
 #include "discovered.h"
 #include "radio.h"
@@ -31,11 +33,50 @@ int droid_band_for(int v, long long f) {
   return droid_band_tunes(b, f) ? b : here;
 }
 
-atomic_int droid_tx_began = -1;
+/* ---- xvtr_view.h ---- */
 
-int droid_tx_moved(void) {
-  int began = atomic_load(&droid_tx_began), now = vfo[vfo_get_tx_vfo()].band;
-  return began >= 0 && now != began && (now >= BANDS || began >= BANDS);
+static atomic_int began = -1;        /* the TX VFO's band when the transmission began; -1: none */
+static struct _vfo then[MAX_VFOS];   /* the VFOs as they were before it moved */
+static int then_tx;
+static long long off_us;
+
+void droid_tx_follow(void) {
+  for (int v = 0; v < MAX_VFOS; v++) then[v] = vfo[v];
+  then_tx = vfo_get_tx_vfo();
 }
 
-int droid_pa_now(void) { return pa_enabled && !droid_tx_moved(); }   /* old_protocol.c's thread */
+void droid_tx_begins(void) {
+  droid_tx_follow();
+  off_us = 0;
+  atomic_store(&began, vfo[then_tx].band);
+}
+
+int droid_tx_past_edge(void) {
+  int b = atomic_load(&began);
+  const struct _vfo *t = &vfo[vfo_get_tx_vfo()];
+  if (b < BANDS || t->band != b || tx_out_of_band_allowed) return 0;
+  const BAND *band = band_get_band(b);
+  long long f = t->ctun ? t->ctun_frequency : t->frequency;
+  return f < band->frequencyMin || f > band->frequencyMax;
+}
+
+int droid_tx_moved(void) {   /* also old_protocol.c's thread */
+  int b = atomic_load(&began);
+  if (b < 0) return 0;
+  int now = vfo[vfo_get_tx_vfo()].band;
+  return now != b ? now >= BANDS || b >= BANDS : droid_tx_past_edge();
+}
+
+/* not at once: the radio goes on for its PTT hang (20 ms) and what it has buffered (40 ms, old_protocol.c) */
+int droid_tx_over(void) {
+  if (atomic_load(&began) < 0) return 0;
+  long long t = g_get_monotonic_time();
+  if (off_us == 0) off_us = t;
+  if (t - off_us < 100000) return 0;
+  atomic_store(&began, -1);
+  return 1;
+}
+
+struct _vfo *droid_vfo_view(void) { return droid_tx_moved() ? then : vfo; }
+int droid_tx_vfo_view(void) { return droid_tx_moved() ? then_tx : vfo_get_tx_vfo(); }
+int droid_tx_mode_view(void) { return droid_vfo_view()[droid_tx_vfo_view()].mode; }

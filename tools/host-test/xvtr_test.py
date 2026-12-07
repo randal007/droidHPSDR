@@ -34,16 +34,20 @@ def ptt(t=.8):
 td=lambda: wire('TX DRIVE')
 def pas(): return [int(x) for x in re.findall(r'HermesLite2 PA enable= [0-9a-f]+ \( *(\d+)\)',open(S+'/sim-xvtr.log',errors='replace').read())]
 def drive(): cmd('txget 0 0'); return line().split('drive=')[1].split()[0]
-def seq():
-    """the radio was never transmitting on 14.2 MHz with the PA on since it last was on 2 m"""
-    ptt=pa_=f_=0; bad=False
-    for n,v in re.findall(r'(PTT|HermesLite2 PA enable|TX FREQ)= [0-9a-f]+ \( *(\d+)\)',open(S+'/sim-xvtr.log',errors='replace').read()):
-        v=int(v)
-        if n=='PTT': ptt=v
-        elif n=='TX FREQ': f_=v; bad=bad and v<20*M
-        else: pa_=v
-        if ptt and pa_ and f_<20*M: bad=True
-    return not bad
+def mark(): return os.path.getsize(S+'/sim-xvtr.log')
+def radio_on(m,ok):
+    """since the mark m, while the radio transmitted: only on frequencies that are ok, and the PA as it was"""
+    t=open(S+'/sim-xvtr.log',errors='replace').read(); ptt=f_=p_=None; bad=[]
+    for x in re.finditer(r'( PTT|HermesLite2 PA enable|TX FREQ)= [0-9a-f]+ \( *(\d+)\)',t):
+        n,v=x[1],int(x[2]); new=x.start()>=m
+        if n==' PTT': ptt=v
+        elif n=='TX FREQ': f_=v
+        else:
+            if new and ptt: bad.append(('PA',v))
+            p_=v
+        if new and ptt and not ok(f_): bad.append(f_)
+    return bad
+on2=lambda x: 28*M<=x<=32*M
 M=1000000; X=24
 res=[]
 def ck(name,ok,info=''):
@@ -91,13 +95,15 @@ try:
     cmd('freq 0 144200000'); w(.5); xv(0,'2_m',144*M,148*M,116*M,cal=38.8); w(.4); a=td(); xv(0,'2_m',144*M,148*M,116*M); w(.4); ck('...and when the calibration is changed',a==240 and td()==0,f'{a} {td()}')
     cmd('cat 0 1','freq 0 147990000'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); w(.3); ptt(.4); a=onair(); n=len(pas()); k.sendall(b'FA00148500000;'); ptt(1); b=onair(); cmd('freq 0 147990000'); ptt(.6); c=onair(); cmd('ptt 0 0'); w(.4); ptt(.5); e=onair(); cmd('ptt 0 0'); w(.8); ck('past the edge while transmitting: receive until PTT is let go, the PA never on',a and not b and not c and e and 1 not in pas()[n:],f'{a} {b} {c} {e} {pas()[n:]}')
     cmd('freq 0 144200000'); w(.5); ptt(.4); a=onair(); n=len(pas()); k.sendall(b'FA00500000000;'); ptt(1); b=onair(); cmd('ptt 0 0'); w(.6); ck('a frequency out of reach while transmitting: receive, the PA never on',a and not b and f()==144200000 and 1 not in pas()[n:],f'{a} {b} {f()} {pas()[n:]}')
-    ptt(.4); a=onair(); cmd('freq 0 14200000'); w(.15); ptt(.8); b=onair(); q=seq(); cmd('ptt 0 0'); w(.6); ck('to 20 m while transmitting on 2 m: receive, no PA until then',a and not b and q,f'{a} {b} {q}')
+    ptt(.4); a=onair(); m=mark(); cmd('freq 0 14200000'); w(.15); ptt(.8); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.6); ck('to 20 m while transmitting on 2 m: receive, and not a moment on 20 m',a and not b and not q,f'{a} {b} {q}')
     cmd('freq 0 144200000'); w(.5); ptt(.5); cmd('ptt 0 0','freq 0 14200000'); w(.8); ptt(.5); a=onair(); cmd('ptt 0 0'); w(.8); ck('PTT let go, then another band at once: the next PTT works',a)
-    cmd('freq 0 144200000'); w(.5); ptt(.4); a=onair(); cmd('band 7 0'); ptt(.6); b=onair(); cmd('ptt 0 0'); w(.6); ck('the band button while transmitting on 2 m: receive',a and not b and seq(),f'{a} {b}')
+    cmd('freq 0 144200000'); w(.5); ptt(.4); a=onair(); m=mark(); cmd('band 7 0'); ptt(.6); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.6); ck('the band button while transmitting on 2 m: receive',a and not b and not q,f'{a} {b} {q}')
     for n,c in (('a program',lambda: k.sendall(b'FA00014200000;')),('a memory',lambda: cmd('mem 0 5')),('A<>B',lambda: cmd('vfoop 2 0'))):
-        cmd('freq 0 14200000'); w(.4); cmd('mem 1 5','vfoop 0 0','freq 0 144200000'); w(.5); ptt(.4); a=onair(); c(); ptt(.6); b=onair(); q=seq(); g=f(); cmd('ptt 0 0'); w(.8); ck(f'{n} to 20 m while transmitting on 2 m: receive, no PA until then',a and not b and q and g==14200000,f'{a} {b} {q} {g}')
+        cmd('freq 0 14200000'); w(.4); cmd('mem 1 5','vfoop 0 0','freq 0 144200000'); w(.5); ptt(.4); a=onair(); m=mark(); c(); ptt(.6); b=onair(); q=radio_on(m,on2); g=f(); cmd('ptt 0 0'); w(.8); ck(f'{n} to 20 m while transmitting on 2 m: receive, and not a moment on 20 m',a and not b and not q and g==14200000,f'{a} {b} {q} {g}')
     cmd('freq 0 144200000'); w(.5); ptt(.4); a=onair(); cmd('vfoop 0 0'); ptt(.5); b=onair(); cmd('ptt 0 0'); w(.8); ck('A>B while transmitting on 2 m: goes on',a and b)
-    cmd('freq 0 14200000'); w(.4); ptt(.4); a=onair(); cmd('band 24 0'); ptt(.6); b=onair(); cmd('ptt 0 0'); w(.8); ck('from 20 m to 2 m while transmitting: receive',a and not b)
+    cmd('freq 0 14200000'); w(.4); cmd('tx 4 100'); ptt(.4); a=onair(); m=mark(); cmd('band 24 0'); ptt(.6); b=onair(); q=radio_on(m,lambda x: x==14200000); cmd('ptt 0 0'); w(.8); ck('from 20 m to 2 m while transmitting: receive, and not a moment into the transverter',a and not b and not q and rx()>28*M and td()==0,f'{a} {b} {q} {rx()} {td()}')
+    xv(0,'2_m',144*M,148*M,116*M,dis=0); cmd('freq 0 147990000'); w(.5); ptt(.4); a=onair(); m=mark(); k.sendall(b'FA00148500000;'); ptt(.6); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.8); ck('past the edge with the PA on: not a moment there',a and not b and not q and f()==148500000,f'{a} {b} {q} {f()}')
+    cmd('freq 0 144200000'); w(.4); cmd('vfoop 0 0'); w(.3); cmd('freq 0 14200000','vfoop 3 0'); w(.6); ptt(.4); a=onair(); m=mark(); cmd('vfoop 3 0'); ptt(.6); b=onair(); q=radio_on(m,on2); cmd('ptt 0 0'); w(.8); ck('split off while transmitting on 2 m: receive, and not a moment on 20 m',a and not b and not q,f'{a} {b} {q}'); xv(0,'2_m',144*M,148*M,116*M)
     cmd('freq 0 14200000'); w(.4); ptt(.4); a=onair(); cmd('freq 0 7100000'); ptt(.5); b=onair(); p=pa(); cmd('ptt 0 0'); w(.8); ck('from 20 m to 40 m: goes on, as in deskHPSDR',a and b and p==1)
     xv(4,'vlf',10000,500000,-20*M); cmd('freq 0 136000'); w(.4); a=rx(); cmd('freq 0 1000000'); w(.4); ck('from a low-band converter to what the radio tunes itself',a==20136000 and rx()-1000000 in (0,500),f'{a} {rx()}'); xv(4,'-'); w(.4); cmd('mode 1 0')
     # a transverter for a band the app could also tune itself

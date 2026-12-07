@@ -193,7 +193,7 @@ static void rxtx(int state) {
     break;
   }
   pre_mox = state && !duplex;
-  if (state) atomic_store(&droid_tx_began, vfo[vfo_get_tx_vfo()].band);   /* until xvtr.c sees it over: going back to receive takes a moment */
+  if (state) droid_tx_begins();   /* headless/xvtr_view.h */
   if (state) {
     droid_xvtr_drive(0);   /* droidHPSDR: a program may have tuned to another band just now */
     // switch to tx
@@ -601,6 +601,7 @@ static int calcLevel(double d) {
 void radio_calc_drive_level(void) {
   int level;
   if (!can_transmit) { return; }
+  if (droid_tx_moved()) { return; }   /* droidHPSDR: not the new band's power into the old one; xvtr.c does it once it's over */
   if (tune && !transmitter->tune_use_drive) {
     level = calcLevel(transmitter->tune_drive);
   } else {
