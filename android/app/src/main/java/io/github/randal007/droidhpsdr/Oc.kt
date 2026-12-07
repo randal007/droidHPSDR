@@ -147,7 +147,7 @@ internal fun OcSheet() {
                 else if (o.board != 2 && xvtr) "A transverter band: pick the filter for the frequency the radio itself tunes."
                 else if (o.board != 2) "The filter board uses all seven, so they are only shown here."
                 else "Choose None only if your radio has no filter board.",
-                color = if (o.board == 2) Amb else Dim, fontSize = 11.sp,
+                color = if (o.board == 2 || onAir && xvtr) Amb else Dim, fontSize = 11.sp,
             )
             val name = if (b.title.firstOrNull()?.isDigit() == true && b.title.length < 3 || b.title == "160") "${b.title} M" else b.title
             fun now(which: Boolean) = if (b.band == o.now && which) " · on now" else ""

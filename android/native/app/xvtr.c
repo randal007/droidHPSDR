@@ -4,10 +4,10 @@
  * unchanged; here: the page's settings, and two things deskHPSDR doesn't do.
  * Tuned to another band by its frequency, vfo.c keeps the drive level worked
  * out with the old band's PA calibration: on a transverter band that could be
- * 14 dB too much. And tuned past the end of a transverter band, vfo.c changes to its "GEN" band,
- * which has no LO: the radio would be asked for the transverter's frequency
- * itself. droid_xvtr_poll() goes back to the last one the radio can tune,
- * whoever moved it (the screen, CAT, TCI, MIDI).
+ * 14 dB too much. And tuned past the end of a transverter band, vfo.c would
+ * change to its "GEN" band, with no LO and the HF power: headless/xvtr_band.h
+ * keeps the band, so past the end it only receives. What the radio can't tune
+ * at all goes back to where it was, whoever sent it (CAT, TCI, MIDI, a memory).
  *
  * Nobody has tried this with a transverter (Randal has none): simulator only,
  * tools/host-test/xvtr_test.py.
@@ -28,6 +28,7 @@
 #include "filter.h"
 #include "mode.h"
 #include "radio.h"
+#include "receiver.h"
 #include "transmitter.h"
 #include "vfo.h"
 
@@ -70,6 +71,9 @@ int droid_xvtr_set(int slot, const char *title, long long min, long long max, lo
 static void set_band(int b, const xvtr_band *x) {
   BAND *xvtr = band_get_band(b);
   BANDSTACK *bandstack = xvtr->bandstack;
+  BANDSETTINGS *bs = band_get_settings(b);
+  if (xvtr->title[0] == 0 && bs != NULL) bs->tx_drive = bs->tune_drive = 1;   /* droidHPSDR: a new one starts low (band.c
+                                                                               * would take the drive of the band in use) */
   g_strlcpy(xvtr->title, x->title, sizeof(xvtr->title));
   xvtr->frequencyMin = x->min;
   xvtr->frequencyMax = x->max;
@@ -113,7 +117,7 @@ static void clear_band(int b) {
   xvtr->alexRxAntenna = xvtr->alexTxAntenna = xvtr->alexAttenuation = 0;
   BANDSETTINGS *bs = band_get_settings(b);
   if (bs != NULL) {
-    bs->tx_drive = bs->tune_drive = 0;   /* not set: the drive stays as it is */
+    bs->tx_drive = bs->tune_drive = 0;
     bs->ps_tx_att = PS_TX_ATT_UNSET;
   }
   bandstack->current_entry = 0;
@@ -154,25 +158,36 @@ void droid_xvtr_drive(int now) {
   radio_calc_drive_level();
 }
 
-static long long good[MAX_VFOS];   /* the last frequency the radio could tune (inside the band's edges: vfo.c's margin
-                                    * only counts while the VFO is still on that band) */
+static struct _vfo good[MAX_VFOS];   /* as they were when the radio could tune them */
+static int have_good[MAX_VFOS];
 
 static void check_vfos(void) {
   for (int v = 0; v < MAX_VFOS; v++) {
     if (vfo_ok(v)) {
-      const BAND *b = band_get_band(vfo[v].band);
-      good[v] = vfo[v].band < BANDS ? vfo[v].frequency : CLAMP(vfo[v].frequency, b->frequencyMin, b->frequencyMax);
+      good[v] = vfo[v];
+      have_good[v] = 1;
       continue;
     }
-    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to %.6f", 'A' + v, vfo[v].frequency / 1e6, good[v] / 1e6);
-    /* first the band, so that another one's PA and drive don't go into the transverter; then receive */
-    int tx = radio_is_transmitting() && v == vfo_get_tx_vfo();
-    if (vfo[v].ctun) vfo_ctun_update(v, 0);
-    if (good[v] > 0) vfo_set_frequency(v, good[v]);
-    if (!vfo_ok(v)) vfo_set_frequency(v, 14200000LL);   /* its transverter band is gone */
-    if (tx) droid_tx_off_now();
+    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to where it was", 'A' + v, vfo[v].frequency / 1e6);
+    int mode = vfo[v].mode;
+    if (have_good[v]) vfo[v] = good[v];
+    if (!vfo_ok(v)) {
+      vfo[v].band = band20;
+      vfo[v].frequency = 14200000LL;
+      vfo[v].lo = vfo[v].offset = 0;
+      vfo[v].ctun = 0;
+    }
+    if (v < receivers && vfo[v].mode != mode) vfo_apply_mode_settings(receiver[v]);
+    vfo_vfos_changed();
   }
   droid_xvtr_drive(0);
+  /* tuned past the end of a transverter band while transmitting: receive, until PTT is let go */
+  int v = vfo_get_tx_vfo();
+  if (radio_is_transmitting() && vfo[v].band >= BANDS && !tx_out_of_band_allowed) {
+    const BAND *b = band_get_band(vfo[v].band);
+    long long f = vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency;
+    if (f < b->frequencyMin || f > b->frequencyMax) droid_tx_off_hold();
+  }
 }
 
 /* loop thread: after anything that may have tuned */

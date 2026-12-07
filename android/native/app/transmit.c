@@ -192,6 +192,7 @@ static void rxtx(int state) {
   }
   pre_mox = state && !duplex;
   if (state) {
+    droid_xvtr_drive(0);   /* droidHPSDR: a program may have tuned to another band just now */
     // switch to tx
     RECEIVER *rx_feedback = receiver[PS_RX_FEEDBACK];
     RECEIVER *tx_feedback = receiver[PS_TX_FEEDBACK];
@@ -974,6 +975,15 @@ void droid_tx_off_now(void) {
   droid_cw_off();   /* after TUNE ended (it restores the keyer bit): the radio's keyer off until the poll allows it */
 }
 
+/* Back to receive, and neither the finger still on PTT nor a program's repeated TX starts the next one. */
+void droid_tx_off_hold(void) {
+  if (atomic_load(&ptt_screen)) atomic_store(&timed_out, 1);
+  if (vox_enabled) atomic_fetch_add(&vox_refusals, 1);   /* VOX goes off with it: the screen says so */
+  droid_cat_timeout();
+  droid_tci_timeout();
+  droid_tx_off_now();
+}
+
 /* tx_menu.c's TX filter: the global values, then the transmitter's own (unless it follows RX) */
 static void apply_tx_filter(void) {
   if (transmitter == NULL) return;
@@ -1372,10 +1382,7 @@ void droid_tx_poll(void) {
     droid_log("TX timeout (%d s): back to receive", limit);
     droid_cw_timeout();   /* in CW the radio's keyer may still be keying: disarm it (before the count: the UI's note) */
     atomic_fetch_add(&timeouts, 1);
-    if (atomic_load(&ptt_screen)) atomic_store(&timed_out, 1);
-    droid_cat_timeout();   /* a program's repeated TX doesn't start the next one */
-    droid_tci_timeout();
-    droid_tx_off_now();
+    droid_tx_off_hold();
     tx_since_us = 0;
   }
 }

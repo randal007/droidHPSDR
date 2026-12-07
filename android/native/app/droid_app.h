@@ -346,6 +346,7 @@ void droid_tx_apply(int field, double value);  /* on the loop thread */
 void droid_tx_get(double *out);                /* TX_COUNT values */
 void droid_tx_create(int pixels);              /* radio_core.c start: upstream's transmitter */
 void droid_tx_save(void);                      /* radio_core.c save: its props */
+void droid_tx_off_hold(void);                  /* the same, and what holds PTT has to let go first */
 void droid_tx_off_now(void);                   /* back to receive, now */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */
