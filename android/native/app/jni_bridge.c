@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <android/log.h>
 
@@ -241,6 +242,52 @@ JNIEXPORT void JNICALL FN(catGet)(JNIEnv *env, jobject self, jdoubleArray out) {
   double o[CATS_COUNT] = {0};
   droid_cat_get(o);
   if ((*env)->GetArrayLength(env, out) >= CATS_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, CATS_COUNT, o);
+}
+
+/* M8: MIDI (midi_app.c) */
+JNIEXPORT void JNICALL FN(midiSet)(JNIEnv *env, jobject self, jint field, jdouble value) { (void)env; (void)self; droid_midi_set(field, value); }
+JNIEXPORT void JNICALL FN(midiOpen)(JNIEnv *env, jobject self, jint slot) { (void)env; (void)self; droid_midi_open(slot); }
+JNIEXPORT void JNICALL FN(midiGone)(JNIEnv *env, jobject self, jint slot) { (void)env; (void)self; droid_midi_gone(slot); }
+JNIEXPORT void JNICALL FN(midiBytes)(JNIEnv *env, jobject self, jint slot, jbyteArray msg, jint offset, jint count) {
+  (void)self;
+  unsigned char b[512];
+  if (offset < 0 || count < 0 || offset > (*env)->GetArrayLength(env, msg) - count) return;
+  for (int n; count > 0; offset += n, count -= n) {
+    n = count < (int)sizeof b ? count : (int)sizeof b;
+    (*env)->GetByteArrayRegion(env, msg, offset, n, (jbyte *)b);
+    droid_midi_bytes(slot, b, n);
+  }
+}
+JNIEXPORT jint JNICALL FN(midiRefused)(JNIEnv *env, jobject self) { (void)env; (void)self; return droid_midi_refused(); }
+JNIEXPORT jboolean JNICALL FN(midiAssign)(JNIEnv *env, jobject self, jintArray v) {
+  (void)self;
+  jint a[MIDI_ASSIGN];
+  if ((*env)->GetArrayLength(env, v) != MIDI_ASSIGN) return JNI_FALSE;
+  (*env)->GetIntArrayRegion(env, v, 0, MIDI_ASSIGN, a);
+  return droid_midi_assign((const int *)a) ? JNI_TRUE : JNI_FALSE;
+}
+JNIEXPORT void JNICALL FN(midiDelete)(JNIEnv *env, jobject self, jint event, jint channel, jint note) {
+  (void)env; (void)self;
+  droid_midi_delete(event, channel, note);
+}
+JNIEXPORT void JNICALL FN(midiClear)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_midi_clear(); }
+static jstring midi_text(JNIEnv *env, void (*fill)(char *, size_t)) {
+  const size_t n = 65536;
+  char *b = malloc(n);
+  if (b == NULL) return (*env)->NewStringUTF(env, "");
+  fill(b, n);
+  jstring s = (*env)->NewStringUTF(env, b);
+  free(b);
+  return s;
+}
+JNIEXPORT jstring JNICALL FN(midiList)(JNIEnv *env, jobject self) { (void)self; return midi_text(env, droid_midi_list); }
+JNIEXPORT jstring JNICALL FN(midiActions)(JNIEnv *env, jobject self) { (void)self; return midi_text(env, droid_midi_actions); }
+JNIEXPORT void JNICALL FN(midiLearn)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_midi_learn(on); }
+JNIEXPORT void JNICALL FN(midiLearned)(JNIEnv *env, jobject self, jintArray out) {
+  (void)self;
+  int o[MIDI_LEARNED];
+  droid_midi_learned(o);
+  if ((*env)->GetArrayLength(env, out) >= MIDI_LEARNED) (*env)->SetIntArrayRegion(env, out, 0, MIDI_LEARNED, (const jint *)o);
 }
 
 /* M6: HL2 settings and setup */

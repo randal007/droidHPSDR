@@ -84,6 +84,19 @@ object Native {
     // M8: TCI (droid_app.h TCIF_*, TCIS_*)
     external fun tciSet(field: Int, value: Double)
     external fun tciGet(out: DoubleArray)
+    // M8: MIDI (midi_app.c; Midi.kt): a controller's slot 0..3, what it sends, the assignments, learning
+    external fun midiSet(field: Int, value: Double)
+    external fun midiOpen(slot: Int)
+    external fun midiGone(slot: Int)
+    external fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
+    external fun midiRefused(): Int
+    external fun midiAssign(v: IntArray): Boolean
+    external fun midiDelete(event: Int, channel: Int, note: Int)
+    external fun midiClear()
+    external fun midiList(): String             // 19 numbers|name
+    external fun midiActions(): String          // action|types|transmits|name
+    external fun midiLearn(on: Boolean)
+    external fun midiLearned(out: IntArray)
     /** ANT menu: a band's RX antenna (0 ANT1 .. 3 EXT1 ..), deskHPSDR's band numbers. */
     external fun bandRxAnt(band: Int): Int
     external fun setBandRxAnt(band: Int, ant: Int)

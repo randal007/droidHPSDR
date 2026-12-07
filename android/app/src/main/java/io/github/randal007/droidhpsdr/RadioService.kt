@@ -205,6 +205,7 @@ class RadioService : Service() {
                     Tx.apply()    // M7: the TX safety switch and the microphone
                     Cat.apply()   // M8: the CAT server
                     Tci.apply()   // M8: the TCI server
+                    Midi.apply()  // M8: the MIDI controllers
                     lastNote = "Receiving on $net"
                     getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
                 } else {
@@ -250,6 +251,7 @@ class RadioService : Service() {
         main.removeCallbacks(replugStart)
         Radio.waitingForHl2.value = false
         stopStream()   // also writes deskHPSDR's props file
+        Midi.end()
         Tx.stopped()   // no Bluetooth call mode left behind
         Radio.setPhase(Phase.IDLE)
         releaseLocks()
