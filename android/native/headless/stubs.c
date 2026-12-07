@@ -46,6 +46,8 @@
 #include "zoompan.h"
 
 #include "droid_headless.h"
+#include "xvtr_band.h"
+#undef get_band_from_frequency
 
 /* ---- radio.c ---- */
 
@@ -67,7 +69,7 @@ long long apply_ppm_ll(long long f_hz) {
 #endif
 }
 /* radio.c ((C) 2015 John Melton G0ORX/N6LYT, 2024-2026 Heiko Amft DL1BZ
- * (Project deskHPSDR); GPL-3.0-or-later), copied unchanged: the band's RX
+ * (Project deskHPSDR); GPL-3.0-or-later), copied but for one line: the band's RX
  * antenna (ANT menu) and step attenuator; vfo.c calls it on every band
  * change. On an HL2 with an IO board, an RX antenna other than ANT1 switches
  * the board to its separate RX input (old_protocol.c, RF mode). */
@@ -79,6 +81,7 @@ void radio_set_alex_antennas(void) {
   // status for P2.
   //
   const BAND *band;
+  if (droid_tx_moved()) { return; }   /* droidHPSDR: no antenna switched under RF; xvtr.c calls it once that's over */
   if (protocol == ORIGINAL_PROTOCOL || protocol == NEW_PROTOCOL) {
     band = band_get_band(vfo[VFO_A].band);
     receiver[0]->alex_antenna = band->alexRxAntenna;

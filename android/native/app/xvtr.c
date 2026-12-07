@@ -158,7 +158,7 @@ static int vfo_ok(int v) {
  * a PTT behind it finds it done. */
 void droid_xvtr_drive(int now) {
   static int band_then = -1;
-  if (!can_transmit || transmitter == NULL) return;
+  if (!can_transmit || transmitter == NULL || droid_tx_moved()) return;   /* moved: once the transmission is over */
   int b = vfo[vfo_get_tx_vfo()].band;
   if (b == band_then && !now) return;
   band_then = b;
@@ -200,7 +200,10 @@ static void check_vfos(void) {
   droid_xvtr_drive(0);
   /* tuned out of a transverter band (or into one) while transmitting: the radio doesn't know yet (headless/xvtr_view.h) */
   if (!radio_is_transmitting()) {
-    if (droid_tx_over()) droid_xvtr_drive(1);
+    if (droid_tx_over()) {   /* what waited for that */
+      droid_xvtr_drive(1);
+      radio_set_alex_antennas();
+    }
   } else if (droid_tx_moved()) {
     end_tx(droid_tx_past_edge() ? TXR_BAND : TXR_MOVED);
   } else {

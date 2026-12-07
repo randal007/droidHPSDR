@@ -71,12 +71,14 @@ int droid_tx_moved(void) {   /* also old_protocol.c's thread */
 int droid_tx_over(void) {
   if (atomic_load(&began) < 0) return 0;
   long long t = g_get_monotonic_time();
-  if (off_us == 0) off_us = t;
+  if (off_us == 0 || radio_ptt) off_us = t;   /* the paddle keys the radio by itself: not while it is down */
   if (t - off_us < 100000) return 0;
   atomic_store(&began, -1);
   return 1;
 }
 
+/* A packet may be put together while this changes over: on the way in both are the same, on the way out (receiving) one
+ * packet may get a wrong frequency, put right by the next. */
 struct _vfo *droid_vfo_view(void) { return droid_tx_moved() ? then : vfo; }
 int droid_tx_vfo_view(void) { return droid_tx_moved() ? then_tx : vfo_get_tx_vfo(); }
 int droid_tx_mode_view(void) { return droid_vfo_view()[droid_tx_vfo_view()].mode; }

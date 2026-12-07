@@ -195,7 +195,7 @@ static void rxtx(int state) {
   pre_mox = state && !duplex;
   if (state) droid_tx_begins();   /* headless/xvtr_view.h */
   if (state) {
-    droid_xvtr_drive(0);   /* droidHPSDR: a program may have tuned to another band just now */
+    droid_xvtr_drive(1);   /* droidHPSDR: this band's; a program may have tuned here just now */
     // switch to tx
     RECEIVER *rx_feedback = receiver[PS_RX_FEEDBACK];
     RECEIVER *tx_feedback = receiver[PS_TX_FEEDBACK];
@@ -727,6 +727,18 @@ void set_drive(double value) {
     if (value > drive_digi_max) { value = drive_digi_max; }
   }
   radio_set_drive(value);
+}
+
+/* vfo.c's set_drive() (CMakeLists.txt): the new band's own drive, set before the VFO is on that band. While transmitting
+ * it only counts from the next drive level on: for another HF band at once (xvtr.c), else once the transmission is over. */
+void droid_band_drive(double value) {
+  if (!radio_is_transmitting()) {
+    set_drive(value);
+    return;
+  }
+  int txmode = vfo_get_tx_mode();
+  if ((txmode == modeDIGU || txmode == modeDIGL) && value > drive_digi_max) { value = drive_digi_max; }
+  if (can_transmit) transmitter->drive = (int) value;
 }
 
 /* ---- ext.c: the protocol thread's requests, run on the loop thread ---- */

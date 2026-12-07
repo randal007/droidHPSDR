@@ -40,6 +40,7 @@ int tx_monitor_audio_active(void) { return 0; }
 void tx_set_filter(TRANSMITTER *tx) { (void)tx; }
 void tx_off_cancel(void) {}
 void set_drive(double drive) { (void)drive; }
+void droid_band_drive(double drive) { (void)drive; }   /* vfo.c's: CMakeLists.txt */
 void tx_set_analyzer(TRANSMITTER *tx) { (void)tx; }
 void tx_set_compressor(TRANSMITTER *tx) { (void)tx; }
 void tx_set_ctcss(const TRANSMITTER *tx) { (void)tx; }
