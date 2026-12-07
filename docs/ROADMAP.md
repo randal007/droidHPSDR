@@ -509,6 +509,13 @@ the XPA125B, low drive first, Randal watching: no dummy load, 2026-11-25):
   HL2 users without the HL2+.
 - Releases: signed APK on GitHub.
 
+### M10 — Remote operation *(planned, not started)*
+
+The radio engine on a PC (later a Pi) beside the HL2; the phone gets audio,
+spectrum rows and control over the internet. The waterfall stays. **Randal,
+2026-12-06: plan approved and saved; finish most of the features first, then
+start.** The whole plan: `docs/REMOTE-PLAN.md`.
+
 ### Probably not on Android
 
 Saturn/G2 internals, OZY USB radios, bootloader and FPGA programmers,
