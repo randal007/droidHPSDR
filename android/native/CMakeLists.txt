@@ -80,6 +80,7 @@ add_library(droidhpsdr SHARED
   ${UPSTREAM}/midi2.c            #     deskHPSDR's MIDI (which control does what) and its actions, unchanged
   ${UPSTREAM}/midi3.c
   ${UPSTREAM}/actions.c
+  app/oc.c                       #     oc_menu.c: the OC outputs
   app/midi_app.c                 #     the controllers' messages, "MIDI may transmit"
   app/audio_aaudio.c
   app/autogain.c

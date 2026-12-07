@@ -84,6 +84,9 @@ object Native {
     // M8: TCI (droid_app.h TCIF_*, TCIS_*)
     external fun tciSet(field: Int, value: Double)
     external fun tciGet(out: DoubleArray)
+    // M8: the OC outputs (oc.c, Oc.kt)
+    external fun ocSet(field: Int, band: Int, value: Int)
+    external fun ocGet(): String
     // M8: MIDI (midi_app.c; Midi.kt): a controller's slot 0..3, what it sends, the assignments, learning
     external fun midiSet(field: Int, value: Double)
     external fun midiOpen(slot: Int)

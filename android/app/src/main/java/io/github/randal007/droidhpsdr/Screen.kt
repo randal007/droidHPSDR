@@ -112,7 +112,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -1036,6 +1036,7 @@ private fun SheetHost(
                 Sheet.CAT -> CatSheet()
                 Sheet.TCI -> TciSheet()
                 Sheet.MIDI -> MidiSheet()
+                Sheet.OC -> OcSheet()
                 Sheet.VFO, Sheet.MENU, Sheet.LEVELS, Sheet.TXPANEL -> {}
             }
         }
@@ -1251,7 +1252,7 @@ private val MENU_COLUMNS = listOf(
     listOf(MenuItem("TX", Sheet.TX), MenuItem("PA", Sheet.PA), MenuItem("TX audio", Sheet.TXAUDIO), MenuItem("VOX", Sheet.TXVOX),
         MenuItem("PureSignal", Sheet.PS), MenuItem("CW", Sheet.CW)),
     listOf(MenuItem("DSP", Sheet.DSP), MenuItem("WDSP EQ", Sheet.EQ), MenuItem("Ant", Sheet.ANT),
-        MenuItem("OC Output", later = "M6"), MenuItem("Extras", later = "M8")),
+        MenuItem("OC Output", Sheet.OC), MenuItem("Extras", later = "M8")),
     listOf(MenuItem("Toolbar", Sheet.TOOLBAR), MenuItem("CAT", Sheet.CAT), MenuItem("TCI", Sheet.TCI), MenuItem("MIDI", Sheet.MIDI)),
 )
 
@@ -1334,7 +1335,7 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI)
+private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable

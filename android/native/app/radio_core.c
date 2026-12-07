@@ -70,7 +70,7 @@ static void tx_follow_fps(void) {
 
 enum { CMD_FREQ, CMD_MODE, CMD_FILTER, CMD_VOLUME, CMD_LNA, CMD_PHONE_AUDIO, CMD_ZOOM, CMD_FPS, CMD_WINDOW, CMD_DETECTOR, CMD_PAN_FFT, CMD_HL2, CMD_ANT, CMD_RIT_STEP,
        CMD_FILTER_PRESET, CMD_BAND, CMD_BANDSTACK, CMD_VFO_OP, CMD_RIT, CMD_CTUN, CMD_LOCK, CMD_STEP, CMD_MEMORY,
-       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_CAT, CMD_TCI, CMD_NONE };
+       CMD_AGC, CMD_SAVE, CMD_DSP, CMD_TX, CMD_CAT, CMD_TCI, CMD_OC, CMD_NONE };
 typedef struct { int type; long long i; double d; int a, b; } cmd;
 #define CMD_MAX 256
 static cmd cmds[CMD_MAX];
@@ -128,6 +128,7 @@ void droid_set_volume_db(double db) { post((cmd){ .type = CMD_VOLUME, .d = db })
 void droid_set_lna_db(double db) { post((cmd){ .type = CMD_LNA, .d = db }); }
 void droid_set_phone_audio(int on) { post((cmd){ .type = CMD_PHONE_AUDIO, .a = on }); }
 void droid_set_zoom(int zoom) { post((cmd){ .type = CMD_ZOOM, .a = zoom }); }
+void droid_oc_set(int field, int band, int value) { post((cmd){ .type = CMD_OC, .a = field, .b = band, .i = value }); }
 void droid_tci_set(int field, double v) { post((cmd){ .type = CMD_TCI, .a = field, .d = v }); }
 void droid_cat_set(int field, double v) { post((cmd){ .type = CMD_CAT, .a = field, .d = v }); }
 void droid_set_fps(int fps) { post((cmd){ .type = CMD_FPS, .a = fps }); }
@@ -241,6 +242,7 @@ static void droid_radio_save_now(void) {
   SetPropI0("autogain_enabled", autogain_enabled);
   SetPropI0("autogain_time_enabled", autogain_time_enabled);
   droid_tx_save();
+  droid_oc_save();
   droid_midi_save();
   saveProperties(props_path);
 }
@@ -355,6 +357,9 @@ static void run(const cmd *c) {
   case CMD_CAT:
     droid_cat_apply(c->a, c->d);
     break;
+  case CMD_OC:
+    droid_oc_apply(c->a, c->b, (int)c->i);
+    break;
   case CMD_TCI:
     droid_tci_apply(c->a, c->d);
     break;
@@ -396,8 +401,7 @@ static void run(const cmd *c) {
     switch (c->a) {
     case HL2_CODEC: hl2_audio_codec = c->d != 0 ? HL2_CODEC_AK4951 : HL2_CODEC_OFF; break;
     case HL2_FILTER_BOARD:   /* like radio_menu.c's filter_cb: the board choice sets the OC bits */
-      filter_board = c->d != 0 ? N2ADR_TX : N2ADR;
-      if (filter_board == N2ADR) n2adr_oc_settings(); else n2adr_oc_settings_tx();
+      droid_oc_board((int)c->d);
       break;
     case HL2_HPF:
       n2adr_hpf_enable = c->d != 0;
@@ -633,7 +637,6 @@ setup:
   device = radio->device;
   protocol = radio->protocol;
   n_adc = 1;
-  filter_board = N2ADR;
   hl2_audio_codec = o->codec ? HL2_CODEC_AK4951 : HL2_CODEC_OFF;
   receivers = 1;
   PS_TX_FEEDBACK = 2;
@@ -668,7 +671,7 @@ setup:
     filterRestoreState();
     bandRestoreState();
     /* like radio.c after the props file: the HL2's N2ADR filter board switches with the band */
-    n2adr_oc_settings();
+    droid_oc_restore();
     memRestoreState();
     vfo_restore_state();
     droid_midi_restore();

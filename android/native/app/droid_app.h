@@ -269,6 +269,15 @@ int droid_tci_keyed(void);                     /* a TCI program has the radio tr
 int droid_net_ok(int fd);                      /* cat.c: a connection from the phone or the operator's network */
 void droid_dsp_update_anf(void);               /* dsp.c */
 
+/* ---- M8 step 4, the OC outputs (oc.c): deskHPSDR's OC menu ---- */
+enum { OC_RX, OC_TX, OC_TUNE, OC_FULL_MS, OC_MEMORY_MS, OC_USE_MEMORY, OC_ALL_OFF };   /* Native.ocSet, Oc.kt */
+void droid_oc_set(int field, int band, int value);   /* any thread: queued to the loop thread */
+void droid_oc_apply(int field, int band, int value); /* loop thread */
+void droid_oc_board(int choice);               /* the filter board: 0 RX + TX + HPF, 1 TX only, 2 none */
+void droid_oc_get(char *out, size_t len);      /* for the page, as text */
+void droid_oc_restore(void);                   /* radio_core.c: the props file */
+void droid_oc_save(void);
+
 /* ---- M8 step 3, MIDI (midi_app.c): deskHPSDR's MIDI layers 2 and 3 ---- */
 #define MIDI_DEVICES 4                         /* controllers at once; Midi.kt numbers them */
 enum { MIDIF_TX, MIDIF_PAIRS };                /* Native.midiSet, Midi.kt */

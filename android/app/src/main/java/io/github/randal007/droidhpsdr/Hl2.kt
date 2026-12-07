@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 internal object Hl2 {
     private lateinit var prefs: SharedPreferences
     val codec = MutableStateFlow(true)        // HL2+ (AK4951); false = no codec
-    val txOnly = MutableStateFlow(false)      // filter board: N2ADR (LPF RX + TX + HPF) / N2ADR (LPF TX only)
+    val board = MutableStateFlow(0)           // filter board: 0 N2ADR (LPF RX + TX + HPF), 1 N2ADR (LPF TX only), 2 none
     val hpf = MutableStateFlow(true)          // "+RX: N2ADR HPF 3MHz" (TX only mode)
     val ppm = MutableStateFlow(0.0)           // Freq. Calibration (ppm factor)
     val adcCal = MutableStateFlow(0)          // ADC Gain Calibration (dB)
@@ -78,7 +78,7 @@ internal object Hl2 {
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
         codec.value = prefs.getBoolean("hl2.codec", true)
-        txOnly.value = prefs.getBoolean("hl2.txOnly", false)
+        board.value = prefs.getInt("hl2.board", if (prefs.getBoolean("hl2.txOnly", false)) 1 else 0)
         hpf.value = prefs.getBoolean("hl2.hpf", true)
         ppm.value = prefs.getFloat("hl2.ppm", 0f).toDouble()
         adcCal.value = prefs.getInt("hl2.adcCal", 0)
@@ -94,7 +94,7 @@ internal object Hl2 {
         Native.hl2Set(F_FORCE, if (forceIob.value) 1.0 else 0.0)
         Native.hl2Set(F_CODEC, if (codec.value) 1.0 else 0.0)
         Native.hl2Set(F_HPF, if (hpf.value) 1.0 else 0.0)
-        Native.hl2Set(F_FILTER, if (txOnly.value) 1.0 else 0.0)
+        Native.hl2Set(F_FILTER, board.value.toDouble())
         Native.hl2Set(F_PPM, ppm.value)
         Native.hl2Set(F_ADC, adcCal.value.toDouble())
         Native.hl2Set(F_SPLIT_OFF, if (splitOff.value) 1.0 else 0.0)
@@ -113,7 +113,7 @@ internal object Hl2 {
 
     private fun send(f: Int, v: Double) { if (Radio.running) Native.hl2Set(f, v) }
     fun setCodec(on: Boolean) { codec.value = on; prefs.edit().putBoolean("hl2.codec", on).apply(); send(F_CODEC, if (on) 1.0 else 0.0) }
-    fun setTxOnly(on: Boolean) { txOnly.value = on; prefs.edit().putBoolean("hl2.txOnly", on).apply(); send(F_FILTER, if (on) 1.0 else 0.0) }
+    fun setBoard(b: Int) { board.value = b; prefs.edit().putInt("hl2.board", b).apply(); send(F_FILTER, b.toDouble()); Radio.save() }
     fun setHpf(on: Boolean) { hpf.value = on; prefs.edit().putBoolean("hl2.hpf", on).apply(); send(F_HPF, if (on) 1.0 else 0.0) }
     fun setPpm(v: Double) { ppm.value = v; prefs.edit().putFloat("hl2.ppm", v.toFloat()).apply(); send(F_PPM, v) }
     fun setAdcCal(v: Int) { adcCal.value = v; prefs.edit().putInt("hl2.adcCal", v).apply(); send(F_ADC, v.toDouble()) }
@@ -142,7 +142,7 @@ private fun ioInfo(): IoInfo {
 internal fun SdrDeviceSheet(st: Status, openSetup: () -> Unit) {
     val region by Radio.region.collectAsState()
     val codec by Hl2.codec.collectAsState()
-    val txOnly by Hl2.txOnly.collectAsState()
+    val board by Hl2.board.collectAsState()
     val hpf by Hl2.hpf.collectAsState()
     val ppm by Hl2.ppm.collectAsState()
     val adc by Hl2.adcCal.collectAsState()
@@ -174,8 +174,8 @@ internal fun SdrDeviceSheet(st: Status, openSetup: () -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Label("FILTER BOARD")
-            Seg(listOf("RX + TX + HPF", "TX only"), if (txOnly) 1 else 0, h = 30) { Hl2.setTxOnly(it == 1) }
-            Toggle("3 MHz HPF on receive", hpf, Modifier.fillMaxWidth(), enabled = txOnly, sub = "TX only mode") { Hl2.setHpf(it) }
+            FilterBoard(h = 30)
+            Toggle("3 MHz HPF on receive", hpf, Modifier.fillMaxWidth(), enabled = board == 1, sub = "TX only mode") { Hl2.setHpf(it) }
             Label("CALIBRATION")
             Setting("FREQUENCY", ppm, -10f..10f, 0.1, { "%+.1f ppm".format(it) }) { Hl2.setPpm(it) }
             Setting("ADC GAIN (S-meter and spectrum)", adc.toDouble(), -20f..20f, 1.0, { "%+.0f dB".format(it) }) {

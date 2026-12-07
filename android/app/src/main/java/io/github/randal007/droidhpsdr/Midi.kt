@@ -472,7 +472,7 @@ internal object Midi {
 // ---------------------------------------------------------------- the page
 
 @Composable
-private fun Btn(label: String, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, color: Color = Txt, click: () -> Unit) {
+internal fun Btn(label: String, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, color: Color = Txt, click: () -> Unit) {
     Box(
         modifier.height(36.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color(0x333FD0FF) else Color(0x14FFFFFF))
             .clickable(enabled = enabled, onClick = click).padding(horizontal = 4.dp),

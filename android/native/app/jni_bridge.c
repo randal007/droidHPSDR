@@ -244,6 +244,9 @@ JNIEXPORT void JNICALL FN(catGet)(JNIEnv *env, jobject self, jdoubleArray out) {
   if ((*env)->GetArrayLength(env, out) >= CATS_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, CATS_COUNT, o);
 }
 
+/* M8: the OC outputs (oc.c) */
+JNIEXPORT void JNICALL FN(ocSet)(JNIEnv *env, jobject self, jint field, jint band, jint value) { (void)env; (void)self; droid_oc_set(field, band, value); }
+
 /* M8: MIDI (midi_app.c) */
 JNIEXPORT void JNICALL FN(midiSet)(JNIEnv *env, jobject self, jint field, jdouble value) { (void)env; (void)self; droid_midi_set(field, value); }
 JNIEXPORT void JNICALL FN(midiOpen)(JNIEnv *env, jobject self, jint slot) { (void)env; (void)self; droid_midi_open(slot); }
@@ -271,7 +274,7 @@ JNIEXPORT void JNICALL FN(midiDelete)(JNIEnv *env, jobject self, jint event, jin
   droid_midi_delete(event, channel, note);
 }
 JNIEXPORT void JNICALL FN(midiClear)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_midi_clear(); }
-static jstring midi_text(JNIEnv *env, void (*fill)(char *, size_t)) {
+static jstring long_text(JNIEnv *env, void (*fill)(char *, size_t)) {
   const size_t n = 65536;
   char *b = malloc(n);
   if (b == NULL) return (*env)->NewStringUTF(env, "");
@@ -280,8 +283,9 @@ static jstring midi_text(JNIEnv *env, void (*fill)(char *, size_t)) {
   free(b);
   return s;
 }
-JNIEXPORT jstring JNICALL FN(midiList)(JNIEnv *env, jobject self) { (void)self; return midi_text(env, droid_midi_list); }
-JNIEXPORT jstring JNICALL FN(midiActions)(JNIEnv *env, jobject self) { (void)self; return midi_text(env, droid_midi_actions); }
+JNIEXPORT jstring JNICALL FN(midiList)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_midi_list); }
+JNIEXPORT jstring JNICALL FN(ocGet)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_oc_get); }
+JNIEXPORT jstring JNICALL FN(midiActions)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_midi_actions); }
 JNIEXPORT void JNICALL FN(midiLearn)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_midi_learn(on); }
 JNIEXPORT void JNICALL FN(midiLearned)(JNIEnv *env, jobject self, jintArray out) {
   (void)self;

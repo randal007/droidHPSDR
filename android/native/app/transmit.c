@@ -888,8 +888,6 @@ void droid_tx_create(int pixels) {
   GetPropI0("tx_filter_high", tx_filter_high);
   GetPropI0("tx_out_of_band", tx_out_of_band_allowed);
   GetPropI0("mute_rx_while_transmitting", mute_rx_while_transmitting);
-  GetPropI0("OCfull_tune_time", OCfull_tune_time);
-  GetPropI0("OCmemory_tune_time", OCmemory_tune_time);
   GetPropI0("droid_tx_timeout_s", tx_timeout_s);
   GetPropI0("enable_tx_inhibit", enable_tx_inhibit);
   GetPropF0("vox_threshold", vox_threshold);   /* radio.c's; vox_enabled is not read: VOX is off at every start */
@@ -930,8 +928,6 @@ void droid_tx_save(void) {
   SetPropI0("tx_filter_high", tx_filter_high);
   SetPropI0("tx_out_of_band", tx_out_of_band_allowed);
   SetPropI0("mute_rx_while_transmitting", mute_rx_while_transmitting);
-  SetPropI0("OCfull_tune_time", OCfull_tune_time);
-  SetPropI0("OCmemory_tune_time", OCmemory_tune_time);
   SetPropI0("droid_tx_timeout_s", atomic_load(&tx_timeout_s));
   SetPropI0("enable_tx_inhibit", enable_tx_inhibit);
   SetPropI0("split", split);

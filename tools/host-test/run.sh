@@ -22,7 +22,7 @@ for f in old_protocol old_discovery discovered message nw_toolset band mode filt
   gcc $CF $(renames $f.c) $x -c src/$f.c -o "$OUT/o/u_$f.o"
 done
 for f in compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr app/transmit app/puresignal \
-         app/cw app/cat app/tci_app app/midi_app app/autogain app/demo app/dsp app/radio_core app/display_bridge app/hl2 app/playback; do
+         app/cw app/cat app/tci_app app/midi_app app/oc app/autogain app/demo app/dsp app/radio_core app/display_bridge app/hl2 app/playback; do
   gcc $CF -c android/native/$f.c -o "$OUT/o/$(basename $f).o"
 done
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
@@ -33,5 +33,5 @@ gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$
 gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm
 LAN=$(ip -4 -o route get 192.168.0.1 | grep -oE 'src [0-9.]+' | cut -d' ' -f2)
 rc=0
-for t in ${TESTS:-cat tci midi}; do timeout 400 python3 tools/host-test/${t}_test.py "$OUT" "$LAN" || rc=1; done
+for t in ${TESTS:-cat tci midi oc}; do timeout 400 python3 tools/host-test/${t}_test.py "$OUT" "$LAN" || rc=1; done
 exit $rc
