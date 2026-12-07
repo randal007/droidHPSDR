@@ -142,7 +142,7 @@ internal object Tci {
         if (r > refusedThen) Tx.note.value = "A TCI program tried to transmit: allow it in ☰ → TCI" to System.currentTimeMillis()
         refusedThen = r
         val h = buf[4].toInt()
-        if (h > heldThen) Tx.note.value = "TX timeout: the TCI program keeps asking to transmit, so it has to stop first" to System.currentTimeMillis()
+        if (h > heldThen) Tx.note.value = "The TCI program was stopped and keeps asking to transmit: it has to stop first" to System.currentTimeMillis()
         heldThen = h
     }
 }

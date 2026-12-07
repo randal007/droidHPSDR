@@ -131,7 +131,7 @@ internal object Cat {
         if (r > refusedThen) Tx.note.value = "A CAT program tried to transmit: allow it in ☰ → CAT" to System.currentTimeMillis()
         refusedThen = r
         val h = buf[4].toInt()
-        if (h > heldThen) Tx.note.value = "TX timeout: the CAT program keeps asking to transmit, so it has to stop first" to System.currentTimeMillis()
+        if (h > heldThen) Tx.note.value = "The CAT program was stopped and keeps asking to transmit: it has to stop first" to System.currentTimeMillis()
         heldThen = h
     }
 

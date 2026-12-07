@@ -315,6 +315,7 @@ object Tx {
             for (i in CW_ARMED until COUNT) it[i] = buf[i]
             if (buf[PS_AUTO] != 0.0) it[PS_ATT] = buf[PS_ATT]   // Auto Attenuate moves it
         }
+        val voxWent = nativeVox != 0.0 && buf[VOX] == 0.0
         nativeVox = buf[VOX]
         val vr = a[VOX_REFUSED].toInt()
         if (vr > lastVoxRefused) note.value = "VOX can't transmit: out of band, or the key or PTT on the radio is held down" to System.currentTimeMillis()
@@ -323,7 +324,7 @@ object Tx {
         if (pw > lastPsWarn && a[PS_ZERO_WARN] != 0.0) psWarn.value = true
         lastPsWarn = pw
         val gr = a[PS_GEN_REFUSED].toInt()
-        if (gr > lastGenRefused) note.value = refusalOf(a[REFUSED].toInt()).ifEmpty { "Two Tone / Noise can't transmit now" } to
+        if (gr > lastGenRefused) note.value = refusalOf(a[REFUSED].toInt()).ifEmpty { "Two Tone / Noise can't transmit now" } + (if (voxWent) ". VOX is off" else "") to
             System.currentTimeMillis()
         lastGenRefused = gr
         val zb = a[CW_ZB_DONE].toInt()
@@ -354,6 +355,7 @@ object Tx {
         4 -> "Out of band: no transmit here"
         5 -> "TX timeout: let go of PTT, then press again"
         6 -> "The key or PTT on the radio is held down: let it go first"
+        7 -> "The band changed while transmitting: let go of PTT, then press again"
         else -> ""
     }
 

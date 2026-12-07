@@ -185,6 +185,7 @@ void droid_cw_timeout(void) {
 }
 
 int droid_cw_stuck(void) { return cw_stuck; }
+void droid_cw_hold(void) { if (radio_ptt) cw_stuck = 1; }
 
 /* transmit.c: the radio says its key or PTT was let go (the poll could miss it, with a new press right behind) */
 void droid_cw_released(void) {

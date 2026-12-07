@@ -396,10 +396,10 @@ static void voice_auto_att(void) {
   step = 1;
 }
 
-/* The loop thread's poll: a generator that never keyed (refused upstream) or whose
- * transmission ended (PTT release, MOX off, the timeout) is switched off. */
 void droid_ps_refused(void) { atomic_fetch_add(&gen_refused, 1); }
 
+/* The loop thread's poll: a generator that never keyed (refused upstream) or whose
+ * transmission ended (PTT release, MOX off, the timeout) is switched off. */
 void droid_ps_poll(void) {
   if (transmitter == NULL || !can_transmit) return;
   voice_auto_att();

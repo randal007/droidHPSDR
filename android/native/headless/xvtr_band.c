@@ -15,20 +15,18 @@ static long long radio_hz(int b, long long f) {
   return f - (band->frequencyLO + band->errorLO);
 }
 
+static long long radio_max(void) { return radio != NULL && radio->frequency_max > 0 ? (long long)radio->frequency_max : APP_MAX; }
+
 /* Through a transverter the limit is the radio's own (vfo.c won't go back to a band stack entry above that). */
 int droid_band_tunes(int b, long long f) {
-  long long r = radio_hz(b, f), max = b >= BANDS && radio != NULL && radio->frequency_max > 0 ? (long long)radio->frequency_max : APP_MAX;
+  long long r = radio_hz(b, f), max = b >= BANDS ? radio_max() : APP_MAX;
   return r >= 0 && r <= max;
 }
 
 int droid_band_for(int v, long long f) {
   int here = vfo[v].band, b = get_band_from_frequency(f);
   if (b >= BANDS) return b;
-  if (here >= BANDS && droid_band_tunes(here, f)) {
-    /* off the edge of a transverter band below the radio's own limit (6 m): not GEN either, unless it's well away */
-    const BAND *x = band_get_band(here);
-    int near_it = f > x->frequencyMin - 5000000LL && f < x->frequencyMax + 5000000LL;
-    if (near_it && (b == bandGen || b == bandWWV || b == bandAIR)) return here;
-  }
+  /* off the edge of a transverter band between the radio's own limit and the app's (6 m): not GEN either */
+  if (here >= BANDS && f > radio_max() && droid_band_tunes(here, f)) return here;
   return droid_band_tunes(b, f) ? b : here;
 }

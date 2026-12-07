@@ -275,8 +275,10 @@ int droid_xvtr_set(int slot, const char *title, long long min, long long max, lo
                    int disable_pa, double pa_cal);   /* any thread; 0: the radio can't tune that */
 void droid_xvtr_get(char *out, size_t len);    /* for the page, as text */
 void droid_xvtr_poll(void);                    /* loop thread, every round */
+void droid_xvtr_leaving(int to);               /* loop thread: the screen changes to band `to` (-1: some other) */
 void droid_xvtr_check(void);                   /* loop thread: after anything that may have tuned */
 void droid_xvtr_drive(int now);                /* loop thread: the drive level follows the TX band */
+int droid_xvtr_band(long long f);              /* loop thread: the band VFO A will be on at f */
 int droid_xvtr_reachable(long long f);         /* loop thread: the radio can tune f, through a transverter band or itself */
 
 /* ---- M8 step 4, the OC outputs (oc.c): deskHPSDR's OC menu ---- */
@@ -335,6 +337,7 @@ void droid_cw_start(void);                     /* loop thread's start */
 int droid_cw_starting(void);                   /* the radio has only just started: a key that is down was so before */
 int droid_mox_request(void *data);             /* transmit.c: ext_mox_update() for all but the radio's own PTT */
 int droid_in_band(void);                       /* cw.c: band.c's TransmitAllowed(), not asked again for the same */
+void droid_cw_hold(void);                      /* a key or PTT held at the radio has to be let go */
 int droid_cw_stuck(void);                      /* the key is held down: the PA is off until it lets go */
 void droid_cw_off(void);                       /* back to receive / stop: keyer disarmed until the next poll */
 void droid_tx_enabled_now(int on);             /* "Transmit enabled", from any thread, even while stopped */
@@ -342,14 +345,14 @@ int droid_cw_apply(int field, double v);       /* 1 if it was a CW field */
 void droid_cw_get(double *out);
 int droid_tx_blocked(void);                    /* transmit.c: Transmit enabled off, demo band, or no transmitter */
 /* why the last PTT / TUNE did not transmit */
-enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY };
+enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY, TXR_MOVED };
 void droid_tx_set(int field, double value);    /* queued to the loop thread */
 void droid_tx_apply(int field, double value);  /* on the loop thread */
 void droid_tx_get(double *out);                /* TX_COUNT values */
 void droid_tx_create(int pixels);              /* radio_core.c start: upstream's transmitter */
 void droid_tx_save(void);                      /* radio_core.c save: its props */
 void droid_tx_off_now(void);                   /* back to receive, now */
-void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND) */
+void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND, TXR_MOVED) */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */
 /* 1 while transmitting: the renderer shows the TX spectrum (M7 pick A), also in the waterfall */

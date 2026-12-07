@@ -118,7 +118,7 @@ static atomic_int timeouts;            /* times the timeout ended a transmission
 static atomic_int refused;             /* last refusal reason, for the UI (TXR_*) */
 static long long tx_since_us;          /* when this transmission started (loop thread) */
 static atomic_int tx_since_s;          /* seconds on the air, for the UI */
-static atomic_int timed_out;           /* why a screen PTT was ended (TXR_TIMEOUT, TXR_BAND): no TX until it is released */
+static atomic_int timed_out;           /* why a screen PTT was ended (TXR_TIMEOUT, TXR_BAND, TXR_MOVED): no TX until it is released */
 static atomic_int vox_refusals;        /* VOX refused out of band, for the UI */
 static atomic_int pa_file_ok;          /* last PA calibration Save (1, -1 failed) / Load (2, -2 failed) */
 
@@ -978,6 +978,7 @@ void droid_tx_off_now(void) {
 /* Back to receive, and neither the finger still on PTT nor a program's repeated TX starts the next one. */
 void droid_tx_off_hold(int why) {
   if (atomic_load(&ptt_screen)) atomic_store(&timed_out, why);
+  droid_cw_hold();
   droid_cat_timeout();
   droid_tci_timeout();
   droid_tx_off_now();

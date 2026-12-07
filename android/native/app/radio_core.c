@@ -285,6 +285,7 @@ static void run(const cmd *c) {
     /* vfo.c's frequency set (the one CAT uses): moves the band with the
      * frequency, leaves the band stacks alone. Like vfo_move(), not when locked. */
     if (locked || !droid_xvtr_reachable(c->i)) break;   /* the HL2's range, or a transverter band's */
+    droid_xvtr_leaving(droid_xvtr_band(c->i));
     vfo_set_frequency(VFO_A, c->i);
     droid_xvtr_drive(0);
     /* the rows' centre: with CTUN only ctun_frequency moves (receiver.c) */
@@ -308,6 +309,7 @@ static void run(const cmd *c) {
     break;
   case CMD_BAND:
     if (c->a < 0 || c->a >= BANDS + XVTRS || band_get_band(c->a)->title[0] == 0) break;
+    droid_xvtr_leaving(c->a);
     vfo_band_changed(0, c->a);
     fhist_add(vfo[0].frequency);
     break;
@@ -318,6 +320,7 @@ static void run(const cmd *c) {
     fhist_add(vfo[0].frequency);
     break;
   case CMD_VFO_OP:
+    droid_xvtr_leaving(-1);
     if (c->a == 0) vfo_a_to_b();
     else if (c->a == 1) vfo_b_to_a();
     else if (c->a == 3) radio_set_split(!split);   /* M7: split works now that the radio can transmit */
@@ -344,6 +347,7 @@ static void run(const cmd *c) {
     break;
   case CMD_MEMORY:
     if (c->b < 0 || c->b >= NUM_OF_MEMORYS) break;
+    if (!c->a) droid_xvtr_leaving(-1);
     if (c->a) store_memory_slot(c->b);
     else { recall_memory_slot(c->b); fhist_add(vfo[0].frequency); }
     break;
