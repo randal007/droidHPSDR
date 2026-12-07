@@ -330,7 +330,7 @@ internal fun AntSheet() {
     }
     Text("Your IO board switches receive to its separate RX input on the bands set to \"RX in\". TX antenna comes with M7.",
         color = Dim, fontSize = 11.sp)
-    val hf = remember(live) { Radio.bands().filter { it.fmin in 1_800_000L..54_000_000L && it.title.endsWith("m") } }
+    val hf = remember(live) { Radio.bands().filter { it.index in 2..13 || it.index >= Radio.XVTR0 } }
     var ants by remember(live) { mutableStateOf(hf.associate { it.index to Native.bandRxAnt(it.index) }) }
     hf.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

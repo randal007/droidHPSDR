@@ -42,7 +42,10 @@ class SpectrumView(ctx: Context) : GLSurfaceView(ctx) {
          */
         private fun syncBackground() {
             val want = if (Radio.flat.value) Disp.bgImage.value else 0
-            if (want == bgLoaded) return
+            if (want == bgLoaded) {
+                pending.getAndSet(null)?.let { it.second?.recycle(); decoding = -1 }   // one too many
+                return
+            }
             val file = backgroundFiles(ctx).getOrNull(want - 1)
             var bmp: android.graphics.Bitmap? = null
             if (file != null) {

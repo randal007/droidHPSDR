@@ -772,13 +772,15 @@ int droid_mox_request(void *data) {
  * something of ours in CMakeLists.txt */
 int ext_mox_update(void *data) {
   if (!GPOINTER_TO_INT(data)) droid_cw_released();
+  else if (droid_cw_starting()) return G_SOURCE_REMOVE;   /* held since before the start: not a press */
   return droid_mox_request(data);
 }
 
 /* transmitter.c's Two Tone / Noise queue their MOX (CMakeLists.txt): not for one that was switched off again before it
- * ran (TUNE, or back to receive), or the open microphone would go out; and its end doesn't end a TUNE that took over */
+ * ran (TUNE, or back to receive), or the open microphone would go out; and its end doesn't end a TUNE, or the radio's key
+ * or PTT, that took over */
 int droid_tx_gen_mox(void *data) {
-  if (GPOINTER_TO_INT(data) ? !transmitter->twotone && !transmitter->noise : tune) return G_SOURCE_REMOVE;
+  if (GPOINTER_TO_INT(data) ? !transmitter->twotone && !transmitter->noise : tune || radio_ptt) return G_SOURCE_REMOVE;
   return droid_mox_request(data);
 }
 

@@ -54,15 +54,22 @@ try:
     cmd('freq 0 13000000'); w(.3); key(1); w(); cmd('freq 0 14200000'); w(.6); a=get(); key(0); w(); ck('the key down out of band, then tuned in: no PA',a['onair']+a['pa']=='00',str(a))
     key(1); w(); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.2); a=get(); key(0); w(.8); b=get(); ck('the key down over a stop and start: no PA; let go: allowed',a['onair']+a['pa']=='00' and b['onair']+b['pa']=='01',f'{a} {b}')
     key(1); w(); a=get(); key(0); w(.8); ck('...and the next press works',a['onair']+a['pa']=='11',str(a))
+    cmd('stop 0 0'); line(); key(1); w(.3); cmd('start 0 0'); line(); g=[]
+    for i in range(25): x=get(); g.append(x['onair']+x['pa']); w(.1)
+    key(0); w(); b=get(); ck('the key pressed while stopped: nothing at the start until it lets go',set(g)=={'00'} and b['onair']+b['pa']=='01',f'{set(g)} {b}')
+    cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(2.5); key(1); w(); a=get(); key(0); w(.8); ck('a press soon after a start works',a['onair']+a['pa']=='11',str(a))
+    cmd(f'tx {TWOTONE} 1'); w(.6); cmd(f'tx {TWOTONE} 0'); time.sleep(.04); key(1); w(.6); a=get(); key(0); w(.8); ck('Two Tone off, the key right after: the key has it',a['onair']+a['pa']=='11',str(a))
     key(1); w(); hold(.4); key(0); w(.3); cmd('ptt 0 1'); a=get(); cmd('ptt 0 0'); w(.8); ck('the key inside a screen PTT: the PTT goes on',a['onair']+a['pa']=='11' and get()['onair']=='0',str(a))
     # --- what the review of these fixes found
     cmd('txen 0 0'); w(.3); key(1); w(); cmd('txen 0 1','cat 3 1','cat 0 1','mode 4 0'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); k.sendall(b'KY TEST;'); g=[]
     for i in range(6): x=get(); g.append(x['onair']); w(.1)
-    k.close(); cmd('cat 0 0','mode 1 0'); ck('the key held: CAT text does not transmit',set(g)=={'0'},g); key(0); w()
+    key(0); w(); k.sendall(b'KY TEST;'); h=[]
+    for i in range(8): x=get(); h.append(x['onair']); w(.1)
+    k.close(); cmd('cat 0 0','mode 1 0'); w(1); ck('the key held: CAT text does not transmit; let go: it does',set(g)=={'0'} and '1' in h,f'{g} {h}')
     for i in range(6):
         cmd('timeout 0 1'); key(1); w(1.8); a=get(); cmd(f'tx {PAFILE} 1',f'tx {TWOTONE} 0'); key(0); time.sleep(.003); key(1); w(.3); b=get(); key(0); w(.7)
         if a['onair']+a['pa']!='00' or (b['onair']=='1' and b['pa']=='0'): break
-    cmd('timeout 0 120'); ck('let go and pressed again at once after the timeout: on the air only with the PA',b['onair']+b['pa']!='10',f'{a} {b}'); w()
+    cmd('timeout 0 120'); ck('let go and pressed again at once after the timeout: on the air only with the PA',a['onair']+a['pa']=='00' and b['onair']+b['pa']!='10',f'{a} {b}'); w()
     bad=[]
     for i in range(8):
         cmd(f'tx {TWOTONE} 1'); w(.5); cmd(f'tx {TWOTONE} 0'); time.sleep(.03); cmd('tune 0 1'); w(.6); g=get(); cmd('tune 0 0'); w(.6)

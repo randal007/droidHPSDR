@@ -269,6 +269,13 @@ int droid_tci_keyed(void);                     /* a TCI program has the radio tr
 int droid_net_ok(int fd);                      /* cat.c: a connection from the phone or the operator's network */
 void droid_dsp_update_anf(void);               /* dsp.c */
 
+/* ---- M8 step 5, transverter bands (xvtr.c): deskHPSDR's XVTR menu ---- */
+int droid_xvtr_set(int slot, const char *title, long long min, long long max, long long lo, long long error, int gain,
+                   int disable_pa, double pa_cal);   /* any thread; 0: the radio can't tune that */
+void droid_xvtr_get(char *out, size_t len);    /* for the page, as text */
+void droid_xvtr_poll(void);                    /* loop thread, every round */
+int droid_xvtr_reachable(long long f);         /* loop thread: the radio can tune f, through a transverter band or itself */
+
 /* ---- M8 step 4, the OC outputs (oc.c): deskHPSDR's OC menu ---- */
 enum { OC_RX, OC_TX, OC_TUNE, OC_FULL_MS, OC_MEMORY_MS, OC_USE_MEMORY, OC_ALL_OFF };   /* Native.ocSet, Oc.kt */
 void droid_oc_set(int field, int band, int value);   /* any thread: queued to the loop thread; RX, TX, TUNE: the bits to change over */
@@ -321,6 +328,8 @@ void droid_tx_pa_allow(int allow);             /* transmit.c: the PA is on only 
 void droid_cw_poll(void);                      /* loop thread: arm the radio's keyer only while TX is allowed */
 void droid_cw_timeout(void);                   /* the TX timeout fired: in CW, disarm the keyer */
 void droid_cw_released(void);
+void droid_cw_start(void);                     /* loop thread's start */
+int droid_cw_starting(void);                   /* the radio has only just started: a key that is down was so before */
 int droid_mox_request(void *data);             /* transmit.c: ext_mox_update() for all but the radio's own PTT */
 int droid_cw_stuck(void);                      /* the key is held down: the PA is off until it lets go */
 void droid_cw_off(void);                       /* back to receive / stop: keyer disarmed until the next poll */

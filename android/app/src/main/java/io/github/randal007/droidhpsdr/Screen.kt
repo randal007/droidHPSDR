@@ -112,7 +112,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -744,6 +744,7 @@ private fun VfoPill(
             if (txOn[Tx.XIT_ON] != 0.0 && Radio.running && !Radio.playback.value) add("XIT %+.0f".format(txOn[Tx.XIT]) to Color(0xFFFF9D9D))
             if (st.ctun) add("CTUN" to Acc)
             if (st.locked) add("🔒 LOCK" to Dim)
+            if (st.band >= Radio.XVTR0) add("XVTR" to Color(0xFFC9A8FF))
             if (cat > 0) add("CAT" to Grn)   // deskHPSDR's VFO bar shows it too
             if (tci > 0) add("TCI" to Grn)
             if (midi > 0) add("MIDI" to Grn)
@@ -1037,6 +1038,7 @@ private fun SheetHost(
                 Sheet.TCI -> TciSheet()
                 Sheet.MIDI -> MidiSheet()
                 Sheet.OC -> OcSheet()
+                Sheet.XVTR -> XvtrSheet(dismiss)
                 Sheet.VFO, Sheet.MENU, Sheet.LEVELS, Sheet.TXPANEL -> {}
             }
         }
@@ -1244,7 +1246,7 @@ private class MenuItem(val label: String, val sheet: Sheet? = null, val later: S
  */
 private val MENU_COLUMNS = listOf(
     listOf(MenuItem("SDR Device", Sheet.SDR), MenuItem("Screen", Sheet.SCREEN), MenuItem("Display", Sheet.DISPLAY),
-        MenuItem("Meter", Sheet.METER), MenuItem("XVTR", later = "M6"), MenuItem("Discovery", Sheet.DISCOVERY)),
+        MenuItem("Meter", Sheet.METER), MenuItem("XVTR", Sheet.XVTR), MenuItem("Discovery", Sheet.DISCOVERY)),
     listOf(MenuItem("VFO", Sheet.VFO), MenuItem("Band", Sheet.BAND), MenuItem("BandStack", Sheet.BAND),
         MenuItem("Mode", Sheet.MODE), MenuItem("Memory", Sheet.BAND)),
     listOf(MenuItem("RX", Sheet.RX), MenuItem("RX Filter", Sheet.FILTER), MenuItem("Noise", Sheet.NOISE),
@@ -1335,7 +1337,7 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC)
+private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable

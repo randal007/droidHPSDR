@@ -4,8 +4,8 @@
  * some more during TUNE. old_protocol.c sends them.
  *
  * With the HL2's N2ADR filter board all seven pick its filters
- * (headless/n2adr.c), so they can only be set with the filter board "None",
- * never while transmitting. Going back from None to the filter board clears
+ * (headless/n2adr.c), so they can only be set with the filter board "None", or
+ * for a transverter band, never while transmitting. Going back from None to the filter board clears
  * what was set by hand: the page couldn't, and it would switch in a second
  * filter.
  *
@@ -103,7 +103,10 @@ void droid_oc_poll(void) {   /* loop thread, every round */
 
 /* loop thread; the outputs: the bits that change over */
 void droid_oc_apply(int field, int b, int value) {
-  if (filter_board != NO_FILTER_BOARD || radio_is_transmitting()) return;
+  if (radio_is_transmitting()) return;
+  /* a transverter band too with the filter board: it doesn't set those (as in deskHPSDR) */
+  int xvtr = (field == OC_RX || field == OC_TX) && b >= BANDS;
+  if (filter_board != NO_FILTER_BOARD && !xvtr) return;
   switch (field) {
   case OC_RX:
   case OC_TX: {

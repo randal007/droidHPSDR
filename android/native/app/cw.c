@@ -45,6 +45,7 @@
 #include "receiver.h"
 #include "transmitter.h"
 #include "vfo.h"
+#include "vox.h"
 
 #include "droid_app.h"
 
@@ -52,6 +53,9 @@ static atomic_int cw_timed_out;   /* the timeout disarmed the keyer: off until T
 static int cw_stuck;              /* the radio's key or PTT is down but the app isn't transmitting (the timeout ended it, or it was already
                                    * down when transmitting became allowed): no MOX, so no TX timeout. No PA in any mode until it lets go */
 static int alone;                 /* rounds the radio's key or PTT has been down without the app transmitting */
+static int starting;              /* 2: no data since the start yet, 1: until data_us + 1 s. No PA: what the key does isn't known yet */
+static long long data_us;
+static unsigned long long start_rows;
 static atomic_int cw_lock;        /* why the keyer isn't armed in a CW mode (TXR_*), for the UI */
 static int zb_pending;            /* loop thread: a zero beat is running */
 static long long zb_from;         /* the frequency it started on */
@@ -139,9 +143,16 @@ void droid_cw_poll(void) {
     cw_stuck = 1;
     droid_log("CW: the radio's key or PTT is down without the app transmitting: no PA until it lets go");
   }
-  if (cw_stuck && !radio_ptt) cw_stuck = 0;
+  if (starting == 2 && droid_rows_count() != start_rows) {
+    starting = 1;
+    data_us = g_get_monotonic_time();
+  } else if (starting == 1 && g_get_monotonic_time() - data_us > 1000000) {
+    starting = 0;
+  }
+  if (starting && radio_ptt) cw_stuck = 1;   /* at once: it was down already */
+  if (cw_stuck && !radio_ptt) droid_cw_released();
   int keyer_only = is_cw(vfo_get_tx_mode()) && !tune && !transmitter->twotone && !transmitter->noise;
-  droid_tx_pa_allow(why == TXR_NONE && !cw_stuck && !(timed_out && keyer_only));
+  droid_tx_pa_allow(why == TXR_NONE && !cw_stuck && !starting && !(timed_out && keyer_only));
   if (timed_out) why = TXR_TIMEOUT;
   else if (why == TXR_NONE && cw_stuck) why = TXR_KEY;
   atomic_store(&cw_lock, why);
@@ -174,9 +185,19 @@ int droid_cw_stuck(void) { return cw_stuck; }
 
 /* transmit.c: the radio says its key or PTT was let go (the poll could miss it, with a new press right behind) */
 void droid_cw_released(void) {
+  if (cw_stuck && !radio_is_transmitting()) vox_cancel();   /* refused meanwhile, VOX would wait for a pause in the speech */
   cw_stuck = 0;
   alone = 0;
 }
+
+/* The loop thread's start: a key or PTT that is down now, or when the radio's first data comes, is an old one (it may
+ * be stuck): no PA until it lets go. */
+void droid_cw_start(void) {
+  starting = 2;
+  start_rows = droid_rows_count();
+  cw_stuck = radio_ptt;
+}
+int droid_cw_starting(void) { return starting; }
 
 /* droid_tx_off_now (stop, Transmit enabled off, the timeout): disarm at once; with the radio running
  * the next poll arms it again if transmitting is allowed. A zero beat in progress is forgotten (a stop

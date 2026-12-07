@@ -1,0 +1,96 @@
+"""Transverter bands on this PC: what the (simulated) radio is tuned to and told. Run by tools/host-test/run.sh.
+(No real transverter has been tried: Randal has none.)"""
+import subprocess,socket,time,os,shutil,sys,threading,queue,re
+S=sys.argv[1]; P=S+'/props-xvtr'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
+def start_sim():
+    global sim
+    sim=subprocess.Popen(['stdbuf','-oL',S+'/hpsdrsim','-hermeslite2'],stdin=subprocess.PIPE,stdout=open(S+'/sim-xvtr.log','w'),stderr=subprocess.STDOUT,cwd=S); time.sleep(1)
+def launch():
+    global app,Q
+    q=Q=queue.Queue()
+    app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app-xvtr.log','a'),text=True,cwd=S)
+    def rd(a):
+        for l in a.stdout:
+            i=l.find('@@ ')
+            if i>=0: q.put(l[i+3:].strip())
+    threading.Thread(target=rd,args=(app,),daemon=True).start()
+def line(t=60):
+    try: return Q.get(timeout=t)
+    except queue.Empty: return 'TIMEOUT'
+def cmd(*s): app.stdin.write('\n'.join(s)+'\n'); app.stdin.flush()
+def w(t=.6): time.sleep(t)
+def wire(name):
+    """the last value the radio was sent"""
+    m=re.findall(name+r'= [0-9a-f]+ \( *(-?\d+)\)',open(S+'/sim-xvtr.log',errors='replace').read()); return int(m[-1]) if m else None
+rx=lambda: wire('RX FREQ1'); tx=lambda: wire('TX FREQ'); pa=lambda: wire('HermesLite2 PA enable'); oc=lambda: wire('OpenCollector')
+def page():
+    cmd('xvget 0 0'); l=line(); h,*r=l.strip('~').split('~'); d=dict(x.split('=') for x in h.split() if '=' in x); return {k:int(v) for k,v in d.items()},[x.split('|') for x in r]
+def f(): return page()[0]['f']
+def xv(slot,title,a=0,b=0,lo=0,err=0,gain=0,dis=1,cal=53.0): cmd(f'xv {slot} 0 {title} {a} {b} {lo} {err} {gain} {dis} {cal}'); r=line(); w(.3); return r=='xv 1'
+def onair(): cmd('txget 0 0'); return 'onair=1' in line()
+def ptt(t=.8):
+    e=time.time()+t
+    while time.time()<e: cmd('ptt 0 1'); time.sleep(.2)
+M=1000000; X=24
+res=[]
+def ck(name,ok,info=''):
+    res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ')+name+(f'   [{info}]' if info!='' else ''),flush=True)
+try:
+    open(S+'/app-xvtr.log','w').close(); start_sim(); launch(); l=line(); ck('radio starts',l.startswith('start 0'),l); cmd('txen 0 1','freq 0 14200000','mode 1 0'); w(1)
+    ck('no transverter bands at first',page()[1]==[] and rx()==14200000,rx())
+    cmd('freq 0 144200000'); w(); ck('144 MHz without one: not taken',f()==14200000 and rx()==14200000)
+    # --- what isn't possible is refused
+    ck('nonsense is refused',not any([xv(0,'2m',148*M,144*M,116*M),xv(0,'2m',0,148*M,116*M),xv(0,'2m',144*M,148*M,0),xv(0,'2m',144*M,148*M,150*M),xv(0,'2m',144*M,900*M,116*M),xv(10,'2m',144*M,148*M,116*M),xv(-1,'2m',144*M,148*M,116*M),xv(0,'|=|',144*M,148*M,116*M),xv(0,'2m',144*M,148*M,116*M,err=2*M),xv(0,'2m',144*M,148*M,116*M,gain=500)]) and page()[1]==[])
+    ck('2 m is taken',xv(0,'2_m',144*M,148*M,116*M)); p=page()[1]; ck('...and listed',p==[['0','2 m','144000000','148000000','116000000','0','0','1','53.0']],p)
+    ck('...and the radio stays where it was',rx()==14200000)
+    # --- receive
+    cmd('freq 0 144200000'); w(); s=page()[0]; ck('144.200: the radio tunes 28.200',s['f']==144200000 and s['band']==X and rx()==28200000,f'{s} {rx()}')
+    bad=[]
+    for x in (144000000,144000001,145123456,147999999,148000000,144200000):
+        cmd(f'freq 0 {x}'); w(.3)
+        if f()!=x or rx()!=x-116*M: bad.append((x,f(),rx()))
+    ck('to the Hz, all over the band',not bad,bad or '')
+    cmd('freq 0 14200000'); w(); ck('back to 20 m',rx()==14200000 and page()[0]['band']==7); cmd('band 24 0'); w(); s=page()[0]; ck('the band button: back on 2 m',s['band']==X and 144*M<=s['f']<=148*M and rx()==s['f']-116*M,f'{s} {rx()}'); cmd('band 30 0','band 99 0','band -1 0'); w(.3); ck('bands not in use: nothing',page()[0]['band']==X)
+    cmd('freq 0 144200000'); w(.3)
+    # --- the edges (deskHPSDR drops the LO there)
+    cmd('freq 0 148020000'); w(); ck('just past the edge (vfo.c allows 25 kHz)',f()==148020000 and rx()==32020000)
+    for x in (148030000,143900000,200000000,500000000,1000000000000,61440001,0,-5): cmd(f'freq 0 {x}'); w(.15)
+    w(.3); ck('past that: not taken',f()==148020000 and rx()==32020000,f'{f()} {rx()}'); cmd('freq 0 144200000'); w(.3)
+    cmd('cat 0 1'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); w(.3); bad=[]
+    for x in (148500000,500000000,143000000,99999999999):
+        k.sendall(b'FA%011d;'%x); w()
+        if f()!=144200000 or rx()!=28200000: bad.append((x,f(),rx()))
+    ck('a program sends it there: straight back',not bad,bad or '')
+    k.sendall(b'FA00145500000;'); w(); ck('a program tunes inside the band',f()==145500000 and rx()==29500000); k.sendall(b'FB00999000000;'); w(); ck('VFO B the same',0<page()[0]['fb']<=148*M,page()[0]); k.close(); cmd('cat 0 0','freq 0 147990000'); w(.4)
+    cmd('ctun 1 0'); w(.4); cmd('freq 0 148010000'); w(.4); a=(f(),rx()); cmd('freq 0 148060000'); w(); b=rx(); cmd('ctun 0 0'); w(.4); ck('CTUN over the edge: always tunable',28*M-25000<=a[1]<=32*M+25000 and 28*M-25000<=b<=32*M+25000 and 28*M-25000<=rx()<=32*M+25000,f'{a} {b} {rx()}')
+    # --- transmit
+    cmd('freq 0 144200000'); w(.5); ptt(); a=onair(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('transmit: 28.200, the PA off',a and t==28200000 and p==0 and not onair(),f'{a} {t} {p}')
+    cmd('tune 0 1'); w(.8); a=onair(); t,p=tx(),pa(); cmd('tune 0 0'); w(.8); ck('TUNE the same',a and t==28200000 and p==0,f'{t} {p}')
+    cmd('freq 0 148010000'); w(.4); ptt(.5); a=onair(); cmd('ptt 0 0'); w(.5); ck('past the edge: no transmit',not a); cmd('freq 0 14200000'); w(.5); ptt(); a=onair(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('20 m: 14.200, the PA on',a and t==14200000 and p==1,f'{t} {p}')
+    xv(0,'2_m',144*M,148*M,116*M,dis=0); cmd('freq 0 144200000'); w(.5); ptt(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('"Disable PA" off: the PA on',t==28200000 and p==1,f'{t} {p}'); xv(0,'2_m',144*M,148*M,116*M); w(.4); ck('...and on again: off',pa()==0)
+    cmd('vfoop 0 0'); w(.3); cmd('freq 0 14200000'); w(.3); cmd('vfoop 2 0'); w(.4); cmd('vfoop 3 0'); w(.6); s=page()[0]; ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split, 2 m receive and 20 m transmit: 14.200, the PA on',s['f']==144200000 and s['fb']==14200000 and r==28200000 and t==14200000 and p==1,f'{s} {r} {t} {p}')
+    cmd('vfoop 2 0'); w(.6); ptt(); t,p,r=tx(),pa(),rx(); cmd('ptt 0 0'); w(.9); ck('split the other way: 28.200, the PA off',r==14200000 and t==28200000 and p==0,f'{r} {t} {p}'); cmd('vfoop 3 0'); w(.4); cmd('freq 0 144200000'); w(.5)
+    cmd('ptt 0 1'); w(.4); xv(0,'2_m',144*M,148*M,114*M); cmd('ptt 0 1'); w(.3); a,t=onair(),tx(); cmd('ptt 0 0'); w(1); ck('a change while transmitting waits',a and t==28200000 and rx()==30200000,f'{t} {rx()}')
+    # --- the LO
+    xv(0,'2_m',144*M,148*M,116*M,err=1500); w(.5); ck('the LO error counts',rx()==28198500 and f()==144200000,rx()); xv(0,'2_m',144*M,148*M,116*M); w(.4)
+    ck('10 GHz',xv(3,'3cm',10368*M,10370*M,10340*M)); cmd(f'freq 0 {10368100000}'); w(); ck('...10368.100: the radio tunes 28.100',f()==10368100000 and rx()==28100000,f'{f()} {rx()}'); ck('an LO below zero (a converter for the low bands)',xv(4,'vlf',10000,500000,-100*M)==False and xv(4,'vlf',10000,500000,-20*M)); cmd('freq 0 136000'); w(); ck('...136 kHz: the radio tunes 20.136',rx()==20136000,rx()); xv(4,'-'); w(.5)
+    cmd('freq 0 144200000','mode 1 0'); w(.6)
+    # --- memories, the filter outputs
+    cmd('mem 1 3'); w(.3); cmd('freq 0 7100000'); w(.4); cmd('mem 0 3'); w(); ck('a memory on 2 m',f()==144200000 and rx()==28200000,f'{f()} {rx()}')
+    ck('2 m: no filter outputs',oc()==0,oc()); cmd('oc 0 64 24','oc 1 96 24','oc 0 64 7'); w(); ck('...they can be set with the filter board, the other bands not',oc()==64 and (cmd('freq 0 14200000'),w(),oc())[2]==72,oc()); cmd('freq 0 144200000'); w(.4); ptt(); o=oc(); cmd('ptt 0 0'); w(.9); ck('...and for transmit',o==96,o)
+    # --- saved
+    cmd('save 0 0'); w(.6); a=page(); app.stdin.close(); app.wait(20); sim.kill(); w(); start_sim(); launch(); line(); w(1.2); b=page(); ck('all back after a restart, on 2 m',a==b and rx()==28200000 and oc()==64,f'{a} {b} {rx()}')
+    cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.2); ck('a stop and start on 2 m',f()==144200000 and rx()==28200000,rx())
+    # --- removing
+    xv(3,'-'); w(.4); ck('remove one not in use',[x[0] for x in page()[1]]==['0'] and f()==144200000); cmd('vfoop 0 0'); w(.4)
+    xv(0,'-'); w(.8); s,l=page(); ck('remove the one in use: both VFOs leave it',l==[] and s['band']!=X and 0<s['f']<=61440000 and rx()-s['f'] in (0,500) and 0<s['fb']<=61440000,f'{s} {l} {rx()}')
+    cmd('freq 0 144200000'); w(.4); ck('...and 144 MHz is out of reach',f()<=61440000); cmd('mem 0 3'); w(); ck('...also from the memory',0<=rx()<=61440000 and f()<=61440000,f'{f()} {rx()}')
+    cmd('txen 0 1','freq 0 14200000','mode 1 0'); w(1); ptt(); t,p=tx(),pa(); cmd('ptt 0 0'); w(.9); ck('20 m as ever',rx()==14200000 and t==14200000 and p==1)
+    xv(0,'70cm',432*M,436*M,404*M); cmd('band 24 0'); w(); s,l=page(); ck('the slot used again: nothing left of the old one',l[0][6:]==['0','1','53.0'] and 432*M<=s['f']<=436*M and rx()==s['f']-404*M and oc()==0,f'{s} {l} {oc()}')
+    ck('still alive',app.poll() is None)
+finally:
+    for p in (app,sim):
+        try: p.kill()
+        except Exception: pass
+print(f'XVTR: {sum(res)}/{len(res)}')
+sys.exit(0 if res and all(res) else 1)

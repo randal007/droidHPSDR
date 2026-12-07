@@ -88,10 +88,15 @@ object BandPlan {
     val bands: List<Band>
         get() {
             val ch = liveChannels()
-            if (ch.isEmpty()) return fixedBands
+            val x = xvtrBands()
+            if (ch.isEmpty()) return x + fixedBands
             val sixty = ch.map { (f, w) -> Band(f - w / 2, f + w / 2, "60m", f) }
-            return fixedBands.filter { it.name != "60m" } + sixty
+            return x + fixedBands.filter { it.name != "60m" } + sixty
         }
+
+    /** Transverter bands (☰ → XVTR); they come first, as in deskHPSDR. */
+    private fun xvtrBands(): List<Band> =
+        if (Radio.running && !Radio.playback.value) Radio.xvtr.value.map { Band(it.fmin, it.fmax, it.title, (it.fmin + it.fmax) / 2) } else emptyList()
 
     /** The bands by their widest edges in any region, with a frequency to jump to. */
     private val fixedBands = listOf(
@@ -107,6 +112,8 @@ object BandPlan {
         Band(28_000_000, 29_700_000, "10m", 28_074_000),
         Band(50_000_000, 54_000_000, "6m", 50_313_000),
     )
+
+    private val XVTR = Color(0xFFC9A8FF)
 
     fun band(hz: Long): Band? = bands.firstOrNull { hz >= it.loHz && hz < it.hiHz }
 
@@ -130,6 +137,7 @@ object BandPlan {
         val band = band(hz)
         val seg = segmentAt(region, hz)
         return when {
+            xvtrBands().any { hz in it.loHz until it.hiHz } -> Tag("${band?.name}  transverter", XVTR)
             band != null && seg != null -> Tag("${band.name}  ${seg.kind.label}", seg.kind.color)
             band != null -> Tag("Out of the band plan", OUT_OF_BAND)
             else -> Tag("Out of band", OUT_OF_BAND)

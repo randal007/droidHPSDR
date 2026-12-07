@@ -84,6 +84,9 @@ object Native {
     // M8: TCI (droid_app.h TCIF_*, TCIS_*)
     external fun tciSet(field: Int, value: Double)
     external fun tciGet(out: DoubleArray)
+    // M8: transverter bands (xvtr.c, Xvtr.kt)
+    external fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean
+    external fun xvtrGet(): String
     // M8: the OC outputs (oc.c, Oc.kt)
     external fun ocSet(field: Int, band: Int, value: Int)
     external fun ocGet(): String

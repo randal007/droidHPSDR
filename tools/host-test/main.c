@@ -9,6 +9,8 @@ int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
 int main(int c, char **v) {
+  if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
+  if (c < 3) return 0;
   droid_start_opts o = {0}; char msg[256] = "";
   o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = 48000; o.pixels = 512; o.fps = 10;
   snprintf(o.radio_ip, 64, "%s", v[1]); snprintf(o.props_dir, 256, "%s", v[2]);
@@ -39,6 +41,14 @@ int main(int c, char **v) {
     else if (!strcmp(k, "txget")) { double t[TX_COUNT] = {0}; droid_tx_get(t);
       printf("@@ onair=%.0f pa=%d tune=%.0f twotone=%.0f noise=%.0f mox=%d vox=%.0f refused=%.0f lock=%.0f armed=%.0f timeouts=%.0f rptt=%.0f drive=%.0f pafile=%.0f\n", t[TXS_ON_AIR], pa_enabled, t[TX_TUNE], t[TXP_TWOTONE], t[TXP_NOISE], mox, t[TXA_VOX],
              t[TXS_REFUSED], t[TXCS_LOCK], t[TXCS_ARMED], t[TXS_TIMEOUTS], t[TXS_RADIO_PTT], t[TX_DRIVE], t[TXS_PA_FILE_OK]); fflush(stdout); }
+    /* transverter bands: "xv slot 0" + title ("-" = none) min max LO error gain disablePA calibration; xvget */
+    else if (!strcmp(k, "xv")) { char ti[32]; long long a, b, l, e; int g, d; double c; if (scanf("%31s %lld %lld %lld %lld %d %d %lf", ti, &a, &b, &l, &e, &g, &d, &c) != 8) return 2;
+      for (char *q = ti; *q; q++) if (*q == '_') *q = ' '; printf("@@ xv %d\n", droid_xvtr_set(f, !strcmp(ti, "-") ? "" : ti, a, b, l, e, g, d, c)); fflush(stdout); }
+    else if (!strcmp(k, "xvget")) { static char t[8192]; droid_xvtr_get(t, sizeof t); for (char *c = t; *c; c++) if (*c == '\n') *c = '~'; droid_status st; droid_get_status(&st);
+      printf("@@ f=%lld band=%d fb=%lld %s\n", st.freq, st.band, st.freq_b, t); fflush(stdout); }
+    else if (!strcmp(k, "vfoop")) droid_vfo_op(f);
+    else if (!strcmp(k, "ctun")) droid_ctun(f);
+    else if (!strcmp(k, "mem")) droid_memory(f, (int)x);
     /* the OC outputs: "oc field value" + band; "board n 0"; ocget */
     else if (!strcmp(k, "oc")) { int b; if (scanf("%d", &b) != 1) return 2; droid_oc_set(f, b, (int)x); }
     else if (!strcmp(k, "board")) droid_hl2_set(HL2_FILTER_BOARD, f);

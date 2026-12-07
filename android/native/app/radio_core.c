@@ -149,7 +149,7 @@ void droid_set_pan_fft(int size) { post((cmd){ .type = CMD_PAN_FFT, .a = size })
 void droid_hl2_set(int field, double v) { post((cmd){ .type = CMD_HL2, .a = field, .d = v }); }
 void droid_set_band_rx_ant(int band, int ant) { post((cmd){ .type = CMD_ANT, .a = band, .b = ant }); }
 void droid_set_rit_step(int hz) { post((cmd){ .type = CMD_RIT_STEP, .a = hz }); }
-int droid_band_rx_ant(int band) { return band >= 0 && band < BANDS ? band_get_band(band)->alexRxAntenna : 0; }
+int droid_band_rx_ant(int band) { return band >= 0 && band < BANDS + XVTRS ? band_get_band(band)->alexRxAntenna : 0; }
 /* the region's 60 m channels, copied on the loop thread when the region changes (radio_change_region()
  * writes the count and the table pointer separately), read by the UI under the lock */
 static pthread_mutex_t ch60_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -284,7 +284,7 @@ static void run(const cmd *c) {
   case CMD_FREQ:
     /* vfo.c's frequency set (the one CAT uses): moves the band with the
      * frequency, leaves the band stacks alone. Like vfo_move(), not when locked. */
-    if (c->i < 100000 || c->i > 61440000 || locked) break;   /* HL2 range */
+    if (locked || !droid_xvtr_reachable(c->i)) break;   /* the HL2's range, or a transverter band's */
     vfo_set_frequency(VFO_A, c->i);
     /* the rows' centre: with CTUN only ctun_frequency moves (receiver.c) */
     fhist_add(vfo[0].frequency);
@@ -306,7 +306,7 @@ static void run(const cmd *c) {
     vfo_filter_changed(c->a);
     break;
   case CMD_BAND:
-    if (c->a < 0 || c->a >= BANDS) break;
+    if (c->a < 0 || c->a >= BANDS + XVTRS || band_get_band(c->a)->title[0] == 0) break;
     vfo_band_changed(0, c->a);
     fhist_add(vfo[0].frequency);
     break;
@@ -432,7 +432,7 @@ static void run(const cmd *c) {
     }
     break;
   case CMD_ANT:   /* ant_menu.c's rx_ant_cb: the band's RX antenna, applied now if it is the band in use */
-    if (c->a < 0 || c->a >= BANDS || c->b < 0 || c->b > 5) break;
+    if (c->a < 0 || c->a >= BANDS + XVTRS || c->b < 0 || c->b > 5) break;
     band_get_band(c->a)->alexRxAntenna = c->b;
     if (vfo[VFO_A].band == c->a) radio_set_alex_antennas();
     break;
@@ -504,6 +504,7 @@ static void *loop(void *arg) {
   (void)arg;
   droid_compat_run_pending();   /* what the last run left queued, still blocked from transmitting */
   drop_tx_commands();
+  droid_cw_start();
   droid_tx_stopped(0);
   droid_ps_started();   /* radio.c: PureSignal back on if it was (it restarts the stream once) */
   while (atomic_load(&running)) {
@@ -524,6 +525,7 @@ static void *loop(void *arg) {
     droid_tci_poll();
     droid_oc_poll();
     droid_midi_poll();            /* the MIDI controllers */
+    droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     usleep(4000);
@@ -589,8 +591,12 @@ int droid_radio_start(const droid_start_opts *o, char *msg, int msglen) {
   return r;
 }
 
-static int radio_start_locked(const droid_start_opts *o, char *msg, int msglen) {
+static int radio_start_locked(const droid_start_opts *opts, char *msg, int msglen) {
   if (atomic_load(&running)) return 0;
+  /* the app was on a transverter band: that isn't where a radio without those settings can start */
+  droid_start_opts at = *opts;
+  const droid_start_opts *o = &at;
+  if (!at.playback[0] && (at.freq < 100000 || at.freq > 61440000)) at.freq = 14074000;
   droid_demo_stop();   /* the demo never feeds the display while the radio does */
 
   /* ---- an IQ recording instead of the radio (the demo band) ---- */
@@ -894,7 +900,7 @@ int droid_filters(int mode, char titles[][16], int *lo, int *hi, int max) {
 
 int droid_bands(char titles[][16], long long *fmin, long long *fmax, int max) {
   int n = 0;
-  for (int i = 0; i < BANDS && n < max; i++, n++) {
+  for (int i = 0; i < BANDS + XVTRS && n < max; i++, n++) {   /* transverter bands not in use: no title */
     const BAND *b = band_get_band(i);
     snprintf(titles[n], 16, "%s", b->title);
     fmin[n] = b->frequencyMin;
@@ -904,7 +910,7 @@ int droid_bands(char titles[][16], long long *fmin, long long *fmax, int max) {
 }
 
 int droid_bandstack_entries(int band, long long *freq, int *mode, int *filter, int max, int *current) {
-  if (band < 0 || band >= BANDS) return 0;
+  if (band < 0 || band >= BANDS + XVTRS) return 0;
   const BANDSTACK *bs = bandstack_get_bandstack(band);
   if (!bs) return 0;
   int n = 0;

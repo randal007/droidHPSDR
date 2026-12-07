@@ -178,13 +178,16 @@ object Tx {
         a[field] = value
         v.value = a
         lastSetMs = System.currentTimeMillis()
-        if (running) {
-            synchronized(pending) { pending.remove(field) }   // one from just before the start is out of date now
-            Native.txSet(field, value)
+        // the choice under the lock: apply() empties it once the app says it runs
+        synchronized(pending) {
+            if (running) {
+                pending.remove(field)   // one from just before the start is out of date now
+                Native.txSet(field, value)
+            }
+            // events and the VFO's XIT are never kept for later: they'd land on the radio at the next start
+            else if (field != PTT && field != TUNE && field != PA_FILE && field != XIT && field != XIT_ON && field < LIVE)   // not AUDIO either
+                pending[field] = value
         }
-        // events and the VFO's XIT are never kept for later: they'd land on the radio at the next start
-        else if (field != PTT && field != TUNE && field != PA_FILE && field != XIT && field != XIT_ON && field < LIVE)   // not AUDIO either
-            synchronized(pending) { pending[field] = value }
     }
 
     fun setEnabled(on: Boolean) {
@@ -314,7 +317,7 @@ object Tx {
         }
         nativeVox = buf[VOX]
         val vr = a[VOX_REFUSED].toInt()
-        if (vr > lastVoxRefused) note.value = (if (a[REFUSED].toInt() == 6) refusalOf(6) else "Out of band: VOX can't key the radio here") to System.currentTimeMillis()
+        if (vr > lastVoxRefused) note.value = "VOX can't transmit: out of band, or the key or PTT on the radio is held down" to System.currentTimeMillis()
         lastVoxRefused = vr
         val pw = a[PS_WARN].toInt()
         if (pw > lastPsWarn && a[PS_ZERO_WARN] != 0.0) psWarn.value = true

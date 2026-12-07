@@ -115,6 +115,8 @@ internal fun OcSheet() {
     val b = o.bands.firstOrNull { it.band == picked } ?: o.bands.firstOrNull { it.band == o.now } ?: o.bands.first()
     val onAir = tx[Tx.ON_AIR] != 0.0
     val can = o.board == 2 && !onAir
+    val xvtr = b.band >= Radio.XVTR0   // the filter board doesn't set these
+    val canBand = (o.board == 2 || xvtr) && !onAir
     fun set(field: Int, band: Int, value: Int) { Native.ocSet(field, band, value); Radio.save() }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.width(232.dp)) {
@@ -141,7 +143,8 @@ internal fun OcSheet() {
             Label("FILTER BOARD")
             FilterBoard()
             Text(
-                if (o.board != 2) "The filter board uses all seven, so they are only shown here."
+                if (o.board != 2 && xvtr) "A transverter band: pick the filter for the frequency the radio itself tunes."
+                else if (o.board != 2) "The filter board uses all seven, so they are only shown here."
                 else if (onAir) "Not while transmitting."
                 else "Choose None only if your radio has no filter board.",
                 color = if (o.board == 2) Amb else Dim, fontSize = 11.sp,
@@ -149,9 +152,9 @@ internal fun OcSheet() {
             val name = if (b.title.firstOrNull()?.isDigit() == true && b.title.length < 3 || b.title == "160") "${b.title} M" else b.title
             fun now(which: Boolean) = if (b.band == o.now && which) " · on now" else ""
             Label("$name, RECEIVE${now(!onAir)}")
-            Pins(b.rx, Grn, can) { set(RX, b.band, it) }
+            Pins(b.rx, Grn, canBand) { set(RX, b.band, it) }
             Label("$name, TRANSMIT")
-            Pins(b.tx, Red, can) { set(TX, b.band, it) }
+            Pins(b.tx, Red, canBand) { set(TX, b.band, it) }
             Label("ALL BANDS, ADDED DURING TUNE")
             Pins(if (o.board == 2) o.tune else 0, Amb, can) { set(TUNE, 0, it) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

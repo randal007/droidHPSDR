@@ -306,13 +306,29 @@ object Radio {
     fun tune(hz: Double, exact: Boolean = false) {
         if (status.value.locked) return   // deskHPSDR's Lock: no tuning
         val st = if (exact) 1 else step.value.coerceAtLeast(1)
-        val f = ((hz / st).roundToLong() * st).coerceIn(100_000L, 61_440_000L)
+        val f = tunable((hz / st).roundToLong() * st, exact)
         if (f == freq.value) return
         lastTuneMs = System.currentTimeMillis()
         freq.value = f
         if (running) Native.setFrequency(f)
         if (status.value.phase == Phase.DEMO) Native.demoSetFrequency(f)
         if (!playback.value) prefs.edit().putLong("freq", f).apply()   // tuning inside a recording isn't the radio's frequency
+    }
+
+    /** deskHPSDR's first transverter band number (band.h BANDS). */
+    const val XVTR0 = 24
+    /** The transverter bands in use (xvtr.c), while the radio runs. */
+    val xvtr = MutableStateFlow<List<UpBand>>(emptyList())
+
+    /** What the radio can tune (xvtr.c checks too): its own range or a transverter band; dragging stops at a transverter band's edge. */
+    private fun tunable(hz: Long, typed: Boolean): Long {
+        fun range(b: UpBand) = (b.fmin - 25_000)..(b.fmax + 25_000)   // vfo.c's margin
+        val own = 100_000L..61_440_000L
+        val x = if (running && !playback.value) xvtr.value else emptyList()
+        if (x.any { hz in range(it) }) return hz
+        val here = x.firstOrNull { it.index == status.value.band }
+        if (here != null && !(typed && hz in own)) return hz.coerceIn(range(here))
+        return hz.coerceIn(own)
     }
 
     /** deskHPSDR's mode change: the mode brings back its own filter, AGC and step (vfo.c). */
@@ -437,7 +453,7 @@ object Radio {
     /** deskHPSDR's bands the HL2 can tune (index = upstream band number). */
     fun bands(): List<UpBand> = Native.bands().lines().filter { it.isNotBlank() }.mapIndexed { i, l ->
         val p = l.split('|'); UpBand(i, p[0], p[1].toLong(), p[2].toLong())
-    }.filter { it.fmin in 1..61_440_000L && it.title.isNotBlank() }
+    }.filter { it.title.isNotBlank() && (it.index >= XVTR0 || it.fmin in 1..61_440_000L) }
 
     data class StackEntry(val freq: Long, val mode: Int, val filter: Int)
 
@@ -663,7 +679,10 @@ object Radio {
                     if (a[10] != volumeDb.value) volumeDb.value = a[10]
                     if (a[9] != lnaDb.value) lnaDb.value = a[9]
                 }
-                if (tick % 20 == 0 && running && !playback.value) Hl2.readChannels()   // the 60 m markers, about once a second
+                if (tick % 20 == 0 && running && !playback.value) {   // about once a second
+                    Hl2.readChannels()   // the 60 m markers
+                    bands().filter { it.index >= XVTR0 }.let { if (it != xvtr.value) xvtr.value = it }
+                }
                 // the radio changes these itself on a mode change (per-mode settings)
                 if (tick % 6 == 0 && running && System.currentTimeMillis() - lastDspMs > 800 &&
                     Native.dspGet(dv) == Dsp.COUNT) {
