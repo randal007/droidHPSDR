@@ -143,14 +143,14 @@ Object.assign(LAYOUTS, {
           ${lbl('YOUR TRANSVERTER BANDS', '2px 0 4px')}
           ${xv('2 m', '144 – 148 MHz', true)}${xv('70 cm', '432 – 436 MHz')}
           ${btn('+ Add a band', true)}
-          <div style="margin-top:12px;padding:8px 11px;border-radius:10px;border:1px solid rgba(255,179,65,.5);font-size:11px;line-height:15px;color:#ffb341">Receive only for now: transmit is locked and the PA is off on these bands. Don't key the paddle into a transverter.</div>
+          <div style="margin-top:12px;padding:8px 11px;border-radius:10px;border:1px solid rgba(255,179,65,.5);font-size:11px;line-height:15px;color:#ffb341">Never tested with a transverter. At your own risk.</div>
         </div>
         <div style="flex:1">
           ${lbl('START FROM', '2px 0 4px')}${segN(['4 m', '2 m', '1.25 m', '70 cm', '23 cm', 'Other'], 1)}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
             ${fld('Name', '2 m')}${fld('LO', '116.000', 'MHz')}
             ${fld('From', '144.000', 'MHz')}${fld('To', '148.000', 'MHz')}
-            ${fld('LO error', '0', 'Hz')}${fld('Gain', '0', 'dB')}</div>
+            ${fld('LO error', '0', 'Hz')}${fld('Gain', '0', 'dB')}</div>${tog('Disable PA', true, 'on: only the HL2\'s low-power output (RF1) transmits')}
           <div style="margin-top:8px;padding:8px 11px;border-radius:10px;background:rgba(62,224,122,.1);font-size:12px;color:#3ee07a">✓ The radio will tune 28.000 to 32.000 MHz</div>
           <div class="row" style="gap:6px;margin-top:2px"><div style="flex:1">${btn('<span style="color:#ff6b6b">Remove</span>')}</div><div style="flex:2">${btn('Save', true)}</div></div>
         </div>
@@ -161,8 +161,12 @@ Object.assign(LAYOUTS, {
     html: cv('c', 0, 0, 832, 384) + H.meterCard() + H.tBtns() +
       abs(250, 8, 332, 62, `<div class="row" style="gap:10px;justify-content:center;height:100%"><span class="tag vfoA">A</span>${fq(144.2e6, 34)}
         <div class="col" style="gap:3px"><span class="tag acc">USB</span><span class="tag">2.8k</span></div><div class="col" style="font-size:10px;font-weight:700;color:#c9a8ff">XVTR</div></div>`, 'glass') +
-      H.chipRow('locked', [['BAND', '2 m'], ['AF', '73'], ['NR', 'NR2', true], ['FILTER', '2.8k'], ['STEP', '10 Hz'], ['TX', '40 %']]),
+      H.chipRow('rx', [['BAND', '2 m'], ['AF', '73'], ['NR', 'NR2', true], ['FILTER', '2.8k'], ['STEP', '10 Hz'], ['TX', '40 %']]),
     canvases: [['#c', { ...H.rxSpec(), f0: 144.18e6, f1: 144.22e6, vfo: 144.2e6, filt: [100, 2900], bandplan: false }]],
   }),
+  R5: () => { const b = LAYOUTS.R3(); return { ...b, html: b.html + abs(0, 0, 832, 384, '', '', 'background:rgba(0,0,0,.6)') + abs(206, 74, 420, null, `<div style="padding:18px 20px">
+      <div style="font-size:17px;font-weight:600;color:#ffb341">XVTR has never been tested</div>
+      <div style="font-size:13px;line-height:19px;margin-top:9px">Nobody has tried this with a real transverter yet. Too much power can damage one, and the paddle keys the radio whatever the app says.<br><b>Proceed at your own risk.</b></div>
+      <div class="row" style="gap:8px;margin-top:8px"><div style="flex:1">${btn('Cancel')}</div><div style="flex:1.4">${btn('I understand, go on', true)}</div></div></div>`, 'glass', 'border-radius:16px;background:rgba(14,18,30,.99);border:1px solid rgba(255,179,65,.6)') }; },
 });
 })();

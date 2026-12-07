@@ -25,8 +25,8 @@ next, what's waiting on whom. Session history lives in git and in
   28/28 (`TESTS=oc`).** Shown only with the filter board, set with the new "None" (asks first). Not tried on a radio.
 - **Code review:** 2026-12-06 found that 12 fix commits had never been reviewed (d6d0043 a13bace 922774f eb55688
   eadad0b 4597c58 71d3881 1b87ff0 0249ff5 bd0d9d8 1f10198 76ebe5c): reviewed the same day, 10 findings, all fixed (`docs/REVIEW-TODO.md`), `TESTS=tx` 32/32 (the old code: 18).
-  **Next review starts after `76ebe5c`.**
-- **Next, Randal's order:** XVTR (now; receive first, transmit locked there), one at a time, picture first, each code-reviewed.
+  **Next review starts after `6389857`.**
+- **Next, Randal's order:** XVTR (now; as deskHPSDR, transmit too, behind a "never tested, at your own risk" warning: pictures R3-R5), one at a time, picture first, each code-reviewed.
 
 *Offload 2026-11-27.* Branch `m3-app` (pushed) holds M3-M7 so far; `master` is still at M1.
 

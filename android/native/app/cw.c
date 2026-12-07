@@ -51,6 +51,7 @@
 static atomic_int cw_timed_out;   /* the timeout disarmed the keyer: off until TXC_REARM */
 static int cw_stuck;              /* the radio's key or PTT is down but the app isn't transmitting (the timeout ended it, or it was already
                                    * down when transmitting became allowed): no MOX, so no TX timeout. No PA in any mode until it lets go */
+static int alone;                 /* rounds the radio's key or PTT has been down without the app transmitting */
 static atomic_int cw_lock;        /* why the keyer isn't armed in a CW mode (TXR_*), for the UI */
 static int zb_pending;            /* loop thread: a zero beat is running */
 static long long zb_from;         /* the frequency it started on */
@@ -132,8 +133,7 @@ void droid_cw_poll(void) {
   /* the real lock: the paddle keys the HL2+ even with the keyer bit off. The CW timeout takes the PA only
    * from the keyer: voice and TUNE have their own timeout (code review) */
   int timed_out = atomic_load(&cw_timed_out);
-  /* a press switches the app to transmit at once (ext_mox_update, run before this in every round) */
-  static int alone;
+  /* a press switches the app to transmit at once (ext_mox_update(), run before this in every round) */
   alone = radio_ptt && !radio_is_transmitting() ? alone + 1 : 0;
   if (alone >= 5 && !cw_stuck) {
     cw_stuck = 1;
@@ -171,6 +171,12 @@ void droid_cw_timeout(void) {
 }
 
 int droid_cw_stuck(void) { return cw_stuck; }
+
+/* transmit.c: the radio says its key or PTT was let go (the poll could miss it, with a new press right behind) */
+void droid_cw_released(void) {
+  cw_stuck = 0;
+  alone = 0;
+}
 
 /* droid_tx_off_now (stop, Transmit enabled off, the timeout): disarm at once; with the radio running
  * the next poll arms it again if transmitting is allowed. A zero beat in progress is forgotten (a stop

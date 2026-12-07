@@ -1,6 +1,6 @@
 """Transmit safety on this PC: a key or PTT held at the (simulated) radio, stops and starts, PureSignal's generators.
 Run by tools/host-test/run.sh."""
-import subprocess,time,os,shutil,sys,threading,queue
+import subprocess,socket,time,os,shutil,sys,threading,queue
 S=sys.argv[1]; P=S+'/props-tx'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
 sim=subprocess.Popen([S+'/hpsdrsim','-hermeslite2'],stdin=subprocess.PIPE,stdout=open(S+'/sim-tx.log','w'),stderr=subprocess.STDOUT,cwd=S); time.sleep(1)
 app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app-tx.log','w'),text=True,cwd=S)
@@ -55,6 +55,19 @@ try:
     key(1); w(); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.2); a=get(); key(0); w(.8); b=get(); ck('the key down over a stop and start: no PA; let go: allowed',a['onair']+a['pa']=='00' and b['onair']+b['pa']=='01',f'{a} {b}')
     key(1); w(); a=get(); key(0); w(.8); ck('...and the next press works',a['onair']+a['pa']=='11',str(a))
     key(1); w(); hold(.4); key(0); w(.3); cmd('ptt 0 1'); a=get(); cmd('ptt 0 0'); w(.8); ck('the key inside a screen PTT: the PTT goes on',a['onair']+a['pa']=='11' and get()['onair']=='0',str(a))
+    # --- what the review of these fixes found
+    cmd('txen 0 0'); w(.3); key(1); w(); cmd('txen 0 1','cat 3 1','cat 0 1','mode 4 0'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); k.sendall(b'KY TEST;'); g=[]
+    for i in range(6): x=get(); g.append(x['onair']); w(.1)
+    k.close(); cmd('cat 0 0','mode 1 0'); ck('the key held: CAT text does not transmit',set(g)=={'0'},g); key(0); w()
+    for i in range(6):
+        cmd('timeout 0 1'); key(1); w(1.8); a=get(); cmd(f'tx {PAFILE} 1',f'tx {TWOTONE} 0'); key(0); time.sleep(.003); key(1); w(.3); b=get(); key(0); w(.7)
+        if a['onair']+a['pa']!='00' or (b['onair']=='1' and b['pa']=='0'): break
+    cmd('timeout 0 120'); ck('let go and pressed again at once after the timeout: on the air only with the PA',b['onair']+b['pa']!='10',f'{a} {b}'); w()
+    bad=[]
+    for i in range(8):
+        cmd(f'tx {TWOTONE} 1'); w(.5); cmd(f'tx {TWOTONE} 0'); time.sleep(.03); cmd('tune 0 1'); w(.6); g=get(); cmd('tune 0 0'); w(.6)
+        if g['tune']!='1' or get()['onair']!='0': bad.append(g)
+    ck('Two Tone off, TUNE right after: TUNE stays',not bad,bad[:1] or '')
     # --- what came while the radio was stopping (2)
     for c,n in (('ptt 0 1','PTT'),('tune 0 1','TUNE'),(f'tx {TWOTONE} 1','Two Tone'),(f'tx {NOISE} 1','Noise'),(f'tx {VOX} 1','VOX')):
         cmd('stop 0 0'); line(); cmd(c); w(.1); cmd('start 0 0'); line(); g=[]

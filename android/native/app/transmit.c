@@ -754,8 +754,7 @@ static void screen_ptt_off(void) {
   radio_mox_update(radio_ptt && !radio_get_tx_inhibit() ? 1 : 0);
 }
 
-int ext_mox_update(void *data) {
-  /* the HL2+ mic PTT and the radio's CW keyer (old_protocol.c, radio_ptt) */
+int droid_mox_request(void *data) {
   int state = GPOINTER_TO_INT(data);
   if (state && atomic_load(&tx_stopped)) return G_SOURCE_REMOVE;   /* left over from the last run */
   if (state && radio_get_tx_inhibit()) {   /* droidHPSDR: say why */
@@ -769,11 +768,18 @@ int ext_mox_update(void *data) {
   return G_SOURCE_REMOVE;
 }
 
+/* the HL2+ mic PTT and the radio's CW keyer (old_protocol.c, radio_ptt); everything else that asks is renamed to
+ * something of ours in CMakeLists.txt */
+int ext_mox_update(void *data) {
+  if (!GPOINTER_TO_INT(data)) droid_cw_released();
+  return droid_mox_request(data);
+}
+
 /* transmitter.c's Two Tone / Noise queue their MOX (CMakeLists.txt): not for one that was switched off again before it
- * ran (TUNE, or back to receive), or the open microphone would go out */
+ * ran (TUNE, or back to receive), or the open microphone would go out; and its end doesn't end a TUNE that took over */
 int droid_tx_gen_mox(void *data) {
-  if (GPOINTER_TO_INT(data) && !transmitter->twotone && !transmitter->noise) return G_SOURCE_REMOVE;
-  return ext_mox_update(data);
+  if (GPOINTER_TO_INT(data) ? !transmitter->twotone && !transmitter->noise : tune) return G_SOURCE_REMOVE;
+  return droid_mox_request(data);
 }
 
 int ext_mox_update_immediate(void *data) {
@@ -798,6 +804,11 @@ int ext_set_vox(void *data) {
   /* droidHPSDR: out of band, VOX is refused like the screen PTT */
   if (GPOINTER_TO_INT(data) && !TransmitAllowed() && !tx_out_of_band_allowed) {
     atomic_store(&refused, TXR_BAND);
+    atomic_fetch_add(&vox_refusals, 1);
+    return G_SOURCE_REMOVE;
+  }
+  if (GPOINTER_TO_INT(data) && droid_cw_stuck()) {   /* it would go out without the PA */
+    atomic_store(&refused, TXR_KEY);
     atomic_fetch_add(&vox_refusals, 1);
     return G_SOURCE_REMOVE;
   }

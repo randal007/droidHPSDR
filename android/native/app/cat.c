@@ -313,12 +313,12 @@ int droid_cat_queue_text(const char *text) {
 int droid_cat_ext_mox(void *data) {
   if (GPOINTER_TO_INT(data)) {
     if (!cw_owner && droid_tci_sending_cw()) return droid_tci_mox(data);   /* a TCI program's text: its own switch */
-    if (!cw_owner || !may_key(cw_owner)) return G_SOURCE_REMOVE;
+    if (!cw_owner || !may_key(cw_owner) || droid_tx_refuse_reason()) return G_SOURCE_REMOVE;   /* cw_engine.c then gives up */
     take(cw_owner);
   } else if (tune) {
     return G_SOURCE_REMOVE;   /* the operator pressed TUNE over the text: its end doesn't end that */
   }
-  return ext_mox_update(data);
+  return droid_mox_request(data);
 }
 
 int droid_cat_close(int fd) {

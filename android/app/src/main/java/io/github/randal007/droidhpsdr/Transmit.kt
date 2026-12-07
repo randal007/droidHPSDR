@@ -178,7 +178,10 @@ object Tx {
         a[field] = value
         v.value = a
         lastSetMs = System.currentTimeMillis()
-        if (running) Native.txSet(field, value)
+        if (running) {
+            synchronized(pending) { pending.remove(field) }   // one from just before the start is out of date now
+            Native.txSet(field, value)
+        }
         // events and the VFO's XIT are never kept for later: they'd land on the radio at the next start
         else if (field != PTT && field != TUNE && field != PA_FILE && field != XIT && field != XIT_ON && field < LIVE)   // not AUDIO either
             synchronized(pending) { pending[field] = value }
@@ -200,6 +203,7 @@ object Tx {
     /** After every start: the safety switch and the mic (the rest comes back from deskHPSDR's props file). */
     fun apply() {
         Native.txSet(ENABLED, if (enabled.value) 1.0 else 0.0)
+        sendPending()   // again: set between the first time and the app saying it runs
         applyMic()
     }
 
@@ -310,7 +314,7 @@ object Tx {
         }
         nativeVox = buf[VOX]
         val vr = a[VOX_REFUSED].toInt()
-        if (vr > lastVoxRefused) note.value = "Out of band: VOX can't key the radio here" to System.currentTimeMillis()
+        if (vr > lastVoxRefused) note.value = (if (a[REFUSED].toInt() == 6) refusalOf(6) else "Out of band: VOX can't key the radio here") to System.currentTimeMillis()
         lastVoxRefused = vr
         val pw = a[PS_WARN].toInt()
         if (pw > lastPsWarn && a[PS_ZERO_WARN] != 0.0) psWarn.value = true

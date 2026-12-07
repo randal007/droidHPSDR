@@ -126,7 +126,7 @@ int droid_tci_mox(void *data) {   /* ext_mox_update(), on the loop thread */
     atomic_store(&held_us, 0);
     if (!atomic_load(&keyed)) return G_SOURCE_REMOVE;           /* the operator's own */
   }
-  return ext_mox_update(data);
+  return droid_mox_request(data);
 }
 
 /* ext_mox_update_immediate(), only ever with 0: a program leaves or stops. tci.c may still take it for the one

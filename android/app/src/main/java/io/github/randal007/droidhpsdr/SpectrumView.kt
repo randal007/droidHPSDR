@@ -48,7 +48,10 @@ class SpectrumView(ctx: Context) : GLSurfaceView(ctx) {
             if (file != null) {
                 val ready = pending.getAndSet(null)
                 if (ready == null || ready.first != want) {
-                    ready?.second?.recycle()   // not this one any more
+                    if (ready != null) {   // not this one any more; it may have pushed out the one wanted
+                        ready.second?.recycle()
+                        decoding = -1
+                    }
                     if (decoding != want) {
                         decoding = want
                         Thread {
