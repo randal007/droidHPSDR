@@ -63,4 +63,5 @@ tasks.register<JavaExec>("spotTest") {
     classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
     mainClass = "io.github.randal007.droidhpsdr.SpotFeedTestKt"
 }
+tasks.named("check") { dependsOn("spotTest") }
 tasks.withType<Test>().configureEach { failOnNoDiscoveredTests = false }   // spotTest runs them

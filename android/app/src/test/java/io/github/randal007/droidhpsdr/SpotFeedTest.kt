@@ -16,11 +16,11 @@ private fun assertNull(what: String, v: Any?) = check(v == null, "$what: should 
 
 fun main() {
     val t = SpotFeedTest()
-    val all = listOf("lines" to t::lines, "oneStationOneSpot" to t::oneStationOneSpot, "reverseBeaconRules" to t::reverseBeaconRules,
-        "neverTooMany" to t::neverTooMany, "telnet" to t::telnet, "whichMode" to t::whichMode, "rows" to t::rows,
-        "connection" to t::connection, "quietServerAndNoServer" to t::quietServerAndNoServer, "fast" to t::fast)
+    // every public function without arguments is a test
+    val all = SpotFeedTest::class.java.declaredMethods.filter { java.lang.reflect.Modifier.isPublic(it.modifiers) && it.parameterCount == 0 }
     var bad = 0
-    for ((name, f) in all) runCatching { f() }.onFailure { bad++; println("FAIL $name"); it.printStackTrace(System.out) }
+    for (f in all) runCatching { f.invoke(t) }.onFailure { bad++; println("FAIL ${f.name}"); (it.cause ?: it).printStackTrace(System.out) }
+    if (all.isEmpty()) bad++
     println("Spots: ${all.size - bad}/${all.size}")
     if (bad > 0) kotlin.system.exitProcess(1)
 }
@@ -131,6 +131,13 @@ class SpotFeedTest {
         assertEquals(SpotTune(29_600_000, Modes.FM), m(29_600_000, "FM", SegKind.PHONE))
         assertEquals(SpotTune(29_600_000, Modes.FM), m(29_600_000, "", SegKind.PHONE))
         assertEquals(SpotTune(14_200_000, Modes.USB), m(14_200_000, "tnx fm VE7", SegKind.PHONE))
+        assertEquals(SpotTune(14_200_000, Modes.USB), m(14_200_000, "i am qrv", SegKind.PHONE))
+        assertEquals(SpotTune(50_110_000, Modes.USB), m(50_110_000, "tnx fm EM12", SegKind.PHONE))
+        assertEquals(SpotTune(50_095_000, Modes.CWU), m(50_095_000, "599 fm JA", SegKind.CW))
+        assertEquals(SpotTune(52_525_000, Modes.FM), m(52_525_000, "FM", SegKind.PHONE))
+        assertEquals(SpotTune(3_573_000, Modes.DIGU), m(3_575_400, "", SegKind.DIGITAL))
+        assertEquals(SpotTune(14_074_000, Modes.DIGU), m(14_075_500, "digi", null))
+        assertEquals(SpotTune(14_080_000, Modes.DIGU), m(14_081_000, "", SegKind.DIGITAL))
         assertEquals(SpotTune(3_885_000, Modes.AM), m(3_885_000, "AM net", SegKind.PHONE))
         assertEquals(SpotTune(3_885_000, Modes.SAM), m(3_885_000, "AM net", SegKind.PHONE, Modes.SAM))
         assertEquals(SpotTune(9_400_000, null), m(9_400_000, "", null))

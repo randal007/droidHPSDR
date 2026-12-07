@@ -280,6 +280,7 @@ internal object Spots {
 
     /** Tune to a spot, and show what is known about it. */
     fun tap(s: Spot) {
+        beforeTune()
         val st = Radio.status.value
         val why = when {
             Tx.v.value[Tx.ON_AIR] != 0.0 -> "Not while transmitting"
@@ -289,7 +290,6 @@ internal object Spots {
         }
         if (why.isNotEmpty()) { Tx.note.value = why to System.currentTimeMillis(); return }
         val t = if (tapMode.value) SpotMode.of(s, BandPlan.segmentAt(Radio.region.value, s.hz)?.kind, st.mode) else SpotTune(s.hz, null)
-        beforeTune()
         Radio.tune(t.hz.toDouble(), exact = true)
         if (t.mode != null && t.mode != st.mode) Radio.setMode(t.mode)
         tappedDial = t.hz
@@ -298,10 +298,10 @@ internal object Spots {
 
     private var tappedDial = 0L
 
-    /** The radio is on this spot: at its frequency, or where a tap on it tuned (RTTY, FT8: beside it). */
-    fun tuned(s: Spot, freq: Long): Boolean {
+    /** The radio is on this spot: at its frequency, or where a tap on it tuned (RTTY, FT8: beside it). [last]: the last one tapped. */
+    fun tuned(s: Spot, freq: Long, last: Spot?): Boolean {
         if (abs(s.hz - freq) <= 150) return true
-        val t = tapped.value?.first ?: return false
+        val t = last ?: return false
         return freq == tappedDial && t.call == s.call && abs(t.hz - s.hz) <= SpotStore.SAME_HZ
     }
 
@@ -328,7 +328,7 @@ internal object Spots {
     }
 
     /** U2: the calls on the spectrum, each on a line down to its signal. Calls that don't fit are left out (zoom in). */
-    fun DrawScope.drawSpots(measurer: TextMeasurer, all: List<Spot>, freq: Long, lo: Double, span: Double, splitY: Float, maxRows: Int) {
+    fun DrawScope.drawSpots(measurer: TextMeasurer, all: List<Spot>, freq: Long, lo: Double, span: Double, splitY: Float, maxRows: Int, last: Spot?) {
         hits.clear()
         if (all.isEmpty()) return
         val top = 84.dp.toPx(); val bottom = splitY - 12.dp.toPx()
@@ -336,7 +336,7 @@ internal object Spots {
         val fit = minOf(maxRows, ((bottom - top - 8.dp.toPx() - h) / pitch).toInt() + 1)
         if (bottom - top < h + 8.dp.toPx() || fit < 1) return
         val hzpx = span / size.width
-        fun on(s: Spot) = tuned(s, freq)
+        fun on(s: Spot) = tuned(s, freq, last)
         // some way past the edges too, so the rows don't jump as calls come into view
         val first = all.binarySearchBy((lo - span / 4).toLong()) { it.hz }.let { if (it < 0) -it - 1 else it }
         val view = all.subList(first, all.size).takeWhile { it.hz < lo + span * 1.25 }
@@ -444,7 +444,8 @@ private fun emptyText() = when {
 
 @Composable
 private fun SpotRow(s: Spot, freq: Long, wide: Boolean) {
-    val on = Spots.tuned(s, freq)
+    val tapped by Spots.tapped.collectAsState()   // two FT8 calls share a dial: the frequency alone wouldn't tell
+    val on = Spots.tuned(s, freq, tapped?.first)
     Row(
         Modifier.fillMaxWidth().height(31.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Color(0x2E3FD0FF) else Color(0x0AFFFFFF))
             .clickable { Spots.tap(s) }.padding(horizontal = 9.dp),

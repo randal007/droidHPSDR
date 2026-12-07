@@ -249,6 +249,7 @@ private fun SpectrumOverlay(modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val spots by Spots.list.collectAsState()
     val spotRows by Spots.rows.collectAsState()
+    val spotTapped by Spots.tapped.collectAsState()
     val spotMeasurer = rememberTextMeasurer(256)   // a busy band's calls, kept measured
     val scope = rememberCoroutineScope()
     val fling = remember { arrayOfNulls<Job>(1) }
@@ -585,7 +586,7 @@ private fun SpectrumOverlay(modifier: Modifier) {
             drawText(t, topLeft = Offset(cx - t.size.width / 2, y + 1.5.dp.toPx()))
         }
 
-        with(Spots) { drawSpots(spotMeasurer, spots, freq, lo, span, splitY, spotRows) }
+        with(Spots) { drawSpots(spotMeasurer, spots, freq, lo, span, splitY, spotRows, spotTapped?.first) }
     }
 }
 

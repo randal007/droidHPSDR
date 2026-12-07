@@ -251,10 +251,14 @@ internal data class SpotTune(val hz: Long, val mode: Int?)
 
 internal object SpotMode {
     private val WORD_END = Regex("[^A-Z0-9]+")
-    private val DIGITAL = setOf("FT8", "FT4", "FT2", "JS8", "PSK", "PSK31", "PSK63", "JT65", "JT9", "Q65", "MSK144", "OLIVIA", "VARA", "VARAC", "WSPR", "DIGI")
+    private val DIGITAL = setOf("FT8", "FT4", "FT2", "JS8", "PSK", "PSK31", "PSK63", "JT65", "JT9", "Q65", "MSK144", "OLIVIA", "VARA", "VARAC", "WSPR")
     // a spot in FT8 or FT4 can be up to 3 kHz above the frequency the program's dial belongs on
     private val FT8 = longArrayOf(1840, 3573, 5357, 7074, 10136, 14074, 18100, 21074, 24915, 28074, 50313).map { it * 1000 }
     private val FT4 = longArrayOf(3575, 10140, 14080, 18104, 21140, 24919, 28180, 50318).map { it * 1000 } + 7_047_500L
+    private val FM = 29_510_000L..29_700_000L
+    private val FM_TOO = listOf(29_000_000L..29_510_000L, 51_000_000L..54_000_000L)
+    private val AM = listOf(1_880_000L..1_990_000L, 3_870_000L..3_890_000L, 7_285_000L..7_300_000L, 14_284_000L..14_288_000L,
+        29_000_000L..29_200_000L, 50_390_000L..50_410_000L)
     private const val RTTY_MARK = 2125L    // Hz: an RTTY spot is its mark tone, which the lower sideband hears this far below the dial
 
     /** From the spot's own words (the Reverse Beacon Network always says), else from the band plan ([kind] there). */
@@ -266,23 +270,26 @@ internal object SpotMode {
             "RTTY" in w -> SpotTune(s.hz + RTTY_MARK, Modes.DIGL)
             "FT8" in w -> dial(s.hz, FT8)
             "FT4" in w -> dial(s.hz, FT4)
+            "DIGI" in w -> dial(s.hz, FT8, FT4)
             w.any { it in DIGITAL } -> SpotTune(s.hz, Modes.DIGU)
             "CW" in w -> SpotTune(s.hz, cw)
             "USB" in w -> SpotTune(s.hz, Modes.USB)
             "LSB" in w -> SpotTune(s.hz, Modes.LSB)
             "SSB" in w || "PHONE" in w -> SpotTune(s.hz, ssb)
             // "fm" is also "from", and "am" a verb: only where those modes are used
-            s.hz in 29_510_000..29_700_000 || ("FM" in w && s.hz > 29_000_000) -> SpotTune(s.hz, Modes.FM)
-            "AM" in w && kind == SegKind.PHONE -> SpotTune(s.hz, if (modeNow == Modes.SAM) Modes.SAM else Modes.AM)
+            s.hz in FM || ("FM" in w && FM_TOO.any { s.hz in it }) -> SpotTune(s.hz, Modes.FM)
+            "AM" in w && AM.any { s.hz in it } -> SpotTune(s.hz, if (modeNow == Modes.SAM) Modes.SAM else Modes.AM)
             kind == SegKind.CW -> SpotTune(s.hz, cw)
-            kind == SegKind.DIGITAL -> dial(s.hz, FT8 + FT4)
+            kind == SegKind.DIGITAL -> dial(s.hz, FT8, FT4)
             kind == SegKind.PHONE -> SpotTune(s.hz, ssb)
             kind == SegKind.CHANNEL -> SpotTune(s.hz, Modes.USB)
             else -> SpotTune(s.hz, null)
         }
     }
 
-    private fun dial(hz: Long, dials: List<Long>) = SpotTune(dials.filter { hz - it in 0..3000 }.maxOrNull() ?: hz, Modes.DIGU)
+    /** The first of [dials] that has one for it: FT8's before FT4's, which on 80 m is only 2 kHz away. */
+    private fun dial(hz: Long, vararg dials: List<Long>) =
+        SpotTune(dials.firstNotNullOfOrNull { l -> l.filter { hz - it in 0..3000 }.maxOrNull() } ?: hz, Modes.DIGU)
 }
 
 /** Which tags fit where: [rows] rows, none over another. */
