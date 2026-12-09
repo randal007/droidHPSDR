@@ -225,6 +225,8 @@ tools/m0-probe/   P1 discovery check
 tools/features/   gen_features.py -> docs/FEATURES.md
 tools/mockups/    the UI pictures (HTML/canvas; shoot.sh renders at 3120x1440)
 tools/iq_convert.py, push-demo-iq.sh   the demo's IQ recording (convert, put on the phone)
+tools/host-test/  the native side on this PC: build.sh, run.sh, the tests
+server/           droidhpsdr-server, the remote server (main.c, build.sh)
 docs/             ROADMAP.md (status), RADIO-TEST.md (the test before M7),
                   FEATURES.md, PORTING-NOTES.md, HARDWARE.md,
                   M4-M7-INVENTORY.md, APPS-PLAN.md (the Apps box), REMOTE-PLAN.md
@@ -352,8 +354,15 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
 **Test without a phone or radio:** `tools/host-test/run.sh` builds the native
 side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX
 and XVTR at once (about 2 minutes; `TESTS="tx xvtr"` picks, `JOBS=1` shows
-everything). A new app or upstream .c file goes on its list too. Run it after
-any change under `android/native/`.
+everything). Run it after
+any change under `android/native/`. `tools/host-test/build.sh` does the
+compiling (its file lists: a new app or upstream .c file goes there); `run.sh`
+and the remote server's `server/build.sh` link from it.
+
+**The remote server** (`server/`, docs/REMOTE-PLAN.md): `server/build.sh`
+makes `build-android/host-test/droidhpsdr-server`, the native core plus
+`server/main.c`, for this PC. Try it on the simulator inside `unshare -rn`
+as the host tests do: outside it, the simulator answers discovery on the LAN.
 
 How the native build works and why: `docs/PORTING-NOTES.md`. Hardware
 (HL2+ codec, IO board): `docs/HARDWARE.md`.

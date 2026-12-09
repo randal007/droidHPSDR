@@ -67,6 +67,7 @@ typedef struct {
   char radio_ip[64];   /* empty: broadcast discovery */
   char props_dir[256]; /* where deskHPSDR's <MAC>.props file lives */
   char playback[512];  /* an IQ recording (WAV) to play instead of the radio; freq = its centre */
+  int refuse_busy;     /* the server: not a radio another program is streaming from (discovery says "sending") */
 } droid_start_opts;
 
 /* playback.c: an IQ recording in place of the radio (the demo band) */

@@ -582,6 +582,41 @@ static void relink_protocol_socket(void) {
   }
 }
 
+/* ---- another program streaming from the radio (the server, droid_start_opts.refuse_busy) ----
+ * A P1 radio answers discovery with 2 when free and 3 while it sends data to
+ * someone. Asked before old_discovery(), which first sends the radio a stop
+ * (upstream: "sending METIS STOP before P1 UDP discovery") and so would end
+ * the other program's stream. To the known address, or by broadcast when
+ * there is none; no answer = not busy (the start then fails or works as
+ * before). */
+#define BUSY_MSG "The HL2 is in use by another program (deskHPSDR?): close it first"
+static int radio_sending(struct in_addr ip) {
+  int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+  if (s < 0) return 0;
+  int one = 1;
+  setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
+  struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(1024), .sin_addr = ip };
+  unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
+  int sending = 0, answered = 0;
+  for (int tries = 0; tries < 3 && !answered; tries++) {
+    if (sendto(s, q, sizeof q, 0, (struct sockaddr *)&to, sizeof to) < 0) break;
+    /* every answer within 300 ms (a broadcast may find more than one radio) */
+    int64_t until = g_get_monotonic_time() + 300000;
+    for (int64_t left; (left = until - g_get_monotonic_time()) > 0;) {
+      struct timeval tv = { 0, (suseconds_t)left };
+      setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+      ssize_t n = recv(s, r, sizeof r, 0);
+      if (n < 0) break;
+      if (n >= 3 && r[0] == 0xEF && r[1] == 0xFE && (r[2] == 2 || r[2] == 3)) {
+        answered = 1;
+        if (r[2] == 3) sending = 1;
+      }
+    }
+  }
+  close(s);
+  return sending;
+}
+
 /* Start and stop come from several Android threads (start thread, watchdog,
  * network callback, the service): one at a time. */
 static pthread_mutex_t life_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -627,7 +662,22 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
                "(swipe it away in Recent apps) and open it again", was, o->radio_ip);
       return -1;
     }
+    if (o->refuse_busy && radio_sending(radio->info.network.address.sin_addr)) {
+      snprintf(msg, msglen, BUSY_MSG);
+      return -1;
+    }
     goto setup;
+  }
+  if (o->refuse_busy) {
+    struct in_addr ip = { .s_addr = htonl(INADDR_BROADCAST) };
+    if (o->radio_ip[0] && inet_aton(o->radio_ip, &ip) == 0) {
+      snprintf(msg, msglen, "Not an IP address: %s", o->radio_ip);
+      return -1;
+    }
+    if (radio_sending(ip)) {
+      snprintf(msg, msglen, BUSY_MSG);
+      return -1;
+    }
   }
   protocol = ORIGINAL_PROTOCOL;
   devices = 0;
