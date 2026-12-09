@@ -595,8 +595,9 @@ static void relink_protocol_socket(void) {
  * it, to 255.255.255.255; a loopback interface to its own address). With no
  * address its stop reaches every P1 radio there, so any radio's "sending"
  * counts. No answer = not busy: the start then fails or works as before.
- * Returns 0 free, 1 busy (an HL2), 2 another kind of radio busy, 3 can't
- * tell (no socket, or more interfaces than it can ask): no start then. */
+ * Returns 0 free, 1 busy (the radio asked, or an HL2 on the broadcast), 2
+ * another kind of radio busy (broadcast), 3 can't tell (no socket, or more
+ * interfaces than it can ask): no start then either. */
 #define BUSY_MSG "The HL2 is in use by another program (deskHPSDR?): close it first"
 #define BUSY_OTHER_MSG "Another radio is in use (by deskHPSDR?): set radio_ip to the HL2's address"
 #define BUSY_UNKNOWN_MSG "Can't ask the radio whether another program uses it: set radio_ip"
@@ -632,17 +633,18 @@ static int radio_sending(const struct in_addr *ip) {
       }
       freeifaddrs(ifs);
     }
-    /* an interface old_discovery() would use but this couldn't: its stop would reach a radio unasked */
-    if (too_many || n == 0) {
+    /* an interface old_discovery() would use but this couldn't: its stop would reach a radio unasked
+     * (none at all: discovery has none either, and says "no radio answered") */
+    if (too_many) {
       for (int k = 0; k < n; k++) close(fds[k]);
       return 3;
     }
   }
   unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
-  /* to one address: until it answers; by broadcast: all three rounds, unless one says "sending"
-   * (another radio's answer says nothing about an HL2 whose answer was lost) */
-  int result = 0, answered = 0;
-  for (int tries = 0; tries < 3 && !result && !(ip && answered); tries++) {
+  /* to one address: until it answers; by broadcast: until an HL2 answers (another radio's answer
+   * says nothing about an HL2 whose answer was lost), at most three rounds */
+  int result = 0, answered = 0, hl2_answered = 0;
+  for (int tries = 0; tries < 3 && result != 1 && !(ip ? answered : hl2_answered); tries++) {
     for (int k = 0; k < n; k++) {
       to[k].sin_port = htons(1024);
       sendto(fds[k], q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]);
@@ -659,10 +661,11 @@ static int radio_sending(const struct in_addr *ip) {
         if (!(p[k].revents & POLLIN)) continue;
         ssize_t got = recv(fds[k], r, sizeof r, MSG_DONTWAIT);
         if (got < 11 || r[0] != 0xEF || r[1] != 0xFE || (r[2] != 2 && r[2] != 3)) continue;
+        int hl2 = r[10] == DEVICE_HERMES_LITE;   /* P1 board id, as old_discovery.c reads it */
         answered = 1;
+        hl2_answered |= hl2;
         if (r[2] == 3) {
-          int hl2 = r[10] == DEVICE_HERMES_LITE;   /* P1 board id, as old_discovery.c reads it */
-          if (hl2) result = 1;
+          if (ip || hl2) result = 1;
           else if (!result) result = 2;
         }
       }
@@ -743,7 +746,7 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
     int busy = o->refuse_busy ? radio_sending(&radio->info.network.address.sin_addr) : 0;
     if (busy) {
       snprintf(msg, msglen, busy == 1 ? BUSY_MSG : busy == 2 ? BUSY_OTHER_MSG : BUSY_UNKNOWN_MSG);
-      return busy == 3 ? -1 : DROID_START_BUSY;
+      return DROID_START_BUSY;
     }
     goto setup;
   }
@@ -751,7 +754,7 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
     int busy = radio_sending(o->radio_ip[0] ? &want : NULL);
     if (busy) {
       snprintf(msg, msglen, busy == 1 ? BUSY_MSG : busy == 2 ? BUSY_OTHER_MSG : BUSY_UNKNOWN_MSG);
-      return busy == 3 ? -1 : DROID_START_BUSY;
+      return DROID_START_BUSY;
     }
   }
   protocol = ORIGINAL_PROTOCOL;

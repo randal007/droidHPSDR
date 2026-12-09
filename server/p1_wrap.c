@@ -33,10 +33,11 @@ ssize_t __wrap_recvfrom(int fd, void *buf, size_t len, int flags, struct sockadd
   return n;
 }
 
-/* metis_start_stop(0): EF FE 04 00, 64 bytes (1032 over TCP) */
+/* metis_start_stop(0) over UDP: 64 bytes, EF FE 04 00 (over TCP the data isn't counted, so its
+ * 1032-byte stop is never held back) */
 ssize_t __wrap_sendto(int fd, const void *buf, size_t len, int flags, const struct sockaddr *to, socklen_t tolen) {
   const unsigned char *b = buf;
-  if ((len == 64 || len == 1032) && b[0] == 0xEF && b[1] == 0xFE && b[2] == 0x04 && b[3] == 0x00 && atomic_load(&droid_p1_hold_stop))
+  if (len == 64 && b[0] == 0xEF && b[1] == 0xFE && b[2] == 0x04 && b[3] == 0x00 && atomic_load(&droid_p1_hold_stop))
     return (ssize_t)len;   /* as if sent */
   return __real_sendto(fd, buf, len, flags, to, tolen);
 }

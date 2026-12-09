@@ -18,7 +18,7 @@
  * --start: run the radio right away (otherwise: the "start" command).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
- * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (a second one: quit at once).
+ * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (if that hangs: Ctrl-C after 5 s).
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
  * lines, # for comments; anything left out keeps the default:
@@ -58,12 +58,18 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal, may_exit_now = 1;
+static volatile sig_atomic_t quit_signal, may_exit_now = 1, stopping_since;
+static int mono_s(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);   /* safe in a signal handler */
+  return (int)ts.tv_sec;
+}
 /* Before the radio's first start there is nothing to stop or save, and building WDSP's FFT plans
  * (minutes, the first time) doesn't look at quit_signal: leave at once. Not once a start has begun:
- * the radio may already be streaming to us, and only a proper stop ends that. */
+ * the radio may already be streaming to us, and only a proper stop ends that. A Ctrl-C during the
+ * stop waits for it (about a second); one after 5 s of stopping quits anyway. */
 static void on_signal(int sig) {
-  if (may_exit_now || quit_signal) _exit(128 + sig);   /* a second Ctrl-C always works */
+  if (may_exit_now || (stopping_since && mono_s() - stopping_since > 5)) _exit(128 + sig);
   quit_signal = sig;
 }
 
@@ -393,6 +399,7 @@ int main(int argc, char **argv) {
     }
   }
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
+  stopping_since = mono_s();
   stop_radio();
   say("bye");
   return 0;
