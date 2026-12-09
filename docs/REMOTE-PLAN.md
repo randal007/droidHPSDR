@@ -1,7 +1,135 @@
 # Remote operation: the plan (M10)
 
-**Saved, not started.** Randal, 2026-12-06: "I like this plan"; most of
-droidHPSDR's features get finished first. Don't start until Randal says so.
+**Not started. Broken into sections 2026-12-08** (Randal: chunks, one at a
+time, "so it's not overwhelming"). The work list is **"The sections"** below;
+the rest is the background. Randal liked the idea on 2026-12-06 ("I like this
+plan").
+
+## The sections
+
+In order. Each ends with something to see or try, and each is built, tested and
+reviewed before the next. **After section 5 it is a finished remote receiver**:
+a good place to stop for as long as we like. Nothing before section 7 can
+transmit.
+
+| # | Section | What Randal gets | Size |
+|---|---|---|---|
+| 1 | The server runs the radio | A program on the PC that runs the HL2 without a screen | Small |
+| 2 | The link | The app and the server talk: tuning, modes, settings | **Large** |
+| 3 | The waterfall | The bands on the phone, over home WiFi | Medium |
+| 4 | The sound | Listening on the phone, over home WiFi | Medium |
+| 5 | Away from home | The same on mobile data. **Remote receiver done** | Medium |
+| 6 | Transmit safety | Nothing visible: proof that it can't get stuck on the air | Medium |
+| 7 | Voice transmit | Talking, into a dummy load first | Medium |
+| 8 | The server's settings page | The browser page and icon, starts by itself | Medium |
+| 9 | CW | | Medium |
+| 10 | Digital | FT8 and so on, Winlink (needs the Apps box first) | Large |
+| 11 | A Pi | | Small |
+
+### 1. The server runs the radio
+
+**Built 2026-12-08, not yet on the real HL2** (`server/`; how to use it: the
+comment at the top of `server/main.c`). On the simulator: starts, tunes, stops
+and starts again, saves deskHPSDR's props file; a second server (or anything
+streaming from the radio) makes it wait and try every 5 s, never take the
+radio; one server at a time (a lock file). The one change to shared code:
+`refuse_busy` in radio_core.c, off in the app. Found on the way: upstream's
+discovery first sends the radio a stop, so it would end another program's
+stream; the server asks the radio before discovery.
+
+- Make `tools/host-test`'s PC build a proper program, `droidhpsdr-server`: our
+  native core without the screen parts, its own settings folder, a plain
+  settings file (the page comes in section 8), clean start and stop.
+- Receive only is fixed on until section 7.
+- **Done when:** it runs the simulator for an hour, then the real HL2 (Randal:
+  deskHPSDR closed), and the six host tests still pass.
+
+### 2. The link
+- 2a. Kotlin's `Native` becomes one interface with two versions, the phone's own
+  engine and the remote one. **Direct must work exactly as before.**
+- 2b. The connection: pairing key, version check, the settings and their
+  read-backs. A test client on the PC first, then the app.
+- 2c. The Remote page. **Pictures first.**
+- **Done when:** the phone tunes the radio through the server, and Direct is
+  unchanged.
+
+### 3. The waterfall
+- Rows compressed on the server, into `droid_rows_push()` on the phone. The
+  three quality settings. 2D, 3D and every theme as now.
+- **Done when:** the bands look right on home WiFi and dragging feels instant.
+
+### 4. The sound
+- Opus; the server's audio backend; the phone's buffer. A switch for the shack
+  speaker.
+- **Done when:** an hour of listening on home WiFi without clicks or growing
+  delay, also with made-up loss and delay (a test proxy on the PC).
+
+### 5. Away from home
+- Tailscale on the PC and the phone. First thing, before any code: is it direct
+  or relayed on Randal's mobile data, and what is the delay? Mobile networks are
+  often relayed, which is slower.
+- WiFi to mobile and back without a restart; screen off; a bad link drops
+  waterfall rows before sound.
+- **Done when:** Randal drives around with it.
+
+### 6. Transmit safety
+- "What needs care" 1, for everything that can transmit; receive only, highest
+  drive and time limit enforced by the server.
+- All on the simulator: kill the app, cut the link, freeze the phone, lose the
+  release, crash the server, two phones at once. Each must end in receive.
+- **Done when:** every one of those is an automatic test.
+
+### 7. Voice transmit
+- Phone mic to the server; PTT inside the sound packets (below).
+- **Done when:** dummy load at home, then over mobile data, then on the air.
+
+### 8 to 11
+- **8:** "The server's settings page" below. Could come any time after 5.
+- **9:** the phone makes the sidetone itself and sends timed key events; the
+  server plays them back slightly late but evenly. Typed CW is the easy half.
+- **10:** "Digital modes run on the server" below.
+- **11:** compile for the Pi; check its CPU with PureSignal and noise reduction.
+
+## Decided (Randal, 2026-12-08)
+
+1. **Certificate:** Randal will have it ("don't worry about it"). (Canada's RIC-3,
+   issue 5, 4.5: remote control of a fixed station needs the Advanced
+   qualification.)
+2. **The PC stays on** while away; the server keeps it awake.
+3. **No phone connected:** the server lets go of the HL2 (so deskHPSDR can use
+   it) and takes it again when a phone connects. If deskHPSDR has it, the phone
+   says so and never takes it.
+4. **Shack speaker:** silent while remote.
+5. **One phone at a time;** a second one is told it's in use.
+
+## How the link works
+
+- **Two connections:** TCP for settings (nothing lost, in order), UDP for sound,
+  waterfall and "still there" (late is worse than lost). Every UDP packet fits
+  Tailscale's 1280 bytes; a wide waterfall row goes in parts that stand alone.
+- **The key never travels:** the server sends a random challenge, the phone
+  answers with its HMAC. Phone to server UDP is signed the same way, so nobody on
+  the WiFi can key the radio. Standard library calls, not our own crypto.
+- **Connecting changes nothing on the radio.** Today every start pushes the
+  phone's frequency, volume, HL2 and transmit settings (RadioService.kt). Remote
+  must read the server's instead, and Transmit enabled starts off.
+- **Lists from a copy on the phone.** The screen asks for bands, filters and
+  memories while it draws; it can't wait for the internet. The server sends them
+  at connect and when they change.
+- **No jumping back.** A tuned frequency must not be overwritten by an older
+  report still on its way (now a fixed 400 ms wait). Reports carry the number of
+  the last command done; the phone ignores older ones.
+- **PTT travels in the sound packets**, not beside them, so the first and last
+  words aren't cut; packets stop = receive.
+- **Sound out:** a 20 ms clock on the server pulls from upstream's
+  `audio_render_local_output()`, which already evens out the radio's clock.
+  **Sound in:** upstream's mic ring aims for only 8 ms, so the internet buffer is
+  ours, in front of it.
+- **Where things run in remote:** spots, peaks and drawing on the phone; CAT,
+  TCI and PureSignal on the server; MIDI controllers on the phone, their messages
+  sent over. HL2 reboot / MAC / DHCP: not from remote.
+- **Android:** the service says "media playback" (and microphone) instead of
+  "connected device", and doesn't bind to Ethernet.
 
 ## The idea
 
@@ -92,6 +220,38 @@ zlib measured 0.09 / 0.29 / 0.53.
 - Zoom: stretch at once, sharpen when the finer rows arrive.
 - Bad link: drop spectrum rows first, keep the audio.
 
+## Digital modes run on the server
+
+**Randal, 2026-12-08:** think about this before building the client/server.
+The internet's delay and buffering hurt digital programs, so they run on the
+server, in the background, and the phone looks perfectly normal. Details get
+worked out when we get there; only that idea is decided.
+
+- **Built-in apps (FT8, JS8...):** already planned so (APPS-PLAN.md "How").
+  The phone sends what to do and gets decodes and messages back; the audio
+  never crosses the internet.
+- **Winlink = XARA + Pat** (Randal: not VARA). Both run natively on Linux, so
+  no Wine; a Pi should do. XARA is an ARQ modem, so it needs the delay super
+  low: the X6100's full-speed failures were late keying and replies missing
+  XARA's window.
+
+Ideas, not decided:
+
+- XARA installed separately on the server, reached over VARA's TCP ports:
+  its paid speeds stay out of our repo and APK, and real VARA would fit too.
+- PTT from XARA straight into the engine, not through rigctld. Design the
+  server's audio and PTT for a low-delay local program from the start.
+- Pat's own web page in the Apps box first, our own screen later.
+- Whether XARA and Pat can also run on the phone (Direct): not tried.
+
+Open questions:
+
+- **The phone drops out during a digital session.** The 1 s check below would
+  kill a good link. Suggested: about 10 s, then disconnect and stop
+  transmitting; the TX time limit and STOP TRANSMIT still apply.
+- **XARA's future:** x0rro discontinued it on 2026-11-08 (we have a copy, MIT),
+  and Randal froze the OpenX6100 PRs until we know why.
+
 ## Where it plugs into our code
 
 - `tools/host-test/run.sh` already builds the native core on Linux without
@@ -125,15 +285,6 @@ zlib measured 0.09 / 0.29 / 0.53.
 5. **At the radio:** the HL2+ paddle and mic jack stay there. Phone mic for
    voice; CW needs timed key events, its own step. The HL2+ speaker needs a
    mute: the `old_protocol_audio_samples` linker wrap can probably do it.
-
-## Steps
-
-1. Receive only (sound, waterfall, tuning), home WiFi, server on this PC,
-   with the simulator and the test recording.
-2. The real HL2, then the phone on mobile data.
-3. Voice transmit, after the safety check is tested.
-4. CW.
-5. A Pi, when there is one.
 
 ## Looked at and not used (2026-12-06)
 

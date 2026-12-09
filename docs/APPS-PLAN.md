@@ -39,7 +39,8 @@ name and address, e.g. the ATU-100 tuner's page.
 
 Not carried over: Settings, WiFi, Bluetooth, GPS (the phone has them).
 Callsign and QTH become one "My station" setting. XARA: not now (its paid
-part can't go into a public APK).
+part can't go into a public APK). For remote operation see
+REMOTE-PLAN.md, "Digital modes run on the server".
 
 ## How
 

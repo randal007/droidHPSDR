@@ -15,7 +15,7 @@ next, what's waiting on whom. Session history lives in git and in
   2. **Radio checks** (below), receive first.
   3. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next" (it waited for XVTR, now done).
   4. Then M7 **step 3b voice keyer** and **step 5**. **Remote operation**
-     (M10, `docs/REMOTE-PLAN.md`) only once most features are done and Randal says so.
+     (M10): planned in 11 sections on 2026-12-08 at Randal's request, start at `docs/REMOTE-PLAN.md` "The sections".
 - **On the phone: 858942f (2026-12-06), which must not transmit** (Randal was told): a stuck key or PTT can put out power
   past the TX timeout or with the app showing receive, a PTT or TUNE pressed while stopping goes out at the next start,
   and a drive changed while stopped can be lost. All fixed since (6389857 to 310eed0), not installed.
