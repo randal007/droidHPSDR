@@ -58,11 +58,12 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal, radio_started;
+static volatile sig_atomic_t quit_signal, may_exit_now = 1;
 /* Before the radio's first start there is nothing to stop or save, and building WDSP's FFT plans
- * (minutes, the first time) doesn't look at quit_signal: leave at once. */
+ * (minutes, the first time) doesn't look at quit_signal: leave at once. Not once a start has begun:
+ * the radio may already be streaming to us, and only a proper stop ends that. */
 static void on_signal(int sig) {
-  if (!radio_started) _exit(128 + sig);
+  if (may_exit_now) _exit(128 + sig);
   quit_signal = sig;
 }
 
@@ -199,18 +200,19 @@ static void status_line(void) {
 static void try_start(void) {
   char msg[256] = "";
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
-  if (droid_radio_start(&opts, msg, sizeof msg) != 0) {
+  may_exit_now = 0;
+  int rc = droid_radio_start(&opts, msg, sizeof msg);
+  if (rc != 0) {
     /* Busy: ask less often, after a minute once a minute. Every question resets the radio's
      * watchdog (the simulator's: about 30 s without a packet), and that watchdog is what ends a
      * stream to a server that died without sending its stop. */
-    int busy = strstr(msg, "in use") != NULL;
+    int busy = rc == DROID_START_BUSY;
     busy_tries = busy ? busy_tries + 1 : 0;
     int wait = !busy ? 5 : busy_tries <= 6 ? 10 : 60;
     say("can't start: %s; trying again in %d s", msg, wait);
     retry_at = now_s() + wait;
     return;
   }
-  radio_started = 1;
   busy_tries = 0;
   for (int i = 0; i < HL2_KEYS; i++)
     if (hl2_given[i]) droid_hl2_set(hl2_keys[i].field, hl2_value[i]);
@@ -246,9 +248,11 @@ static void tick(void) {
     rows_seen_at = t;
   } else if (t - rows_seen_at > 3) {
     /* as the app's RadioService: the radio was switched off, the cable pulled... */
-    say("no data from the radio for 3 s: starting again");
+    /* Not at once: when another program's discovery did this, its user may still be on the way to
+     * its Connect button. A radio that was switched off or a cable pulled can wait as long. */
+    say("no data from the radio for 3 s: trying again in 15 s");
     stop_radio();
-    retry_at = t + 1;
+    retry_at = t + 15;
     return;
   }
   if (t >= status_at) {

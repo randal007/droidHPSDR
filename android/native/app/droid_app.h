@@ -82,6 +82,11 @@ struct _DISCOVERED *droid_real_radio(void);
 /* Discovery, receiver set-up as radio.c does for an HL2, stream start.
  * Returns 0 when streaming, else a negative error (see radio_core.c). */
 int droid_radio_start(const droid_start_opts *o, char *msg, int msglen);
+#define DROID_START_BUSY (-2)   /* refuse_busy: another program streams from the radio */
+/* the server's linker wraps (server/p1_wrap.c): the radio's data packets that arrive, and
+ * "don't send the stop packet" while another program has the radio (radio_core.c) */
+extern atomic_ullong droid_p1_data_packets;
+extern atomic_int droid_p1_hold_stop;
 void droid_radio_stop(void);
 int droid_radio_running(void);
 

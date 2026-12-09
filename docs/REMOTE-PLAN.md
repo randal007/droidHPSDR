@@ -33,9 +33,10 @@ comment at the top of `server/main.c`). On the simulator: starts, tunes, stops
 and starts again, saves deskHPSDR's props file; a second server (or anything
 streaming from the radio) makes it wait and try again (every 10 s, after a
 minute every minute), never take the radio; when another program takes it
-while the server runs, the server sends it no stop; one server at a time (a
-lock file). The one change to shared code: `refuse_busy` in radio_core.c, off
-in the app. Found on the way: upstream's discovery first sends the radio a
+while the server runs, the server sends it no stop (server/p1_wrap.c counts
+the radio's data packets and holds back only the stop packet) and tries again
+15 s later; one server at a time (a lock file). Shared code: `refuse_busy` in
+radio_core.c, off in the app. Found on the way: upstream's discovery first sends the radio a
 stop, so it would end another program's stream; the server asks the radio
 before discovery. A server that dies without its stop: the radio's own
 watchdog ends the stream (the simulator's after about 30 s without a packet;
