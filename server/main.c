@@ -18,7 +18,7 @@
  * --start: run the radio right away (otherwise: the "start" command).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
- * Ctrl-C or SIGTERM: stop the radio, save its settings, quit.
+ * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (a second one: quit at once).
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
  * lines, # for comments; anything left out keeps the default:
@@ -63,7 +63,7 @@ static volatile sig_atomic_t quit_signal, may_exit_now = 1;
  * (minutes, the first time) doesn't look at quit_signal: leave at once. Not once a start has begun:
  * the radio may already be streaming to us, and only a proper stop ends that. */
 static void on_signal(int sig) {
-  if (may_exit_now) _exit(128 + sig);
+  if (may_exit_now || quit_signal) _exit(128 + sig);   /* a second Ctrl-C always works */
   quit_signal = sig;
 }
 
@@ -236,7 +236,7 @@ static void stop_radio(void) {
 /* every second: start when wanted, the data watchdog, a status line every minute */
 static void tick(void) {
   double t = now_s();
-  if (!wanted) return;
+  if (!wanted || quit_signal) return;   /* quitting: no start now */
   if (!droid_radio_running()) {
     if (t >= retry_at) try_start();
     return;

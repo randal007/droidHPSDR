@@ -595,12 +595,14 @@ static void relink_protocol_socket(void) {
  * it, to 255.255.255.255; a loopback interface to its own address). With no
  * address its stop reaches every P1 radio there, so any radio's "sending"
  * counts. No answer = not busy: the start then fails or works as before.
- * Returns 0 free, 1 busy (the radio asked, or an HL2 on the broadcast),
- * 2 another kind of radio busy (broadcast only). */
+ * Returns 0 free, 1 busy (an HL2), 2 another kind of radio busy, 3 can't
+ * tell (no socket, or more interfaces than it can ask): no start then. */
 #define BUSY_MSG "The HL2 is in use by another program (deskHPSDR?): close it first"
-#define BUSY_OTHER_MSG "A radio on the network is in use: set radio_ip so only the HL2 is asked"
+#define BUSY_OTHER_MSG "Another radio is in use (by deskHPSDR?): set radio_ip to the HL2's address"
+#define BUSY_UNKNOWN_MSG "Can't ask the radio whether another program uses it: set radio_ip"
 static int radio_sending(const struct in_addr *ip) {
-  enum { MAXS = 16 };
+  enum { MAXS = 64 };
+  int too_many = 0;
   int fds[MAXS], n = 0;
   struct sockaddr_in to[MAXS];
   if (ip) {
@@ -608,14 +610,16 @@ static int radio_sending(const struct in_addr *ip) {
       to[0] = (struct sockaddr_in){ .sin_family = AF_INET, .sin_addr = *ip };
       n = 1;
     }
+    if (n == 0) return 3;
   } else {
     struct ifaddrs *ifs = NULL;
     if (getifaddrs(&ifs) == 0) {
-      for (struct ifaddrs *i = ifs; i && n < MAXS; i = i->ifa_next) {
+      for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
         /* old_discovery.c's choice of interfaces */
         if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
             !(i->ifa_flags & IFF_RUNNING) || !strncmp("veth", i->ifa_name, 4) || !strncmp("dock", i->ifa_name, 4) ||
             !strncmp("hass", i->ifa_name, 4)) continue;
+        if (n == MAXS) { too_many = 1; break; }
         struct sockaddr_in me = *(struct sockaddr_in *)i->ifa_addr;
         me.sin_port = 0;
         int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP), one = 1;
@@ -628,10 +632,17 @@ static int radio_sending(const struct in_addr *ip) {
       }
       freeifaddrs(ifs);
     }
+    /* an interface old_discovery() would use but this couldn't: its stop would reach a radio unasked */
+    if (too_many || n == 0) {
+      for (int k = 0; k < n; k++) close(fds[k]);
+      return 3;
+    }
   }
   unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
+  /* to one address: until it answers; by broadcast: all three rounds, unless one says "sending"
+   * (another radio's answer says nothing about an HL2 whose answer was lost) */
   int result = 0, answered = 0;
-  for (int tries = 0; tries < 3 && !answered; tries++) {
+  for (int tries = 0; tries < 3 && !result && !(ip && answered); tries++) {
     for (int k = 0; k < n; k++) {
       to[k].sin_port = htons(1024);
       sendto(fds[k], q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]);
@@ -641,7 +652,9 @@ static int radio_sending(const struct in_addr *ip) {
     for (int64_t left; n > 0 && (left = until - g_get_monotonic_time()) > 0;) {
       struct pollfd p[MAXS];
       for (int k = 0; k < n; k++) p[k] = (struct pollfd){ .fd = fds[k], .events = POLLIN };
-      if (poll(p, (nfds_t)n, (int)(left / 1000) + 1) <= 0) break;
+      int ready = poll(p, (nfds_t)n, (int)(left / 1000) + 1);
+      if (ready < 0 && errno == EINTR) continue;
+      if (ready <= 0) break;
       for (int k = 0; k < n; k++) {
         if (!(p[k].revents & POLLIN)) continue;
         ssize_t got = recv(fds[k], r, sizeof r, MSG_DONTWAIT);
@@ -649,7 +662,7 @@ static int radio_sending(const struct in_addr *ip) {
         answered = 1;
         if (r[2] == 3) {
           int hl2 = r[10] == DEVICE_HERMES_LITE;   /* P1 board id, as old_discovery.c reads it */
-          if (ip || hl2) result = 1;
+          if (hl2) result = 1;
           else if (!result) result = 2;
         }
       }
@@ -727,17 +740,18 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
                  "(swipe it away in Recent apps) and open it again", was, o->radio_ip);
       return -1;
     }
-    if (o->refuse_busy && radio_sending(&radio->info.network.address.sin_addr)) {
-      snprintf(msg, msglen, BUSY_MSG);
-      return DROID_START_BUSY;
+    int busy = o->refuse_busy ? radio_sending(&radio->info.network.address.sin_addr) : 0;
+    if (busy) {
+      snprintf(msg, msglen, busy == 1 ? BUSY_MSG : busy == 2 ? BUSY_OTHER_MSG : BUSY_UNKNOWN_MSG);
+      return busy == 3 ? -1 : DROID_START_BUSY;
     }
     goto setup;
   }
   if (o->refuse_busy) {
     int busy = radio_sending(o->radio_ip[0] ? &want : NULL);
     if (busy) {
-      snprintf(msg, msglen, busy == 1 ? BUSY_MSG : BUSY_OTHER_MSG);
-      return DROID_START_BUSY;
+      snprintf(msg, msglen, busy == 1 ? BUSY_MSG : busy == 2 ? BUSY_OTHER_MSG : BUSY_UNKNOWN_MSG);
+      return busy == 3 ? -1 : DROID_START_BUSY;
     }
   }
   protocol = ORIGINAL_PROTOCOL;
@@ -928,8 +942,12 @@ void droid_radio_stop(void) {
   int taken = 0;
   if (stop_checks_busy && !atomic_load(&droid_playback_on) && real_radio) {
     unsigned long long packets = atomic_load(&droid_p1_data_packets);
-    usleep(250000);
-    taken = atomic_load(&droid_p1_data_packets) == packets && radio_sending(&real_radio->info.network.address.sin_addr);
+    struct timespec until;
+    clock_gettime(CLOCK_MONOTONIC, &until);
+    until.tv_nsec += 250000000;
+    if (until.tv_nsec >= 1000000000) { until.tv_sec++; until.tv_nsec -= 1000000000; }
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, NULL) == EINTR) {}   /* the whole 250 ms, signals or not */
+    taken = atomic_load(&droid_p1_data_packets) == packets && radio_sending(&real_radio->info.network.address.sin_addr) == 1;
   }
   droid_autogain_run(0);
   atomic_store(&running, 0);
