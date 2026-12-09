@@ -58,8 +58,8 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal, may_exit_now = 1;
-static struct timespec first_signal;   /* written once, in the handler, before quit_signal */
+static volatile sig_atomic_t quit_signal, may_exit_now = 1, got_signal;
+static struct timespec first_signal;   /* written once, in the handler, before got_signal */
 static long long since_first_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);   /* safe in a signal handler */
@@ -70,8 +70,11 @@ static long long since_first_ms(void) {
  * the radio may already be streaming to us, and only a proper stop ends that. Another Ctrl-C within
  * 5 s waits for it (a stop takes about a second); one later than that quits at once, whatever hangs. */
 static void on_signal(int sig) {
-  if (may_exit_now || (quit_signal && since_first_ms() >= 5000)) _exit(128 + sig);
-  if (!quit_signal) clock_gettime(CLOCK_MONOTONIC, &first_signal);
+  if (may_exit_now || (got_signal && since_first_ms() >= 5000)) _exit(128 + sig);
+  if (!got_signal) {
+    clock_gettime(CLOCK_MONOTONIC, &first_signal);
+    got_signal = 1;   /* the quit command sets quit_signal, not this: its stop gets the 5 s too */
+  }
   quit_signal = sig;
 }
 

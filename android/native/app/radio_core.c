@@ -626,10 +626,10 @@ static int radio_sending(const struct in_addr *ip) {
         struct sockaddr_in me = *(struct sockaddr_in *)i->ifa_addr;
         me.sin_port = 0;
         int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP), one = 1;
-        if (fd < 0) { no_socket = 1; continue; }   /* discovery's own socket may still work: can't tell */
-        /* where these fail, discovery's discover() gives up on the interface too, before its stop */
+        /* an interface that can't be asked: can't tell (discovery, a moment later, may well manage) */
+        if (fd < 0) { no_socket = 1; continue; }
         if (bind(fd, (struct sockaddr *)&me, sizeof me) != 0 ||
-            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &one, sizeof one) != 0) { close(fd); continue; }
+            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &one, sizeof one) != 0) { close(fd); no_socket = 1; continue; }
         to[n] = (struct sockaddr_in){ .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_BROADCAST) };
         if (i->ifa_flags & IFF_LOOPBACK) to[n].sin_addr = me.sin_addr;
         fds[n++] = fd;
@@ -646,11 +646,11 @@ static int radio_sending(const struct in_addr *ip) {
   unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
   /* to one address: until it answers; by broadcast: all three rounds unless an HL2 says "sending"
    * (one radio's answer says nothing about another, an HL2 too, whose answer was lost) */
-  int result = 0, answered = 0;
+  int result = 0, answered = 0, sent[MAXS] = { 0 };
   for (int tries = 0; tries < 3 && result != 1 && !(ip && answered); tries++) {
     for (int k = 0; k < n; k++) {
       to[k].sin_port = htons(1024);
-      sendto(fds[k], q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]);
+      if (sendto(fds[k], q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]) == (ssize_t)sizeof q) sent[k] = 1;
     }
     /* every answer within 300 ms (a broadcast may find more than one radio) */
     int64_t until = g_get_monotonic_time() + 300000;
@@ -673,6 +673,8 @@ static int radio_sending(const struct in_addr *ip) {
       }
     }
   }
+  /* a question that never got out (all three rounds) asked nothing */
+  for (int k = 0; k < n; k++) if (!sent[k] && !result && !(ip && answered)) result = 3;
   for (int k = 0; k < n; k++) close(fds[k]);
   return result;
 }
