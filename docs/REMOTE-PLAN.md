@@ -31,11 +31,19 @@ transmit.
 **Built 2026-12-08, not yet on the real HL2** (`server/`; how to use it: the
 comment at the top of `server/main.c`). On the simulator: starts, tunes, stops
 and starts again, saves deskHPSDR's props file; a second server (or anything
-streaming from the radio) makes it wait and try every 5 s, never take the
-radio; one server at a time (a lock file). The one change to shared code:
-`refuse_busy` in radio_core.c, off in the app. Found on the way: upstream's
-discovery first sends the radio a stop, so it would end another program's
-stream; the server asks the radio before discovery.
+streaming from the radio) makes it wait and try again (every 10 s, after a
+minute every minute), never take the radio; when another program takes it
+while the server runs, the server sends it no stop; one server at a time (a
+lock file). The one change to shared code: `refuse_busy` in radio_core.c, off
+in the app. Found on the way: upstream's discovery first sends the radio a
+stop, so it would end another program's stream; the server asks the radio
+before discovery. A server that dies without its stop: the radio's own
+watchdog ends the stream (the simulator's after about 30 s without a packet;
+each "are you busy?" resets it, hence the slow retries).
+
+**Still to try on the real HL2:** receive for a while; deskHPSDR started while
+the server runs (deskHPSDR keeps the radio, the server waits); the server
+killed with `kill -9`, then started again (how long until the HL2 is free).
 
 - Make `tools/host-test`'s PC build a proper program, `droidhpsdr-server`: our
   native core without the screen parts, its own settings folder, a plain

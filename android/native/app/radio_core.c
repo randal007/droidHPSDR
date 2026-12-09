@@ -32,6 +32,9 @@
 #include <time.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netdb.h>
 #include <gtk/gtk.h>
 
 #include "adc.h"
@@ -586,20 +589,39 @@ static void relink_protocol_socket(void) {
  * A P1 radio answers discovery with 2 when free and 3 while it sends data to
  * someone. Asked before old_discovery(), which first sends the radio a stop
  * (upstream: "sending METIS STOP before P1 UDP discovery") and so would end
- * the other program's stream. To the known address, or by broadcast when
- * there is none; no answer = not busy (the start then fails or works as
- * before). */
+ * the other program's stream. To the radio's address, or with no address to
+ * every interface's broadcast address, as old_discovery() does. Only an HL2's
+ * answer counts (P1 board id 6, as old_discovery.c reads it). No answer = not
+ * busy: the start then fails or works as before. */
 #define BUSY_MSG "The HL2 is in use by another program (deskHPSDR?): close it first"
-static int radio_sending(struct in_addr ip) {
+static int radio_sending(const struct in_addr *ip) {
+  struct sockaddr_in to[16];
+  int n_to = 0;
+  if (ip) {
+    to[n_to++] = (struct sockaddr_in){ .sin_family = AF_INET, .sin_addr = *ip };
+  } else {
+    struct ifaddrs *ifs = NULL;
+    if (getifaddrs(&ifs) == 0) {
+      for (struct ifaddrs *i = ifs; i && n_to < 16; i = i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !i->ifa_broadaddr ||
+            !(i->ifa_flags & IFF_UP) || !(i->ifa_flags & IFF_BROADCAST) || (i->ifa_flags & IFF_LOOPBACK)) continue;
+        to[n_to++] = *(struct sockaddr_in *)i->ifa_broadaddr;
+      }
+      freeifaddrs(ifs);
+    }
+    if (n_to == 0) to[n_to++] = (struct sockaddr_in){ .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_BROADCAST) };
+  }
   int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
   if (s < 0) return 0;
   int one = 1;
   setsockopt(s, SOL_SOCKET, SO_BROADCAST, &one, sizeof one);
-  struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(1024), .sin_addr = ip };
   unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
   int sending = 0, answered = 0;
   for (int tries = 0; tries < 3 && !answered; tries++) {
-    if (sendto(s, q, sizeof q, 0, (struct sockaddr *)&to, sizeof to) < 0) break;
+    for (int k = 0; k < n_to; k++) {
+      to[k].sin_port = htons(1024);
+      sendto(s, q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]);
+    }
     /* every answer within 300 ms (a broadcast may find more than one radio) */
     int64_t until = g_get_monotonic_time() + 300000;
     for (int64_t left; (left = until - g_get_monotonic_time()) > 0;) {
@@ -607,7 +629,7 @@ static int radio_sending(struct in_addr ip) {
       setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
       ssize_t n = recv(s, r, sizeof r, 0);
       if (n < 0) break;
-      if (n >= 3 && r[0] == 0xEF && r[1] == 0xFE && (r[2] == 2 || r[2] == 3)) {
+      if (n >= 11 && r[0] == 0xEF && r[1] == 0xFE && (r[2] == 2 || r[2] == 3) && r[10] == DEVICE_HERMES_LITE) {
         answered = 1;
         if (r[2] == 3) sending = 1;
       }
@@ -616,6 +638,9 @@ static int radio_sending(struct in_addr ip) {
   close(s);
   return sending;
 }
+
+/* the server's stop: set at a start, read by droid_radio_stop() */
+static int stop_checks_busy;
 
 /* Start and stop come from several Android threads (start thread, watchdog,
  * network callback, the service): one at a time. */
@@ -634,6 +659,17 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
   /* the app was on a transverter band: that isn't where a radio without those settings can start */
   droid_start_opts at = *opts;
   const droid_start_opts *o = &at;
+  /* the server: its radio_ip may be a name (upstream's discovery resolves those too) */
+  struct in_addr want = { 0 };
+  if (at.refuse_busy && at.radio_ip[0] && !at.playback[0]) {
+    struct addrinfo hints = { .ai_family = AF_INET, .ai_socktype = SOCK_DGRAM }, *res = NULL;
+    if (getaddrinfo(at.radio_ip, NULL, &hints, &res) != 0 || res == NULL) {
+      snprintf(msg, msglen, "Can't find the address %s", at.radio_ip);
+      return -1;
+    }
+    want = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
+    freeaddrinfo(res);
+  }
   if (!at.playback[0] && (at.freq < 100000 || at.freq > 61440000)) at.freq = 14074000;
   droid_demo_stop();   /* the demo never feeds the display while the radio does */
 
@@ -657,24 +693,23 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
      * (static data_addr): a different address can't be picked up without
      * a fresh process. Say so instead of "running" with no data. */
     const char *was = inet_ntoa(radio->info.network.address.sin_addr);
-    if (o->radio_ip[0] && strcmp(o->radio_ip, was) != 0) {
-      snprintf(msg, msglen, "The radio address changed (%s to %s): close droidHPSDR "
-               "(swipe it away in Recent apps) and open it again", was, o->radio_ip);
+    if (o->radio_ip[0] && (o->refuse_busy ? want.s_addr != radio->info.network.address.sin_addr.s_addr
+                                          : strcmp(o->radio_ip, was) != 0)) {
+      if (o->refuse_busy)
+        snprintf(msg, msglen, "The radio address changed (%s to %s): restart droidhpsdr-server", was, o->radio_ip);
+      else
+        snprintf(msg, msglen, "The radio address changed (%s to %s): close droidHPSDR "
+                 "(swipe it away in Recent apps) and open it again", was, o->radio_ip);
       return -1;
     }
-    if (o->refuse_busy && radio_sending(radio->info.network.address.sin_addr)) {
+    if (o->refuse_busy && radio_sending(&radio->info.network.address.sin_addr)) {
       snprintf(msg, msglen, BUSY_MSG);
       return -1;
     }
     goto setup;
   }
   if (o->refuse_busy) {
-    struct in_addr ip = { .s_addr = htonl(INADDR_BROADCAST) };
-    if (o->radio_ip[0] && inet_aton(o->radio_ip, &ip) == 0) {
-      snprintf(msg, msglen, "Not an IP address: %s", o->radio_ip);
-      return -1;
-    }
-    if (radio_sending(ip)) {
+    if (radio_sending(o->radio_ip[0] ? &want : NULL)) {
       snprintf(msg, msglen, BUSY_MSG);
       return -1;
     }
@@ -691,7 +726,8 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
     droid_log("found: %s, device %d, gateware %d.%d, %s", discovered[i].name, discovered[i].device,
               discovered[i].software_version / 10, discovered[i].software_version % 10, ip);
     if (discovered[i].device != DEVICE_HERMES_LITE2) continue;
-    if (o->radio_ip[0] && strcmp(o->radio_ip, ip) != 0) continue;
+    if (o->radio_ip[0] && (o->refuse_busy ? discovered[i].info.network.address.sin_addr.s_addr != want.s_addr
+                                          : strcmp(o->radio_ip, ip) != 0)) continue;
     if (pick < 0) pick = i;
   }
   if (pick < 0) {
@@ -849,6 +885,7 @@ setup:
     p1_started = 1;
   }
   droid_midi_reset();
+  stop_checks_busy = o->refuse_busy;
   atomic_store(&running, 1);
   pthread_create(&loop_thread, NULL, loop, NULL);
   droid_autogain_run(1);   /* HL2 ADC auto gain, when it is on (RX page) */
@@ -858,6 +895,16 @@ setup:
 void droid_radio_stop(void) {
   pthread_mutex_lock(&life_lock);
   if (!atomic_load(&running)) { pthread_mutex_unlock(&life_lock); return; }
+  /* The server: has another program taken the radio (its discovery stopped our stream, then it
+   * started its own)? Then no rows come in, and the radio says it is sending: to that program. Our
+   * stop would end its stream, so none is sent; upstream's sending thread only sends while data
+   * comes in, so ours stays quiet anyway. Checked while the loop thread still makes rows. */
+  int taken = 0;
+  if (stop_checks_busy && !atomic_load(&droid_playback_on) && real_radio) {
+    unsigned long long rows = droid_rows_count();
+    usleep(250000);   /* about 7 rows at 30 a second */
+    taken = droid_rows_count() == rows && radio_sending(&real_radio->info.network.address.sin_addr);
+  }
   droid_autogain_run(0);
   atomic_store(&running, 0);
   pthread_join(loop_thread, NULL);
@@ -881,6 +928,8 @@ void droid_radio_stop(void) {
     for (int m = 0; m < MODES; m++) memcpy(filters[m], pb_saved_filters[m], sizeof pb_saved_filters[m]);
     memcpy(mode_settings, pb_saved_modes, sizeof pb_saved_modes);
     radio = real_radio;
+  } else if (taken) {
+    droid_log("another program has the radio now: no stop sent to it");
   } else {
     old_protocol_stop();
   }

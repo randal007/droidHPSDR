@@ -10,7 +10,8 @@
  * CAT, TCI or MIDI server is started.
  *
  * Only one program can use the HL2: the server never takes it from another
- * one that is streaming from it (deskHPSDR, the app); it waits and tries again.
+ * one that is streaming from it (deskHPSDR, the app); it waits and tries again
+ * (every 10 s, after a minute every minute; "start" tries at once).
  *
  *   droidhpsdr-server [--start] [--config FILE]
  *
@@ -57,8 +58,13 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal;
-static void on_signal(int sig) { quit_signal = sig; }
+static volatile sig_atomic_t quit_signal, radio_started;
+/* Before the radio's first start there is nothing to stop or save, and building WDSP's FFT plans
+ * (minutes, the first time) doesn't look at quit_signal: leave at once. */
+static void on_signal(int sig) {
+  if (!radio_started) _exit(128 + sig);
+  quit_signal = sig;
+}
 
 static void say(const char *fmt, ...) {
   time_t t = time(NULL);
@@ -169,6 +175,7 @@ static int read_config(const char *path, int must_exist) {
 /* ---- the radio ---- */
 
 static int wanted;           /* the radio should run (start command / --start) */
+static int busy_tries;       /* starts in a row that found the radio in use */
 static double retry_at;      /* when to try starting again */
 static unsigned long long last_rows;
 static double rows_seen_at, status_at, rate_at;
@@ -193,10 +200,18 @@ static void try_start(void) {
   char msg[256] = "";
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
   if (droid_radio_start(&opts, msg, sizeof msg) != 0) {
-    say("can't start: %s; trying again in 5 s", msg);
-    retry_at = now_s() + 5;
+    /* Busy: ask less often, after a minute once a minute. Every question resets the radio's
+     * watchdog (the simulator's: about 30 s without a packet), and that watchdog is what ends a
+     * stream to a server that died without sending its stop. */
+    int busy = strstr(msg, "in use") != NULL;
+    busy_tries = busy ? busy_tries + 1 : 0;
+    int wait = !busy ? 5 : busy_tries <= 6 ? 10 : 60;
+    say("can't start: %s; trying again in %d s", msg, wait);
+    retry_at = now_s() + wait;
     return;
   }
+  radio_started = 1;
+  busy_tries = 0;
   for (int i = 0; i < HL2_KEYS; i++)
     if (hl2_given[i]) droid_hl2_set(hl2_keys[i].field, hl2_value[i]);
   say("running: %s", msg);
@@ -250,6 +265,7 @@ static void command(char *line) {
   if (!strcmp(word, "start")) {
     wanted = 1;
     retry_at = 0;
+    busy_tries = 0;
     if (droid_radio_running()) say("already running");
   } else if (!strcmp(word, "stop")) {
     wanted = 0;
@@ -341,6 +357,7 @@ int main(int argc, char **argv) {
   double next_tick = 0;
   char line[256];
   size_t used = 0;
+  int skipping = 0;   /* the rest of a line too long to keep: thrown away up to its end */
   while (!quit_signal) {
     struct pollfd p = { .fd = 0, .events = POLLIN };
     int r = poll(&p, have_stdin ? 1 : 0, 200);
@@ -353,12 +370,17 @@ int main(int argc, char **argv) {
         char *s = line, *e;
         while ((e = strchr(s, '\n')) != NULL) {
           *e = 0;
-          command(s);
+          if (skipping) skipping = 0;
+          else command(s);
           s = e + 1;
         }
         used = strlen(s);
         memmove(line, s, used + 1);
-        if (used == sizeof line - 1) used = 0;   /* a line too long: drop it */
+        if (used == sizeof line - 1) {   /* a line too long: none of it runs */
+          used = 0;
+          skipping = 1;
+          say("line too long, ignored");
+        }
       }
     }
     if (now_s() >= next_tick) {
