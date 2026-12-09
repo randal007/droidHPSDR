@@ -58,19 +58,20 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal, may_exit_now = 1, first_signal_at;
-static int mono_s(void) {
+static volatile sig_atomic_t quit_signal, may_exit_now = 1;
+static struct timespec first_signal;   /* written once, in the handler, before quit_signal */
+static long long since_first_ms(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);   /* safe in a signal handler */
-  return (int)ts.tv_sec;
+  return (ts.tv_sec - first_signal.tv_sec) * 1000LL + (ts.tv_nsec - first_signal.tv_nsec) / 1000000;
 }
 /* Before the radio's first start there is nothing to stop or save, and building WDSP's FFT plans
  * (minutes, the first time) doesn't look at quit_signal: leave at once. Not once a start has begun:
  * the radio may already be streaming to us, and only a proper stop ends that. Another Ctrl-C within
  * 5 s waits for it (a stop takes about a second); one later than that quits at once, whatever hangs. */
 static void on_signal(int sig) {
-  if (may_exit_now || (first_signal_at && mono_s() - first_signal_at > 5)) _exit(128 + sig);
-  if (!first_signal_at) first_signal_at = mono_s();
+  if (may_exit_now || (quit_signal && since_first_ms() >= 5000)) _exit(128 + sig);
+  if (!quit_signal) clock_gettime(CLOCK_MONOTONIC, &first_signal);
   quit_signal = sig;
 }
 

@@ -44,3 +44,13 @@ From the review of 9ab5b2b..b1936e9, by reading only. For whoever tests with a t
    Found again 2026-12-07 (review d67adc1..959cdbf), by reading: a tune drive of **0 %** doesn't come back, TUNE then sends 1 %.
 4. **cw.c / transmit.c inhibit_reason()** The wrong reason is shown while a held key keeps the radio on the old band.
 5. Changing band during VOX switches VOX off, and says so. On purpose: it would key again on the new band mid-word.
+
+# Remote section 1 (server/): left from the sixth review (b406bb2..3385720), 2026-12-08
+
+The rest of that review was fixed in the next commit. Not fixed, on purpose:
+
+1. **radio_core.c radio_sending()** By broadcast it always asks three rounds unless an HL2 says "sending" (about 0.6 s
+   more per start; three discovery packets per retry to every P1 radio). Kept: a second HL2's lost "sending" answer
+   would otherwise let discovery's stop end that radio's stream. A set radio_ip asks once.
+2. **radio_core.c radio_sending()** An interface that comes up between the busy check and old_discovery() (which reads
+   the list again) gets discovery's stop unasked. Noted in the comment; a set radio_ip avoids it.

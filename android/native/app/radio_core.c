@@ -595,6 +595,8 @@ static void relink_protocol_socket(void) {
  * it, to 255.255.255.255; a loopback interface to its own address). With no
  * address its stop reaches every P1 radio there, so any radio's "sending"
  * counts. No answer = not busy: the start then fails or works as before.
+ * Not covered: an interface that comes up between this and old_discovery()
+ * (it reads the list again) gets its stop unasked; a set radio_ip avoids that.
  * Returns 0 free, 1 busy (the radio asked, or an HL2 on the broadcast), 2
  * another kind of radio busy (broadcast), 3 can't tell (no socket, or more
  * interfaces than it can ask): no start then either. */
@@ -603,7 +605,7 @@ static void relink_protocol_socket(void) {
 #define BUSY_UNKNOWN_MSG "Can't ask the radio whether another program uses it: set radio_ip"
 static int radio_sending(const struct in_addr *ip) {
   enum { MAXS = 64 };
-  int too_many = 0, eligible = 0;
+  int too_many = 0, no_socket = 0;
   int fds[MAXS], n = 0;
   struct sockaddr_in to[MAXS];
   if (ip) {
@@ -620,12 +622,12 @@ static int radio_sending(const struct in_addr *ip) {
         if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
             !(i->ifa_flags & IFF_RUNNING) || !strncmp("veth", i->ifa_name, 4) || !strncmp("dock", i->ifa_name, 4) ||
             !strncmp("hass", i->ifa_name, 4)) continue;
-        eligible++;
         if (n == MAXS) { too_many = 1; break; }
         struct sockaddr_in me = *(struct sockaddr_in *)i->ifa_addr;
         me.sin_port = 0;
         int fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP), one = 1;
-        if (fd < 0) continue;
+        if (fd < 0) { no_socket = 1; continue; }   /* discovery's own socket may still work: can't tell */
+        /* where these fail, discovery's discover() gives up on the interface too, before its stop */
         if (bind(fd, (struct sockaddr *)&me, sizeof me) != 0 ||
             setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &one, sizeof one) != 0) { close(fd); continue; }
         to[n] = (struct sockaddr_in){ .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_BROADCAST) };
@@ -636,7 +638,7 @@ static int radio_sending(const struct in_addr *ip) {
     }
     /* an interface old_discovery() would use but this couldn't: its stop would reach a radio unasked
      * (none at all: discovery has none either, and says "no radio answered") */
-    if (too_many || n < eligible) {
+    if (too_many || no_socket) {
       for (int k = 0; k < n; k++) close(fds[k]);
       return 3;
     }
