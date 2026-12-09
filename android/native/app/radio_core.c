@@ -603,7 +603,7 @@ static void relink_protocol_socket(void) {
 #define BUSY_UNKNOWN_MSG "Can't ask the radio whether another program uses it: set radio_ip"
 static int radio_sending(const struct in_addr *ip) {
   enum { MAXS = 64 };
-  int too_many = 0;
+  int too_many = 0, eligible = 0;
   int fds[MAXS], n = 0;
   struct sockaddr_in to[MAXS];
   if (ip) {
@@ -620,6 +620,7 @@ static int radio_sending(const struct in_addr *ip) {
         if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
             !(i->ifa_flags & IFF_RUNNING) || !strncmp("veth", i->ifa_name, 4) || !strncmp("dock", i->ifa_name, 4) ||
             !strncmp("hass", i->ifa_name, 4)) continue;
+        eligible++;
         if (n == MAXS) { too_many = 1; break; }
         struct sockaddr_in me = *(struct sockaddr_in *)i->ifa_addr;
         me.sin_port = 0;
@@ -635,16 +636,16 @@ static int radio_sending(const struct in_addr *ip) {
     }
     /* an interface old_discovery() would use but this couldn't: its stop would reach a radio unasked
      * (none at all: discovery has none either, and says "no radio answered") */
-    if (too_many) {
+    if (too_many || n < eligible) {
       for (int k = 0; k < n; k++) close(fds[k]);
       return 3;
     }
   }
   unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
-  /* to one address: until it answers; by broadcast: until an HL2 answers (another radio's answer
-   * says nothing about an HL2 whose answer was lost), at most three rounds */
-  int result = 0, answered = 0, hl2_answered = 0;
-  for (int tries = 0; tries < 3 && result != 1 && !(ip ? answered : hl2_answered); tries++) {
+  /* to one address: until it answers; by broadcast: all three rounds unless an HL2 says "sending"
+   * (one radio's answer says nothing about another, an HL2 too, whose answer was lost) */
+  int result = 0, answered = 0;
+  for (int tries = 0; tries < 3 && result != 1 && !(ip && answered); tries++) {
     for (int k = 0; k < n; k++) {
       to[k].sin_port = htons(1024);
       sendto(fds[k], q, sizeof q, 0, (struct sockaddr *)&to[k], sizeof to[k]);
@@ -663,7 +664,6 @@ static int radio_sending(const struct in_addr *ip) {
         if (got < 11 || r[0] != 0xEF || r[1] != 0xFE || (r[2] != 2 && r[2] != 3)) continue;
         int hl2 = r[10] == DEVICE_HERMES_LITE;   /* P1 board id, as old_discovery.c reads it */
         answered = 1;
-        hl2_answered |= hl2;
         if (r[2] == 3) {
           if (ip || hl2) result = 1;
           else if (!result) result = 2;
@@ -976,7 +976,7 @@ void droid_radio_stop(void) {
     memcpy(mode_settings, pb_saved_modes, sizeof pb_saved_modes);
     radio = real_radio;
   } else {
-    if (taken) droid_log("another program has the radio now: no stop sent to it");
+    if (taken) droid_log("another program has the radio now: our stop packet held back");
     atomic_store(&droid_p1_hold_stop, taken);
     old_protocol_stop();
     atomic_store(&droid_p1_hold_stop, 0);

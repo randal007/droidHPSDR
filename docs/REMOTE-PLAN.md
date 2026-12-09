@@ -42,6 +42,10 @@ before discovery. A server that dies without its stop: the radio's own
 watchdog ends the stream (the simulator's after about 30 s without a packet;
 each "are you busy?" resets it, hence the slow retries).
 
+An hour on the simulator (2026-12-08): memory flat (594 MB, mostly WDSP's
+buffers), about 5 % of one core, 13 threads, no restarts, no lost packets.
+Reviewed five times; each round's fixes reviewed again.
+
 **Still to try on the real HL2:** receive for a while; deskHPSDR started while
 the server runs (deskHPSDR keeps the radio, the server waits); the server
 killed with `kill -9`, then started again (how long until the HL2 is free).
