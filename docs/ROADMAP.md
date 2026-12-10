@@ -6,20 +6,27 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-07.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
+*Offload 2026-12-10.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
-- **Next, in this order:**
-  1. **Install** HEAD's build: the phone was off the network at offload. Randal has said "install" (not while the app is in
+- **Remote operation (M10) started at Randal's request** (2026-12-08): plan in 11 sections, `docs/REMOTE-PLAN.md`.
+  **Section 1 done:** `server/` runs the HL2 from this PC, receive only; tried on the real HL2 (receives; steps aside
+  without a stop when deskHPSDR takes the radio). **Next: section 2, the link** (pictures of the Remote page first).
+  - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
+    check that couldn't work. CLAUDE.md now has "Reviews have an end" and "try it on the radio before polishing".
+  - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's props in
+    `~/.local/share/droidhpsdr-server`. The HL2 is wired to the USB Ethernet adapter, NetworkManager profile
+    `hermes-lite-2` (link-local; it is tied to the adapter's USB port: in another port it doesn't come up).
+- **Waiting, from before (unchanged since 2026-12-07):**
+  1. **Install** HEAD's app build (the phone wasn't on adb this session). Randal has said "install" (not while the app is in
      front or the radio runs). `adb devices`, then `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`
-     (build it again first: `android/build-app.sh`).
+     (build it again first: `android/build-app.sh`). The app's native code is unchanged by section 1.
   2. **Radio checks** (below), receive first.
-  3. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next" (it waited for XVTR, now done).
-  4. Then M7 **step 3b voice keyer** and **step 5**. **Remote operation**
-     (M10): planned in 11 sections on 2026-12-08 at Randal's request, start at `docs/REMOTE-PLAN.md` "The sections".
+  3. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
+  4. M7 **step 3b voice keyer** and **step 5**.
 - **On the phone: 858942f (2026-12-06), which must not transmit** (Randal was told): a stuck key or PTT can put out power
   past the TX timeout or with the app showing receive, a PTT or TUNE pressed while stopping goes out at the next start,
   and a drive changed while stopped can be lost. All fixed since (6389857 to 310eed0), not installed.
-- **Built since 2026-12-06, reviewed (all but 9a47ece), none of it tried on the radio or the phone:**
+- **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
   - **MIDI** (midi_app.c, Midi.kt; Q3, Q4), Bluetooth and USB. Randal has no controller: **a tester is wanted**.
   - **OC outputs** (oc.c, Oc.kt; R1, R2): shown only with the filter board; set with the new filter board "None".
@@ -30,8 +37,6 @@ next, what's waiting on whom. Session history lives in git and in
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
   TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
-- **Remote section 1** (`server/`, docs/REMOTE-PLAN.md): built 2026-12-08, rebuilt 2026-12-10 after the first
-  real-HL2 test (the HL2 never says "busy": docs/HARDWARE.md). Receives on the HL2 and steps aside for deskHPSDR (both tried on the radio). The review of badc9dd..HEAD covered Spots' last fixes (cb19921) too.
 - **Code review: next one starts after `e80d991`**. Fixes get reviewed too (CLAUDE.md). Five rare
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
@@ -545,12 +550,12 @@ phone (Randal, 2026-12-06). Plan: `docs/APPS-PLAN.md`; pictures A1-A7 in
 `~/Pictures/droidhpsdr-mockups/apps-round1`. **Randal picked A2 for the box;**
 the app screens still need a pick before their code.
 
-### M10 — Remote operation *(planned, not started)*
+### M10 — Remote operation *(in progress: section 1 of 11 done)*
 
 The radio engine on a PC (later a Pi) beside the HL2; the phone gets audio,
-spectrum rows and control over the internet. The waterfall stays. **Randal,
-2026-12-06: plan approved and saved; finish most of the features first, then
-start.** The whole plan: `docs/REMOTE-PLAN.md`.
+spectrum rows and control over the internet. The waterfall stays. Randal
+approved the plan 2026-12-06 and asked to start on 2026-12-08, in sections.
+The plan, the sections and their state: `docs/REMOTE-PLAN.md`.
 
 ### Probably not on Android
 

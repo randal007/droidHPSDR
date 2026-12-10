@@ -21,7 +21,9 @@ Forked from [deskHPSDR](https://github.com/dl1bz/deskhpsdr) by DL1BZ, which was 
 
 Transmit (milestone 7) is being built step by step and checked on the air at low drive: SSB voice with a hold-to-talk PTT, TUNE and the TX meter work on the radio; deskHPSDR's TX audio chain (processor, CFC, TX EQ, VOX, noise gate, monitor), PureSignal with AmpView, and CW with the HL2+'s own keyer are built and waiting for their on-air checks.
 
-Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Spots: DX cluster and Reverse Beacon Network calls on the spectrum, tap one to tune. Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+Remote operation is started (plan: [docs/REMOTE-PLAN.md](docs/REMOTE-PLAN.md)): `server/` is a program for a Linux PC beside the radio that runs the HL2 with the same engine as the app (receive only so far; built with `server/build.sh`). The phone link comes next.
 
 ---
 
