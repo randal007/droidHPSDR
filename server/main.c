@@ -64,10 +64,10 @@
 
 #include "droid_app.h"
 
-/* Ctrl-C and SIGTERM are held back in every thread (the engine's too) and taken only while the main
- * loop waits (ppoll), so they always end in a clean stop: the radio gets its stop, the props are saved. */
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
 
+/* Ctrl-C, SIGTERM and SIGHUP are held back in every thread (the engine's too) and taken only while
+ * the main loop waits (ppoll), so they always end in a clean stop and the props are saved. */
 static volatile sig_atomic_t quit_signal;
 static void on_signal(int sig) { quit_signal = sig; }
 
@@ -236,9 +236,6 @@ static void try_start(void) {
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
   int rc = droid_radio_start(&opts, msg, sizeof msg);
   if (rc != 0) {
-    /* Busy: ask less often, after a minute once a minute. Every question resets the radio's
-     * watchdog (the simulator's: about 30 s without a packet), and that watchdog is what ends a
-     * stream to a server that died without sending its stop. */
     say("can't start: %s; trying again in 5 s", msg);
     retry_at = now_s() + 5;
     return;
@@ -300,7 +297,7 @@ static void command(char *line) {
   if (!strcmp(word, "start")) {
     wanted = 1;
     retry_at = 0;
-
+    busy_said = 0;   /* say again why it waits */
     if (droid_radio_running()) say("already running");
   } else if (!strcmp(word, "stop")) {
     wanted = 0;
@@ -373,7 +370,6 @@ int main(int argc, char **argv) {
   }
   memcpy(opts.props_dir, data, strlen(data) + 1);
   if (read_config(config, config_given) != 0) return 1;
-
 
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s; receive only", access(config, R_OK) == 0 ? config : "defaults", data);

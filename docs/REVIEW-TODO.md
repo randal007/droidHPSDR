@@ -53,3 +53,15 @@ From the reviews of 9bc06b8 (the busy-check items before it went with the check 
 2. **server/main.c** `waiting` is the inherited signal mask: a server started with SIGINT/SIGTERM already blocked never
    takes them.
 3. **server/main.c** Ctrl-C during the first-run FFT plans throws the planning away.
+
+From the review of the rebuild (9bc06b8..e80d991), about uses that aren't real yet:
+
+4. **server/main.c** After lost data the server stays off until "start" (by design: don't fight back). Run as a service
+   with no terminal, nothing can say "start" until section 2, where the phone connecting does.
+5. **server/main.c** Its own SIGHUP handler overrides `nohup`: closing the ssh session stops it. Section 8 plans
+   autostart, not nohup.
+6. **server/main.c** With no radio_ip and a start that keeps failing, each 5 s retry's broadcast discovery sends every
+   P1 radio on the LAN a stop. Randal's settings file has radio_ip.
+7. **server/main.c** deskhpsdr_running() only knows a process called exactly "deskhpsdr" on this computer (not
+   another name, not another PC, not the phone app).
+
