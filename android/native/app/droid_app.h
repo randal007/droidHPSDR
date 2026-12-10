@@ -67,7 +67,7 @@ typedef struct {
   char radio_ip[64];   /* empty: broadcast discovery */
   char props_dir[256]; /* where deskHPSDR's <MAC>.props file lives */
   char playback[512];  /* an IQ recording (WAV) to play instead of the radio; freq = its centre */
-  int refuse_busy;     /* the server: not a radio another program is streaming from (discovery says "sending") */
+  int refuse_busy;     /* the server: not a radio another program streams from (needs radio_ip) */
 } droid_start_opts;
 
 /* playback.c: an IQ recording in place of the radio (the demo band) */
@@ -82,7 +82,7 @@ struct _DISCOVERED *droid_real_radio(void);
 /* Discovery, receiver set-up as radio.c does for an HL2, stream start.
  * Returns 0 when streaming, else a negative error (see radio_core.c). */
 int droid_radio_start(const droid_start_opts *o, char *msg, int msglen);
-#define DROID_START_BUSY (-2)   /* refuse_busy: another program streams from the radio (or can't tell) */
+#define DROID_START_BUSY (-2)   /* refuse_busy: another program streams from the radio */
 /* the server's linker wraps (server/p1_wrap.c): the radio's data packets that arrive, and
  * "don't send the stop packet" while another program has the radio (radio_core.c) */
 extern atomic_ullong droid_p1_data_packets;

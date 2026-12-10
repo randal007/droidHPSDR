@@ -269,6 +269,18 @@ Decided; don't widen these without a reason.
   2026-12-06 it did, and 12 fix commits went unreviewed). ROADMAP "Now" says
   where the next review starts. Ask before
   installing while the app is in front or the radio is streaming.
+- **Reviews have an end (Randal, 2026-12-10)**, after remote section 1 went
+  through seven rounds, each finding edge cases in the last round's fixes,
+  and the code grew about 145 lines (95 of them later cut):
+  - Fix only what is important **and** can happen with the real setup (one
+    HL2, one phone, one PC, Randal's shack). Far-fetched cases (two HL2s,
+    dozens of network interfaces, DNS down) go to `docs/REVIEW-TODO.md` with
+    a line on why, not into the code.
+  - A fix commit gets one review, of what the fix changed. Normally one or
+    two rounds in all; a third only for an important finding in the last
+    fixes. Never fix nits from a review of fixes: write them down.
+  - When a feature needs fix after fix, stop and simplify it (often a
+    requirement removes a whole branch, as a required radio_ip did).
 - **One receiver for now; RX2 later** (Randal, 2026-11-24): don't build or
   show RX2 until he asks. `receiver[1]` already exists in code because
   `old_protocol.c` reads it.

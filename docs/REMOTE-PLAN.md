@@ -28,24 +28,26 @@ transmit.
 
 ### 1. The server runs the radio
 
-**Built 2026-12-08, not yet on the real HL2** (`server/`; how to use it: the
-comment at the top of `server/main.c`). On the simulator: starts, tunes, stops
-and starts again, saves deskHPSDR's props file; a second server (or anything
-streaming from the radio) makes it wait and try again (every 10 s, after a
-minute every minute), never take the radio; when another program takes it
-while the server runs, the server sends it no stop (server/p1_wrap.c counts
-the radio's data packets and holds back only the stop packet) and tries again
-15 s later; one server at a time (a lock file). Shared code: `refuse_busy` in
-radio_core.c, off in the app. Found on the way: upstream's discovery first sends the radio a
-stop, so it would end another program's stream; the server asks the radio
-before discovery. A server that dies without its stop: the radio's own
-watchdog ends the stream (the simulator's after about 30 s without a packet;
-each "are you busy?" resets it, hence the slow retries).
+**Built 2026-12-08, trimmed 2026-12-10, not yet on the real HL2** (`server/`;
+how to use it: the comment at the top of `server/main.c`). On the simulator:
+starts, tunes, stops and starts again, saves deskHPSDR's props file; one
+server at a time (a lock file).
+
+It never takes the HL2 from another program. The settings file must give the
+HL2's IP address (radio_ip), and before each start the server asks that radio
+whether it is sending to someone: upstream's discovery would first send it a
+stop and end the other program's stream. Busy: it tries again every 10 s,
+after a minute every minute (each question resets the radio's watchdog, which
+is what ends a stream to a server that died; the simulator's after about 30 s
+without a packet). When another program takes the radio while the server runs,
+the server sends it no stop (server/p1_wrap.c counts the radio's data packets
+and holds back only the stop packet) and tries again 15 s later. Shared code:
+`refuse_busy` in radio_core.c, off in the app.
 
 An hour on the simulator (2026-12-08): memory flat (594 MB, mostly WDSP's
 buffers), about 5 % of one core, 13 threads, no restarts, no lost packets.
-Reviewed in seven rounds (each round's fixes in the next); the small
-fixes and what was left: docs/REVIEW-TODO.md.
+Reviewed in seven rounds, which was too many (CLAUDE.md "Reviews have an
+end"); about 95 lines of it were cut on 2026-12-10 by making radio_ip required.
 
 **Still to try on the real HL2:** receive for a while; deskHPSDR started while
 the server runs (deskHPSDR keeps the radio, the server waits); the server

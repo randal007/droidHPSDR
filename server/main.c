@@ -18,11 +18,12 @@
  * --start: run the radio right away (otherwise: the "start" command).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
- * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (if anything hangs: Ctrl-C again after 5 s).
+ * Ctrl-C or SIGTERM: stop the radio, save its settings, quit; a second one quits at once.
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
  * lines, # for comments; anything left out keeps the default:
- *   radio_ip      the HL2's IP address (default: found by broadcast)
+ *   radio_ip      the HL2's IP address: needed (the server asks only that
+ *                 radio whether another program is using it)
  *   sample_rate   48000, 96000, 192000 or 384000 (default 384000, as the app)
  *   lna_db        HL2 LNA gain at each start, -12..48 (default 20)
  *   codec         1: HL2+ speaker plays (default), 0: off
@@ -58,23 +59,11 @@
 
 #include "droid_app.h"
 
-static volatile sig_atomic_t quit_signal, may_exit_now = 1, got_signal;
-static struct timespec first_signal;   /* written once, in the handler, before got_signal */
-static long long since_first_ms(void) {
-  struct timespec ts;
-  clock_gettime(CLOCK_MONOTONIC, &ts);   /* safe in a signal handler */
-  return (ts.tv_sec - first_signal.tv_sec) * 1000LL + (ts.tv_nsec - first_signal.tv_nsec) / 1000000;
-}
-/* Before the radio's first start there is nothing to stop or save, and building WDSP's FFT plans
- * (minutes, the first time) doesn't look at quit_signal: leave at once. Not once a start has begun:
- * the radio may already be streaming to us, and only a proper stop ends that. Another Ctrl-C within
- * 5 s waits for it (a stop takes about a second); one later than that quits at once, whatever hangs. */
+static volatile sig_atomic_t quit_signal;
+/* the first: a clean stop; a second: out at once (anything that hangs; the radio's own watchdog
+ * then ends a stream the stop didn't) */
 static void on_signal(int sig) {
-  if (may_exit_now || (got_signal && since_first_ms() >= 5000)) _exit(128 + sig);
-  if (!got_signal) {
-    clock_gettime(CLOCK_MONOTONIC, &first_signal);
-    got_signal = 1;   /* the quit command sets quit_signal, not this: its stop gets the 5 s too */
-  }
+  if (quit_signal) _exit(128 + sig);
   quit_signal = sig;
 }
 
@@ -162,7 +151,11 @@ static int read_config(const char *path, int must_exist) {
     char *end;
     double d = strtod(v, &end);
     int num = *v && !*end;
-    if (!strcmp(k, "radio_ip")) snprintf(opts.radio_ip, sizeof opts.radio_ip, "%s", v);
+    if (!strcmp(k, "radio_ip")) {
+      struct in_addr a;
+      if (inet_aton(v, &a) == 0) { say("%s:%d: radio_ip: an IP address, like 192.168.1.20", path, n); bad = 1; }
+      else snprintf(opts.radio_ip, sizeof opts.radio_ip, "%s", inet_ntoa(a));   /* as discovery prints it */
+    }
     else if (!strcmp(k, "mode")) {
       int m = mode_by_name(v);
       if (m < 0) { say("%s:%d: unknown mode %s", path, n, v); bad = 1; } else opts.mode = m;
@@ -211,7 +204,6 @@ static void status_line(void) {
 static void try_start(void) {
   char msg[256] = "";
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
-  may_exit_now = 0;
   int rc = droid_radio_start(&opts, msg, sizeof msg);
   if (rc != 0) {
     /* Busy: ask less often, after a minute once a minute. Every question resets the radio's
@@ -354,6 +346,10 @@ int main(int argc, char **argv) {
   }
   memcpy(opts.props_dir, data, strlen(data) + 1);
   if (read_config(config, config_given) != 0) return 1;
+  if (!opts.radio_ip[0]) {
+    say("set the HL2's address in %s: radio_ip = <its IP address>", config);
+    return 1;
+  }
 
   struct sigaction sa = { 0 };
   sa.sa_handler = on_signal;
