@@ -18,7 +18,8 @@
  * --start: run the radio right away (otherwise: the "start" command).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
- * Ctrl-C or SIGTERM: stop the radio, save its settings, quit; a second one quits at once.
+ * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (about a second; while the
+ * first-run FFT plans are made it just quits). If a stop ever hangs: kill -9.
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
  * lines, # for comments; anything left out keeps the default:
@@ -59,13 +60,10 @@
 
 #include "droid_app.h"
 
+/* Ctrl-C and SIGTERM are held back in every thread (the engine's too) and taken only while the main
+ * loop waits (ppoll), so they always end in a clean stop: the radio gets its stop, the props are saved. */
 static volatile sig_atomic_t quit_signal;
-/* the first: a clean stop; a second: out at once (anything that hangs; the radio's own watchdog
- * then ends a stream the stop didn't) */
-static void on_signal(int sig) {
-  if (quit_signal) _exit(128 + sig);
-  quit_signal = sig;
-}
+static void on_signal(int sig) { quit_signal = sig; }
 
 static void say(const char *fmt, ...) {
   time_t t = time(NULL);
@@ -351,17 +349,23 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  struct sigaction sa = { 0 };
-  sa.sa_handler = on_signal;
-  sigaction(SIGINT, &sa, NULL);
-  sigaction(SIGTERM, &sa, NULL);
   signal(SIGPIPE, SIG_IGN);
-
   say("settings: %s; files: %s; receive only", access(config, R_OK) == 0 ? config : "defaults", data);
   char wdir[520];
   snprintf(wdir, sizeof wdir, "%s/", data);   /* WDSP adds the file name straight on */
   say("FFT plans (the first time takes a while)");
-  droid_wisdom(wdir);
+  droid_wisdom(wdir);   /* nothing to stop yet: Ctrl-C here simply ends the program */
+
+  /* from here on, before any engine thread exists (they inherit the mask) */
+  sigset_t quit, waiting;
+  sigemptyset(&quit);
+  sigaddset(&quit, SIGINT);
+  sigaddset(&quit, SIGTERM);
+  sigprocmask(SIG_BLOCK, &quit, &waiting);   /* waiting: the mask without them, for ppoll */
+  struct sigaction sa = { 0 };
+  sa.sa_handler = on_signal;
+  sigaction(SIGINT, &sa, NULL);
+  sigaction(SIGTERM, &sa, NULL);
 
   wanted = start_now;
   int have_stdin = 1;
@@ -371,7 +375,8 @@ int main(int argc, char **argv) {
   int skipping = 0;   /* the rest of a line too long to keep: thrown away up to its end */
   while (!quit_signal) {
     struct pollfd p = { .fd = 0, .events = POLLIN };
-    int r = poll(&p, have_stdin ? 1 : 0, 200);
+    struct timespec wait_200ms = { 0, 200000000 };
+    int r = ppoll(&p, have_stdin ? 1 : 0, &wait_200ms, &waiting);
     if (r > 0) {
       ssize_t n = read(0, line + used, sizeof line - 1 - used);
       if (n <= 0) have_stdin = 0;   /* no terminal (a service): just keep running */
