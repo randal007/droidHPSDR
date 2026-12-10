@@ -279,8 +279,12 @@ Decided; don't widen these without a reason.
   - A fix commit gets one review, of what the fix changed. Normally one or
     two rounds in all; a third only for an important finding in the last
     fixes. Never fix nits from a review of fixes: write them down.
-  - When a feature needs fix after fix, stop and simplify it (often a
-    requirement removes a whole branch, as a required radio_ip did).
+  - When a feature needs fix after fix, stop and simplify it.
+  - **Try it on the real hardware before polishing it.** The server's "is
+    the radio busy?" check went through seven review rounds on the
+    simulator, then failed in the first real-HL2 test: the HL2 never says
+    "busy" (docs/HARDWARE.md). One test on the radio would have saved the
+    rounds. Code that leans on how the radio behaves gets a radio test first.
 - **One receiver for now; RX2 later** (Randal, 2026-11-24): don't build or
   show RX2 until he asks. `receiver[1]` already exists in code because
   `old_protocol.c` reads it.

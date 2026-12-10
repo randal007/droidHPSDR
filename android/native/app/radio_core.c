@@ -582,38 +582,6 @@ static void relink_protocol_socket(void) {
   }
 }
 
-/* ---- another program streaming from the radio (the server: droid_start_opts.refuse_busy) ----
- * A P1 radio answers discovery with 2 when free and 3 while it sends data to
- * someone. The server asks its radio (radio_ip, required there) before
- * old_discovery(), which first sends it a stop ("sending METIS STOP before P1
- * UDP discovery") and so would end another program's stream. No answer =
- * free: the start then fails or works as before. */
-#define BUSY_MSG "The HL2 is in use by another program (deskHPSDR?): close it first"
-static int radio_sending(struct in_addr ip) {
-  int s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
-  if (s < 0) return 1;   /* can't ask: don't start */
-  struct timeval tv = { 0, 300000 };
-  setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-  struct sockaddr_in to = { .sin_family = AF_INET, .sin_port = htons(1024), .sin_addr = ip };
-  unsigned char q[63] = { 0xEF, 0xFE, 0x02 }, r[64];
-  int sending = 0;
-  for (int tries = 0; tries < 3; tries++) {
-    sendto(s, q, sizeof q, 0, (struct sockaddr *)&to, sizeof to);
-    ssize_t n = recv(s, r, sizeof r, 0);
-    if (n >= 3 && r[0] == 0xEF && r[1] == 0xFE && (r[2] == 2 || r[2] == 3)) { sending = r[2] == 3; break; }
-  }
-  close(s);
-  return sending;
-}
-
-/* Counted and held back by the server's linker wraps (server/p1_wrap.c): the radio's data packets
- * that arrive, and the stop packet while someone else has the radio. The app has no wraps. */
-atomic_ullong droid_p1_data_packets;
-atomic_int droid_p1_hold_stop;
-
-/* the server's stop: set at a start, read by droid_radio_stop() */
-static int stop_checks_busy;
-
 /* Start and stop come from several Android threads (start thread, watchdog,
  * network callback, the service): one at a time. */
 static pthread_mutex_t life_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -647,17 +615,6 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
     goto setup;
   }
   if (real_radio) radio = real_radio;
-  if (o->refuse_busy) {
-    struct in_addr ip;
-    if (inet_aton(o->radio_ip, &ip) == 0) {
-      snprintf(msg, msglen, "The server needs the HL2's IP address (radio_ip)");
-      return -1;
-    }
-    if (radio_sending(ip)) {
-      snprintf(msg, msglen, BUSY_MSG);
-      return DROID_START_BUSY;
-    }
-  }
 
   /* ---- discovery: deskHPSDR's own; once, like old_protocol_init ---- */
   if (p1_started) {
@@ -842,7 +799,6 @@ setup:
     p1_started = 1;
   }
   droid_midi_reset();
-  stop_checks_busy = o->refuse_busy;
   atomic_store(&running, 1);
   pthread_create(&loop_thread, NULL, loop, NULL);
   droid_autogain_run(1);   /* HL2 ADC auto gain, when it is on (RX page) */
@@ -852,16 +808,6 @@ setup:
 void droid_radio_stop(void) {
   pthread_mutex_lock(&life_lock);
   if (!atomic_load(&running)) { pthread_mutex_unlock(&life_lock); return; }
-  /* The server: has another program taken the radio (its discovery stopped our stream, then it
-   * started its own)? Then none of the radio's data packets reach us, yet it says it is sending:
-   * to that program. Our stop packet would end its stream, so it is held back (server/p1_wrap.c);
-   * the rest of upstream's stop runs as always. At 48 kHz the HL2 sends about 380 packets a second. */
-  int taken = 0;
-  if (stop_checks_busy && !atomic_load(&droid_playback_on) && real_radio) {
-    unsigned long long packets = atomic_load(&droid_p1_data_packets);
-    for (int64_t end = g_get_monotonic_time() + 250000, left; (left = end - g_get_monotonic_time()) > 0;) usleep(left);
-    taken = atomic_load(&droid_p1_data_packets) == packets && radio_sending(real_radio->info.network.address.sin_addr);
-  }
   droid_autogain_run(0);
   atomic_store(&running, 0);
   pthread_join(loop_thread, NULL);
@@ -886,10 +832,7 @@ void droid_radio_stop(void) {
     memcpy(mode_settings, pb_saved_modes, sizeof pb_saved_modes);
     radio = real_radio;
   } else {
-    if (taken) droid_log("another program has the radio now: our stop packet held back");
-    atomic_store(&droid_p1_hold_stop, taken);
     old_protocol_stop();
-    atomic_store(&droid_p1_hold_stop, 0);
   }
   droid_log("stream stopped");
   pthread_mutex_unlock(&life_lock);

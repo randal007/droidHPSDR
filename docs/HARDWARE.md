@@ -96,3 +96,14 @@ IO board status. The wire protocol comes with the unchanged file.
 - **HL2 setup** talks to UDP 1025 (EEPROM register 6 flags: 0x20 prefer
   DHCP, 0x40 alternate MAC in 12-13, 0x80 static IP in 8-11). Static IP is
   not offered (breaks WiFi discovery).
+
+## The HL2 never says "busy" (2026-12-10)
+
+A P1 radio answers discovery with 2 when free and 3 while it streams to a
+program; deskHPSDR's simulator does. **The HL2 (gateware 75) answers 2 even
+while it streams** (measured: 3 MB/s going to deskHPSDR, answer 2). So no
+program can ask an HL2 whether another one uses it. Also: deskHPSDR's
+discovery sends the radio a stop first, so starting deskHPSDR ends any other
+program's stream. And when a program dies without its stop, the HL2 stops
+streaming within 2 s by itself.
+

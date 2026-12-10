@@ -9,9 +9,12 @@
  * switch, which every way into transmit checks, off from the start), and no
  * CAT, TCI or MIDI server is started.
  *
- * Only one program can use the HL2: the server never takes it from another
- * one that is streaming from it (deskHPSDR, the app); it waits and tries again
- * (every 10 s, after a minute every minute; "start" tries at once).
+ * Only one program can use the HL2, and an HL2 can't be asked who it is
+ * streaming to (its discovery answer says "free" even then). So the server
+ * doesn't start while deskHPSDR runs on this computer (it checks every 5 s);
+ * and when the radio's data stops (another program took it, or power or
+ * cable) it lets go without sending the radio a stop (p1_wrap.c) and doesn't
+ * take it back by itself: "start" does.
  *
  *   droidhpsdr-server [--start] [--config FILE]
  *
@@ -23,8 +26,7 @@
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
  * lines, # for comments; anything left out keeps the default:
- *   radio_ip      the HL2's IP address: needed (the server asks only that
- *                 radio whether another program is using it)
+ *   radio_ip      the HL2's IP address (default: found by broadcast, slower)
  *   sample_rate   48000, 96000, 192000 or 384000 (default 384000, as the app)
  *   lna_db        HL2 LNA gain at each start, -12..48 (default 20)
  *   codec         1: HL2+ speaker plays (default), 0: off
@@ -38,7 +40,9 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
+#include <stdatomic.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
@@ -62,6 +66,8 @@
 
 /* Ctrl-C and SIGTERM are held back in every thread (the engine's too) and taken only while the main
  * loop waits (ppoll), so they always end in a clean stop: the radio gets its stop, the props are saved. */
+extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
+
 static volatile sig_atomic_t quit_signal;
 static void on_signal(int sig) { quit_signal = sig; }
 
@@ -178,7 +184,7 @@ static int read_config(const char *path, int must_exist) {
 /* ---- the radio ---- */
 
 static int wanted;           /* the radio should run (start command / --start) */
-static int busy_tries;       /* starts in a row that found the radio in use */
+static int busy_said;        /* "deskHPSDR is running" said once, not every 5 s */
 static double retry_at;      /* when to try starting again */
 static unsigned long long last_rows;
 static double rows_seen_at, status_at, rate_at;
@@ -199,22 +205,44 @@ static void status_line(void) {
       s.lost_packets, s.adc_overloads);
 }
 
+/* deskHPSDR running on this computer: it has the radio, or may take it any moment (its start
+ * sends the radio a stop first, which would end ours) */
+static int deskhpsdr_running(void) {
+  DIR *d = opendir("/proc");
+  if (!d) return 0;
+  int found = 0;
+  for (struct dirent *e; !found && (e = readdir(d)) != NULL;) {
+    if (!isdigit((unsigned char)e->d_name[0])) continue;
+    char path[300], comm[32] = "";
+    snprintf(path, sizeof path, "/proc/%s/comm", e->d_name);
+    FILE *f = fopen(path, "r");
+    if (!f) continue;
+    if (fgets(comm, sizeof comm, f)) found = !strcmp(comm, "deskhpsdr\n");
+    fclose(f);
+  }
+  closedir(d);
+  return found;
+}
+
 static void try_start(void) {
   char msg[256] = "";
+  if (deskhpsdr_running()) {
+    if (!busy_said) say("deskHPSDR is running on this computer: waiting until it is closed");
+    busy_said = 1;
+    retry_at = now_s() + 5;
+    return;
+  }
+  busy_said = 0;
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
   int rc = droid_radio_start(&opts, msg, sizeof msg);
   if (rc != 0) {
     /* Busy: ask less often, after a minute once a minute. Every question resets the radio's
      * watchdog (the simulator's: about 30 s without a packet), and that watchdog is what ends a
      * stream to a server that died without sending its stop. */
-    int busy = rc == DROID_START_BUSY;
-    busy_tries = busy ? busy_tries + 1 : 0;
-    int wait = !busy ? 5 : busy_tries <= 6 ? 10 : 60;
-    say("can't start: %s; trying again in %d s", msg, wait);
-    retry_at = now_s() + wait;
+    say("can't start: %s; trying again in 5 s", msg);
+    retry_at = now_s() + 5;
     return;
   }
-  busy_tries = 0;
   for (int i = 0; i < HL2_KEYS; i++)
     if (hl2_given[i]) droid_hl2_set(hl2_keys[i].field, hl2_value[i]);
   say("running: %s", msg);
@@ -248,12 +276,14 @@ static void tick(void) {
     last_rows = s.rows;
     rows_seen_at = t;
   } else if (t - rows_seen_at > 3) {
-    /* as the app's RadioService: the radio was switched off, the cable pulled... */
-    /* Not at once: when another program's discovery did this, its user may still be on the way to
-     * its Connect button. A radio that was switched off or a cable pulled can wait as long. */
-    say("no data from the radio for 3 s: trying again in 15 s");
+    /* Another program took the radio (deskHPSDR's start stops our stream first), or the power or the
+     * cable went. Our stop would end that program's stream: let go without it, and don't fight back. */
+    say("no data from the radio for 3 s: another program has it, or power or cable; letting go "
+        "(\"start\" takes it again)");
+    atomic_store(&droid_p1_hold_stop, 1);
     stop_radio();
-    retry_at = t + 15;
+    atomic_store(&droid_p1_hold_stop, 0);
+    wanted = 0;
     return;
   }
   if (t >= status_at) {
@@ -270,7 +300,7 @@ static void command(char *line) {
   if (!strcmp(word, "start")) {
     wanted = 1;
     retry_at = 0;
-    busy_tries = 0;
+
     if (droid_radio_running()) say("already running");
   } else if (!strcmp(word, "stop")) {
     wanted = 0;
@@ -337,17 +367,13 @@ int main(int argc, char **argv) {
   opts.sample_rate = 384000;
   opts.pixels = 2048;   /* Radio.PIXELS, Radio.FPS: the rows the phone will get */
   opts.fps = 30;
-  opts.refuse_busy = 1;
   if (strlen(data) >= sizeof opts.props_dir) {
     say("the files folder's path is too long: %s", data);
     return 1;
   }
   memcpy(opts.props_dir, data, strlen(data) + 1);
   if (read_config(config, config_given) != 0) return 1;
-  if (!opts.radio_ip[0]) {
-    say("set the HL2's address in %s: radio_ip = <its IP address>", config);
-    return 1;
-  }
+
 
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s; receive only", access(config, R_OK) == 0 ? config : "defaults", data);

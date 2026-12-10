@@ -45,17 +45,11 @@ From the review of 9ab5b2b..b1936e9, by reading only. For whoever tests with a t
 4. **cw.c / transmit.c inhibit_reason()** The wrong reason is shown while a held key keeps the radio on the old band.
 5. Changing band during VOX switches VOX off, and says so. On purpose: it would key again on the new band mid-word.
 
-# Remote section 1 (server/): left from the review of the trim (5f93739..b35fecf), 2026-12-10
+# Remote section 1 (server/): written down, not fixed (2026-12-10)
 
-Written down, not fixed (CLAUDE.md "Reviews have an end"):
+From the reviews of 9bc06b8 (the busy-check items before it went with the check itself):
 
-1. **radio_core.c radio_sending()** A socket that can't be opened counts as "busy": at a start the log wrongly blames
-   another program, and at a stop after a stall the server holds back its own stop. Needs the server out of file
-   descriptors.
-2. **radio_core.c droid_radio_stop()** A network outage over 3 s while running looks like "another program took the
-   radio" (no packets, the radio says it is sending: still to us). The stop is held back and the retries say "in use"
-   until the radio's watchdog lapses between the 60 s questions: about 2 minutes, as the crash test showed. Heals itself.
-3. The "radio address changed" message is the app's wording; the server can't reach it (it reads radio_ip once).
-4. **server/main.c** From the review of 9bc06b8: a start or stop that hangs can only be ended with kill -9 (Ctrl-C waits
-   for the stop by design); `waiting` is the inherited mask, so a server started with SIGINT/SIGTERM already blocked
-   never takes them; Ctrl-C during the first-run FFT plans throws the planning away.
+1. **server/main.c** A start or stop that hangs can only be ended with kill -9 (Ctrl-C waits for the stop by design).
+2. **server/main.c** `waiting` is the inherited signal mask: a server started with SIGINT/SIGTERM already blocked never
+   takes them.
+3. **server/main.c** Ctrl-C during the first-run FFT plans throws the planning away.

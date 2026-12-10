@@ -28,30 +28,30 @@ transmit.
 
 ### 1. The server runs the radio
 
-**Built 2026-12-08, trimmed 2026-12-10, not yet on the real HL2** (`server/`;
-how to use it: the comment at the top of `server/main.c`). On the simulator:
-starts, tunes, stops and starts again, saves deskHPSDR's props file; one
-server at a time (a lock file).
+**Built 2026-12-08, rebuilt 2026-12-10 after the first real-HL2 test**
+(`server/`; how to use it: the comment at the top of `server/main.c`).
 
-It never takes the HL2 from another program. The settings file must give the
-HL2's IP address (radio_ip), and before each start the server asks that radio
-whether it is sending to someone: upstream's discovery would first send it a
-stop and end the other program's stream. Busy: it tries again every 10 s,
-after a minute every minute (each question resets the radio's watchdog, which
-is what ends a stream to a server that died; the simulator's after about 30 s
-without a packet). When another program takes the radio while the server runs,
-the server sends it no stop (server/p1_wrap.c counts the radio's data packets
-and holds back only the stop packet) and tries again 15 s later. Shared code:
-`refuse_busy` in radio_core.c, off in the app.
-
-An hour on the simulator (2026-12-08): memory flat (594 MB, mostly WDSP's
-buffers), about 5 % of one core, 13 threads, no restarts, no lost packets.
-Reviewed in seven rounds, which was too many (CLAUDE.md "Reviews have an
-end"); about 95 lines of it were cut on 2026-12-10 by making radio_ip required.
-
-**Still to try on the real HL2:** receive for a while; deskHPSDR started while
-the server runs (deskHPSDR keeps the radio, the server waits); the server
-killed with `kill -9`, then started again (how long until the HL2 is free).
+- On the real HL2 (2026-12-10, wired to the PC at 169.254.19.221): found it
+  and the IO board, received 2 minutes at 384 kHz with no lost packets, tuned
+  40 m and back, stopped cleanly, about 6 % of one core. Killed without a
+  stop, the HL2 was free again within 2 s.
+- **The first version's "is the radio busy?" check didn't work on the real
+  HL2**: it answers "free" even while streaming (docs/HARDWARE.md). The
+  server took the radio from deskHPSDR and then ended deskHPSDR's stream.
+  That check, and the code built around it in seven review rounds, is gone;
+  `radio_core.c` is unchanged from before section 1.
+- Now: the server doesn't start while deskHPSDR runs on the PC (it looks for
+  the process every 5 s). When the radio's data stops (deskHPSDR took it, or
+  power or cable), it lets go without sending the radio a stop
+  (`server/p1_wrap.c`) and doesn't take it back; "start" does (the phone
+  connecting, from section 2). Can't be caught: the phone app connected
+  straight to the HL2 when the server starts.
+- On the simulator: an hour (2026-12-08: memory flat, ~5 % of a core);
+  another program taking the radio (the server lets go, sends no stop, stays
+  off); a stand-in "deskhpsdr" process (the server waits, starts after it
+  closes); Ctrl-C, SIGTERM, SIGHUP end in a clean stop.
+- **Left:** on the real HL2, open deskHPSDR while the server runs: the server
+  must let go and deskHPSDR keep streaming.
 
 - Make `tools/host-test`'s PC build a proper program, `droidhpsdr-server`: our
   native core without the screen parts, its own settings folder, a plain
