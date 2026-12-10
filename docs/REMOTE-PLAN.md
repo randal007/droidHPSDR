@@ -50,8 +50,9 @@ transmit.
   another program taking the radio (the server lets go, sends no stop, stays
   off); a stand-in "deskhpsdr" process (the server waits, starts after it
   closes); Ctrl-C, SIGTERM, SIGHUP end in a clean stop.
-- **Left:** on the real HL2, open deskHPSDR while the server runs: the server
-  must let go and deskHPSDR keep streaming.
+- On the real HL2 (2026-12-10, after the rebuild): deskHPSDR opened while
+  the server ran; the server let go within 3 s without a stop, deskHPSDR kept
+  streaming (Randal: "still working good"), the server stayed off.
 
 - Make `tools/host-test`'s PC build a proper program, `droidhpsdr-server`: our
   native core without the screen parts, its own settings folder, a plain

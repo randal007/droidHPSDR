@@ -31,7 +31,7 @@ next, what's waiting on whom. Session history lives in git and in
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
   TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
 - **Remote section 1** (`server/`, docs/REMOTE-PLAN.md): built 2026-12-08, rebuilt 2026-12-10 after the first
-  real-HL2 test (the HL2 never says "busy": docs/HARDWARE.md). Receives on the HL2; left: deskHPSDR opened while it runs. The review of badc9dd..HEAD covered Spots' last fixes (cb19921) too.
+  real-HL2 test (the HL2 never says "busy": docs/HARDWARE.md). Receives on the HL2 and steps aside for deskHPSDR (both tried on the radio). The review of badc9dd..HEAD covered Spots' last fixes (cb19921) too.
 - **Code review: next one starts after `9bc06b8`** (the SIGHUP line after it is in that range). Fixes get reviewed too (CLAUDE.md). Five rare
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
