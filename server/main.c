@@ -18,7 +18,7 @@
  * --start: run the radio right away (otherwise: the "start" command).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
- * Ctrl-C or SIGTERM: stop the radio, save its settings, quit (about a second; while the
+ * Ctrl-C, SIGTERM or SIGHUP (terminal closed): stop the radio, save its settings, quit (about a second; while the
  * first-run FFT plans are made it just quits). If a stop ever hangs: kill -9.
  *
  * Settings file (default ~/.config/droidhpsdr-server/server.conf), "key = value"
@@ -361,11 +361,13 @@ int main(int argc, char **argv) {
   sigemptyset(&quit);
   sigaddset(&quit, SIGINT);
   sigaddset(&quit, SIGTERM);
+  sigaddset(&quit, SIGHUP);   /* the terminal closed, an ssh session dropped */
   sigprocmask(SIG_BLOCK, &quit, &waiting);   /* waiting: the mask without them, for ppoll */
   struct sigaction sa = { 0 };
   sa.sa_handler = on_signal;
   sigaction(SIGINT, &sa, NULL);
   sigaction(SIGTERM, &sa, NULL);
+  sigaction(SIGHUP, &sa, NULL);
 
   wanted = start_now;
   int have_stdin = 1;

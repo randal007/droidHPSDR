@@ -52,8 +52,10 @@ Written down, not fixed (CLAUDE.md "Reviews have an end"):
 1. **radio_core.c radio_sending()** A socket that can't be opened counts as "busy": at a start the log wrongly blames
    another program, and at a stop after a stall the server holds back its own stop. Needs the server out of file
    descriptors.
-2. **radio_core.c radio_sending()** A signal during the busy question uses up one of its three tries.
-3. **radio_core.c droid_radio_stop()** A network outage over 3 s while running looks like "another program took the
+2. **radio_core.c droid_radio_stop()** A network outage over 3 s while running looks like "another program took the
    radio" (no packets, the radio says it is sending: still to us). The stop is held back and the retries say "in use"
    until the radio's watchdog lapses between the 60 s questions: about 2 minutes, as the crash test showed. Heals itself.
-4. The "radio address changed" message is the app's wording; the server can't reach it (it reads radio_ip once).
+3. The "radio address changed" message is the app's wording; the server can't reach it (it reads radio_ip once).
+4. **server/main.c** From the review of 9bc06b8: a start or stop that hangs can only be ended with kill -9 (Ctrl-C waits
+   for the stop by design); `waiting` is the inherited mask, so a server started with SIGINT/SIGTERM already blocked
+   never takes them; Ctrl-C during the first-run FFT plans throws the planning away.
