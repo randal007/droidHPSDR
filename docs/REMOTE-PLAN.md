@@ -62,21 +62,35 @@ transmit.
   deskHPSDR closed), and the six host tests still pass.
 
 ### 2. The link
-- 2a. Kotlin's `Native` becomes one interface with two versions, the phone's own
-  engine and the remote one. **Direct must work exactly as before.**
-  **Done 2026-12-13:** `Engine.kt` (58 radio calls), `Native` implements it unchanged (same 75
-  JNI methods, checked with javap), the screens call `engine.x()` (116 places). Phone-only
-  calls stay on `Native`: drawing, peaks, wisdom, the demo, the mic device, HL2 reboot/MAC/DHCP.
-  The remote version comes with 2b.
-- 2b. The connection: pairing key, version check, the settings and their
-  read-backs. A test client on the PC first, then the app.
-- 2c. The Remote page. **Randal picked B1 (2026-12-13)**: a Direct | Remote switch at the top of
-  Discovery (`~/Pictures/droidhpsdr-mockups/remote-round2`, source `tools/mockups/layouts18.js`).
+
+Laid out in steps 2026-12-13 (Randal: "layout the sections for this"). One at a time, each
+tried before the next; **at most two review rounds per step, then talk to Randal**.
+
+| Step | What | Randal tries |
+|---|---|---|
+| 2a | The screens talk to an `Engine`; `Native` is the Direct one | **Done** (review round 2 of 2 running). Nothing to see: Direct as before |
+| 2b1 | Server: a pairing key, listens on port 50100, checks the key both ways, one phone at a time | A PC test client: right key in, wrong key out, a second client told "in use" |
+| 2b2 | Server sends: status 10 times a second, the lists (bands, filters, memories...) when they change, and the radio's state (running / deskHPSDR has it / can't find the HL2) | The test client shows the real HL2's frequency and S-meter |
+| 2b3 | Server takes commands: every `Engine` call by name; receive only enforced | Tune and change band from the test client, heard on the HL2+ speaker |
+| 2b4 | Phone: the remote `Engine` (connect, key, copy of status and lists, commands, no jumping back). Switched on by a hidden test setting, no page yet | Tune the HL2 from the phone through the PC on home WiFi (HL2+ speaker; no waterfall or phone sound until 3 and 4). **Needs a firewall rule for port 50100 (sudo, Randal)** |
+| 2b5 | Connecting changes nothing: in Remote the phone sends none of its own settings at start, reads the server's, Transmit enabled stays off | Connect: the radio stays where the PC left it |
+| 2c1 | The Remote page (B1) with B5's messages; type address and key | Connect and disconnect from the page; deskHPSDR open on the PC = "deskHPSDR has the radio" |
+| 2c2 | Pairing by code (B4): the server shows a QR code in its terminal (its page is section 8), the phone scans it. **Scanning needs a library: ask Randal first** | Scan, connected |
+| 2c3 | Two addresses (home, then Tailscale), B6's REMOTE block, B7's link lost and reconnect | Pull the PC's network cable: the card, then it reconnects. Direct still works as before |
+
+- 2a details: `Engine.kt` (59 radio calls), `Native` implements it unchanged (same 75 JNI methods,
+  checked with javap), the screens call `engine.x()`. Phone-only calls stay on `Native`: drawing,
+  peaks, wisdom, the demo, the mic device, HL2 reboot/MAC/DHCP. Starting the demo switches to Direct.
+- 2c: **Randal picked B1 (2026-12-13)**: a Direct | Remote switch at the top of Discovery
+  (`~/Pictures/droidhpsdr-mockups/remote-round2`, source `tools/mockups/layouts18.js`).
   **Kept, all three additions:** two addresses per server (home first, then Tailscale); pairing by
-  scanning a code on the server's page (B4), or typing; REMOTE · delay · which way in the main
-  screen's top-right block (B6). B5's messages and B7's link-lost card as drawn.
-- **Done when:** the phone tunes the radio through the server, and Direct is
-  unchanged.
+  scanning a code (B4), or typing; REMOTE · delay · which way in the main screen's top-right block
+  (B6). B5's messages and B7's link-lost card as drawn.
+- How the key check works: the server makes a random key once (shown as 16 letters); each side
+  sends a random challenge and checks the other's HMAC-SHA256 of it, so the key never travels and
+  a fake server is caught too. OpenSSL on the server (already linked for TCI), Android's own
+  crypto on the phone: no new library.
+- **Done when:** the phone tunes the radio through the server, and Direct is unchanged.
 
 ### 3. The waterfall
 - Rows compressed on the server, into `droid_rows_push()` on the phone. The
