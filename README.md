@@ -2,7 +2,7 @@
 
 An Android SDR transceiver front end for OpenHPSDR Protocol 1 and 2 radios, with a focus on the Hermes Lite 2 / 2+.
 
-Forked from [deskHPSDR](https://github.com/dl1bz/deskhpsdr) by DL1BZ, which was itself forked from [piHPSDR](https://github.com/dl1ycf/pihpsdr) by DL1YCF.
+Forked from [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) by DL1BZ, which was itself forked from [piHPSDR](https://github.com/dl1ycf/pihpsdr) by DL1YCF.
 
 ---
 
@@ -167,7 +167,7 @@ upstream fixes can be cherry-picked. After forking on GitHub:
 ```
 git clone https://github.com/YOURNAME/droidhpsdr.git
 cd droidhpsdr
-git remote add upstream https://github.com/dl1bz/deskhpsdr.git
+git remote add upstream https://git.bzsax.de/dl1bz/deskhpsdr.git
 ```
 
 Keep a pristine tracking branch of upstream and bring changes across by

@@ -190,8 +190,13 @@ This is a **fork of deskHPSDR's git history**, not a fresh repository. That
 keeps blame intact, makes GPL attribution unambiguous, and allows cherry-picking
 DL1BZ's ongoing HL2 fixes.
 
-- `upstream` remote points at `dl1bz/deskhpsdr`, with a pristine tracking branch
-  that is never modified locally.
+- `upstream` remote points at **`https://git.bzsax.de/dl1bz/deskhpsdr.git`**
+  (DL1BZ's own Forgejo), with a pristine tracking branch that is never
+  modified locally. deskHPSDR left GitHub on 2026-12-13 (his discussion #280;
+  no reason given): `github.com/dl1bz/deskhpsdr` gets no more updates. Same
+  history, so cherry-picks carry on as before. Reading and cloning need no
+  login; his forum is https://forum.bzsax.de. Our repo is still a GitHub fork
+  of the old one, which changes nothing for us.
 - Bring upstream updates across by cherry-pick (`-x`, all of them, in order:
   decision 0), never by merging `master`.
 - Do the `core/` and `ui/` restructure as explicit `git mv` commits so history

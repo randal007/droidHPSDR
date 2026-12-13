@@ -44,7 +44,7 @@ next, what's waiting on whom. Session history lives in git and in
   band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
   bound to Ethernet, and TCI on 127.0.0.1); the Ant page (it showed no bands until 310eed0). Plus the M7 lists below.
 - **Waiting on Randal:** which digital program to use with it (standard WSJT-X likely has no TCI); a CW drive limit, yes or no.
-- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR c6648d8 (CLAUDE.md decision 0). NR2 has the ring-buffer bug CFC had
+- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 9dc01f6 (2026-12-13: double-click fix + RTTY sidetone taken, host tests pass, **not reviewed yet: review `0f90534..HEAD`**). deskHPSDR moved to git.bzsax.de (CLAUDE.md, git strategy). NR2 has the ring-buffer bug CFC had
   (emnr.c): left for DL1BZ, Randal's call. For DL1BZ too: vfo.c keeps the old band's drive level when a frequency is typed
   onto another band, and sets a band's drive for either VFO; worked around here (xvtr.c).
 - **PureSignal works on the air.** The HL2+ paddle keys past the keyer bit; CW from it can't go below about 1 W (the radio
