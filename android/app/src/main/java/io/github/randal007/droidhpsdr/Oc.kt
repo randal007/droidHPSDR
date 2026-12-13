@@ -54,12 +54,12 @@ import kotlinx.coroutines.delay
 private class OcBand(val band: Int, val title: String, val rx: Int, val tx: Int)
 private class OcState(val board: Int, val tune: Int, val fullMs: Int, val memoryMs: Int, val useMemory: Boolean, val now: Int, val bands: List<OcBand>)
 
-// Native.ocSet fields (droid_app.h OC_*); RX, TX, TUNE: the bit to change over
+// engine.ocSet fields (droid_app.h OC_*); RX, TX, TUNE: the bit to change over
 private const val RX = 0; private const val TX = 1; private const val TUNE = 2; private const val FULL_MS = 3
 private const val MEMORY_MS = 4; private const val USE_MEMORY = 5; private const val ALL_OFF = 6
 
 private fun readOc(): OcState? {
-    val l = Native.ocGet().lines()
+    val l = engine.ocGet().lines()
     val h = l[0].split('|').mapNotNull { it.toIntOrNull() }
     if (h.size != 6) return null
     return OcState(h[0], h[1], h[2], h[3], h[4] != 0, h[5], l.drop(1).mapNotNull {
@@ -117,7 +117,7 @@ internal fun OcSheet() {
     val can = o.board == 2 && !onAir
     val xvtr = b.band >= Radio.XVTR0   // the filter board doesn't set these
     val canBand = (o.board == 2 || xvtr) && !onAir
-    fun set(field: Int, band: Int, value: Int) { Native.ocSet(field, band, value); Radio.save() }
+    fun set(field: Int, band: Int, value: Int) { engine.ocSet(field, band, value); Radio.save() }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.width(232.dp)) {
             Row(Modifier.padding(start = 9.dp, bottom = 2.dp)) {

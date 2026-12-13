@@ -182,7 +182,7 @@ object Tx {
         synchronized(pending) {
             if (running) {
                 pending.remove(field)   // one from just before the start is out of date now
-                Native.txSet(field, value)
+                engine.txSet(field, value)
             }
             // events and the VFO's XIT are never kept for later: they'd land on the radio at the next start
             else if (field != PTT && field != TUNE && field != PA_FILE && field != XIT && field != XIT_ON && field < LIVE)   // not AUDIO either
@@ -194,18 +194,18 @@ object Tx {
         enabled.value = on
         prefs.edit().putBoolean("enabled", on).apply()
         // also while stopped: the native side takes it at once, so the CW keyer's gate has it at the next start (code review)
-        Native.txSet(ENABLED, if (on) 1.0 else 0.0)
+        engine.txSet(ENABLED, if (on) 1.0 else 0.0)
     }
 
     /** The radio has just started, before the app says so: its poll would otherwise bring back the old values first. */
     fun sendPending() {
-        synchronized(pending) { pending.forEach { (f, x) -> Native.txSet(f, x) }; pending.clear() }
+        synchronized(pending) { pending.forEach { (f, x) -> engine.txSet(f, x) }; pending.clear() }
         lastSetMs = System.currentTimeMillis()   // the poll doesn't overwrite them with the props' values meanwhile
     }
 
     /** After every start: the safety switch and the mic (the rest comes back from deskHPSDR's props file). */
     fun apply() {
-        Native.txSet(ENABLED, if (enabled.value) 1.0 else 0.0)
+        engine.txSet(ENABLED, if (enabled.value) 1.0 else 0.0)
         sendPending()   // again: set between the first time and the app saying it runs
         applyMic()
     }
@@ -243,7 +243,7 @@ object Tx {
         val src = micSource.value
         if (src == 0 || !hasMicPermission(appCtx)) {
             am.clearCommunicationDevice()
-            if (running) Native.txSet(MIC_LOCAL, 0.0)
+            if (running) engine.txSet(MIC_LOCAL, 0.0)
             if (src != 0) note.value = "The phone mic needs the microphone permission" to System.currentTimeMillis()
             RadioService.micInUse(appCtx)   // the service drops the microphone type again
             return
@@ -269,8 +269,8 @@ object Tx {
         Native.micRoute(id, src == 2 && id != 0)
         if (running) {
             // a new device: close and open the input again
-            Native.txSet(MIC_LOCAL, 0.0)
-            Native.txSet(MIC_LOCAL, 1.0)
+            engine.txSet(MIC_LOCAL, 0.0)
+            engine.txSet(MIC_LOCAL, 1.0)
         }
         RadioService.micInUse(appCtx)   // Android stops a background mic unless the service says it uses one
     }
@@ -283,7 +283,7 @@ object Tx {
         synchronized(pttLock) { pttHeld = true }
         pttJob = scope.launch {
             while (isActive) {
-                synchronized(pttLock) { if (pttHeld && running) Native.txSet(PTT, 1.0) }
+                synchronized(pttLock) { if (pttHeld && running) engine.txSet(PTT, 1.0) }
                 delay(250)
             }
         }
@@ -294,7 +294,7 @@ object Tx {
         synchronized(pttLock) {
             val was = pttHeld
             pttHeld = false
-            if (was) Native.txSet(PTT, 0.0)   // also with the radio stopped: after a TX timeout it waits for this
+            if (was) engine.txSet(PTT, 0.0)   // also with the radio stopped: after a TX timeout it waits for this
         }
         pttJob?.cancel()
         pttJob = null
@@ -305,7 +305,7 @@ object Tx {
     /** Radio's poll loop (every 50 ms while running). */
     fun poll(buf: DoubleArray) {
         if (!running) { clearLive(); return }
-        if (Native.txGet(buf) != COUNT) return
+        if (engine.txGet(buf) != COUNT) return
         val fresh = System.currentTimeMillis() - lastSetMs > 800
         val a = if (fresh) buf.copyOf() else v.value.copyOf().also {
             for (i in LIVE until LIVE_END) it[i] = buf[i]

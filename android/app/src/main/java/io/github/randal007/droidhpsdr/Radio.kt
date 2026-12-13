@@ -194,7 +194,7 @@ object Radio {
         a[field] = v
         dsp.value = a
         lastDspMs = System.currentTimeMillis()
-        if (running) Native.dspSet(field, v)
+        if (running) engine.dspSet(field, v)
     }
 
     /** deskHPSDR's Meter Type: analog needle instead of the digital bar (M4 pick G). */
@@ -319,7 +319,7 @@ object Radio {
         if (f == freq.value) return
         lastTuneMs = System.currentTimeMillis()
         freq.value = f
-        if (running) Native.setFrequency(f)
+        if (running) engine.setFrequency(f)
         if (status.value.phase == Phase.DEMO) Native.demoSetFrequency(f)
         if (!playback.value) prefs.edit().putLong("freq", f).apply()   // tuning inside a recording isn't the radio's frequency
     }
@@ -347,7 +347,7 @@ object Radio {
     /** deskHPSDR's mode change: the mode brings back its own filter, AGC and step (vfo.c). */
     fun setMode(m: Int) {
         status.value = status.value.copy(mode = m)
-        if (running) Native.setMode(m) else applyModeFilter()
+        if (running) engine.setMode(m) else applyModeFilter()
         prefs.edit().putInt("mode", m).apply()
     }
 
@@ -369,7 +369,7 @@ object Radio {
             if (low != status.value.filterLow) lo = hi - lim.minWidth else hi = lo + lim.minWidth
         }
         status.value = status.value.copy(filterLow = lo, filterHigh = hi)
-        if (running) Native.setFilter(lo, hi)
+        if (running) engine.setFilter(lo, hi)
         prefs.edit().putString("filter.$m", "$lo,$hi").apply()
     }
 
@@ -378,7 +378,7 @@ object Radio {
 
     fun setRowDelay(ms: Int) {
         rowDelayMs.value = ms.coerceIn(0, 400)
-        if (running) Native.setRowDelayMs(rowDelayMs.value)
+        if (running) engine.setRowDelayMs(rowDelayMs.value)
         prefs.edit().putInt("rowDelay", rowDelayMs.value).apply()
     }
 
@@ -387,14 +387,14 @@ object Radio {
     fun setVolume(db: Double) {
         lastGainMs = System.currentTimeMillis()
         volumeDb.value = db.coerceIn(-40.0, 0.0)
-        if (running) Native.setVolumeDb(volumeDb.value)
+        if (running) engine.setVolumeDb(volumeDb.value)
         prefs.edit().putFloat("volume", volumeDb.value.toFloat()).apply()
     }
 
     fun setLna(db: Double) {
         lastGainMs = System.currentTimeMillis()
         lnaDb.value = db.coerceIn(-12.0, 48.0)
-        if (running) Native.setLnaDb(lnaDb.value)
+        if (running) engine.setLnaDb(lnaDb.value)
         prefs.edit().putFloat("lna", lnaDb.value.toFloat()).apply()
     }
 
@@ -415,7 +415,7 @@ object Radio {
     fun applyZoom() {
         if (!running) return
         val z = (rate() / span.value).toInt().coerceIn(1, 16)
-        Native.setZoom(z)
+        engine.setZoom(z)
     }
 
     fun setStyle(s: Int) {
@@ -428,55 +428,55 @@ object Radio {
     fun setStep(s: Int) {
         lastStepMs = System.currentTimeMillis()
         step.value = s
-        if (running) Native.step(s)
+        if (running) engine.step(s)
         prefs.edit().putInt("step", s).apply()
     }
 
     // ---- M4: deskHPSDR's VFO, band and memory operations (vfo.c, store.c) ----
-    fun filterPreset(i: Int) { if (running) Native.filterPreset(i) }
-    fun band(b: Int) { if (running) { lastTuneMs = 0; Native.band(b) } }
-    fun bandstack(i: Int) { if (running) { lastTuneMs = 0; Native.bandstack(i) } }
+    fun filterPreset(i: Int) { if (running) engine.filterPreset(i) }
+    fun band(b: Int) { if (running) { lastTuneMs = 0; engine.band(b) } }
+    fun bandstack(i: Int) { if (running) { lastTuneMs = 0; engine.bandstack(i) } }
     /** deskHPSDR's RIT/XIT step (Radio menu), 1, 10 or 100 Hz, kept per mode. */
     fun setRitStep(hz: Int) {
         if (!running) return   // it is deskHPSDR's per-mode setting: only with the radio's state loaded
         lastRitMs = System.currentTimeMillis()
-        Native.ritStep(hz)
+        engine.ritStep(hz)
         status.value = status.value.copy(ritStep = hz)
     }
     @Volatile private var lastRitMs = 0L
-    fun vfoOp(op: Int) { if (running) { lastTuneMs = 0; Native.vfoOp(op) } }
+    fun vfoOp(op: Int) { if (running) { lastTuneMs = 0; engine.vfoOp(op) } }
     fun rit(on: Boolean, hz: Long = status.value.rit) {
         status.value = status.value.copy(ritOn = on, rit = hz)
-        if (running) Native.rit(on, hz)
+        if (running) engine.rit(on, hz)
     }
-    fun ctun(on: Boolean) { if (running) Native.ctun(on) }
-    fun lock(on: Boolean) { status.value = status.value.copy(locked = on); if (running) Native.lock(on) }
-    fun agc(a: Int) { status.value = status.value.copy(agc = a); if (running) Native.agc(a) }
-    fun memory(store: Boolean, slot: Int) { if (running) { lastTuneMs = 0; Native.memory(store, slot) } }
-    fun save() { if (running) Native.save() }
+    fun ctun(on: Boolean) { if (running) engine.ctun(on) }
+    fun lock(on: Boolean) { status.value = status.value.copy(locked = on); if (running) engine.lock(on) }
+    fun agc(a: Int) { status.value = status.value.copy(agc = a); if (running) engine.agc(a) }
+    fun memory(store: Boolean, slot: Int) { if (running) { lastTuneMs = 0; engine.memory(store, slot) } }
+    fun save() { if (running) engine.save() }
 
     /** deskHPSDR's filter table for a mode: (title, low, high); index = filter number. */
     fun filters(mode: Int): List<Triple<String, Int, Int>> =
-        Native.filters(mode).lines().filter { it.isNotBlank() }.map {
+        engine.filters(mode).lines().filter { it.isNotBlank() }.map {
             val p = it.split('|'); Triple(p[0], p[1].toInt(), p[2].toInt())
         }
 
     data class UpBand(val index: Int, val title: String, val fmin: Long, val fmax: Long)
 
     /** deskHPSDR's bands the HL2 can tune (index = upstream band number). */
-    fun bands(): List<UpBand> = Native.bands().lines().filter { it.isNotBlank() }.mapIndexed { i, l ->
+    fun bands(): List<UpBand> = engine.bands().lines().filter { it.isNotBlank() }.mapIndexed { i, l ->
         val p = l.split('|'); UpBand(i, p[0], p[1].toLong(), p[2].toLong())
     }.filter { it.title.isNotBlank() && (it.index >= XVTR0 || it.fmin in 1..61_440_000L) }
 
     data class StackEntry(val freq: Long, val mode: Int, val filter: Int)
 
     fun bandstackEntries(band: Int): Pair<Int, List<StackEntry>> {
-        val l = Native.bandstackEntries(band).lines().filter { it.isNotBlank() }
+        val l = engine.bandstackEntries(band).lines().filter { it.isNotBlank() }
         if (l.isEmpty()) return 0 to emptyList()
         return l[0].toInt() to l.drop(1).map { val p = it.split('|'); StackEntry(p[0].toLong(), p[1].toInt(), p[2].toInt()) }
     }
 
-    fun memories(): List<Pair<Long, Int>> = Native.memories().lines().filter { it.isNotBlank() }.map {
+    fun memories(): List<Pair<Long, Int>> = engine.memories().lines().filter { it.isNotBlank() }.map {
         val p = it.split('|'); p[0].toLong() to p[1].toInt()
     }
 
@@ -485,7 +485,7 @@ object Radio {
     fun setPhoneAudio(on: Boolean) {
         lastPhoneMs = System.currentTimeMillis()
         phoneAudio.value = on
-        if (running) Native.setPhoneAudio(on)
+        if (running) engine.setPhoneAudio(on)
         if (!playback.value) prefs.edit().putBoolean("phoneAudio", on).apply()   // the demo's PHONE isn't the radio's
     }
 
@@ -512,7 +512,7 @@ object Radio {
     fun setDisplay(fps: Int = this.fps.value, window: Int = this.window.value, detector: Int = this.detector.value) {
         this.fps.value = fps; this.window.value = window; this.detector.value = detector
         prefs.edit().putInt("fps", fps).putInt("window", window).putInt("detector", detector).apply()
-        if (running) Native.setDisplay(fps, window, detector, Disp.fftSize.value)
+        if (running) engine.setDisplay(fps, window, detector, Disp.fftSize.value)
         Native.demoSetFps(fps)   // the demo band follows the speed too
     }
 
@@ -590,11 +590,11 @@ object Radio {
             lastTuneMs = 0
             freq.value = centre
             val a = DoubleArray(27)
-            Native.status(a)   // the recording's own sample rate, before the span is fitted to it
+            engine.status(a)   // the recording's own sample rate, before the span is fitted to it
             status.value = status.value.copy(sampleRate = a[5].toInt())
-            Native.setVolumeDb(volumeDb.value)
+            engine.setVolumeDb(volumeDb.value)
             setPhase(Phase.RUNNING, "", "IQ recording")
-            Native.setPhoneAudio(true)   // there's no HL2+ speaker: the recording plays on the phone
+            engine.setPhoneAudio(true)   // there's no HL2+ speaker: the recording plays on the phone
             phoneAudio.value = true      // the PHONE chip shows it; not saved (setPhoneAudio's pref stays the radio's)
             lastPhoneMs = System.currentTimeMillis()
             setSpan(span.value)
@@ -606,7 +606,7 @@ object Radio {
         synchronized(playbackLock) {
             if (playback.value) {
                 playbackGen++
-                Native.stop()   // also waits for a recording that is still opening (native life lock)
+                engine.stop()   // also waits for a recording that is still opening (native life lock)
                 playback.value = false
                 // the radio's frequency, span, mode/filter display and PHONE, as before the recording
                 freq.value = freqBeforePlayback
@@ -644,7 +644,7 @@ object Radio {
             var tick = 0
             if (running && !playback.value) xvtr.value = bands().filter { it.index >= XVTR0 }
             while (isActive) {
-                Native.status(a)
+                engine.status(a)
                 if (status.value.phase == Phase.DEMO) {
                     status.value = status.value.copy(meterDbm = a[6], noiseFloor = a[11], sampleRate = 192000)
                 } else if (a[0] != 0.0) {
@@ -699,7 +699,7 @@ object Radio {
                 }
                 // the radio changes these itself on a mode change (per-mode settings)
                 if (tick % 6 == 0 && running && System.currentTimeMillis() - lastDspMs > 800 &&
-                    Native.dspGet(dv) == Dsp.COUNT) {
+                    engine.dspGet(dv) == Dsp.COUNT) {
                     if (!dv.contentEquals(dsp.value)) dsp.value = dv.copyOf()
                     // HL2 auto gain moves the LNA gain itself: the LNA chip follows
                     if (dv[Dsp.AUTOGAIN] != 0.0 && dv[Dsp.LNA] != lnaDb.value) lnaDb.value = dv[Dsp.LNA]

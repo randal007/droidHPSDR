@@ -64,7 +64,7 @@ internal object Hl2 {
     /** The 60 m channels on the spectrum (Hz centre to Hz width), read from deskHPSDR's table. */
     val channels60 = MutableStateFlow<List<Pair<Long, Long>>>(emptyList())
 
-    // Native.hl2Set fields (droid_app.h)
+    // engine.hl2Set fields (droid_app.h)
     private const val F_CODEC = 0
     private const val F_FILTER = 1
     private const val F_HPF = 2
@@ -91,29 +91,29 @@ internal object Hl2 {
 
     /** After every start: the radio core begins with deskHPSDR's HL2 defaults. */
     fun apply() {
-        Native.hl2Set(F_FORCE, if (forceIob.value) 1.0 else 0.0)
-        Native.hl2Set(F_CODEC, if (codec.value) 1.0 else 0.0)
-        Native.hl2Set(F_HPF, if (hpf.value) 1.0 else 0.0)
+        engine.hl2Set(F_FORCE, if (forceIob.value) 1.0 else 0.0)
+        engine.hl2Set(F_CODEC, if (codec.value) 1.0 else 0.0)
+        engine.hl2Set(F_HPF, if (hpf.value) 1.0 else 0.0)
         // never chosen here: what the radio's settings file says (a copied deskHPSDR profile)
-        if (!prefs.contains("hl2.board") && !prefs.contains("hl2.txOnly")) board.value = Native.ocGet().substringBefore('|').toIntOrNull() ?: 0
-        Native.hl2Set(F_FILTER, board.value.toDouble())
-        Native.hl2Set(F_PPM, ppm.value)
-        Native.hl2Set(F_ADC, adcCal.value.toDouble())
-        Native.hl2Set(F_SPLIT_OFF, if (splitOff.value) 1.0 else 0.0)
-        Native.hl2Set(F_IARU, Radio.region.value.toDouble())
-        Native.hl2Set(F_REGION60, region60.value.toDouble())
+        if (!prefs.contains("hl2.board") && !prefs.contains("hl2.txOnly")) board.value = engine.ocGet().substringBefore('|').toIntOrNull() ?: 0
+        engine.hl2Set(F_FILTER, board.value.toDouble())
+        engine.hl2Set(F_PPM, ppm.value)
+        engine.hl2Set(F_ADC, adcCal.value.toDouble())
+        engine.hl2Set(F_SPLIT_OFF, if (splitOff.value) 1.0 else 0.0)
+        engine.hl2Set(F_IARU, Radio.region.value.toDouble())
+        engine.hl2Set(F_REGION60, region60.value.toDouble())
     }
 
     /** The region's 60 m channels, as deskHPSDR has them now (Radio's poll calls this about once a second). */
     fun readChannels() {
-        val l = Native.channels60m().split(";").filter { it.contains(':') }
+        val l = engine.channels60m().split(";").filter { it.contains(':') }
             .map { it.substringBefore(':').toLong() to it.substringAfter(':').toLong() }
         if (l != channels60.value) channels60.value = l
     }
 
     fun sendIaru() { send(F_IARU, Radio.region.value.toDouble()) }
 
-    private fun send(f: Int, v: Double) { if (Radio.running) Native.hl2Set(f, v) }
+    private fun send(f: Int, v: Double) { if (Radio.running) engine.hl2Set(f, v) }
     fun setCodec(on: Boolean) { codec.value = on; prefs.edit().putBoolean("hl2.codec", on).apply(); send(F_CODEC, if (on) 1.0 else 0.0) }
     fun setBoard(b: Int) { board.value = b; prefs.edit().putInt("hl2.board", b).apply(); if (!Radio.playback.value) send(F_FILTER, b.toDouble()); Radio.save() }   // not from the demo: the next start sends it
     fun setHpf(on: Boolean) { hpf.value = on; prefs.edit().putBoolean("hl2.hpf", on).apply(); send(F_HPF, if (on) 1.0 else 0.0) }
@@ -123,7 +123,7 @@ internal object Hl2 {
     fun setRegion60(r: Int) {
         region60.value = r
         prefs.edit().putInt("hl2.region60", r).apply()
-        if (Radio.running) Native.hl2Set(F_REGION60, r.toDouble())   // the poll picks up the new table
+        if (Radio.running) engine.hl2Set(F_REGION60, r.toDouble())   // the poll picks up the new table
         else channels60.value = emptyList()   // the next start sends it and reads the new table
     }
     fun setBeacons(on: Boolean) { beacons.value = on; prefs.edit().putBoolean("hl2.beacons", on).apply() }
@@ -331,7 +331,7 @@ internal fun AntSheet() {
     Text("Your IO board switches receive to its separate RX input on the bands set to \"RX in\". TX antenna comes with M7.",
         color = Dim, fontSize = 11.sp)
     val hf = remember(live) { Radio.bands().filter { it.index in 2..13 || it.index >= Radio.XVTR0 } }
-    var ants by remember(live) { mutableStateOf(hf.associate { it.index to Native.bandRxAnt(it.index) }) }
+    var ants by remember(live) { mutableStateOf(hf.associate { it.index to engine.bandRxAnt(it.index) }) }
     hf.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             pair.forEach { b ->
@@ -340,7 +340,7 @@ internal fun AntSheet() {
                     Box(Modifier.weight(1f)) {
                         Seg(listOf("ANT1", "RX in"), if ((ants[b.index] ?: 0) == 0) 0 else 1, h = 28) {
                             val a = if (it == 0) 0 else 3   // EXT1: any non-ANT1 choice is the IO board's RX input
-                            Native.setBandRxAnt(b.index, a)
+                            engine.setBandRxAnt(b.index, a)
                             ants = ants + (b.index to a)
                         }
                     }

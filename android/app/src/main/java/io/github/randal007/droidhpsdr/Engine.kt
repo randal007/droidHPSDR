@@ -1,0 +1,79 @@
+// droidHPSDR - GPL v3 or later.
+package io.github.randal007.droidhpsdr
+
+/**
+ * Everything the screens ask of the radio core (remote section 2a, docs/REMOTE-PLAN.md).
+ * Two versions: [Native], the phone's own engine (Direct), and the remote one, which talks to
+ * droidhpsdr-server (section 2b). What each call does: the comments in Native.kt.
+ * Phone-only calls (drawing, peaks, wisdom, the demo, the mic device, HL2 setup) stay on Native.
+ */
+interface Engine {
+    fun start(
+        freq: Long, mode: Int, lnaDb: Double, codec: Boolean,
+        sampleRate: Int, pixels: Int, fps: Int, ip: String?, propsDir: String,
+    ): String
+    fun stop()
+    fun setFrequency(hz: Long)
+    fun setMode(mode: Int)
+    fun setFilter(low: Int, high: Int)
+    fun setVolumeDb(db: Double)
+    fun setLnaDb(db: Double)
+    fun setPhoneAudio(on: Boolean)
+    fun setZoom(zoom: Int)
+    fun setDisplay(fps: Int, window: Int, detector: Int, fftSize: Int)
+    fun setRowDelayMs(ms: Int)
+    fun status(out: DoubleArray)
+    fun filterPreset(index: Int)       // 0..9 presets, 10 Var1, 11 Var2
+    fun band(band: Int)                // same band again = next band-stack entry
+    fun bandstack(entry: Int)
+    fun vfoOp(op: Int)                 // 0 A>B, 1 B>A, 2 A<>B
+    fun rit(on: Boolean, hz: Long)
+    fun ctun(on: Boolean)
+    fun lock(on: Boolean)
+    fun step(hz: Int)
+    fun agc(agc: Int)                  // 0 Off, 1 Long, 2 Slow, 3 Medium, 4 Fast
+    fun memory(store: Boolean, slot: Int)
+    fun save()                         // write deskHPSDR's props file
+    fun dspSet(field: Int, value: Double)
+    fun dspGet(out: DoubleArray): Int
+    fun txSet(field: Int, value: Double)
+    fun txGet(out: DoubleArray): Int
+    fun psDisp(out: FloatArray): Int
+    fun filters(mode: Int): String     // title|low|high
+    fun bands(): String                // title|fmin|fmax (index = band number)
+    fun bandstackEntries(band: Int): String   // first line current; freq|mode|filter
+    fun memories(): String             // freq|mode
+    fun hl2Set(field: Int, value: Double)
+    fun catSet(field: Int, value: Double)
+    fun catGet(out: DoubleArray)
+    fun tciSet(field: Int, value: Double)
+    fun tciGet(out: DoubleArray)
+    fun spotsTake(): String
+    fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean
+    fun xvtrGet(): String
+    fun ocSet(field: Int, band: Int, value: Int)
+    fun ocGet(): String
+    fun midiSet(field: Int, value: Double)
+    fun midiOpen(slot: Int)
+    fun midiGone(slot: Int)
+    fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
+    fun midiRefused(): Int
+    fun midiAssign(v: IntArray): Boolean
+    fun midiDelete(event: Int, channel: Int, note: Int)
+    fun midiClear()
+    fun midiList(): String             // 19 numbers|name
+    fun midiActions(): String          // action|types|transmits|name
+    fun midiLearn(on: Boolean)
+    fun midiLearned(out: IntArray)
+    fun bandRxAnt(band: Int): Int
+    fun setBandRxAnt(band: Int, ant: Int)
+    fun ritStep(hz: Int)
+    fun channels60m(): String}
+
+/** Which engine the screens use. Direct (Native) until the Remote page switches it (section 2c). */
+object Engines {
+    @Volatile var current: Engine = Native
+}
+
+/** The engine in use: call this, not Native, for anything that talks to the radio. */
+val engine: Engine get() = Engines.current

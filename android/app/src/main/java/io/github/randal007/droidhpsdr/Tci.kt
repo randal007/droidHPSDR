@@ -59,7 +59,7 @@ internal object Tci {
 
     const val DEFAULT_PORT = 40001            // deskHPSDR's
 
-    // Native.tciSet fields (droid_app.h TCIF_*)
+    // engine.tciSet fields (droid_app.h TCIF_*)
     private const val F_ON = 0; private const val F_NET = 1; private const val F_PORT = 2; private const val F_TX = 3
     private const val F_RX_GAIN = 4; private const val F_TX_GAIN = 5; private const val F_TX_ONLY = 6
     private const val F_IQ_SWAP = 7; private const val F_IQ_CONJ = 8; private const val F_UPPER = 9; private const val F_DEBUG = 10
@@ -85,21 +85,21 @@ internal object Tci {
 
     private val live get() = Radio.running && !Radio.playback.value
     private fun b(v: Boolean) = if (v) 1.0 else 0.0
-    private fun send(f: Int, v: Double) { if (live) Native.tciSet(f, v) }
+    private fun send(f: Int, v: Double) { if (live) engine.tciSet(f, v) }
 
     /** After every start: the native side's server is off until this. */
     fun apply() {
-        Native.tciSet(F_TX, b(mayTx.value))
-        Native.tciSet(F_RX_GAIN, rxGain.value)
-        Native.tciSet(F_TX_GAIN, txGain.value)
-        Native.tciSet(F_TX_ONLY, b(txOnly.value))
-        Native.tciSet(F_IQ_SWAP, b(iqSwap.value))
-        Native.tciSet(F_IQ_CONJ, b(iqConj.value))
-        Native.tciSet(F_UPPER, b(upper.value))
-        Native.tciSet(F_DEBUG, b(debug.value))
-        Native.tciSet(F_NET, b(network.value))
-        Native.tciSet(F_PORT, port.value.toDouble())
-        Native.tciSet(F_ON, b(on.value))
+        engine.tciSet(F_TX, b(mayTx.value))
+        engine.tciSet(F_RX_GAIN, rxGain.value)
+        engine.tciSet(F_TX_GAIN, txGain.value)
+        engine.tciSet(F_TX_ONLY, b(txOnly.value))
+        engine.tciSet(F_IQ_SWAP, b(iqSwap.value))
+        engine.tciSet(F_IQ_CONJ, b(iqConj.value))
+        engine.tciSet(F_UPPER, b(upper.value))
+        engine.tciSet(F_DEBUG, b(debug.value))
+        engine.tciSet(F_NET, b(network.value))
+        engine.tciSet(F_PORT, port.value.toDouble())
+        engine.tciSet(F_ON, b(on.value))
     }
 
     private fun setB(flow: MutableStateFlow<Boolean>, key: String, field: Int, v: Boolean) {
@@ -135,7 +135,7 @@ internal object Tci {
     /** Radio's poll, a few times a second. */
     fun poll() {
         if (!live) { clients.value = 0; error.value = false; return }
-        Native.tciGet(buf)
+        engine.tciGet(buf)
         clients.value = buf[1].toInt()
         error.value = buf[2] != 0.0
         val r = buf[3].toInt()

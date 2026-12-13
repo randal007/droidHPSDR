@@ -55,7 +55,7 @@ internal object Xvtr {
     var radioMax = 0L
 
     fun read(): List<XvtrBand> {
-        val l = Native.xvtrGet().lines()
+        val l = engine.xvtrGet().lines()
         radioMax = l[0].toLongOrNull() ?: 0L
         return l.drop(1).mapNotNull {
             val p = it.split('|')
@@ -64,8 +64,8 @@ internal object Xvtr {
         }
     }
 
-    fun save(b: XvtrBand) = Native.xvtrSet(b.slot, b.title, b.min, b.max, b.lo, b.error, b.gain, b.disablePa, b.paCal)
-    fun remove(slot: Int) = Native.xvtrSet(slot, "", 0, 0, 0, 0, 0, true, 53.0)
+    fun save(b: XvtrBand) = engine.xvtrSet(b.slot, b.title, b.min, b.max, b.lo, b.error, b.gain, b.disablePa, b.paCal)
+    fun remove(slot: Int) = engine.xvtrSet(slot, "", 0, 0, 0, 0, 0, true, 53.0)
 
     /** "144.2" MHz to Hz, exactly; null if it isn't a number. */
     fun hz(mhz: String): Long? = runCatching {

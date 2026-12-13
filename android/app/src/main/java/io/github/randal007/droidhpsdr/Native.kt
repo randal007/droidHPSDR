@@ -1,8 +1,9 @@
 // droidHPSDR - GPL v3 or later.
 package io.github.randal007.droidhpsdr
 
-/** The one bridge into the native core (android/native/app/jni_bridge.c). */
-object Native {
+/** The one bridge into the native core (android/native/app/jni_bridge.c): the phone's own engine (Direct),
+ *  plus what only ever runs on the phone (drawing, peaks, wisdom, the demo, the mic device, HL2 setup). */
+object Native : Engine {
     init {
         System.loadLibrary("droidhpsdr")
     }
@@ -12,60 +13,60 @@ object Native {
     external fun wisdomStatus(): String
 
     /** Discovery and stream start. Returns "" when streaming, else the reason. */
-    external fun start(
+    override external fun start(
         freq: Long, mode: Int, lnaDb: Double, codec: Boolean,
         sampleRate: Int, pixels: Int, fps: Int, ip: String?, propsDir: String,
     ): String
 
-    external fun stop()
-    external fun setFrequency(hz: Long)
-    external fun setMode(mode: Int)
-    external fun setFilter(low: Int, high: Int)
-    external fun setVolumeDb(db: Double)
-    external fun setLnaDb(db: Double)
+    override external fun stop()
+    override external fun setFrequency(hz: Long)
+    override external fun setMode(mode: Int)
+    override external fun setFilter(low: Int, high: Int)
+    override external fun setVolumeDb(db: Double)
+    override external fun setLnaDb(db: Double)
     /** Also play the receiver on the phone (deskHPSDR's local audio); the HL2+ speaker keeps playing. */
-    external fun setPhoneAudio(on: Boolean)
+    override external fun setPhoneAudio(on: Boolean)
     /** Upstream's spectrum zoom, 1..16 (more detail when pinched in). */
-    external fun setZoom(zoom: Int)
+    override external fun setZoom(zoom: Int)
     /** Rows per second, FFT window (Screen menu order), detector (0 Peak, 1 Average, 2 Rosenfell, 3 Sample),
      *  FFT size (Screen menu: 0 Auto, 16384 .. 262144). */
-    external fun setDisplay(fps: Int, window: Int, detector: Int, fftSize: Int)
+    override external fun setDisplay(fps: Int, window: Int, detector: Int, fftSize: Int)
     /** How old a spectrum row's data is, so rows drawn while tuning land at the right frequency. */
-    external fun setRowDelayMs(ms: Int)
+    override external fun setRowDelayMs(ms: Int)
 
     /** See jni_bridge.c FN(status) for the order; STATUS_N values. */
-    external fun status(out: DoubleArray)
+    override external fun status(out: DoubleArray)
 
     // M4: deskHPSDR's own vfo.c / store.c calls (radio_core.c)
-    external fun filterPreset(index: Int)       // 0..9 presets, 10 Var1, 11 Var2
-    external fun band(band: Int)                // same band again = next band-stack entry
-    external fun bandstack(entry: Int)
-    external fun vfoOp(op: Int)                 // 0 A>B, 1 B>A, 2 A<>B
-    external fun rit(on: Boolean, hz: Long)
-    external fun ctun(on: Boolean)
-    external fun lock(on: Boolean)
-    external fun step(hz: Int)
-    external fun agc(agc: Int)                  // 0 Off, 1 Long, 2 Slow, 3 Medium, 4 Fast
-    external fun memory(store: Boolean, slot: Int)
-    external fun save()                         // write deskHPSDR's props file
+    override external fun filterPreset(index: Int)       // 0..9 presets, 10 Var1, 11 Var2
+    override external fun band(band: Int)                // same band again = next band-stack entry
+    override external fun bandstack(entry: Int)
+    override external fun vfoOp(op: Int)                 // 0 A>B, 1 B>A, 2 A<>B
+    override external fun rit(on: Boolean, hz: Long)
+    override external fun ctun(on: Boolean)
+    override external fun lock(on: Boolean)
+    override external fun step(hz: Int)
+    override external fun agc(agc: Int)                  // 0 Off, 1 Long, 2 Slow, 3 Medium, 4 Fast
+    override external fun memory(store: Boolean, slot: Int)
+    override external fun save()                         // write deskHPSDR's props file
 
     // M5: receive DSP fields, numbered as in dsp.c (Dsp in Radio.kt)
-    external fun dspSet(field: Int, value: Double)
-    external fun dspGet(out: DoubleArray): Int
+    override external fun dspSet(field: Int, value: Double)
+    override external fun dspGet(out: DoubleArray): Int
 
     // M7: transmit fields, numbered as in droid_app.h TX_* / TXS_* (Tx in Transmit.kt)
-    external fun txSet(field: Int, value: Double)
-    external fun txGet(out: DoubleArray): Int
+    override external fun txSet(field: Int, value: Double)
+    override external fun txGet(out: DoubleArray): Int
     /** The phone mic's AAudio device id (0 = default) and whether it is a Bluetooth headset. */
     external fun micRoute(device: Int, bluetooth: Boolean)
     /** M7 step 4: PureSignal's AmpView data (puresignal.c, Ps.D_* offsets); returns the floats written, 0 if none. */
-    external fun psDisp(out: FloatArray): Int
+    override external fun psDisp(out: FloatArray): Int
 
     // deskHPSDR's tables, one entry per line, fields split by '|'
-    external fun filters(mode: Int): String     // title|low|high
-    external fun bands(): String                // title|fmin|fmax (index = band number)
-    external fun bandstackEntries(band: Int): String   // first line current; freq|mode|filter
-    external fun memories(): String             // freq|mode
+    override external fun filters(mode: Int): String     // title|low|high
+    override external fun bands(): String                // title|fmin|fmax (index = band number)
+    override external fun bandstackEntries(band: Int): String   // first line current; freq|mode|filter
+    override external fun memories(): String             // freq|mode
 
     /** The made-up 20 m band (demo.c), for the display without a radio. */
     external fun demoStart()
@@ -77,40 +78,40 @@ object Native {
 
     // M6: the HL2's settings (field: droid_app.h HL2_*), IO board status "iob|pico|lpf|gateware",
     // and HL2 setup over UDP 1025 (blocking: call off the main thread; "" = done, else the error)
-    external fun hl2Set(field: Int, value: Double)
+    override external fun hl2Set(field: Int, value: Double)
     // M8: CAT (droid_app.h CAT_*, CATS_*)
-    external fun catSet(field: Int, value: Double)
-    external fun catGet(out: DoubleArray)
+    override external fun catSet(field: Int, value: Double)
+    override external fun catGet(out: DoubleArray)
     // M8: TCI (droid_app.h TCIF_*, TCIS_*)
-    external fun tciSet(field: Int, value: Double)
-    external fun tciGet(out: DoubleArray)
+    override external fun tciSet(field: Int, value: Double)
+    override external fun tciGet(out: DoubleArray)
     /** The spots a TCI program sent since the last call: A, D or C|Hz|call a line (tci_app.c, Spots.kt). */
-    external fun spotsTake(): String
+    override external fun spotsTake(): String
     // M8: transverter bands (xvtr.c, Xvtr.kt)
-    external fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean
-    external fun xvtrGet(): String
+    override external fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean
+    override external fun xvtrGet(): String
     // M8: the OC outputs (oc.c, Oc.kt)
-    external fun ocSet(field: Int, band: Int, value: Int)
-    external fun ocGet(): String
+    override external fun ocSet(field: Int, band: Int, value: Int)
+    override external fun ocGet(): String
     // M8: MIDI (midi_app.c; Midi.kt): a controller's slot 0..3, what it sends, the assignments, learning
-    external fun midiSet(field: Int, value: Double)
-    external fun midiOpen(slot: Int)
-    external fun midiGone(slot: Int)
-    external fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
-    external fun midiRefused(): Int
-    external fun midiAssign(v: IntArray): Boolean
-    external fun midiDelete(event: Int, channel: Int, note: Int)
-    external fun midiClear()
-    external fun midiList(): String             // 19 numbers|name
-    external fun midiActions(): String          // action|types|transmits|name
-    external fun midiLearn(on: Boolean)
-    external fun midiLearned(out: IntArray)
+    override external fun midiSet(field: Int, value: Double)
+    override external fun midiOpen(slot: Int)
+    override external fun midiGone(slot: Int)
+    override external fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
+    override external fun midiRefused(): Int
+    override external fun midiAssign(v: IntArray): Boolean
+    override external fun midiDelete(event: Int, channel: Int, note: Int)
+    override external fun midiClear()
+    override external fun midiList(): String             // 19 numbers|name
+    override external fun midiActions(): String          // action|types|transmits|name
+    override external fun midiLearn(on: Boolean)
+    override external fun midiLearned(out: IntArray)
     /** ANT menu: a band's RX antenna (0 ANT1 .. 3 EXT1 ..), deskHPSDR's band numbers. */
-    external fun bandRxAnt(band: Int): Int
-    external fun setBandRxAnt(band: Int, ant: Int)
-    external fun ritStep(hz: Int)
+    override external fun bandRxAnt(band: Int): Int
+    override external fun setBandRxAnt(band: Int, ant: Int)
+    override external fun ritStep(hz: Int)
     /** The 60 m channels of the chosen region: "freq:width;..." ("" for none). */
-    external fun channels60m(): String
+    override external fun channels60m(): String
     external fun hl2Info(): String
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String

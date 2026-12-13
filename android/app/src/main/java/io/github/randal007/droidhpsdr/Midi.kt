@@ -131,7 +131,7 @@ internal object Midi {
     private class Rx(val slot: Int) : MidiReceiver() {
         @Volatile var dead = false
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-            if (!dead) Native.midiBytes(slot, msg, offset, count)
+            if (!dead) engine.midiBytes(slot, msg, offset, count)
         }
     }
     private class Port(val port: MidiOutputPort, val rx: Rx)
@@ -150,38 +150,38 @@ internal object Midi {
 
     /** After every start of the radio, from its start thread. */
     fun apply() {
-        Native.midiSet(F_TX, if (mayTx.value) 1.0 else 0.0)
-        Native.midiSet(F_PAIRS, if (pairs.value) 1.0 else 0.0)
+        engine.midiSet(F_TX, if (mayTx.value) 1.0 else 0.0)
+        engine.midiSet(F_PAIRS, if (pairs.value) 1.0 else 0.0)
         main.post { begin() }
     }
 
     fun setMayTx(v: Boolean) {
         mayTx.value = v
         prefs.edit().putBoolean("mayTx", v).apply()
-        Native.midiSet(F_TX, if (v) 1.0 else 0.0)
+        engine.midiSet(F_TX, if (v) 1.0 else 0.0)
     }
 
     fun setPairs(v: Boolean) {
         pairs.value = v
         prefs.edit().putBoolean("pairs", v).apply()
-        Native.midiSet(F_PAIRS, if (v) 1.0 else 0.0)
+        engine.midiSet(F_PAIRS, if (v) 1.0 else 0.0)
     }
 
     /** Radio's poll, a few times a second. */
     fun poll() {
-        val r = Native.midiRefused()
+        val r = engine.midiRefused()
         if (r > refusedThen) Tx.note.value = "A MIDI controller tried to transmit: allow it in ☰ → MIDI" to System.currentTimeMillis()
         refusedThen = r
     }
 
     // ---- the assignments (midi_app.c)
 
-    fun actions(): List<MidiAction> = Native.midiActions().lines().mapNotNull {
+    fun actions(): List<MidiAction> = engine.midiActions().lines().mapNotNull {
         val p = it.split('|', limit = 4)
         if (p.size == 4) MidiAction(p[0].toInt(), p[1].toInt(), p[2] == "1", p[3]) else null
     }
 
-    fun maps(): List<MidiMap> = Native.midiList().lines().mapNotNull {
+    fun maps(): List<MidiMap> = engine.midiList().lines().mapNotNull {
         val p = it.split('|', limit = 20)
         if (p.size == 20) MidiMap(IntArray(19) { i -> p[i].toInt() }, p[19]) else null
     }
@@ -336,7 +336,7 @@ internal object Midi {
             if (slot == null) { note.value = FULL; break }
             val p = d.openOutputPort(n) ?: continue
             val rx = Rx(slot)
-            Native.midiOpen(slot)
+            engine.midiOpen(slot)
             p.connect(rx)
             ports += Port(p, rx)
         }
@@ -353,7 +353,7 @@ internal object Midi {
         if (note.value == FULL) note.value = ""
         for (p in o.ports) {
             p.rx.dead = true
-            Native.midiGone(p.rx.slot)   // first: what it held on the air ends
+            engine.midiGone(p.rx.slot)   // first: what it held on the air ends
             runCatching { p.port.disconnect(p.rx) }
             runCatching { p.port.close() }
         }
@@ -514,7 +514,7 @@ internal fun MidiSheet() {
                 Label("WHAT EACH CONTROL DOES")
                 if (running && maps.isNotEmpty()) Text(if (sure) "Tap again to delete all" else "Delete all", color = if (sure) Red else Dim, fontSize = 11.sp,
                     modifier = Modifier.clickable {
-                        if (sure) { Native.midiClear(); Radio.save(); maps = Midi.maps() }
+                        if (sure) { engine.midiClear(); Radio.save(); maps = Midi.maps() }
                         sure = !sure
                     })
             }
@@ -606,17 +606,17 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_RESUME) Native.midiLearn(true) else if (e == Lifecycle.Event.ON_PAUSE) Native.midiLearn(false)
+            if (e == Lifecycle.Event.ON_RESUME) engine.midiLearn(true) else if (e == Lifecycle.Event.ON_PAUSE) engine.midiLearn(false)
         }
         lifecycle.addObserver(obs)   // it hears ON_RESUME at once
-        onDispose { lifecycle.removeObserver(obs); Native.midiLearn(false) }
+        onDispose { lifecycle.removeObserver(obs); engine.midiLearn(false) }
     }
     BackHandler { done() }
     LaunchedEffect(Unit) {
         val l = IntArray(7)   // count, event, channel, note, value, lowest, highest
         var seen = 0
         while (true) {
-            Native.midiLearned(l)
+            engine.midiLearned(l)
             if (l[0] == 0) seen = 0   // learning started again
             if (l[0] != seen && l[0] > 0) {
                 seen = l[0]
@@ -715,7 +715,7 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn("Cancel", Modifier.weight(1f)) { done() }
                 if (before != null) Btn("Delete", Modifier.weight(1f), color = Red) {
-                    before!!.let { Native.midiDelete(it.event, it.channel, it.note) }
+                    before!!.let { engine.midiDelete(it.event, it.channel, it.note) }
                     Radio.save()
                     done()
                 }
@@ -724,8 +724,8 @@ private fun MidiEdit(old: MidiMap?, actions: List<MidiAction>, done: () -> Unit)
                     for (i in 0 until 12 step 2) if (w[i] < 0 || w[i + 1] < 0) { w[i] = -1; w[i + 1] = -1 }
                     val channel = if (any) -1 else heard
                     val v = intArrayOf(event, channel, note, type, action, if (invert) 1 else 0, if (toggle) 1 else 0) + w
-                    if (Native.midiAssign(v)) {
-                        before?.let { if (it.channel != channel) Native.midiDelete(it.event, it.channel, it.note) }
+                    if (engine.midiAssign(v)) {
+                        before?.let { if (it.channel != channel) engine.midiDelete(it.event, it.channel, it.note) }
                         Radio.save()
                         done()
                     } else failed = true

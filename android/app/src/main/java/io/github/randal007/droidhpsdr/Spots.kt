@@ -261,7 +261,7 @@ internal object Spots {
 
     /** Radio's poll: spots a TCI program sent (tci.c's spot, spot_delete, spot_clear). */
     fun pollTci() {
-        for (l in Native.spotsTake().lines()) {
+        for (l in engine.spotsTake().lines()) {
             val p = l.split('|')
             if (p.size != 3) continue
             val call = p[2].uppercase().take(15)   // as the cluster's

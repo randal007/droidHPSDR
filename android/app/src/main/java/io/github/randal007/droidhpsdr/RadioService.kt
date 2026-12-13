@@ -75,10 +75,10 @@ class RadioService : Service() {
     /** The start after the adapter comes back: only if still wanted and nobody started meanwhile. */
     private val replugStart = Runnable { if (wanted && !Radio.running && !starting) startRadio() }
 
-    /** Native.stop from any thread; the native side also serialises start and stop. */
+    /** engine.stop from any thread; the native side also serialises start and stop. */
     /** The demo's recording counts as "running" too: stopping it goes through Radio, which puts the radio's state back. */
     private fun stopStream() = synchronized(this) {
-        if (Radio.playback.value) Radio.stopDemo() else if (Radio.running) Native.stop()
+        if (Radio.playback.value) Radio.stopDemo() else if (Radio.running) engine.stop()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -183,21 +183,21 @@ class RadioService : Service() {
                 }
                 Radio.setPhase(Phase.CONNECTING, "Looking for the HL2 on $net${ip?.let { " at $it" } ?: ""}")
                 val s = Radio.status.value
-                val err = Native.start(
+                val err = engine.start(
                     Radio.freq.value, s.mode, Radio.lnaDb.value, Hl2.codec.value,
                     Radio.sampleRate.value, Radio.PIXELS, Radio.FPS, ip, filesDir.absolutePath,
                 )
                 if (err.isEmpty() && !wanted) {
                     // Stop was pressed while we were looking for the radio (phase isn't RUNNING:
                     // stopStream() would skip it; the native stop checks for itself)
-                    synchronized(this@RadioService) { Native.stop() }
+                    synchronized(this@RadioService) { engine.stop() }
                     Radio.setPhase(Phase.IDLE)
                 } else if (err.isEmpty()) {
                     Tx.sendPending()   // first: the drive, the PA...
-                    Native.setVolumeDb(Radio.volumeDb.value)
-                    Native.setLnaDb(Radio.lnaDb.value)   // it may have changed while connecting
-                    Native.setRowDelayMs(Radio.rowDelayMs.value)
-                    // no Native.step(): the props file brought back each mode's own step
+                    engine.setVolumeDb(Radio.volumeDb.value)
+                    engine.setLnaDb(Radio.lnaDb.value)   // it may have changed while connecting
+                    engine.setRowDelayMs(Radio.rowDelayMs.value)
+                    // no engine.step(): the props file brought back each mode's own step
                     Radio.setPhase(Phase.RUNNING, "", net)
                     Radio.setPhoneAudio(Radio.phoneAudio.value)   // via Radio (needs RUNNING): the poll waits for it
                     Radio.setSpan(Radio.span.value)   // re-clamped and zoomed for the (new) sample rate

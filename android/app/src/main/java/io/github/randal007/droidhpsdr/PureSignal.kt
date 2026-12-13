@@ -239,7 +239,7 @@ private fun AmpViewPage(v: DoubleArray, back: () -> Unit) {
     var frame by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
-            if (live && Native.psDisp(buf) > 0) frame++
+            if (live && engine.psDisp(buf) > 0) frame++
             delay(100)
         }
     }

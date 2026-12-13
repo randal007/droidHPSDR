@@ -69,7 +69,7 @@ internal object Cat {
 
     const val DEFAULT_PORT = 19090            // deskHPSDR's
 
-    // Native.catSet fields (droid_app.h CAT_*)
+    // engine.catSet fields (droid_app.h CAT_*)
     private const val F_ON = 0; private const val F_NET = 1; private const val F_PORT = 2; private const val F_TX = 3
     private const val F_REPORT = 4; private const val F_TUNE_BLOCK = 5; private const val F_DEBUG = 6
 
@@ -90,17 +90,17 @@ internal object Cat {
 
     private val live get() = Radio.running && !Radio.playback.value
     private fun b(v: Boolean) = if (v) 1.0 else 0.0
-    private fun send(f: Int, v: Double) { if (live) Native.catSet(f, v) }
+    private fun send(f: Int, v: Double) { if (live) engine.catSet(f, v) }
 
     /** After every start: the native side's server is off until this. */
     fun apply() {
-        Native.catSet(F_TX, b(mayTx.value))
-        Native.catSet(F_REPORT, b(report.value))
-        Native.catSet(F_TUNE_BLOCK, b(tuneBlock.value))
-        Native.catSet(F_DEBUG, b(debug.value))
-        Native.catSet(F_NET, b(network.value))
-        Native.catSet(F_PORT, port.value.toDouble())
-        Native.catSet(F_ON, b(on.value))
+        engine.catSet(F_TX, b(mayTx.value))
+        engine.catSet(F_REPORT, b(report.value))
+        engine.catSet(F_TUNE_BLOCK, b(tuneBlock.value))
+        engine.catSet(F_DEBUG, b(debug.value))
+        engine.catSet(F_NET, b(network.value))
+        engine.catSet(F_PORT, port.value.toDouble())
+        engine.catSet(F_ON, b(on.value))
     }
 
     private fun setB(flow: MutableStateFlow<Boolean>, key: String, field: Int, v: Boolean) {
@@ -124,7 +124,7 @@ internal object Cat {
     /** Radio's poll, a few times a second. */
     fun poll() {
         if (!live) { clients.value = 0; error.value = 0; return }
-        Native.catGet(buf)
+        engine.catGet(buf)
         clients.value = buf[1].toInt()
         error.value = buf[2].toInt()
         val r = buf[3].toInt()
