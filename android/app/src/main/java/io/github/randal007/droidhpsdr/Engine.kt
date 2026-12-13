@@ -5,7 +5,7 @@ package io.github.randal007.droidhpsdr
  * Everything the screens ask of the radio core (remote section 2a, docs/REMOTE-PLAN.md).
  * Two versions: [Native], the phone's own engine (Direct), and the remote one, which talks to
  * droidhpsdr-server (section 2b). What each call does: the comments in Native.kt.
- * Phone-only calls (drawing, peaks, wisdom, the demo, the mic device, HL2 setup) stay on Native.
+ * Phone-only calls (drawing, peaks, wisdom, the demo, the mic device, HL2 reboot/DHCP/MAC) stay on Native.
  */
 interface Engine {
     fun start(
@@ -68,7 +68,9 @@ interface Engine {
     fun bandRxAnt(band: Int): Int
     fun setBandRxAnt(band: Int, ant: Int)
     fun ritStep(hz: Int)
-    fun channels60m(): String}
+    fun channels60m(): String
+    fun hl2Info(): String              // the radio's IO board, Pico, LPF, gateware
+}
 
 /** Which engine the screens use. Direct (Native) until the Remote page switches it (section 2c). */
 object Engines {

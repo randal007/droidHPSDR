@@ -135,7 +135,7 @@ internal object Hl2 {
 private data class IoInfo(val iob: Boolean, val pico: Boolean, val lpf: String, val gateware: Int)
 
 private fun ioInfo(): IoInfo {
-    val p = Native.hl2Info().split("|")
+    val p = engine.hl2Info().split("|")
     return IoInfo(p[0] == "1", p[1] == "1", p.getOrElse(2) { "" }, p.getOrElse(3) { "0" }.toIntOrNull() ?: 0)
 }
 

@@ -553,6 +553,9 @@ object Radio {
     /** The demo band: the saved IQ recording if there is one, else the made-up band (display work, no sound). */
     fun startDemo() {
         if (running || status.value.phase == Phase.CONNECTING) return
+        // the demo runs on the phone's own core, so it is Direct (picture B1): every call while it plays,
+        // stopDemo()'s stop() included, must reach Native. The Remote switch (2c) ends the demo first.
+        Engines.current = Native
         val file = iqFile()
         if (file != null) { startPlayback(file); return }
         Native.demoSetFrequency(freq.value)

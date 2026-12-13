@@ -2,7 +2,7 @@
 package io.github.randal007.droidhpsdr
 
 /** The one bridge into the native core (android/native/app/jni_bridge.c): the phone's own engine (Direct),
- *  plus what only ever runs on the phone (drawing, peaks, wisdom, the demo, the mic device, HL2 setup). */
+ *  plus what only ever runs on the phone (drawing, peaks, wisdom, the demo, the mic device, HL2 reboot/DHCP/MAC). */
 object Native : Engine {
     init {
         System.loadLibrary("droidhpsdr")
@@ -112,7 +112,7 @@ object Native : Engine {
     override external fun ritStep(hz: Int)
     /** The 60 m channels of the chosen region: "freq:width;..." ("" for none). */
     override external fun channels60m(): String
-    external fun hl2Info(): String
+    override external fun hl2Info(): String
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String
     external fun hl2Mac(a: Int, b: Int): String
