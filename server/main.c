@@ -4,10 +4,12 @@
  * (android/native: deskHPSDR's protocol code and WDSP, unchanged) without the
  * screen, built for this computer by tools/host-test/build.sh.
  *
- * Section 1 of the plan: it runs the radio on its own; no phone talks to it
- * yet. RECEIVE ONLY: nothing here sets "Transmit enabled" (transmit.c's safety
- * switch, which every way into transmit checks, off from the start), and no
- * CAT, TCI or MIDI server is started.
+ * Section 1 of the plan: it runs the radio on its own. Section 2: the phone
+ * connects over the network (link.c: the pairing key, the commands, what the
+ * phone is sent) and runs it from there. RECEIVE ONLY: nothing here sets
+ * "Transmit enabled" (transmit.c's safety switch, which every way into
+ * transmit checks, off from the start), link.c refuses it, and no CAT, TCI or
+ * MIDI server is started unless the phone asks.
  *
  * Only one program can use the HL2, and an HL2 can't be asked who it is
  * streaming to (its discovery answer says "free" even then). So the server
@@ -16,9 +18,12 @@
  * cable) it lets go without sending the radio a stop (p1_wrap.c) and doesn't
  * take it back by itself: "start" does.
  *
- *   droidhpsdr-server [--start] [--config FILE]
+ *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key]
  *
- * --start: run the radio right away (otherwise: the "start" command).
+ * --start: run the radio right away (otherwise: the "start" command, or a phone).
+ * --show-key: print the pairing key the phone needs, and quit. --new-key: make a
+ * new one (the phone paired with the old one can't connect any more), print it, quit.
+ * The key lives in ~/.local/share/droidhpsdr-server/pairing.key (made at the first start).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
  * Ctrl-C, SIGTERM or SIGHUP (terminal closed): stop the radio, save its settings, quit (about a second; while the
@@ -31,6 +36,8 @@
  *   lna_db        HL2 LNA gain at each start, -12..48 (default 20)
  *   codec         1: HL2+ speaker plays (default), 0: off
  *   freq, mode    where the very first start goes (later: deskHPSDR's props file)
+ *   port          where phones connect (default 50100); the firewall must let it in
+ *   listen        this computer's address to listen on (default: all of them)
  *   hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
  *   hl2_split_off, hl2_region_60m, hl2_iaru_region: the app's SDR Device
  *                 settings (droid_app.h HL2_*), sent after each start when given
@@ -63,6 +70,7 @@
 #include "mode.h"
 
 #include "droid_app.h"
+#include "link.h"
 
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
 
@@ -82,6 +90,15 @@ static void say(const char *fmt, ...) {
   va_end(ap);
   putchar('\n');
   fflush(stdout);
+}
+
+void server_say(const char *fmt, ...) {
+  char b[1024];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(b, sizeof b, fmt, ap);
+  va_end(ap);
+  say("%s", b);
 }
 
 static double now_s(void) {
@@ -128,6 +145,8 @@ static int hl2_given[HL2_KEYS];
 static double hl2_value[HL2_KEYS];
 
 static droid_start_opts opts;
+static int port = LINK_PORT;
+static char listen_addr[64];
 
 static int read_config(const char *path, int must_exist) {
   FILE *f = fopen(path, "r");
@@ -160,6 +179,11 @@ static int read_config(const char *path, int must_exist) {
       if (inet_aton(v, &a) == 0) { say("%s:%d: radio_ip: an IP address, like 192.168.1.20", path, n); bad = 1; }
       else snprintf(opts.radio_ip, sizeof opts.radio_ip, "%s", inet_ntoa(a));   /* as discovery prints it */
     }
+    else if (!strcmp(k, "listen")) {
+      struct in_addr a;
+      if (inet_aton(v, &a) == 0) { say("%s:%d: listen: one of this computer's IP addresses", path, n); bad = 1; }
+      else snprintf(listen_addr, sizeof listen_addr, "%s", inet_ntoa(a));
+    }
     else if (!strcmp(k, "mode")) {
       int m = mode_by_name(v);
       if (m < 0) { say("%s:%d: unknown mode %s", path, n, v); bad = 1; } else opts.mode = m;
@@ -169,6 +193,10 @@ static int read_config(const char *path, int must_exist) {
       else opts.sample_rate = (int)d;
     } else if (!strcmp(k, "lna_db")) opts.lna_db = d < -12 ? -12 : d > 48 ? 48 : d;
     else if (!strcmp(k, "codec")) opts.codec = d != 0;
+    else if (!strcmp(k, "port")) {
+      if (d < 1024 || d > 65535 || d != (int)d) { say("%s:%d: port: 1024 to 65535", path, n); bad = 1; }
+      else port = (int)d;
+    }
     else if (!strcmp(k, "freq")) opts.freq = (long long)d;
     else {
       int i;
@@ -189,6 +217,21 @@ static double retry_at;      /* when to try starting again */
 static unsigned long long last_rows;
 static double rows_seen_at, status_at, rate_at;
 static unsigned long long rate_rows;
+static int rstate = RADIO_STOPPED;   /* what the phone is told (link.c) */
+static char rtext[256];
+
+static void set_state(int st, const char *fmt, ...) {
+  rstate = st;
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(rtext, sizeof rtext, fmt, ap);
+  va_end(ap);
+}
+
+int server_radio_state(char *text, size_t n) {
+  snprintf(text, n, "%s", rtext);
+  return rstate;
+}
 
 static void status_line(void) {
   droid_status s;
@@ -208,6 +251,7 @@ static void status_line(void) {
 /* deskHPSDR running on this computer: it has the radio, or may take it any moment (its start
  * sends the radio a stop first, which would end ours) */
 static int deskhpsdr_running(void) {
+  if (getenv("DROIDHPSDR_TEST")) return 0;   /* the host tests: their own network, but this PC's processes */
   DIR *d = opendir("/proc");
   if (!d) return 0;
   int found = 0;
@@ -229,6 +273,7 @@ static void try_start(void) {
   if (deskhpsdr_running()) {
     if (!busy_said) say("deskHPSDR is running on this computer: waiting until it is closed");
     busy_said = 1;
+    set_state(RADIO_WAITING, "deskHPSDR has the radio: close it on the PC");
     retry_at = now_s() + 5;
     return;
   }
@@ -237,12 +282,14 @@ static void try_start(void) {
   int rc = droid_radio_start(&opts, msg, sizeof msg);
   if (rc != 0) {
     say("can't start: %s; trying again in 5 s", msg);
+    set_state(RADIO_ERROR, "%s", msg);
     retry_at = now_s() + 5;
     return;
   }
   for (int i = 0; i < HL2_KEYS; i++)
     if (hl2_given[i]) droid_hl2_set(hl2_keys[i].field, hl2_value[i]);
   say("running: %s", msg);
+  set_state(RADIO_RUNNING, "%s", msg);
   droid_status st;
   droid_get_status(&st);   /* the row count goes on from the last run */
   double t = now_s();
@@ -257,6 +304,7 @@ static void stop_radio(void) {
   if (!droid_radio_running()) return;
   droid_radio_stop();   /* back to receive first (radio_core.c), then saves the props file */
   say("stopped, settings saved");
+  set_state(RADIO_STOPPED, "");
 }
 
 /* every second: start when wanted, the data watchdog, a status line every minute */
@@ -281,11 +329,27 @@ static void tick(void) {
     stop_radio();
     atomic_store(&droid_p1_hold_stop, 0);
     wanted = 0;
+    set_state(RADIO_STOPPED, "no data from the radio: another program has it, or power or cable");
     return;
   }
   if (t >= status_at) {
     status_line();
     status_at = t + 60;
+  }
+}
+
+void server_want(int on) {
+  if (on) {
+    if (!wanted || !droid_radio_running()) {
+      wanted = 1;
+      retry_at = 0;
+      busy_said = 0;   /* say again why it waits */
+      if (!droid_radio_running()) set_state(RADIO_STARTING, "");
+    }
+  } else {
+    wanted = 0;
+    stop_radio();
+    set_state(RADIO_STOPPED, "");
   }
 }
 
@@ -295,14 +359,11 @@ static void command(char *line) {
   char word[32] = "", arg[64] = "";
   if (sscanf(line, "%31s %63s", word, arg) < 1) return;
   if (!strcmp(word, "start")) {
-    wanted = 1;
-    retry_at = 0;
-    busy_said = 0;   /* say again why it waits */
     if (droid_radio_running()) say("already running");
+    server_want(1);
   } else if (!strcmp(word, "stop")) {
-    wanted = 0;
-    if (droid_radio_running()) stop_radio();
-    else say("not running");
+    if (!droid_radio_running()) say("not running");
+    server_want(0);
   } else if (!strcmp(word, "status")) {
     status_line();
   } else if (!strcmp(word, "quit") || !strcmp(word, "exit")) {
@@ -326,12 +387,14 @@ static void command(char *line) {
 
 int main(int argc, char **argv) {
   char config[512] = "", data[512];
-  int start_now = 0, config_given = 0;
+  int start_now = 0, config_given = 0, show_key = 0, new_key = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--start")) start_now = 1;
+    else if (!strcmp(argv[i], "--show-key")) show_key = 1;
+    else if (!strcmp(argv[i], "--new-key")) new_key = 1;
     else if (!strcmp(argv[i], "--config") && i + 1 < argc) { snprintf(config, sizeof config, "%s", argv[++i]); config_given = 1; }
     else {
-      fprintf(stderr, "usage: %s [--start] [--config FILE]\n", argv[0]);
+      fprintf(stderr, "usage: %s [--start] [--config FILE] [--show-key] [--new-key]\n", argv[0]);
       return 2;
     }
   }
@@ -345,6 +408,13 @@ int main(int argc, char **argv) {
   if (make_dirs(data) != 0) {
     say("can't make %s: %s", data, strerror(errno));
     return 1;
+  }
+
+  char key[17], kerr[700];
+  if (show_key) {
+    if (link_key(data, 0, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
+    printf("pairing key: %.4s %.4s %.4s %.4s\n", key, key + 4, key + 8, key + 12);
+    return 0;
   }
 
   /* one server at a time: both would fight over the radio and the props file */
@@ -371,8 +441,18 @@ int main(int argc, char **argv) {
   memcpy(opts.props_dir, data, strlen(data) + 1);
   if (read_config(config, config_given) != 0) return 1;
 
+  if (link_key(data, new_key, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
+  if (new_key) {
+    printf("new pairing key: %.4s %.4s %.4s %.4s (the phone paired before must be paired again)\n", key, key + 4,
+           key + 8, key + 12);
+    return 0;
+  }
+  if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
+
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s; receive only", access(config, R_OK) == 0 ? config : "defaults", data);
+  say("phones connect to port %d%s%s (the key: droidhpsdr-server --show-key)", port, listen_addr[0] ? " on " : "",
+      listen_addr);
   char wdir[520];
   snprintf(wdir, sizeof wdir, "%s/", data);   /* WDSP adds the file name straight on */
   say("FFT plans (the first time takes a while)");
@@ -398,10 +478,13 @@ int main(int argc, char **argv) {
   size_t used = 0;
   int skipping = 0;   /* the rest of a line too long to keep: thrown away up to its end */
   while (!quit_signal) {
-    struct pollfd p = { .fd = 0, .events = POLLIN };
-    struct timespec wait_200ms = { 0, 200000000 };
-    int r = ppoll(&p, have_stdin ? 1 : 0, &wait_200ms, &waiting);
-    if (r > 0) {
+    struct pollfd p[1 + LINK_FDS];
+    p[0] = (struct pollfd){ .fd = have_stdin ? 0 : -1, .events = POLLIN };
+    int np = 1 + link_fds(p + 1);
+    struct timespec wait_50ms = { 0, 50000000 };
+    int r = ppoll(p, (nfds_t)np, &wait_50ms, &waiting);
+    if (r > 0) link_io(p + 1, np - 1);
+    if (r > 0 && p[0].revents) {
       ssize_t n = read(0, line + used, sizeof line - 1 - used);
       if (n <= 0) have_stdin = 0;   /* no terminal (a service): just keep running */
       else {
@@ -427,6 +510,7 @@ int main(int argc, char **argv) {
       tick();
       next_tick = now_s() + 1;
     }
+    link_tick(now_s());
   }
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
   stop_radio();

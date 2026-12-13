@@ -1,0 +1,117 @@
+"""Remote section 2b on this PC: droidhpsdr-server on deskHPSDR's radio simulator, a phone played by
+tools/remote-client.py (the key check, the commands, what the server sends, one phone at a time, receive only).
+Run by tools/host-test/run.sh (TESTS=remote picks it)."""
+import importlib.util, os, shutil, socket, subprocess, sys, threading, time, queue
+S = sys.argv[1]
+here = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location('rc', os.path.join(here, '..', 'remote-client.py'))
+rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
+
+cfg, data = S + '/cfg', S + '/data'
+shutil.rmtree(cfg, ignore_errors=True); shutil.rmtree(data, ignore_errors=True)
+os.makedirs(cfg + '/droidhpsdr-server'); os.makedirs(data + '/droidhpsdr-server')
+open(cfg + '/droidhpsdr-server/server.conf', 'w').write('radio_ip = 127.0.0.1\nport = 50100\n')
+w = os.path.join(S, '..', '..', 'wdspWisdom01')   # made once by run.sh: else the first start plans for minutes
+if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
+env = dict(os.environ, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=data, DROIDHPSDR_TEST='1')
+
+sim = subprocess.Popen([S + '/hpsdrsim', '-hermeslite2'], stdin=subprocess.PIPE, stdout=open(S + '/sim-remote.log', 'w'),
+                       stderr=subprocess.STDOUT, cwd=S)
+time.sleep(1)
+key = subprocess.run([S + '/droidhpsdr-server', '--show-key'], env=env, capture_output=True, text=True).stdout
+key = key.split(':', 1)[1].strip()
+srv = subprocess.Popen([S + '/droidhpsdr-server'], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                       stderr=subprocess.STDOUT, text=True, cwd=S)
+said = queue.Queue()
+log = open(S + '/server-remote.log', 'w')
+def rd():
+    for l in srv.stdout:
+        log.write(l); log.flush(); said.put(l.strip())
+threading.Thread(target=rd, daemon=True).start()
+def heard(words, t=15):
+    end = time.time() + t
+    while time.time() < end:
+        try:
+            l = said.get(timeout=max(.05, end - time.time()))
+        except queue.Empty:
+            break
+        if words in l: return l
+    return None
+
+res = []
+def ck(name, ok, info=''):
+    res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ') + name + (f'   [{info}]' if info != '' else ''), flush=True)
+
+def refused(**kw):
+    try:
+        rc.Link('127.0.0.1', **kw).close(); return None
+    except rc.Refused as e:
+        return e
+
+def raw():
+    s = socket.create_connection(('127.0.0.1', 50100), 3)
+    return s, s.makefile('rb')
+
+TX_ENABLED = 0
+try:
+    ck('the server listens', heard('phones connect to port 50100', 30) is not None)
+    e = refused(key='AAAA AAAA AAAA AAAA')
+    ck('a wrong key is refused', e is not None and e.code == 'key', e)
+    s, f = raw(); hi = f.readline().decode().split()
+    s.sendall(f'hello 99 {"0" * 32} {"0" * 64} old\n'.encode()); r = f.readline().decode().split(' ')
+    ck('another version is refused, and says which to update', r[0] == 'refused' and r[1] == 'version' and 'app' in rc.dec(r[2]), r)
+    s.close()
+    s, f = raw(); s.settimeout(12); f.readline(); t0 = time.time(); gone = f.readline(); s.close()
+    ck('saying nothing: hung up after about 5 s', gone == b'' and 4 < time.time() - t0 < 8, f'{time.time() - t0:.1f} s')
+
+    L = rc.Link('127.0.0.1', key=key.lower(), name='Pixel test')
+    ck('the right key connects (spaces and small letters too)', True)
+    ck('connecting changes nothing: the radio stays stopped', L.wait(lambda: L.radio[0] != '', 3) and L.radio[0] == 'stopped', L.radio)
+    L.call('start')
+    ck('start: the radio runs', L.wait(lambda: L.radio[0] == 'running' and L.status and L.status[0] == 1, 30), L.radio)
+    r0 = L.status[25]; time.sleep(1.5)
+    ck('status comes about 10 times a second, rows flowing', L.status[25] > r0, f'{r0} -> {L.status[25]}')
+    ck('the lists arrive: bands, filters, memories, IO board info', all(L.lists.get(k) for k in [('bands', '-'), ('filters', '1'), ('hl2info', '-')])
+       and ('memories', '-') in L.lists, sorted(set(n for n, k in L.lists)))
+    ck('dsp, tx, cat and tci values arrive', all(x is not None for x in (L.dsp, L.tx, L.cat, L.tci)))
+    n = L.seq + 1; L.call('setFrequency', 7074000)
+    ck('setFrequency: the status follows, and says the command was done', L.wait(lambda: L.ack >= n and L.status[1] == 7074000), (L.ack, L.status[1]))
+    L.call('setMode', 0)
+    ck('setMode LSB', L.wait(lambda: L.status[2] == 0), L.status[2])
+    bands = L.lists[('bands', '-')].splitlines(); b20 = next(i for i, l in enumerate(bands) if l.startswith('20'))
+    lo, hi = int(bands[b20].split('|')[1]), int(bands[b20].split('|')[2])
+    L.call('band', b20)
+    ck('band 20 m: the radio moves there', L.wait(lambda: lo <= L.status[1] <= hi and L.status[21] == b20), (L.status[1], L.status[21]))
+    ck('...and its band stack list comes', L.wait(lambda: L.lists.get(('bandstack', str(b20)))))
+    r = L.call('txSet', TX_ENABLED, 1); time.sleep(.5)
+    ck('Transmit enabled is refused: receive only', r == 'receive only' and L.tx[TX_ENABLED] == 0, (r, L.tx[TX_ENABLED]))
+    ck('an unknown call is answered "unknown"', L.call('nonsense', 1) == 'unknown')
+    L.call('dspSet', 0, L.dsp[0]); ck('dspSet is taken', True)
+    e = refused(key=key, name='second phone')
+    ck('a second phone is told who has it', e is not None and e.code == 'busy' and 'Pixel test' in e.words, e)
+    ck('...and the first keeps going', L.gone is None and L.call('setFrequency', 14074000) == '')
+    L.close()
+    ck('the phone hangs up: the server stops the radio', heard('stopping the radio') is not None and heard('stopped, settings saved') is not None)
+
+    L = rc.Link('127.0.0.1', key=key)
+    ck('connect again: stopped, no fight over it', L.wait(lambda: L.radio[0] == 'stopped', 3), L.radio)
+    L.call('start'); ok = L.wait(lambda: L.radio[0] == 'running', 30)
+    ck('...and start again', ok and L.wait(lambda: L.status[1] == 14074000, 3), L.status[1] if L.status else None)
+    L.close(); heard('stopped, settings saved')
+
+    # a phone that goes quiet without hanging up (no pings): let go after 10 s
+    s, f = raw(); nonce_s = f.readline().decode().split()[2]; nc = '1' * 32
+    import hmac, hashlib
+    m = hmac.new(key.replace(' ', '').encode(), f'phone {nonce_s} {nc}'.encode(), hashlib.sha256).hexdigest()
+    s.sendall(f'hello 1 {nc} {m} quiet\n'.encode()); f.readline(); s.sendall(b'1 start\n'); t0 = time.time()
+    ck('a phone that goes quiet: dropped after 10 s and the radio stopped',
+       heard('went quiet for 10 s', 20) is not None and 9 < time.time() - t0 < 14 and heard('stopped, settings saved') is not None,
+       f'{time.time() - t0:.1f} s')
+    s.close()
+finally:
+    srv.stdin.write('quit\n'); srv.stdin.flush()
+    try: srv.wait(10)
+    except subprocess.TimeoutExpired: srv.kill()
+    sim.kill()
+print(f'REMOTE: {sum(res)}/{len(res)}' + (' passed' if all(res) else ''))
+sys.exit(0 if all(res) else 1)

@@ -4,7 +4,7 @@
 set -e -o pipefail
 cd "$(dirname "$0")/../.."
 export OUT=${OUT:-$PWD/build-android/host-test}
-tools/host-test/build.sh
+server/build.sh >/dev/null   # compiles the core (tools/host-test/build.sh) and links droidhpsdr-server (the remote test)
 . "$OUT/flags.sh"
 gcc $CF -c tools/host-test/main.c -o "$OUT/main.o"
 gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/main.o" "${LIBS[@]}"
@@ -13,7 +13,7 @@ export WISDOM="$OUT/"
 # The tests, all at once: each in its own folder and its own private network (they use the same ports), with no root
 # rights in it. One at a time, in full: JOBS=1. What a test printed: $OUT/t/<test>/log.
 test1() {
-  mkdir -p "$OUT/t/$1"; ln -sf "$OUT/cattest" "$OUT/hpsdrsim" "$OUT/t/$1/"
+  mkdir -p "$OUT/t/$1"; ln -sf "$OUT/cattest" "$OUT/hpsdrsim" "$OUT/droidhpsdr-server" "$OUT/t/$1/"
   unshare -rn bash -c 'ip link set lo up; ip link add v0 type veth peer name v1; ip addr add 192.168.77.1/24 dev v0; ip link set v0 up; ip link set v1 up
     exec setpriv --bounding-set=-all --inh-caps=-all timeout 400 python3 "tools/host-test/$0_test.py" "$1" 192.168.77.1' "$1" "$OUT/t/$1" > "$OUT/t/$1/log" 2>&1
   echo $? > "$OUT/t/$1/rc"
@@ -21,4 +21,4 @@ test1() {
   return "$(cat "$OUT/t/$1/rc")"
 }
 export -f test1; export JOBS=${JOBS:-$(nproc)}
-printf '%s\n' ${TESTS:-cat tci midi oc tx xvtr} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'
+printf '%s\n' ${TESTS:-cat tci midi oc tx xvtr remote} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'

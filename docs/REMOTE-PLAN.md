@@ -75,7 +75,7 @@ tried before the next; **at most two review rounds per step, then talk to Randal
 | 2b4 | Phone: the remote `Engine` (connect, key, copy of status and lists, commands, no jumping back). Switched on by a hidden test setting, no page yet | Tune the HL2 from the phone through the PC on home WiFi (HL2+ speaker; no waterfall or phone sound until 3 and 4). **Needs a firewall rule for port 50100 (sudo, Randal)** |
 | 2b5 | Connecting changes nothing: in Remote the phone sends none of its own settings at start, reads the server's, Transmit enabled stays off | Connect: the radio stays where the PC left it |
 | 2c1 | The Remote page (B1) with B5's messages; type address and key | Connect and disconnect from the page; deskHPSDR open on the PC = "deskHPSDR has the radio" |
-| 2c2 | Pairing by code (B4): the server shows a QR code in its terminal (its page is section 8), the phone scans it. **Scanning needs a library: ask Randal first** | Scan, connected |
+| 2c2 | Pairing by code (B4): the server shows a QR code in its terminal (its page is section 8), the phone scans it with **Google's code scanner (Play services; Randal agreed 2026-12-13)**; typing stays for phones without it | Scan, connected |
 | 2c3 | Two addresses (home, then Tailscale), B6's REMOTE block, B7's link lost and reconnect | Pull the PC's network cable: the card, then it reconnects. Direct still works as before |
 
 - 2a details: `Engine.kt` (59 radio calls), `Native` implements it unchanged (same 75 JNI methods,

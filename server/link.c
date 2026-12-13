@@ -1,0 +1,648 @@
+/*
+ * link.c — the phone's connection to droidhpsdr-server (remote section 2, docs/REMOTE-PLAN.md).
+ * The phone's side: android/app/.../RemoteEngine.kt. A test client: tools/remote-client.py.
+ *
+ * One TCP connection, text lines ending in \n. Numbers as text; anything that may hold a space or a
+ * line break (names, the lists) is %-encoded (bytes <= 0x20, '%' and >= 0x7f as %XX).
+ *
+ * Who it is: each side proves it knows the pairing key without sending it.
+ *   server: droidhpsdr <proto> <nonce_s>
+ *   phone:  hello <proto> <nonce_c> <mac_c> <phone name%>
+ *           mac_c = hex HMAC-SHA256(key, "phone " nonce_s " " nonce_c)
+ *   server: welcome <mac_s> <server version%>
+ *           mac_s = hex HMAC-SHA256(key, "server " nonce_c " " nonce_s), which the phone checks
+ *     or:   refused <version|key|busy|bad> <words%>   and the server hangs up.
+ * The key is the 16 letters shown to the user (A-Z, 2-7), as bytes. Nonces: 32 hex digits.
+ * Only one phone at a time: a second one, with the right key, is told who has it ("busy").
+ *
+ * Then the phone sends commands, each with its own number counting up:
+ *   <seq> <name> <args...>      the Engine's calls by name (Engine.kt), e.g. "17 setFrequency 14074000"
+ * and the server answers every one, in order:
+ *   done <seq> [result%]        start's reason, xvtrSet's / midiAssign's 1 or 0
+ * The server sends by itself:
+ *   status <ack> <27 numbers>   10 times a second; ack = the last command done (engine_text.h's order)
+ *   radio <state> <words%>      when it changes: stopped, starting, running, waiting, error
+ *   dsp|tx|cat|tci <numbers>    when they change (Native's dspGet, txGet, catGet, tciGet)
+ *   list <name> <key> <text%>   when it changes: filters <mode>, bands -, bandstack <band>, memories -,
+ *                               ch60 -, hl2info -, xvtr -, oc -, midilist -, midiactions -, ant -
+ *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
+ *   ping                        every 2 s; the phone sends "ping" too. 10 s of nothing = gone.
+ * The phone gone (or "stop"): the server stops the radio and lets go of it (REMOTE-PLAN decision 3).
+ *
+ * RECEIVE ONLY until section 7: "Transmit enabled" can't be switched on from here, and every way into
+ * transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
+ *
+ * GPL v3 or later, like the rest of droidHPSDR.
+ */
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/random.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <openssl/crypto.h>
+#include <openssl/evp.h>
+#include <openssl/hmac.h>
+
+#include <gtk/gtk.h>
+
+#include "mode.h"
+
+#include "droid_app.h"
+#include "engine_text.h"
+#include "link.h"
+
+/* ---- small helpers ---- */
+
+static double mono(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec + t.tv_nsec / 1e9;
+}
+
+static void hex(const unsigned char *b, size_t n, char *out) {
+  for (size_t i = 0; i < n; i++) sprintf(out + 2 * i, "%02x", b[i]);
+  out[2 * n] = 0;
+}
+
+/* %-encode s into a new string (caller frees) */
+static char *enc(const char *s) {
+  size_t n = strlen(s);
+  char *o = malloc(3 * n + 1), *p = o;
+  if (!o) return NULL;
+  for (const unsigned char *c = (const unsigned char *)s; *c; c++) {
+    if (*c <= 0x20 || *c == '%' || *c >= 0x7f) p += sprintf(p, "%%%02X", *c);
+    else *p++ = (char)*c;
+  }
+  *p = 0;
+  return o;
+}
+
+/* %-decode in place */
+static void dec(char *s) {
+  char *o = s;
+  for (char *c = s; *c; c++) {
+    unsigned v;
+    if (*c == '%' && c[1] && c[2] && sscanf(c + 1, "%2x", &v) == 1) { *o++ = (char)v; c += 2; }
+    else *o++ = *c;
+  }
+  *o = 0;
+}
+
+/* ---- the pairing key ---- */
+
+static char the_key[17];
+
+int link_key(const char *data_dir, int new_key, char key[17], char *err, size_t n) {
+  char path[600];
+  snprintf(path, sizeof path, "%s/pairing.key", data_dir);
+  if (!new_key) {
+    FILE *f = fopen(path, "r");
+    if (f) {
+      char k[32] = "";
+      int ok = fgets(k, sizeof k, f) != NULL;
+      fclose(f);
+      k[strcspn(k, "\r\n")] = 0;
+      ok = ok && strlen(k) == 16 && strspn(k, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == 16;
+      if (ok) { memcpy(key, k, 17); return 0; }
+      snprintf(err, n, "%s is damaged: start with --new-key", path);
+      return -1;
+    }
+  }
+  static const char A[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  unsigned char r[16];
+  if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) { snprintf(err, n, "no random numbers: %s", strerror(errno)); return -1; }
+  for (int i = 0; i < 16; i++) key[i] = A[r[i] & 31];   /* 5 bits each: 80 bits */
+  key[16] = 0;
+  char tmp[620];
+  snprintf(tmp, sizeof tmp, "%s.new", path);
+  int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
+  if (fd < 0 || dprintf(fd, "%s\n", key) < 0 || fsync(fd) != 0 || close(fd) != 0 || rename(tmp, path) != 0) {
+    snprintf(err, n, "can't write %s: %s", path, strerror(errno));
+    return -1;
+  }
+  return 0;
+}
+
+static void mac(const char *what, const char *a, const char *b, char out[65]) {
+  char msg[128];
+  snprintf(msg, sizeof msg, "%s %s %s", what, a, b);
+  unsigned char m[32];
+  unsigned int len = sizeof m;
+  HMAC(EVP_sha256(), the_key, 16, (const unsigned char *)msg, strlen(msg), m, &len);
+  hex(m, 32, out);
+}
+
+/* ---- connections ---- */
+
+typedef struct {
+  int fd;
+  int authed;                 /* key checked: this is the phone */
+  double opened, heard, pinged;
+  char nonce[33];
+  char in[8192];
+  size_t in_used;
+  int skipping;               /* the rest of a line too long to keep */
+  char *out;
+  size_t out_used, out_cap;
+  int closing;                /* send what's queued, then hang up */
+} conn;
+
+#define MAX_CONN 2            /* the phone, plus one more to be told "busy" */
+static conn cs[MAX_CONN];
+static int listen_fd = -1;
+static char phone_name[64];
+static char phone_since[16];
+
+/* what the phone was last sent, to send only what changed */
+static struct {
+  double status_at, lists_at;
+  char radio[300];
+  double dsp[128], tx[TX_COUNT], cat[CATS_COUNT], tci[TCIS_COUNT];
+  int dsp_n, have_dsp, have_tx, have_cat, have_tci;
+  int learned[MIDI_LEARNED], have_learned, refused;
+  char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
+} sent;
+static long long last_seq;     /* the last command done */
+
+static void conn_reset(conn *c) {
+  if (c->fd >= 0) close(c->fd);
+  free(c->out);
+  memset(c, 0, sizeof *c);
+  c->fd = -1;
+}
+
+static void forget_sent(void) {
+  for (size_t i = 0; i < sizeof sent.lists / sizeof sent.lists[0]; i++) free(sent.lists[i]);
+  memset(&sent, 0, sizeof sent);
+  sent.refused = -1;
+}
+
+static void put(conn *c, const char *fmt, ...) {
+  if (c->fd < 0) return;
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vsnprintf(NULL, 0, fmt, ap);
+  va_end(ap);
+  if (n < 0) return;
+  if (c->out_used + (size_t)n + 2 > c->out_cap) {
+    size_t cap = c->out_cap ? c->out_cap : 16384;
+    while (cap < c->out_used + (size_t)n + 2) cap *= 2;
+    if (cap > (4u << 20)) {   /* the phone isn't reading: let it go */
+      server_say("the phone isn't reading what it's sent: hanging up");
+      c->out_used = 0;
+      c->closing = 1;
+      return;
+    }
+    char *o = realloc(c->out, cap);
+    if (!o) return;
+    c->out = o;
+    c->out_cap = cap;
+  }
+  va_start(ap, fmt);
+  vsnprintf(c->out + c->out_used, (size_t)n + 1, fmt, ap);
+  va_end(ap);
+  c->out_used += (size_t)n;
+  c->out[c->out_used++] = '\n';
+}
+
+static void flush(conn *c) {
+  while (c->fd >= 0 && c->out_used) {
+    ssize_t w = send(c->fd, c->out, c->out_used, MSG_NOSIGNAL);
+    if (w < 0) {
+      if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return;
+      c->closing = 2;   /* broken: drop at once */
+      return;
+    }
+    memmove(c->out, c->out + w, c->out_used - (size_t)w);
+    c->out_used -= (size_t)w;
+  }
+}
+
+static conn *the_phone(void) {
+  for (int i = 0; i < MAX_CONN; i++)
+    if (cs[i].fd >= 0 && cs[i].authed) return &cs[i];
+  return NULL;
+}
+
+int link_phone(void) { return the_phone() != NULL; }
+
+static void phone_gone(conn *c, const char *why) {
+  if (c->authed) {
+    server_say("the phone %s %s: stopping the radio", phone_name, why);
+    server_want(0);
+    forget_sent();
+  }
+  conn_reset(c);
+}
+
+int link_init(const char *addr, int port, const char key[17], char *err, size_t n) {
+  memcpy(the_key, key, 17);
+  for (int i = 0; i < MAX_CONN; i++) { cs[i].fd = -1; conn_reset(&cs[i]); }
+  forget_sent();
+  listen_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  if (listen_fd < 0) { snprintf(err, n, "socket: %s", strerror(errno)); return -1; }
+  int one = 1;
+  setsockopt(listen_fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+  struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons((unsigned short)port) };
+  if (!addr[0]) a.sin_addr.s_addr = htonl(INADDR_ANY);
+  else if (inet_pton(AF_INET, addr, &a.sin_addr) != 1) { snprintf(err, n, "listen: not an IPv4 address: %s", addr); return -1; }
+  if (bind(listen_fd, (struct sockaddr *)&a, sizeof a) != 0 || listen(listen_fd, 4) != 0) {
+    snprintf(err, n, "can't listen on port %d: %s", port, strerror(errno));
+    close(listen_fd);
+    listen_fd = -1;
+    return -1;
+  }
+  return 0;
+}
+
+int link_fds(struct pollfd *p) {
+  int k = 0;
+  if (listen_fd >= 0) p[k++] = (struct pollfd){ .fd = listen_fd, .events = POLLIN };
+  for (int i = 0; i < MAX_CONN; i++)
+    if (cs[i].fd >= 0) p[k++] = (struct pollfd){ .fd = cs[i].fd, .events = POLLIN | (cs[i].out_used ? POLLOUT : 0) };
+  return k;
+}
+
+static void accept_one(void) {
+  struct sockaddr_in from;
+  socklen_t fl = sizeof from;
+  int fd = accept4(listen_fd, (struct sockaddr *)&from, &fl, SOCK_NONBLOCK | SOCK_CLOEXEC);
+  if (fd < 0) return;
+  conn *c = NULL;
+  for (int i = 0; i < MAX_CONN && !c; i++) if (cs[i].fd < 0) c = &cs[i];
+  if (!c) { close(fd); return; }   /* a phone and someone being told "busy" already */
+  int one = 1;
+  setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+  conn_reset(c);
+  c->fd = fd;
+  c->opened = c->heard = c->pinged = mono();
+  unsigned char r[16];
+  if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) { conn_reset(c); return; }
+  hex(r, sizeof r, c->nonce);
+  put(c, "droidhpsdr %d %s", LINK_PROTO, c->nonce);
+  flush(c);
+}
+
+static void refuse(conn *c, const char *code, const char *words) {
+  char *w = enc(words);
+  put(c, "refused %s %s", code, w ? w : "");
+  free(w);
+  c->closing = 1;
+}
+
+static void hello(conn *c, char *line) {
+  int proto = 0;
+  char nonce_c[40] = "", mac_c[80] = "", name[200] = "";
+  if (sscanf(line, "hello %d %39s %79s %199s", &proto, nonce_c, mac_c, name) < 4 || strlen(nonce_c) != 32 ||
+      strlen(mac_c) != 64) {
+    refuse(c, "bad", "not a droidHPSDR phone");
+    return;
+  }
+  if (proto != LINK_PROTO) {
+    char w[160];
+    snprintf(w, sizeof w, "the app speaks version %d, this server %d: update the %s", proto, LINK_PROTO,
+             proto < LINK_PROTO ? "app" : "server");
+    refuse(c, "version", w);
+    server_say("a phone with another version tried to connect (app %d, server %d)", proto, LINK_PROTO);
+    return;
+  }
+  char want[65];
+  mac("phone", c->nonce, nonce_c, want);
+  if (CRYPTO_memcmp(want, mac_c, 64) != 0) {
+    refuse(c, "key", "the key doesn't match: scan the server's code again");
+    server_say("a phone with the wrong key tried to connect");
+    return;
+  }
+  dec(name);
+  if (the_phone()) {
+    char w[160];
+    snprintf(w, sizeof w, "%s has it, since %s", phone_name, phone_since);
+    refuse(c, "busy", w);
+    server_say("another phone (%s) was told %s", name, w);
+    return;
+  }
+  c->authed = 1;
+  snprintf(phone_name, sizeof phone_name, "%.63s", name);
+  time_t t = time(NULL);
+  strftime(phone_since, sizeof phone_since, "%H:%M", localtime(&t));
+  char back[65];
+  mac("server", nonce_c, c->nonce, back);
+  put(c, "welcome %s droidhpsdr-server", back);
+  forget_sent();
+  last_seq = 0;
+  server_say("phone connected: %s", phone_name);
+}
+
+/* ---- the commands: the Engine's calls by name ---- */
+
+#define MAX_ARGS 24
+
+static long long L(char **a, int i) { return strtoll(a[i], NULL, 10); }
+static int I(char **a, int i) { return (int)strtol(a[i], NULL, 10); }
+static double D(char **a, int i) { return strtod(a[i], NULL); }
+
+/* runs one call; result: what "done" carries (may stay empty). Returns 0, or -1 for an unknown call
+ * or the wrong number of arguments. */
+static int run(const char *name, char **a, int n, char *res, size_t rn) {
+#define NEED(k) do { if (n != (k)) return -1; } while (0)
+  res[0] = 0;
+  if (!strcmp(name, "start")) { NEED(0); server_want(1); }
+  else if (!strcmp(name, "stop")) { NEED(0); server_want(0); }
+  else if (!strcmp(name, "setFrequency")) { NEED(1); droid_set_frequency(L(a, 0)); }
+  else if (!strcmp(name, "setMode")) { NEED(1); droid_set_mode(I(a, 0)); }
+  else if (!strcmp(name, "setFilter")) { NEED(2); droid_set_filter(I(a, 0), I(a, 1)); }
+  else if (!strcmp(name, "setVolumeDb")) { NEED(1); droid_set_volume_db(D(a, 0)); }
+  else if (!strcmp(name, "setLnaDb")) { NEED(1); droid_set_lna_db(D(a, 0)); }
+  else if (!strcmp(name, "setPhoneAudio")) { NEED(1); }   /* the phone's sound comes in section 4; the PC's stays off */
+  else if (!strcmp(name, "setZoom")) { NEED(1); droid_set_zoom(I(a, 0)); }
+  else if (!strcmp(name, "setDisplay")) {
+    NEED(4);
+    droid_set_fps(I(a, 0));
+    droid_set_window(I(a, 1));
+    droid_set_detector(I(a, 2));
+    droid_set_pan_fft(I(a, 3));
+  }
+  else if (!strcmp(name, "setRowDelayMs")) { NEED(1); droid_row_delay_us = I(a, 0) * 1000; }
+  else if (!strcmp(name, "filterPreset")) { NEED(1); droid_filter_preset(I(a, 0)); }
+  else if (!strcmp(name, "band")) { NEED(1); droid_band(I(a, 0)); }
+  else if (!strcmp(name, "bandstack")) { NEED(1); droid_bandstack(I(a, 0)); }
+  else if (!strcmp(name, "vfoOp")) { NEED(1); droid_vfo_op(I(a, 0)); }
+  else if (!strcmp(name, "rit")) { NEED(2); droid_rit(I(a, 0), L(a, 1)); }
+  else if (!strcmp(name, "ctun")) { NEED(1); droid_ctun(I(a, 0)); }
+  else if (!strcmp(name, "lock")) { NEED(1); droid_lock(I(a, 0)); }
+  else if (!strcmp(name, "step")) { NEED(1); droid_step(I(a, 0)); }
+  else if (!strcmp(name, "agc")) { NEED(1); droid_agc(I(a, 0)); }
+  else if (!strcmp(name, "memory")) { NEED(2); droid_memory(I(a, 0), I(a, 1)); }
+  else if (!strcmp(name, "save")) { NEED(0); droid_save(); }
+  else if (!strcmp(name, "dspSet")) { NEED(2); droid_dsp_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "txSet")) {
+    NEED(2);
+    if (I(a, 0) == TX_ENABLED && D(a, 1) != 0) snprintf(res, rn, "receive only");   /* until section 7 */
+    else droid_tx_set(I(a, 0), D(a, 1));
+  }
+  else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "catSet")) { NEED(2); droid_cat_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "tciSet")) { NEED(2); droid_tci_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "xvtrSet")) {
+    NEED(9);
+    dec(a[1]);
+    snprintf(res, rn, "%d", droid_xvtr_set(I(a, 0), a[1], L(a, 2), L(a, 3), L(a, 4), L(a, 5), I(a, 6), I(a, 7), D(a, 8)) ? 1 : 0);
+  }
+  else if (!strcmp(name, "ocSet")) { NEED(3); droid_oc_set(I(a, 0), I(a, 1), I(a, 2)); }
+  else if (!strcmp(name, "midiSet")) { NEED(2); droid_midi_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "midiOpen")) { NEED(1); droid_midi_open(I(a, 0)); }
+  else if (!strcmp(name, "midiGone")) { NEED(1); droid_midi_gone(I(a, 0)); }
+  else if (!strcmp(name, "midiBytes")) {   /* slot, then the bytes as hex */
+    NEED(2);
+    unsigned char b[512];
+    size_t k = strlen(a[1]) / 2;
+    if (k > sizeof b) return -1;
+    for (size_t i = 0; i < k; i++) { unsigned v; if (sscanf(a[1] + 2 * i, "%2x", &v) != 1) return -1; b[i] = (unsigned char)v; }
+    droid_midi_bytes(I(a, 0), b, (int)k);
+  }
+  else if (!strcmp(name, "midiAssign")) {
+    NEED(MIDI_ASSIGN);
+    int v[MIDI_ASSIGN];
+    for (int i = 0; i < MIDI_ASSIGN; i++) v[i] = I(a, i);
+    snprintf(res, rn, "%d", droid_midi_assign(v) ? 1 : 0);
+  }
+  else if (!strcmp(name, "midiDelete")) { NEED(3); droid_midi_delete(I(a, 0), I(a, 1), I(a, 2)); }
+  else if (!strcmp(name, "midiClear")) { NEED(0); droid_midi_clear(); }
+  else if (!strcmp(name, "midiLearn")) { NEED(1); droid_midi_learn(I(a, 0)); }
+  else if (!strcmp(name, "setBandRxAnt")) { NEED(2); droid_set_band_rx_ant(I(a, 0), I(a, 1)); }
+  else if (!strcmp(name, "ritStep")) { NEED(1); droid_set_rit_step(I(a, 0)); }
+  else return -1;
+  return 0;
+#undef NEED
+}
+
+static void command(conn *c, char *line) {
+  if (!strcmp(line, "ping")) return;
+  char *a[MAX_ARGS + 2];
+  int n = 0;
+  for (char *t = strtok(line, " "); t && n < MAX_ARGS + 2; t = strtok(NULL, " ")) a[n++] = t;
+  if (n < 2) return;
+  char *end;
+  long long seq = strtoll(a[0], &end, 10);
+  if (*end || seq <= last_seq) { server_say("a command out of order from the phone: \"%s\"", a[1]); return; }
+  char res[300];
+  if (n - 2 > MAX_ARGS || run(a[1], a + 2, n - 2, res, sizeof res) != 0) {
+    server_say("the phone sent a call this server doesn't know: %s (%d numbers)", a[1], n - 2);
+    snprintf(res, sizeof res, "unknown");
+  }
+  last_seq = seq;
+  char *r = enc(res);
+  if (r && r[0]) put(c, "done %lld %s", seq, r);
+  else put(c, "done %lld", seq);
+  free(r);
+}
+
+static void line_in(conn *c, char *line) {
+  c->heard = mono();
+  if (c->closing) return;
+  if (!c->authed) { hello(c, line); return; }
+  command(c, line);
+}
+
+void link_io(const struct pollfd *p, int n) {
+  for (int k = 0; k < n; k++) {
+    if (!p[k].revents) continue;
+    if (p[k].fd == listen_fd) { accept_one(); continue; }
+    conn *c = NULL;
+    for (int i = 0; i < MAX_CONN; i++) if (cs[i].fd == p[k].fd) c = &cs[i];
+    if (!c) continue;
+    if (p[k].revents & POLLOUT) flush(c);
+    if (p[k].revents & (POLLIN | POLLHUP | POLLERR)) {
+      ssize_t r = recv(c->fd, c->in + c->in_used, sizeof c->in - 1 - c->in_used, 0);
+      if (r <= 0) {
+        if (r < 0 && (errno == EAGAIN || errno == EINTR)) continue;
+        phone_gone(c, "hung up");
+        continue;
+      }
+      c->in_used += (size_t)r;
+      c->in[c->in_used] = 0;
+      char *s = c->in, *e;
+      while ((e = strchr(s, '\n')) != NULL) {
+        *e = 0;
+        if (e > s && e[-1] == '\r') e[-1] = 0;
+        if (c->skipping) c->skipping = 0;
+        else line_in(c, s);
+        s = e + 1;
+        if (c->fd < 0) break;
+      }
+      if (c->fd < 0) continue;
+      c->in_used = strlen(s);
+      memmove(c->in, s, c->in_used + 1);
+      if (c->in_used == sizeof c->in - 1) { c->in_used = 0; c->skipping = 1; }
+    }
+  }
+}
+
+/* ---- what the server sends by itself ---- */
+
+static void nums(char *out, size_t n, const double *v, int k) {
+  size_t l = 0;
+  out[0] = 0;
+  for (int i = 0; i < k && l < n; i++) l += (size_t)snprintf(out + l, n - l, " %.15g", v[i]);
+}
+
+/* send a list when it differs from what the phone has */
+static void list(conn *c, int slot, const char *name, const char *key, const char *text) {
+  if (sent.lists[slot] && !strcmp(sent.lists[slot], text)) return;
+  free(sent.lists[slot]);
+  sent.lists[slot] = strdup(text);
+  char *e = enc(text);
+  if (e) put(c, "list %s %s %s", name, key, e);
+  free(e);
+}
+
+static void send_lists(conn *c) {
+  static char big[65536];
+  int slot = 0;
+  char key[16];
+  for (int m = 0; m < MODES && m < 64; m++, slot++) {
+    char t[1024];
+    droid_text_filters(m, t, sizeof t);
+    snprintf(key, sizeof key, "%d", m);
+    list(c, slot, "filters", key, t);
+  }
+  slot = 64;
+  droid_text_bands(big, sizeof big);
+  int nb = 0;
+  for (const char *p = big; *p; p++) nb += *p == '\n';
+  list(c, slot++, "bands", "-", big);
+  char ants[512] = "";
+  for (int b = 0; b < nb && b < 64; b++) {
+    char t[1024];
+    droid_text_bandstack(b, t, sizeof t);
+    snprintf(key, sizeof key, "%d", b);
+    list(c, 64 + 16 + b, "bandstack", key, t);
+    size_t l = strlen(ants);
+    snprintf(ants + l, sizeof ants - l, "%s%d", b ? "," : "", droid_band_rx_ant(b));
+  }
+  list(c, slot++, "ant", "-", ants);
+  char t[1024];
+  droid_text_memories(t, sizeof t);
+  list(c, slot++, "memories", "-", t);
+  droid_text_channels60m(t, sizeof t);
+  list(c, slot++, "ch60", "-", t);
+  droid_text_hl2info(t, sizeof t);
+  list(c, slot++, "hl2info", "-", t);
+  droid_xvtr_get(big, sizeof big);
+  list(c, slot++, "xvtr", "-", big);
+  droid_oc_get(big, sizeof big);
+  list(c, slot++, "oc", "-", big);
+  droid_midi_list(big, sizeof big);
+  list(c, slot++, "midilist", "-", big);
+  droid_midi_actions(big, sizeof big);
+  list(c, slot++, "midiactions", "-", big);
+  droid_spots_take(big, sizeof big);
+  if (big[0]) {
+    char *e = enc(big);
+    if (e) put(c, "spots %s", e);
+    free(e);
+  }
+}
+
+static void send_changes(conn *c) {
+  char line[4096];
+  char words[256];
+  int st = server_radio_state(words, sizeof words);
+  static const char *names[] = { "stopped", "starting", "running", "waiting", "error" };
+  char r[300];
+  snprintf(r, sizeof r, "%s %s", names[st], words);
+  if (strcmp(r, sent.radio)) {
+    snprintf(sent.radio, sizeof sent.radio, "%s", r);
+    char *e = enc(words);
+    put(c, "radio %s %s", names[st], e ? e : "");
+    free(e);
+  }
+  double v[128];
+  int n = droid_dsp_count();
+  if (n > 128) n = 128;
+  droid_dsp_get(v);
+  if (!sent.have_dsp || n != sent.dsp_n || memcmp(v, sent.dsp, n * sizeof v[0])) {
+    memcpy(sent.dsp, v, n * sizeof v[0]);
+    sent.dsp_n = n;
+    sent.have_dsp = 1;
+    nums(line, sizeof line, v, n);
+    put(c, "dsp%s", line);
+  }
+  double tx[TX_COUNT];
+  droid_tx_get(tx);
+  if (!sent.have_tx || memcmp(tx, sent.tx, sizeof tx)) {
+    memcpy(sent.tx, tx, sizeof tx);
+    sent.have_tx = 1;
+    nums(line, sizeof line, tx, TX_COUNT);
+    put(c, "tx%s", line);
+  }
+  double cat[CATS_COUNT];
+  droid_cat_get(cat);
+  if (!sent.have_cat || memcmp(cat, sent.cat, sizeof cat)) {
+    memcpy(sent.cat, cat, sizeof cat);
+    sent.have_cat = 1;
+    nums(line, sizeof line, cat, CATS_COUNT);
+    put(c, "cat%s", line);
+  }
+  double tci[TCIS_COUNT];
+  droid_tci_get(tci);
+  if (!sent.have_tci || memcmp(tci, sent.tci, sizeof tci)) {
+    memcpy(sent.tci, tci, sizeof tci);
+    sent.have_tci = 1;
+    nums(line, sizeof line, tci, TCIS_COUNT);
+    put(c, "tci%s", line);
+  }
+  int learned[MIDI_LEARNED];
+  droid_midi_learned(learned);
+  if (!sent.have_learned || memcmp(learned, sent.learned, sizeof learned)) {
+    memcpy(sent.learned, learned, sizeof learned);
+    sent.have_learned = 1;
+    size_t l = 0;
+    for (int i = 0; i < MIDI_LEARNED; i++) l += (size_t)snprintf(line + l, sizeof line - l, " %d", learned[i]);
+    put(c, "midilearned%s", line);
+  }
+  int refused = droid_midi_refused();
+  if (refused != sent.refused) {
+    sent.refused = refused;
+    put(c, "midirefused %d", refused);
+  }
+}
+
+void link_tick(double now) {
+  (void)now;
+  double t = mono();
+  for (int i = 0; i < MAX_CONN; i++) {
+    conn *c = &cs[i];
+    if (c->fd < 0) continue;
+    if (c->closing == 2 || (c->closing && !c->out_used)) { phone_gone(c, "was let go"); continue; }
+    if (!c->authed) {
+      if (t - c->opened > 5) conn_reset(c);   /* no proper hello within 5 s */
+      continue;
+    }
+    if (t - c->heard > 10) { phone_gone(c, "went quiet for 10 s"); continue; }
+    if (t - c->pinged >= 2) { put(c, "ping"); c->pinged = t; }
+    if (t >= sent.status_at) {
+      double v[DROID_STATUS_N];
+      char line[1024];
+      droid_status_values(v);
+      nums(line, sizeof line, v, DROID_STATUS_N);
+      put(c, "status %lld%s", last_seq, line);
+      send_changes(c);
+      sent.status_at = t + 0.1;
+    }
+    if (t >= sent.lists_at) {
+      send_lists(c);
+      sent.lists_at = t + 0.5;
+    }
+    flush(c);
+  }
+}

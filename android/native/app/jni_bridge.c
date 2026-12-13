@@ -15,6 +15,7 @@
 #include <android/log.h>
 
 #include "droid_app.h"
+#include "engine_text.h"
 
 void droid_log(const char *fmt, ...) {
   va_list ap;
@@ -165,19 +166,12 @@ JNIEXPORT void JNICALL FN(setLnaDb)(JNIEnv *env, jobject self, jdouble db) {
   droid_set_lna_db(db);
 }
 
-/* [running, freq, mode, filterLow, filterHigh, sampleRate, meterDbm, lostPackets, adcOverloads, lna, volume,
- *  noiseFloor, phoneAudio, freqB, modeB, ritOn, rit, ctun, locked, split, step, band, bandstack, filter, agc,
- *  rows, ritStep] */
-#define STATUS_N 27
+/* droid_status_values(): engine_text.h has the order */
 JNIEXPORT void JNICALL FN(status)(JNIEnv *env, jobject self, jdoubleArray out) {
   (void)self;
-  droid_status s;
-  droid_get_status(&s);
-  jdouble v[STATUS_N] = { s.running, (double)s.freq, s.mode, s.filter_low, s.filter_high, s.sample_rate,
-                          s.meter_dbm, s.lost_packets, s.adc_overloads, s.lna_db, s.volume_db, s.noise_floor,
-                          s.phone_audio, (double)s.freq_b, s.mode_b, s.rit_on, (double)s.rit, s.ctun, s.locked,
-                          s.split, s.step, s.band, s.bandstack, s.filter, s.agc, (double)s.rows, s.rit_step };
-  (*env)->SetDoubleArrayRegion(env, out, 0, STATUS_N, v);
+  jdouble v[DROID_STATUS_N];
+  droid_status_values(v);
+  (*env)->SetDoubleArrayRegion(env, out, 0, DROID_STATUS_N, v);
 }
 
 /* ---- M4: deskHPSDR's VFO, band stack and memory calls ---- */
@@ -210,13 +204,8 @@ JNIEXPORT void JNICALL FN(setBandRxAnt)(JNIEnv *env, jobject self, jint band, ji
 JNIEXPORT void JNICALL FN(ritStep)(JNIEnv *env, jobject self, jint hz) { (void)env; (void)self; droid_set_rit_step(hz); }
 JNIEXPORT jstring JNICALL FN(channels60m)(JNIEnv *env, jobject self) {   /* "freq:width;..." */
   (void)self;
-  long long f[16], w[16];
-  int n = droid_channels_60m(f, w, 16);
-  char out[512] = "";
-  for (int i = 0; i < n; i++) {
-    size_t l = strlen(out);
-    snprintf(out + l, sizeof out - l, "%s%lld:%lld", i ? ";" : "", f[i], w[i]);
-  }
+  char out[512];
+  droid_text_channels60m(out, sizeof out);
   return (*env)->NewStringUTF(env, out);
 }
 
@@ -314,10 +303,8 @@ JNIEXPORT void JNICALL FN(hl2Set)(JNIEnv *env, jobject self, jint field, jdouble
 }
 JNIEXPORT jstring JNICALL FN(hl2Info)(JNIEnv *env, jobject self) {   /* iob|pico|lpf|gateware */
   (void)self;
-  int iob, pico, gw;
-  char lpf[32], out[64];
-  droid_hl2_info(&iob, &pico, lpf, sizeof lpf, &gw);
-  snprintf(out, sizeof out, "%d|%d|%s|%d", iob, pico, lpf, gw);
+  char out[64];
+  droid_text_hl2info(out, sizeof out);
   return (*env)->NewStringUTF(env, out);
 }
 /* the setup actions block up to a few seconds (UDP with retries): call them off the main thread.
@@ -403,57 +390,30 @@ static jstring text(JNIEnv *env, const char *s) { return (*env)->NewStringUTF(en
 
 JNIEXPORT jstring JNICALL FN(filters)(JNIEnv *env, jobject self, jint mode) {
   (void)self;
-  char t[16][16], out[1024] = "";
-  int lo[16], hi[16];
-  int n = droid_filters(mode, t, lo, hi, 16);
-  for (int i = 0; i < n; i++) {
-    char line[64];
-    snprintf(line, sizeof line, "%s|%d|%d\n", t[i], lo[i], hi[i]);
-    strncat(out, line, sizeof out - strlen(out) - 1);
-  }
+  char out[1024];
+  droid_text_filters(mode, out, sizeof out);
   return text(env, out);
 }
 
 JNIEXPORT jstring JNICALL FN(bands)(JNIEnv *env, jobject self) {
   (void)self;
-  char t[64][16], out[4096] = "";
-  long long a[64], b[64];
-  int n = droid_bands(t, a, b, 64);
-  for (int i = 0; i < n; i++) {
-    char line[96];
-    snprintf(line, sizeof line, "%s|%lld|%lld\n", t[i], a[i], b[i]);
-    strncat(out, line, sizeof out - strlen(out) - 1);
-  }
+  char out[4096];
+  droid_text_bands(out, sizeof out);
   return text(env, out);
 }
 
 /* first line: current entry; then freq|mode|filter */
 JNIEXPORT jstring JNICALL FN(bandstackEntries)(JNIEnv *env, jobject self, jint band) {
   (void)self;
-  long long f[16];
-  int m[16], fl[16], cur = 0;
-  int n = droid_bandstack_entries(band, f, m, fl, 16, &cur);
   char out[1024];
-  snprintf(out, sizeof out, "%d\n", cur);
-  for (int i = 0; i < n; i++) {
-    char line[64];
-    snprintf(line, sizeof line, "%lld|%d|%d\n", f[i], m[i], fl[i]);
-    strncat(out, line, sizeof out - strlen(out) - 1);
-  }
+  droid_text_bandstack(band, out, sizeof out);
   return text(env, out);
 }
 
 JNIEXPORT jstring JNICALL FN(memories)(JNIEnv *env, jobject self) {
   (void)self;
-  long long f[16];
-  int m[16];
-  int n = droid_memories(f, m, 16);
-  char out[1024] = "";
-  for (int i = 0; i < n; i++) {
-    char line[64];
-    snprintf(line, sizeof line, "%lld|%d\n", f[i], m[i]);
-    strncat(out, line, sizeof out - strlen(out) - 1);
-  }
+  char out[1024];
+  droid_text_memories(out, sizeof out);
   return text(env, out);
 }
 

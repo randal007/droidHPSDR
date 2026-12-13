@@ -97,6 +97,7 @@ add_library(droidhpsdr SHARED
   app/display_bridge.c
   app/gl_render.c
   app/jni_bridge.c
+  app/engine_text.c              # the status and lists as text, shared with the remote server
   app/hl2.c
   app/playback.c)
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):

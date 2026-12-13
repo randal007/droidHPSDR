@@ -32,7 +32,7 @@ UP="old_protocol old_discovery discovered message nw_toolset band mode filter re
     midi3 actions"
 APP="compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr headless/xvtr_band app/transmit \
      app/puresignal app/cw app/cat app/tci_app app/midi_app app/oc app/xvtr app/autogain app/demo app/dsp \
-     app/radio_core app/display_bridge app/hl2 app/playback"
+     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text"
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
 { printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; echo "$OUT/stub.c"; echo sim; } |
   xargs -P"$(nproc)" -I{} bash -c 'if [ {} = sim ]; then gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm; else one {}; fi'

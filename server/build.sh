@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 export OUT=${OUT:-$PWD/build-android/host-test}
 tools/host-test/build.sh
 . "$OUT/flags.sh"
-for f in main p1_wrap; do gcc ${CF/ -w / } -Wall -Wextra -Wno-unused-parameter -c server/$f.c -o "$OUT/server-$f.o"; done
+for f in main p1_wrap link; do gcc ${CF/ -w / } -Wall -Wextra -Wno-unused-parameter -c server/$f.c -o "$OUT/server-$f.o"; done
 # p1_wrap.c: stop our side without sending the radio a stop (when another program took it)
-gcc -o "$OUT/droidhpsdr-server" "$OUT"/o/*.o "$OUT/server-main.o" "$OUT/server-p1_wrap.o" "${LIBS[@]}" \
+gcc -o "$OUT/droidhpsdr-server" "$OUT"/o/*.o "$OUT/server-main.o" "$OUT/server-p1_wrap.o" "$OUT/server-link.o" "${LIBS[@]}" \
   -Wl,--wrap=sendto
 echo "built $OUT/droidhpsdr-server"
