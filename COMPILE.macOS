@@ -11,7 +11,7 @@ The required macOS version for deskHPSDR is >= 15.0, older versions are not supp
 
 1.1 X Window manager for macOS
 
-Please go to www.xquartz.org and download the latest package file (e.g. XQuartz-2.8.5.pkg) and install the package.
+Please go to www.xquartz.org and download the latest package file (e.g. XQuartz-2.8.6.pkg) and install the package.
 
 1.2 Xcode command line tools
 
@@ -22,7 +22,7 @@ Start the Terminal app and install the needed Xcode command line tools:
 ~$ cd $HOME
 ~$ mkdir src
 ~$ cd src
-~/src$ git clone https://github.com/dl1bz/deskhpsdr.git
+~/src$ git clone https://git.bzsax.de/dl1bz/deskhpsdr.git
 ~/src$ cd deskhpsdr
 ~/src/deskhpsdr$
 
@@ -61,7 +61,7 @@ If there some wrong, simply start new from Zero:
 ~$ cd $HOME
 ~$ cd src
 ~/src$ rm -fr deskhpsdr
-~/src$ git clone https://github.com/dl1bz/deskhpsdr.git
+~/src$ git clone https://git.bzsax.de/dl1bz/deskhpsdr.git
 ~/src$ cd deskhpsdr
 ~/src/deskhpsdr$ git checkout master
 

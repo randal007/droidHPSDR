@@ -1,4 +1,4 @@
-# Troubleshooting deskHPSDR for Version 2.7
+# Troubleshooting deskHPSDR for Version 2.x
 
 ## Things you can or should do for first-aid
 
@@ -32,22 +32,7 @@ After all, check and follow the instructions written in the ```COMPILE.macOS``` 
 
 I will permanently update the codebase with bugfixes, so be sure you will be using the last and actual version of codebase. Use ever the master branch, but not the devel branch. The devel branch is a work-in-progress with no guarantee, that the code will be work. Maybe yes, maybe no. The devel branch isn't suitable for production, normal or daily use ! Only the master branch is that, what you must use.
 
-### 1.1 Example of make.config.deskhpsdr
-
-A correct, minimum file ```make.config.deskhpsdr``` look like this as example:
-```
-MIDI=ON
-SATURN=OFF
-USBOZY=OFF
-STEMLAB=OFF
-AUDIO=PULSE
-AUTOGAIN=ON
-```
-Use ```AUTOGAIN=ON``` has only an effect if your SDR is a Hermes Lite 2.<br>
-deskHPSDR is made for desktop systems, they all have enough CPU power. But my tests were shown, a Raspberry Pi5 works too without any issues.<br>
-**Not defined or non existent options are ever interpreted like ```OFF```**.
-
-### 1.2 Recompile deskHPSDR
+### 1. Recompile deskHPSDR
 
 Every recompile needs the following step:<br>
 

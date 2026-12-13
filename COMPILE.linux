@@ -24,7 +24,7 @@ heiko@AfuPi5:~ $ sudo apt-get --yes install git
 heiko@AfuPi5:~ $ cd
 heiko@AfuPi5:~ $ mkdir -p src
 heiko@AfuPi5:~ $ cd src
-heiko@AfuPi5:~/src $ git clone https://github.com/dl1bz/deskhpsdr.git
+heiko@AfuPi5:~/src $ git clone https://git.bzsax.de/dl1bz/deskhpsdr.git
 heiko@AfuPi5:~/src $ cd deskhpsdr
 heiko@AfuPi5:~/src/deskhpsdr $
 
@@ -95,7 +95,7 @@ and start again:
 heiko@AfuPi5:~ $ cd
 heiko@AfuPi5:~ $ cd src
 heiko@AfuPi5:~/src $ rm -fr deskhpsdr
-heiko@AfuPi5:~/src $ git clone https://github.com/dl1bz/deskhpsdr.git
+heiko@AfuPi5:~/src $ git clone https://git.bzsax.de/dl1bz/deskhpsdr.git
 heiko@AfuPi5:~/src $ cd deskhpsdr
 
 Edit the make.config.deskhpsdr file with the options you need. DO NOT EDIT the Makefile, only make changes in make.config.deskhpsdr !
@@ -118,7 +118,6 @@ I recommend strongly to use the classical X11 environment aka X11org instead. No
 8. Remarks
 
 I check this instructions with my Pi5 and PiOS 64bit. All is working great.
-I use Pulseaudio for audio support (not ALSA) and GPIO support is activated too.
 And I use the classical X11 environment, not the newer Wayfire/Labwc (not stable enough yet and
 too much issues up to now). You can change the X11 environment in PiOS with raspi-config.
 
