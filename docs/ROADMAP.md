@@ -37,14 +37,14 @@ next, what's waiting on whom. Session history lives in git and in
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
   TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
-- **Code review: next one starts after `e80d991`**. Fixes get reviewed too (CLAUDE.md). Five rare
+- **Code review: next one starts after `9acc7d0`** (the upstream picks, 2026-12-13; nothing of ours since but docs and pictures). Fixes get reviewed too (CLAUDE.md). Five rare
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
   band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
   bound to Ethernet, and TCI on 127.0.0.1); the Ant page (it showed no bands until 310eed0). Plus the M7 lists below.
 - **Waiting on Randal:** which digital program to use with it (standard WSJT-X likely has no TCI); a CW drive limit, yes or no.
-- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 9dc01f6 (2026-12-13: double-click fix + RTTY sidetone taken, host tests pass, **not reviewed yet: review `0f90534..HEAD`**). deskHPSDR moved to git.bzsax.de (CLAUDE.md, git strategy). NR2 has the ring-buffer bug CFC had
+- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 9dc01f6 (2026-12-13: double-click fix + RTTY sidetone taken, host tests pass, reviewed `0f90534..9acc7d0`: clean). deskHPSDR moved to git.bzsax.de (CLAUDE.md, git strategy). NR2 has the ring-buffer bug CFC had
   (emnr.c): left for DL1BZ, Randal's call. For DL1BZ too: vfo.c keeps the old band's drive level when a frequency is typed
   onto another band, and sets a band's drive for either VFO; worked around here (xvtr.c).
 - **PureSignal works on the air.** The HL2+ paddle keys past the keyer bit; CW from it can't go below about 1 W (the radio
