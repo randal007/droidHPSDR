@@ -281,9 +281,10 @@ Decided; don't widen these without a reason.
     HL2, one phone, one PC, Randal's shack). Far-fetched cases (two HL2s,
     dozens of network interfaces, DNS down) go to `docs/REVIEW-TODO.md` with
     a line on why, not into the code.
-  - A fix commit gets one review, of what the fix changed. Normally one or
-    two rounds in all; a third only for an important finding in the last
-    fixes. Never fix nits from a review of fixes: write them down.
+  - A fix commit gets one review, of what the fix changed. **Two rounds at
+    most (Randal, 2026-12-13): a third is never started without talking to
+    him first**; say what the second round found and let him decide. Never
+    fix nits from a review of fixes: write them down.
   - When a feature needs fix after fix, stop and simplify it.
   - **Try it on the real hardware before polishing it.** The server's "is
     the radio busy?" check went through seven review rounds on the
