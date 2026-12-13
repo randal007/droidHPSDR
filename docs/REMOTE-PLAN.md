@@ -68,7 +68,7 @@ tried before the next; **at most two review rounds per step, then talk to Randal
 
 | Step | What | Randal tries |
 |---|---|---|
-| 2a | The screens talk to an `Engine`; `Native` is the Direct one | **Done** (review round 2 of 2 running). Nothing to see: Direct as before |
+| 2a | The screens talk to an `Engine`; `Native` is the Direct one | **Done**, reviewed in 2 rounds (round 1: 2 fixes; round 2: clean). Nothing to see: Direct as before |
 | 2b1 | Server: a pairing key, listens on port 50100, checks the key both ways, one phone at a time | A PC test client: right key in, wrong key out, a second client told "in use" |
 | 2b2 | Server sends: status 10 times a second, the lists (bands, filters, memories...) when they change, and the radio's state (running / deskHPSDR has it / can't find the HL2) | The test client shows the real HL2's frequency and S-meter |
 | 2b3 | Server takes commands: every `Engine` call by name; receive only enforced | Tune and change band from the test client, heard on the HL2+ speaker |
