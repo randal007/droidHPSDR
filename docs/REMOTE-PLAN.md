@@ -66,7 +66,10 @@ transmit.
   engine and the remote one. **Direct must work exactly as before.**
 - 2b. The connection: pairing key, version check, the settings and their
   read-backs. A test client on the PC first, then the app.
-- 2c. The Remote page. **Pictures first.**
+- 2c. The Remote page. **Pictures first.** Round 1 drawn 2026-12-13 (not picked yet):
+  B1-B7 in `~/Pictures/droidhpsdr-mockups/remote-round2`, source `tools/mockups/layouts18.js`.
+  B1 Direct | Remote switch, B2 two cards, B3 a list of saved radios; B4 pairing by QR
+  code or typing; B5 every message; B6 the main screen while remote; B7 link lost.
 - **Done when:** the phone tunes the radio through the server, and Direct is
   unchanged.
 
