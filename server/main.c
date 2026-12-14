@@ -354,6 +354,7 @@ static void tick(void) {
   if (sp == 2) start_done();
   if (!wanted && droid_radio_running() && !quit_signal) {   /* the phone left while it was starting */
     stop_radio();
+    droid_netcheck_forget();
     return;
   }
   if (!wanted || quit_signal) return;   /* quitting: no start now */
@@ -396,8 +397,10 @@ void server_want(int on) {
     }
   } else {
     wanted = 0;
-    droid_netcheck_forget();   /* the phone's stop or hang-up: not a dropout of the HL2's link */
-    if (!atomic_load(&start_phase)) stop_radio();   /* starting: tick() stops it when the start is done */
+    if (!atomic_load(&start_phase)) {   /* starting: tick() stops it when the start is done */
+      stop_radio();
+      droid_netcheck_forget();   /* after the stop: the phone's stop or hang-up isn't a dropout of the HL2's link */
+    }
     set_state(RADIO_STOPPED, "");
   }
 }

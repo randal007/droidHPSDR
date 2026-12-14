@@ -414,7 +414,7 @@ object Radio {
      *  only for the phone's own radio: a recording's or the server's rate isn't the radio's. */
     fun fitSpan() {
         span.value = askedSpan.coerceIn(1_500.0, rate() * 0.95)
-        if (!playback.value && Remote.engine == null) prefs.edit().putFloat("span", span.value.toFloat()).apply()
+        if (!playback.value && Remote.engine == null) prefs.edit().putFloat("span", askedSpan.toFloat()).apply()   // the pick, unclamped
         applyZoom()
     }
 
@@ -586,7 +586,7 @@ object Radio {
         val mode = if (centre >= 10_000_000) Modes.USB else Modes.LSB
         // claimed before the file opens: a Stop or a radio start meanwhile has to find it
         freqBeforePlayback = freq.value
-        spanBeforePlayback = span.value
+        spanBeforePlayback = askedSpan   // what the user picked for the radio, put back by stopDemo()
         statusBeforePlayback = status.value
         playback.value = true
         val gen = ++playbackGen
@@ -628,6 +628,7 @@ object Radio {
                 playback.value = false
                 // the radio's frequency, span, mode/filter display and PHONE, as before the recording
                 freq.value = freqBeforePlayback
+                askedSpan = spanBeforePlayback
                 span.value = spanBeforePlayback
                 statusBeforePlayback?.let { status.value = it }
                 phoneAudio.value = prefs.getBoolean("phoneAudio", false)

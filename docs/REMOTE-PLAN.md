@@ -90,10 +90,18 @@ tried before the next; **at most two review rounds per step, then talk to Randal
   sends a random challenge and checks the other's HMAC-SHA256 of it, so the key never travels and
   a fake server is caught too. OpenSSL on the server (already linked for TCI), Android's own
   crypto on the phone: no new library.
-- **State 2026-12-13:** all of 2 built in one go (Randal: "work on all of 2 then review"); host test
-  `remote` (27 checks on the simulator + 17 for RemoteEngine.kt on the PC) and the other seven pass.
-  Reviewed in two rounds; round 2's findings fixed without a third (Randal). Not yet tried on the real
-  HL2, the phone, or Tailscale. Known gaps, on purpose: the SDR Device sheet shows
+- **State 2026-12-13: done, and it works on the real HL2 and the phone** (Randal: "it all worked"):
+  scanning the server's QR code, Connect, tuning, band changes, the S-meter, the phone getting the link
+  back by itself, the main screen's link line. Not tried yet: Tailscale away from home. All of 2 was
+  built in one go (Randal: "work on all of 2 then review"), reviewed in two rounds, then the round 2
+  fixes and the link line reviewed once each (Randal). Host test `remote`: 29 checks on the simulator
+  + 19 for RemoteEngine.kt on the PC.
+- **The link line in Remote (picture G, Randal 2026-12-13):** two dots where Direct shows the HL2's
+  address. "radio": the PC's own link to the HL2, by the server's link check (netcheck.c, sent as the
+  `net` line; wired limits). "server": the phone's link to the PC (ping round trip; status lines held
+  up). Under them what's wrong, else REMOTE · shack PC · home WiFi or Tailscale. Only the server's
+  round trip shows a number; showing the radio's too ("radio 1 ms") was offered: **Randal, "leave it
+  for now"**. Known gaps, on purpose: the SDR Device sheet shows
   the phone's own HL2 settings in remote (the server has no read-back for them); no waterfall or phone
   sound until sections 3 and 4; the server listens on every address (firewall: below).
 - **Firewall (Randal, sudo, once; added 2026-12-13):** `sudo ufw allow from 192.168.0.0/16 to any port 50100 proto tcp` and
