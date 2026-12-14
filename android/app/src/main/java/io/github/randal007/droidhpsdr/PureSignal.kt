@@ -146,6 +146,7 @@ internal fun PsDrawer(close: () -> Unit) {
             "SET" -> { PsSettingsPage(v) { page = null }; return@Box }
         }
         val en = live
+        val st by Radio.status.collectAsState()
         val ps = on(v, Tx.PS_ENABLE)
         val fb = v[Tx.PS_FEEDBACK].toInt()
         Column(
@@ -179,7 +180,7 @@ internal fun PsDrawer(close: () -> Unit) {
                     "GetPk %.3f".format(v[Tx.PS_GETPK]),
                 color = Dim, fontSize = 10.5.sp,
             )
-            if (en && wired) LinkCheck(nc)
+            if (en && st.network != "Remote") LinkCheck(nc, wired)
             Label("CALIBRATE · keys the radio until switched off")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 GeneratorButton("Two Tone", v, Tx.PS_TWOTONE, Modifier.weight(1f))
@@ -216,12 +217,15 @@ internal fun PsDrawer(close: () -> Unit) {
 }
 
 /** netcheck.c's summary (droid_app.h NC_*): is the link to the radio steady enough for PureSignal? */
-private object NetCheck {
+internal object NetCheck {
     const val LINK_OK = 0; const val REFUSED = 1; const val HAVE = 2; const val LEVEL = 3; const val RATE = 4
     const val GAP = 5; const val BURST = 6; const val SECS = 7; const val TX_SECS = 8; const val WORST_GAP = 9
     const val WORST_BURST = 10; const val LOST = 11; const val UNDERRUNS = 12; const val OVERRUNS = 13
     const val FIFO_MIN = 14; const val MARGINAL = 15; const val BAD = 16; const val WINDOWS = 17; const val OUTAGES = 18
-    const val WORST_OUTAGE = 19; const val BOOST = 20; const val BOOST_NICE = 21; const val COUNT = 22
+    const val WORST_OUTAGE = 19; const val BOOST = 20; const val BOOST_NICE = 21
+    // the last 10 s, for the main screen's link line (Display.kt LinkLine)
+    const val R_HAVE = 22; const val R_GAP = 23; const val R_LOST = 24; const val R_DRY = 25; const val R_TX = 26
+    const val R_FIFO = 27; const val R_DROP = 28; const val R_STALL = 29; const val COUNT = 30
     /** The test switch, as asked (not saved: off at every app start). */
     var boost = false
 }
@@ -245,9 +249,9 @@ private fun secs(s: Double) = if (s < 120) "%.0f s".format(s) else "%.0f min".fo
 
 /** The link check: every second of the stream from the radio, timed (netcheck.c, docs/HARDWARE.md). */
 @Composable
-private fun LinkCheck(nc: DoubleArray) {
+private fun LinkCheck(nc: DoubleArray, wired: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Label("LINK CHECK · USB ETHERNET")
+        Label(if (wired) "LINK CHECK · USB ETHERNET" else "LINK CHECK · WIFI")
         SmallButton("New check") { Native.netCheckReset() }
     }
     BoostSwitch(nc)   // above "Measuring…": a tap starts a new check, the switch stays put

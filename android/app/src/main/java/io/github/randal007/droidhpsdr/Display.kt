@@ -384,7 +384,7 @@ internal fun ScreenSheet() {
  * stays empty instead of covering anything.
  */
 @Composable
-internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, openRemote: () -> Unit = {}) {
+internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, openLink: () -> Unit = {}, openRemote: () -> Unit = {}) {
     val show by Disp.showInfo.collectAsState()
     val clock by Disp.infoClock.collectAsState()
     val adc by Disp.infoAdc.collectAsState()
@@ -440,9 +440,42 @@ internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, ope
                     },
                     color = Dim, fontSize = 9.5.sp, style = shadow, textAlign = TextAlign.Center,
                 )
+                if (live) LinkLine(st.network == "Ethernet", openLink)
             }
         }
     }()
+}
+
+/** Randal's pick "A" (2026-12-13, ~/Pictures/droidhpsdr-link-indicator): the link to the radio over the last 10 s,
+ * under its address; while transmitting, the HL2's TX buffer. Trouble stays shown for 10 s. Tap: the link check
+ * (in the PureSignal drawer). Limits: USB Ethernet as the link check's (10 / 30 ms, what PureSignal needs);
+ * WiFi looser (30 / 100 ms): there only lost packets and an empty TX buffer make holes. */
+@Composable
+private fun LinkLine(wired: Boolean, open: () -> Unit) {
+    var nc by remember { mutableStateOf(DoubleArray(NetCheck.COUNT)) }
+    LaunchedEffect(Unit) { while (true) { val b = DoubleArray(NetCheck.COUNT); Native.netCheck(b); nc = b; delay(1000) } }
+    val stall = nc[NetCheck.R_STALL] != 0.0
+    if (nc[NetCheck.R_HAVE] == 0.0 && !stall) return
+    val name = if (wired) "ETH" else "WiFi"
+    val (warn, bad) = if (wired) 10.0 to 30.0 else 30.0 to 100.0
+    val gap = nc[NetCheck.R_GAP]
+    val lost = nc[NetCheck.R_LOST].toInt()
+    val fifo = nc[NetCheck.R_FIFO]
+    val ms = "$name %.0f ms".format(gap)
+    val (c, text) = when {
+        stall -> Red to "$name no data"
+        nc[NetCheck.R_DROP] > 0 -> Red to "$name dropout %.0f s".format(nc[NetCheck.R_DROP])
+        lost > 0 -> Red to "$name lost $lost"
+        nc[NetCheck.R_DRY] > 0 -> Red to "TX buffer ran dry"
+        nc[NetCheck.R_TX] != 0.0 && fifo >= 0 -> (if (fifo < 10) Amb else Grn) to "TX buffer %.0f ms".format(fifo)
+        gap > bad -> Red to ms
+        gap > warn -> Amb to ms
+        else -> Grn to ms
+    }
+    Row(Modifier.clickable(onClick = open), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(c))
+        Text(text, color = c, fontSize = 9.5.sp, style = shadow)
+    }
 }
 
 /** B6: while remote, where Direct shows the HL2's address: REMOTE, the delay, and which way. Tap: Discovery. */

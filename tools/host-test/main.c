@@ -54,9 +54,10 @@ int main(int c, char **v) {
     else if (!strcmp(k, "ncforget")) droid_netcheck_forget();
     else if (!strcmp(k, "boost")) droid_netcheck_set_boost(f);
     else if (!strcmp(k, "ncget")) { double n[NC_COUNT] = {0}; droid_netcheck_get(n); double t[TX_COUNT] = {0}; droid_tx_get(t);
-      printf("@@ link=%.0f refused=%.0f have=%.0f windows=%.0f secs=%.1f rate=%.0f gap=%.2f burst=%.2f lost=%.0f txsecs=%.1f fifo=%.1f under=%.0f over=%.0f bad=%.0f ps=%.0f onair=%.0f drops=%.0f dropmax=%.1f boost=%.0f nice=%.0f\n",
+      printf("@@ link=%.0f refused=%.0f have=%.0f windows=%.0f secs=%.1f rate=%.0f gap=%.2f burst=%.2f lost=%.0f txsecs=%.1f fifo=%.1f under=%.0f over=%.0f bad=%.0f ps=%.0f onair=%.0f drops=%.0f dropmax=%.1f boost=%.0f nice=%.0f rhave=%.0f rgap=%.1f rlost=%.0f rdrop=%.1f rstall=%.0f\n",
              n[NC_LINK_OK], n[NC_REFUSED], n[NC_HAVE], n[NC_WINDOWS], n[NC_SECS], n[NC_RATE], n[NC_WORST_GAP], n[NC_WORST_BURST], n[NC_LOST],
-             n[NC_TX_SECS], n[NC_FIFO_MIN], n[NC_UNDERRUNS], n[NC_OVERRUNS], n[NC_BAD], t[TXP_ENABLE], t[TXS_ON_AIR], n[NC_OUTAGES], n[NC_WORST_OUTAGE], n[NC_BOOST], n[NC_BOOST_NICE]); fflush(stdout); }
+             n[NC_TX_SECS], n[NC_FIFO_MIN], n[NC_UNDERRUNS], n[NC_OVERRUNS], n[NC_BAD], t[TXP_ENABLE], t[TXS_ON_AIR], n[NC_OUTAGES], n[NC_WORST_OUTAGE], n[NC_BOOST], n[NC_BOOST_NICE],
+             n[NC_R_HAVE], n[NC_R_GAP], n[NC_R_LOST], n[NC_R_DROP], n[NC_R_STALL]); fflush(stdout); }
     else if (!strcmp(k, "vfoop")) droid_vfo_op(f);
     else if (!strcmp(k, "ctun")) droid_ctun(f);
     else if (!strcmp(k, "mem")) droid_memory(f, (int)x);

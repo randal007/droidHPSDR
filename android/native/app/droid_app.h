@@ -264,7 +264,11 @@ void droid_netcheck_forget(void);              /* the user's Stop: a pending dro
 void droid_netcheck_get(double *out);          /* NC_COUNT values, Native.netCheck */
 enum { NC_LINK_OK, NC_REFUSED, NC_HAVE, NC_LEVEL, NC_RATE, NC_GAP, NC_BURST, NC_SECS, NC_TX_SECS, NC_WORST_GAP,
        NC_WORST_BURST, NC_LOST, NC_UNDERRUNS, NC_OVERRUNS, NC_FIFO_MIN, NC_MARGINAL, NC_BAD, NC_WINDOWS, NC_OUTAGES,
-       NC_WORST_OUTAGE /* s */, NC_BOOST /* 0 off, 1 on, 2 refused */, NC_BOOST_NICE, NC_COUNT };
+       NC_WORST_OUTAGE /* s */, NC_BOOST /* 0 off, 1 on, 2 refused */, NC_BOOST_NICE,
+       /* the last 10 s, for the main screen's link line: */
+       NC_R_HAVE, NC_R_GAP /* ms */, NC_R_LOST, NC_R_DRY /* TX buffer under/overflows */, NC_R_TX,
+       NC_R_FIFO /* ms over the last 2 s, -1 none */, NC_R_DROP /* s, a dropout ended */, NC_R_STALL /* no data now */,
+       NC_COUNT };
 void droid_netcheck_set_boost(int on);         /* test switch: the receive thread's priority */
 /* cw.c */
 void droid_cw_create(void);                    /* with the transmitter: radio.c's props entries */

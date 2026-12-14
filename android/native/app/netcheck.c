@@ -291,6 +291,11 @@ static struct {
   int windows, marginal, bad, lost, misorder, underruns, overruns, have, outages;
   double worst_outage;
 } sum;
+/* The main screen's link line (Randal's pick "A", 2026-12-13): the last 10 s, whatever check is running */
+#define NC_RECENT 16
+typedef struct { double end, gap; int lost, dry, tx; double fifo, outage; } nc_recent;
+static nc_recent recent[NC_RECENT];
+static int recent_n;                /* under sum_lock */
 static char log_path[512];
 static FILE *log_fp;
 static double rx_quiet_since;       /* good receive-only windows are logged once a minute, summed up */
@@ -379,6 +384,8 @@ void droid_netcheck_poll(void) {
     nc_window w = ring[t];
     atomic_store(&ring_tail, (t + 1) % NC_RING);
     pthread_mutex_lock(&sum_lock);
+    recent[recent_n++ % NC_RECENT] = (nc_recent){w.start + w.secs, w.max_gap_ms, w.lost + w.misorder,
+                                                         w.underruns + w.overruns, w.tx, w.fifo_min_ms, w.outage_ms};
     if (w.gen != sum_gen) {   /* measured before the reset */
       pthread_mutex_unlock(&sum_lock);
       continue;
@@ -434,6 +441,7 @@ void droid_netcheck_set_link(int ethernet, const char *dir) {
   pthread_mutex_lock(&sum_lock);
   if ((ethernet != 0) != last_link) sum_reset();
   last_link = ethernet != 0;
+  recent_n = 0;
   sum_gen = atomic_fetch_add(&gen, 1) + 1;
   pthread_mutex_unlock(&sum_lock);
   if (!atomic_load(&outage_ns)) atomic_store(&last_pkt_ns, 0);   /* a start, not a dropout: don't count the stop */
@@ -492,6 +500,30 @@ void droid_netcheck_get(double *o) {
   o[NC_WINDOWS] = sum.windows;
   o[NC_OUTAGES] = sum.outages;
   o[NC_WORST_OUTAGE] = sum.worst_outage / 1e3;
+  /* the last 10 s, for the main screen; the TX buffer over the last 2 s */
+  double now = now_s();
+  int n = recent_n < NC_RECENT ? recent_n : NC_RECENT, have = 0, lost = 0, dry = 0, tx = 0;
+  double gap = 0, fifo = -1, drop = 0, newest = 0;
+  for (int i = 0; i < n; i++) {
+    nc_recent *r = &recent[i];
+    if (now - r->end > 10) continue;
+    have = 1;
+    if (r->gap > gap && r->outage == 0) gap = r->gap;
+    lost += r->lost;
+    dry += r->dry;
+    if (r->outage > drop) drop = r->outage;
+    if (r->end > newest) { newest = r->end; tx = r->tx; }
+    if (r->tx && now - r->end <= 2 && r->fifo >= 0 && (fifo < 0 || r->fifo < fifo)) fifo = r->fifo;
+  }
+  long long lp = atomic_load(&last_pkt_ns);
+  o[NC_R_HAVE] = have;
+  o[NC_R_GAP] = gap;
+  o[NC_R_LOST] = lost;
+  o[NC_R_DRY] = dry;
+  o[NC_R_TX] = tx;
+  o[NC_R_FIFO] = fifo;
+  o[NC_R_DROP] = drop / 1e3;
+  o[NC_R_STALL] = lp && now - lp * 1e-9 > 1.0;   /* nothing for over a second, right now */
   o[NC_BOOST] = atomic_load(&boost_state);
   o[NC_BOOST_NICE] = atomic_load(&boost_nice);
   pthread_mutex_unlock(&sum_lock);
