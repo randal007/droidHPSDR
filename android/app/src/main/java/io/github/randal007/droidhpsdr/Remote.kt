@@ -42,12 +42,27 @@ object Remote {
     lateinit var phoneName: String
         private set
 
+    /** The waterfall over the link (picture J1, Randal 2026-12-13): points across the screen and rows a
+     *  second. Full is Direct's; MB an hour measured on the simulator with two screens a row (zoomed in). */
+    class Quality(val name: String, val points: Int, val fps: Int, val mbHour: Int)
+    val QUALITIES = listOf(Quality("Light", 1024, 15, 70), Quality("Medium", 1024, 30, 130), Quality("Full", 2048, 30, 260))
+    val quality = MutableStateFlow(2)
+
+    fun setQuality(q: Int) {
+        quality.value = q.coerceIn(0, QUALITIES.size - 1)
+        prefs.edit().putInt("quality", quality.value).apply()
+        engine?.let { applyQuality(it) }
+    }
+
+    private fun applyQuality(e: RemoteEngine) = QUALITIES[quality.value].let { e.rowsQuality(it.points, it.fps) }
+
     fun init(ctx: Context) {
         RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
         selected.value = prefs.getBoolean("on", false)
         home.value = prefs.getString("home", "") ?: ""
+        quality.value = prefs.getInt("quality", 2).coerceIn(0, QUALITIES.size - 1)
         away.value = prefs.getString("away", "") ?: ""
         port.value = prefs.getInt("port", RemoteEngine.PORT)
         key.value = prefs.getString("key", "") ?: ""
@@ -97,7 +112,7 @@ object Remote {
             try {
                 val e = RemoteEngine.connect(addr, port.value, key.value, phoneName, name)
                 if (!selected.value) { e.stop(); return fail(Msg(Tone.GREY, "Not connected")) }   // Direct picked meanwhile
-                e.rowsQuality(2048, 30)   // the waterfall: Full, as Direct (the setting comes with section 3d)
+                applyQuality(e)
                 Engines.current = e
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")

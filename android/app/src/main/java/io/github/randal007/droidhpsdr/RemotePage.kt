@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -82,6 +83,10 @@ internal fun RemotePage(st: Status, onStart: () -> Unit, onStop: () -> Unit) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label("THE RADIO")
             MsgCard(if (busy || msg.tone != Remote.Tone.GREEN) msg else Remote.Msg(Remote.Tone.GREY, "Not connected"))
+            Label("WATERFALL OVER THE LINK")
+            QualitySeg()
+            Text("Full is what you see on a cable. Light saves mobile data: a blurrier, slower waterfall.",
+                color = Dim, fontSize = 11.sp, lineHeight = 13.sp)
             GridButtons(listOf(if (busy) "Disconnect" else "Connect", "Scan a new key"), if (busy) "Disconnect" else null, 2) {
                 when (it) {
                     0 -> if (busy) onStop() else onStart()
@@ -89,6 +94,28 @@ internal fun RemotePage(st: Status, onStart: () -> Unit, onStop: () -> Unit) {
                 }
             }
             Text("Disconnecting lets go of the HL2, so deskHPSDR on the PC can use it.", color = Dim, fontSize = 11.sp)
+        }
+    }
+}
+
+/** J1: Light / Medium / Full, each with the data it uses an hour (at most: zoomed in). */
+@Composable
+private fun QualitySeg() {
+    val q by Remote.quality.collectAsState()
+    Row(
+        Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Remote.QUALITIES.forEachIndexed { i, it ->
+            val on = i == q
+            Column(
+                Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                    .background(if (on) Color(0x333FD0FF) else Color.Transparent).clickable { Remote.setQuality(i) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Text(it.name, color = if (on) Acc else Dim, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                Text("${it.mbHour} MB/h", color = (if (on) Acc else Dim).copy(alpha = 0.8f), fontSize = 10.sp)
+            }
         }
     }
 }

@@ -118,10 +118,10 @@ end, two rounds at most, then Randal tries it):
 
 | Step | What | Check |
 |---|---|---|
-| 3a | UDP beside the TCP link, on the same port number. After `welcome` the server sends a one-time token over TCP; the phone sends `hi <token>` by UDP every 2 s from its own socket, so it works through home routers and Tailscale (the phone opens the way). Rows go to wherever the last good `hi` came from | Host test: rows reach a PC client; a wrong token gets nothing |
+| 3a | **Built** (3a-3c 2026-12-13, simulator). UDP beside the TCP link, on the same port number. After `welcome` the server sends a one-time token over TCP; the phone sends `hi <token>` by UDP every 2 s from its own socket, so it works through home routers and Tailscale (the phone opens the way). Rows go to wherever the last good `hi` came from | Host test: rows reach a PC client; a wrong token gets nothing |
 | 3b | Server: each row the analyzer makes (already 2048 points a screen, 30 a second, zoomed by the phone's `setZoom`) is cut to the view plus half a screen each side, thinned to the quality's points (the highest point of each group kept, so no signal vanishes), 1 dB steps in a byte, each point minus its left neighbour, 1024 points a packet, each packet zlib'd on its own (a lost one loses only its piece). Packets stay under Tailscale's 1280 bytes | Host test: rows decode to the simulator's signals at the right frequencies; Mbit/s per quality |
 | 3c | Phone: RemoteEngine reads them and hands each row to the phone's own `droid_rows_push()` (a new JNI call), so 2D, 3D, every theme, the peaks and the auto levels work unchanged | PC test of RemoteEngine; then the real radio: the bands look right |
-| 3d | The quality setting: **Light** (1024 points, 15 rows/s), **Medium** (2048, 25), **Full** (2048, 30: the same as Direct; the plan's 3120 is more than the phone draws even on a cable). Pictures first, Randal picks where it goes | His pick |
+| 3d | The quality setting: **Light** (1024 points a screen, 15 rows/s, 0.15 Mbit/s, ~70 MB an hour), **Medium** (1024, 30: 0.28, ~130 MB/h), **Full** (2048, 30: the same as Direct, 0.58, ~260 MB/h; measured zoomed in, two screens a row; the plan's 3120 is more than the phone draws even on a cable, and 2048 at 25 was hardly different from Full). **Randal picked J1 (2026-12-13): on the Remote page, under the connection** (pictures J1-J4, ~/Pictures/droidhpsdr-mockups/remote-round3). Built | His pick |
 
 - zlib is the system's on the PC (already there for libwebsockets) and Android's own `java.util.zip` on the
   phone: no new library.

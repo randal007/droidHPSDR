@@ -110,7 +110,7 @@ try:
     def rate(secs=3):
         n0, b0 = (L.rows[-1][0] if L.rows else 0), L.row_bytes; time.sleep(secs)
         return (L.rows[-1][0] - n0) / secs, (L.row_bytes - b0) * 8 / secs / 1e6, len(L.rows[-1][3])
-    for name, pts, fps in [('Full', 2048, 30), ('Medium', 2048, 25), ('Light', 1024, 15)]:
+    for name, pts, fps in [('Full', 2048, 30), ('Medium', 1024, 30), ('Light', 1024, 15)]:   # Remote.kt QUALITIES
         L.call('rowsQuality', pts, fps); time.sleep(.5)
         r, mbit, n = rate()
         ck(f'quality {name}: about {fps} rows a second, {pts} points a screen', abs(r - fps) <= max(3, fps * .15) and n == 2 * pts,
