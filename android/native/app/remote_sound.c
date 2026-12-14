@@ -43,6 +43,7 @@ static pthread_mutex_t dec_lock = PTHREAD_MUTEX_INITIALIZER;   /* the decoder an
 static uint32_t expected;
 static int have_seq;
 static atomic_int reset_asked;      /* the consumer's state, reset by the consumer itself */
+static atomic_int draining;         /* rs_drain: play what's there even under the target (the server's mic, released) */
 /* the consumer's state (the playback thread only) */
 static int primed, target = TARGET_START, speed;   /* speed: 0, +1 fast, -1 slow */
 static double frac;
@@ -72,6 +73,19 @@ void rs_reset(void) {
   atomic_store(&st_under, 0); atomic_store(&st_fec, 0); atomic_store(&st_plc, 0);
   atomic_store(&st_late, 0); atomic_store(&st_over, 0); atomic_store(&st_packets, 0);
 }
+
+/* The server's mic (server/mic_net.c), at the start of an over, with nothing pulling meanwhile: everything afresh
+ * now, so the over's first packets aren't thrown away by the consumer's own reset (code review). */
+void rs_reset_now(void) {
+  rs_reset();
+  atomic_store(&reset_asked, 0);
+  atomic_store(&draining, 0);
+  atomic_store(&in_pt, 0);
+  atomic_store(&out_pt, 0);
+  primed = 0; target = TARGET_START; speed = 0; frac = 0; quiet_frames = 0; lowest = RING;
+}
+
+void rs_drain(int on) { atomic_store(&draining, on); }
 
 void rs_packet(uint32_t seq, const uint8_t *data, int n) {
   float pcm[FRAME * 6];
@@ -119,7 +133,7 @@ void rs_pull(float *out, int frames, int channels) {
   int fill = (int)(in - o);
   atomic_store(&st_fill, (unsigned)fill);
   atomic_store(&st_target, (unsigned)target);
-  if (!primed && fill >= target) primed = 1;
+  if (!primed && (fill >= target || (atomic_load(&draining) && fill >= 2))) primed = 1;
   if (primed && fill < lowest) lowest = fill;
   if (primed) {
     if (fill > target + 60 * MS) speed = 1;
@@ -136,8 +150,10 @@ void rs_pull(float *out, int frames, int channels) {
         frac = 0;
         quiet_frames = 0;
         lowest = RING;
-        target = target + 20 * MS > TARGET_MAX ? TARGET_MAX : target + 20 * MS;
-        atomic_fetch_add(&st_under, 1);
+        if (!atomic_load(&draining)) {   /* played out after a release: that's the end, not a gap */
+          target = target + 20 * MS > TARGET_MAX ? TARGET_MAX : target + 20 * MS;
+          atomic_fetch_add(&st_under, 1);
+        }
       } else {
         float a = ring[o % RING], b = ring[(o + 1) % RING];
         v = a + (float)frac * (b - a);
@@ -164,6 +180,8 @@ void rs_stats(rs_stat *s) {
   s->packets = atomic_load(&st_packets);
   s->target_ms = (int)atomic_load(&st_target) / MS;
   s->fill_ms = (int)atomic_load(&st_fill) / MS;
+  s->in_ms = atomic_load(&in_pt) / MS;
+  s->out_ms = atomic_load(&out_pt) / MS;
 }
 
 #ifdef __ANDROID__

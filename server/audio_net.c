@@ -122,8 +122,7 @@ static void *mic_pump(void *arg) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     if ((now.tv_sec - next.tv_sec) * 1000 + (now.tv_nsec - next.tv_nsec) / 1000000 > 100) next = now;
-    if (mic_net_active()) rs_pull(v, AUDIO_NET_FRAME, 1);
-    else memset(v, 0, sizeof v);
+    mic_net_pull(v, AUDIO_NET_FRAME);
     audio_process_local_mic_input(v, AUDIO_NET_FRAME);
   }
   return NULL;

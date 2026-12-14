@@ -243,6 +243,7 @@ object Tx {
         val src = micSource.value
         if (src == 0 || !hasMicPermission(appCtx)) {
             am.clearCommunicationDevice()
+            Native.micRoute(0, false)   // Remote voice opens this route: not a Bluetooth headset no longer set up (code review)
             if (running) engine.txSet(MIC_LOCAL, 0.0)
             if (src != 0) note.value = "The phone mic needs the microphone permission" to System.currentTimeMillis()
             RadioService.micInUse(appCtx)   // the service drops the microphone type again
@@ -382,6 +383,12 @@ internal fun PttChip(modifier: Modifier = Modifier) {
     val held = v[Tx.PTT] != 0.0 || v[Tx.RADIO_PTT] != 0.0
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val ui = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // Remote voice sends the phone's mic whatever the TX page's mic is: ask for it at the first press (code review)
+    val askMic = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        Tx.note.value = (if (ok) "Microphone allowed: press PTT again" else "Remote voice needs the microphone permission") to System.currentTimeMillis()
+    }
     // the app going to the background with the finger down, or the chip leaving the screen: release
     DisposableEffect(lifecycle) {
         val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) Tx.pttUp() }
@@ -398,6 +405,10 @@ internal fun PttChip(modifier: Modifier = Modifier) {
     Column(
         look.pointerInput(Unit) {
             detectTapGestures(onPress = {
+                if (Remote.engine != null && !Tx.hasMicPermission(ctx)) {
+                    askMic.launch(android.Manifest.permission.RECORD_AUDIO)
+                    return@detectTapGestures
+                }
                 Tx.pttDown()
                 // refused (transmit off, out of band, CW, timeout): say why once the radio has answered
                 val check = ui.launch {

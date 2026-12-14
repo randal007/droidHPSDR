@@ -86,9 +86,11 @@ def talk(L, secs, release=True, jitter=0.0, loss=0.0, stop_check=None):
         for i in range(3): L.send_mic(L.mic_packet(False, enc([0.0] * 960))); time.sleep(0.02)
     return k
 
+played = [0, 0]   # the last over: ms into the buffer, ms played
 def server_counts():
     l = heard('mic: back to receive', 5)
-    m = l and re.search(r'\((.*)\); (\d+) packets, (\d+) rebuilt, (\d+) concealed, (\d+) gaps', l)
+    m = l and re.search(r'\((.*)\); (\d+) packets, (\d+) rebuilt, (\d+) concealed, (\d+) gaps; (\d+) ms in, (\d+) ms played', l)
+    if m: played[:] = [int(m.group(6)), int(m.group(7))]
     return (m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))) if m else (None, 0, 0, 0, 0)
 
 try:
@@ -119,6 +121,22 @@ try:
     why, n, fec, plc, gaps = server_counts()
     ck('the release: back to receive after what was buffered went out (0.05-0.6 s)', why == 'released' and t_off is not None and 0.05 < t_off < 0.6, (why, t_off))
     ck('...every packet played, no gaps (a clean link)', n >= 150 and gaps == 0 and plc == 0, (n, fec, plc, gaps))
+    ck('...all of it played, nothing thrown away at either end', played[0] >= 3000 and played[0] - played[1] < 25, played)
+    time.sleep(0.5)
+
+    # --- the first packets in a burst (they wait on the network, then come at once): none thrown away (code review)
+    first = [L.mic_packet(True, enc(tone())) for i in range(4)]
+    for p in first: L.send_mic(p)
+    talk(L, 1.0); until(off, 2); why, n, *_ = server_counts()
+    ck('the first 4 packets at once: all played', why == 'released' and played[0] >= 1060 and played[0] - played[1] < 25, (n, played))
+    time.sleep(0.5)
+
+    # --- a gap just before the release (the buffer empties, waits for more): the last 60 ms still played (code review)
+    talk(L, 1.0, release=False); time.sleep(0.15)
+    for i in range(3): L.send_mic(L.mic_packet(True, enc(tone()))); time.sleep(0.02)
+    for i in range(3): L.send_mic(L.mic_packet(False, b'')); time.sleep(0.02)
+    until(off, 2); why, n, fec, plc, gaps = server_counts()
+    ck('a gap just before the release: the last packets still played', why == 'released' and played[0] - played[1] < 25, (n, gaps, played))
     time.sleep(0.5)
 
     # --- the packets stop without a release (the link gone): back to receive 0.5 s later

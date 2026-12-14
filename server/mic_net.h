@@ -13,7 +13,7 @@ void mic_net_packet(uint32_t seq, int ptt, const uint8_t *opus, int n);
 void mic_net_tick(void);
 /* the phone gone or a new one: back to receive if an over was going */
 void mic_net_reset(const char *why);
-/* audio_net.c's input thread: pull from the buffer (an over is going), or send silence */
-int mic_net_active(void);
+/* audio_net.c's input thread: the next n samples of the over, or silence */
+void mic_net_pull(float *v, int n);
 /* for the tests: overs started, releases seen, overs ended by the 0.5 s */
 void mic_net_counts(unsigned *overs, unsigned *releases, unsigned *dropouts);

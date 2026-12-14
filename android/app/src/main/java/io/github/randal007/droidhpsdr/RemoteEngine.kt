@@ -68,6 +68,8 @@ class RemoteEngine private constructor(
          *  length, 0 = none yet, -1 = stopped. */
         interface MicSource { fun start(): Boolean; fun next(buf: ByteArray, timeoutMs: Int): Int; fun stop() }
         @Volatile var mic: MicSource? = null
+        /** The mic couldn't open (silence goes out): the screen says so (Remote.kt). */
+        @Volatile var onMicTrouble: (() -> Unit)? = null
         /** Transmit.PTT (not referenced: Transmit is Android only) */
         private const val PTT_FIELD = 2
 
@@ -502,12 +504,14 @@ class RemoteEngine private constructor(
         micHeldAt = nowMs()
         if (micDown) return@synchronized
         val src = mic ?: return@synchronized
-        micThread?.let { if (it.isAlive) it.join(300) }   // the last over's release still going out
         micDown = true
-        micThread = Thread({ micLoop(src) }, "remote-mic").apply { isDaemon = true; start() }
+        // the last over's release still going out: that thread carries on with this over (one mic, one thread;
+        // code review: a second thread stopped the mic under this one)
+        if (micThread != null) return@synchronized
+        micThread = Thread({ micRun(src) }, "remote-mic").apply { isDaemon = true; start() }
     }
 
-    private fun micLoop(src: MicSource) {
+    private fun micRun(src: MicSource) {
         val signer = Signer(session)
         val u = udp ?: runCatching { DatagramSocket().apply { connect(sock.inetAddress, sock.port) } }.getOrNull()
         val buf = ByteArray(400)
@@ -521,20 +525,35 @@ class RemoteEngine private constructor(
             runCatching { u?.send(DatagramPacket(p, p.size)) }
             micSent++
         }
-        micOk = src.start()
-        if (!micOk) log("remote mic: couldn't open the mic: silence goes out, PTT still keys")
-        try {
-            while (micDown && gone == null) {
-                // the screen repeats PTT every 250 ms while the finger is down: 1.5 s without = the finger is gone
-                if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); break }
-                val n = src.next(buf, 100)
-                if (n > 0) packet(true, n)
+        fun open() {
+            micOk = src.start()
+            if (!micOk) { log("remote mic: couldn't open the mic: silence goes out, PTT still keys"); onMicTrouble?.invoke() }
+        }
+        while (true) {
+            open()
+            var lastFrame = nowMs()
+            try {
+                while (micDown && gone == null) {
+                    // the screen repeats PTT every 250 ms while the finger is down: 1.5 s without = the finger is gone
+                    if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); micDown = false; break }
+                    val n = src.next(buf, 100)
+                    if (n > 0) { packet(true, n); lastFrame = nowMs() }
+                    else if (n < 0) runCatching { Thread.sleep(20) }   // it stopped (it couldn't start): don't spin
+                    // the mic stopped giving sound (a Bluetooth headset gone, the route changed): open it again,
+                    // or silence (code review)
+                    if (nowMs() - lastFrame > 200) {
+                        log("remote mic: nothing from the mic for 0.2 s: opening it again")
+                        src.stop(); open(); lastFrame = nowMs()
+                    }
+                }
+            } finally {
+                src.stop()
+                while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
+                repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
             }
-        } finally {
-            src.stop()
-            while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
-            repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
-            micDown = false
+            synchronized(micLock) {
+                if (!micDown || gone != null) { micThread = null; return }   // else pressed again meanwhile: the next over
+            }
         }
     }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)

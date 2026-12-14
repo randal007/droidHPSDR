@@ -101,3 +101,14 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
     shows the dropout" fails about every other run, alone too, also on c882b12a before the sound work
     (2026-12-14): 2 s after the simulator is let go, `rstall` is still 1 (its own comment: after the freeze
     the simulator floods its backlog and may stop sending). Wait longer or retry there.
+    2026-12-14: failed 4 runs in a row, the same also on 21f71429 (before sections 6 and 7): not those.
+
+# Remote section 7 (voice), review of a2e76f2a..74aa2a92 (2026-12-14): written down, not fixed
+
+14. **server/link.c mic_in** drops a mic packet whose number isn't newer than the last one taken, so a packet
+    overtaken by the next one is lost (the review suggested a replay window). Not changed: the jitter buffer
+    (remote_sound.c) decodes each packet as it comes, so a late one would be dropped there anyway; and the packet
+    that overtook it already rebuilt it from its in-band FEC (Opus' own copy), not concealment. A window only helps
+    with a buffer that decodes at play time. Revisit if remote voice sounds rough on a reordering link (Tailscale
+    relayed).
+

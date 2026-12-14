@@ -74,6 +74,11 @@ object Remote {
             override fun next(buf: ByteArray, timeoutMs: Int) = Native.remoteMicNext(buf, timeoutMs)
             override fun stop() { Native.remoteMic(false) }
         }
+        val app = ctx.applicationContext
+        RemoteEngine.onMicTrouble = {
+            Tx.note.value = (if (Tx.hasMicPermission(app)) "The phone's mic couldn't open: silence goes out"
+                             else "Remote voice needs the microphone permission") to System.currentTimeMillis()
+        }
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
         selected.value = prefs.getBoolean("on", false)
