@@ -250,6 +250,7 @@ private fun LinkCheck(nc: DoubleArray) {
         Label("LINK CHECK · USB ETHERNET")
         SmallButton("New check") { Native.netCheckReset() }
     }
+    BoostSwitch(nc)   // above "Measuring…": a tap starts a new check, the switch stays put
     if (nc[NetCheck.HAVE] == 0.0) {
         Text("Measuring…", color = Dim, fontSize = 10.5.sp)
         return
@@ -278,7 +279,6 @@ private fun LinkCheck(nc: DoubleArray) {
         else "Transmit (Two Tone) to check the radio's TX buffer too.",
         color = Dim, fontSize = 10.sp,
     )
-    BoostSwitch(nc)
     Text("Every second is written to netcheck.log in the app's folder.", color = Dim, fontSize = 10.sp)
 }
 
