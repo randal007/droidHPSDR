@@ -65,3 +65,14 @@ From the review of the rebuild (9bc06b8..e80d991), about uses that aren't real y
 7. **server/main.c** deskhpsdr_running() only knows a process called exactly "deskhpsdr" on this computer (not
    another name, not another PC, not the phone app).
 
+
+## The PureSignal link check (netcheck.c, review round 2 of dcfcc6e, 2026-12-13)
+
+Two rounds done (round 1: 3 fixes in dcfcc6e; round 2: this one). Waiting for Randal: fix it (a third
+round) or leave it.
+
+8. **netcheck.c** A dropout that ends with the stream starting again (sequence 0, or a jump of 100000+)
+   counts as a restart: no lost packets, no gap, the second stays "good (restarted)". On the phone the
+   watchdog restarts a stream that has been silent 1.5-3 s, so a real dropout always ends that way.
+   Suggested fix: a pause of more than 1 s before a restart counts as a bad second ("outage"); PS on/off
+   and sample-rate restarts pause only about 0.1-0.2 s.
