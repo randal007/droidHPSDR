@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
         // Local network access (Android 17) is needed to reach the HL2 at all;
         // the radio starts once it is answered. Receive only: starting never transmits.
         // `adb shell am start ... --ez demo true` opens on the demo band (display work without a radio)
+        // the remote test setting (section 2b4, until the Remote page): `--es remote "host[,tailscale]:KEY"`, or "direct"
+        intent.getStringExtra("remote")?.let { if (it == "direct") Remote.select(false) else Remote.setFromCode(it) }
         if (intent.getBooleanExtra("demo", false)) {
             Radio.startDemo()
         } else {

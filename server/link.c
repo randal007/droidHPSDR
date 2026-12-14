@@ -13,7 +13,9 @@
  *           mac_s = hex HMAC-SHA256(key, "server " nonce_c " " nonce_s), which the phone checks
  *     or:   refused <version|key|busy|bad> <words%>   and the server hangs up.
  * The key is the 16 letters shown to the user (A-Z, 2-7), as bytes. Nonces: 32 hex digits.
- * Only one phone at a time: a second one, with the right key, is told who has it ("busy").
+ * Only one phone at a time: a second one, with the right key, is told who has it ("busy"). The same
+ * phone again (same name: the phone puts an id of its own in it) takes over its old connection, which
+ * the server may not yet know is gone; the radio keeps running.
  *
  * Then the phone sends commands, each with its own number counting up:
  *   <seq> <name> <args...>      the Engine's calls by name (Engine.kt), e.g. "17 setFrequency 14074000"
@@ -26,7 +28,8 @@
  *   list <name> <key> <text%>   when it changes: filters <mode>, bands -, bandstack <band>, memories -,
  *                               ch60 -, hl2info -, xvtr -, oc -, midilist -, midiactions -, ant -
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
- *   ping                        every 2 s; the phone sends "ping" too. 10 s of nothing = gone.
+ *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
+ *                               shown on the phone). 10 s of nothing = gone.
  * The phone gone (or "stop"): the server stops the radio and lets go of it (REMOTE-PLAN decision 3).
  *
  * RECEIVE ONLY until section 7: "Transmit enabled" can't be switched on from here, and every way into
@@ -323,7 +326,15 @@ static void hello(conn *c, char *line) {
     return;
   }
   dec(name);
-  if (the_phone()) {
+  conn *old = the_phone();
+  if (old && !strcmp(phone_name, name)) {
+    /* the same phone again (its name carries an id of its own): the link dropped and it came back before
+     * its old connection timed out. Take over, and keep the radio running. */
+    server_say("the phone %s connected again: taking over its old connection", phone_name);
+    conn_reset(old);
+    old = NULL;
+  }
+  if (old) {
     char w[160];
     snprintf(w, sizeof w, "%s has it, since %s", phone_name, phone_since);
     refuse(c, "busy", w);
@@ -426,7 +437,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
 }
 
 static void command(conn *c, char *line) {
-  if (!strcmp(line, "ping")) return;
+  if (!strcmp(line, "ping")) { put(c, "pong"); return; }
   char *a[MAX_ARGS + 2];
   int n = 0;
   for (char *t = strtok(line, " "); t && n < MAX_ARGS + 2; t = strtok(NULL, " ")) a[n++] = t;

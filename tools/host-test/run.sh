@@ -5,6 +5,11 @@ set -e -o pipefail
 cd "$(dirname "$0")/../.."
 export OUT=${OUT:-$PWD/build-android/host-test}
 server/build.sh >/dev/null   # compiles the core (tools/host-test/build.sh) and links droidhpsdr-server (the remote test)
+# the remote test also runs the phone's RemoteEngine.kt on the PC: its compiled classes and their classpath
+if [[ " ${TESTS:-remote} " == *" remote "* ]]; then
+  [ -n "$JAVA_HOME" ] || export JAVA_HOME=$(mise where java@temurin-21 2>/dev/null || ls -d "$HOME"/.local/share/mise/installs/java/temurin-21* | tail -1)
+  (cd android && ./gradlew -q remoteTestClasspath)
+fi
 . "$OUT/flags.sh"
 gcc $CF -c tools/host-test/main.c -o "$OUT/main.o"
 gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/main.o" "${LIBS[@]}"

@@ -90,6 +90,11 @@ try:
     e = refused(key=key, name='second phone')
     ck('a second phone is told who has it', e is not None and e.code == 'busy' and 'Pixel test' in e.words, e)
     ck('...and the first keeps going', L.gone is None and L.call('setFrequency', 14074000) == '')
+    L2 = rc.Link('127.0.0.1', key=key, name='Pixel test'); time.sleep(.5)
+    ck('the same phone again (link dropped): takes over, the radio keeps running',
+       L2.wait(lambda: L2.radio[0] == 'running' and L2.status and L2.status[1] == 14074000, 3) and L.wait(lambda: L.gone is not None, 3),
+       (L2.radio, L.gone))
+    L.close(); L = L2
     L.close()
     ck('the phone hangs up: the server stops the radio', heard('stopping the radio') is not None and heard('stopped, settings saved') is not None)
 
@@ -108,6 +113,18 @@ try:
        heard('went quiet for 10 s', 20) is not None and 9 < time.time() - t0 < 14 and heard('stopped, settings saved') is not None,
        f'{time.time() - t0:.1f} s')
     s.close()
+
+    # the phone's own remote engine (RemoteEngine.kt), on the PC
+    root = os.path.join(here, '..', '..')
+    cpf = os.path.join(root, 'android', 'app', 'build', 'remote-test.classpath')
+    java = os.path.join(os.environ.get('JAVA_HOME', ''), 'bin', 'java')
+    if os.path.exists(cpf) and os.path.exists(java):
+        p = subprocess.run([java, '-cp', open(cpf).read().strip(), 'io.github.randal007.droidhpsdr.RemoteEngineTestKt',
+                            '127.0.0.1', '50100', key], capture_output=True, text=True, timeout=180)
+        print(p.stdout, end='', flush=True)
+        ck("the phone's remote engine (RemoteEngine.kt)", p.returncode == 0, p.stderr[-300:])
+    else:
+        ck("the phone's remote engine: run tools/host-test/run.sh (it builds the classpath)", False, cpf)
 finally:
     srv.stdin.write('quit\n'); srv.stdin.flush()
     try: srv.wait(10)

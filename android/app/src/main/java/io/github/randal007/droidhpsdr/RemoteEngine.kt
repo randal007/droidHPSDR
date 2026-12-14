@@ -1,0 +1,372 @@
+// droidHPSDR - GPL v3 or later.
+package io.github.randal007.droidhpsdr
+
+import android.util.Log
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * The remote engine (remote section 2b, docs/REMOTE-PLAN.md): the radio runs on droidhpsdr-server,
+ * this sends the screens' calls there and answers their questions from a copy the server keeps up to
+ * date. The messages: the comment at the top of server/link.c.
+ *
+ * Nothing here blocks the screens: calls go into a queue a writer thread sends; questions are answered
+ * from the copy. Only connect() and start() wait (the service's start thread calls them), and xvtrSet()
+ * and midiAssign() a moment for their answer.
+ *
+ * No jumping back: every call has a number, and every status says the last one the server has done.
+ * A value the phone just set (frequency, mode, filter...) is shown as set until the server has done that
+ * call, so an older status still on its way can't move it back.
+ */
+class RemoteEngine private constructor(
+    private val sock: Socket,
+    private val reader: BufferedReader,
+    private val out: OutputStream,
+    /** which address answered, for the screen (home WiFi / Tailscale) */
+    val via: String,
+) : Engine {
+
+    /** Why the server said no: version, key, busy, bad; or fake (the server didn't know the key). */
+    class Refused(val code: String, val words: String) : Exception("$code: $words")
+
+    companion object {
+        const val PROTO = 1   // server/link.h LINK_PROTO
+        const val PORT = 50100
+        private const val TAG = "droidHPSDR"
+        /** Where it logs: logcat; the PC test (RemoteEngineTest.kt) prints instead. */
+        var log: (String) -> Unit = { Log.i(TAG, it) }
+
+        private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+        fun enc(s: String): String {
+            val sb = StringBuilder()
+            for (b in s.toByteArray()) {
+                val v = b.toInt() and 0xff
+                if (v <= 0x20 || v == '%'.code || v >= 0x7f) sb.append("%%%02X".format(v)) else sb.append(v.toChar())
+            }
+            return sb.toString()
+        }
+
+        fun dec(s: String): String {
+            val o = java.io.ByteArrayOutputStream()
+            var i = 0
+            val b = s.toByteArray()
+            while (i < b.size) {
+                if (b[i] == '%'.code.toByte() && i + 3 <= b.size) {
+                    o.write(String(b, i + 1, 2).toInt(16)); i += 3
+                } else { o.write(b[i].toInt()); i++ }
+            }
+            return o.toString("UTF-8")
+        }
+
+        private fun mac(key: String, what: String, a: String, b: String): String {
+            val m = Mac.getInstance("HmacSHA256")
+            m.init(SecretKeySpec(key.toByteArray(), "HmacSHA256"))
+            return hex(m.doFinal("$what $a $b".toByteArray()))
+        }
+
+        /** The key as the user typed it: spaces gone, capitals. 16 letters A-Z, 2-7, or null. */
+        fun cleanKey(k: String): String? = k.replace(" ", "").uppercase().takeIf { it.matches(Regex("[A-Z2-7]{16}")) }
+
+        /**
+         * Connects and checks the key both ways. Blocking: not on the main thread. [name] must stay the
+         * same for this phone (the server lets the same phone take over a connection that dropped).
+         */
+        fun connect(host: String, port: Int, key: String, name: String, via: String, timeoutMs: Int = 4000): RemoteEngine {
+            val k = cleanKey(key) ?: throw Refused("key", "the pairing key is 16 letters: droidhpsdr-server --show-key")
+            val s = Socket()
+            try {
+                s.connect(InetSocketAddress(host, port), timeoutMs)
+                s.soTimeout = timeoutMs
+                s.tcpNoDelay = true
+                val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8), 1 shl 16)
+                val o = s.getOutputStream()
+                val hi = (r.readLine() ?: throw Refused("bad", "the server hung up")).split(" ")
+                if (hi.size != 3 || hi[0] != "droidhpsdr") throw Refused("bad", "that address isn't a droidHPSDR server")
+                val nonceS = hi[2]
+                val nonceC = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
+                o.write("hello $PROTO $nonceC ${mac(k, "phone", nonceS, nonceC)} ${enc(name)}\n".toByteArray())
+                o.flush()
+                val w = (r.readLine() ?: throw Refused("bad", "the server hung up")).split(" ")
+                if (w[0] == "refused") throw Refused(w.getOrElse(1) { "?" }, dec(w.getOrElse(2) { "" }))
+                if (w.size < 2 || w[0] != "welcome" ||
+                    !MessageDigest.isEqual(w[1].toByteArray(), mac(k, "server", nonceC, nonceS).toByteArray())) {
+                    throw Refused("fake", "the server doesn't know the key: it isn't yours")
+                }
+                s.soTimeout = 0
+                return RemoteEngine(s, r, o, via).also { it.begin() }
+            } catch (e: Exception) {
+                runCatching { s.close() }
+                throw e
+            }
+        }
+    }
+
+    // ---- the copy of the server's state ----
+    @Volatile private var st = DoubleArray(27)
+    @Volatile private var ack = 0L
+    @Volatile var radioState = ""; private set
+    @Volatile var radioWords = ""; private set
+    private val lists = ConcurrentHashMap<String, String>()
+    @Volatile private var dsp: DoubleArray? = null
+    @Volatile private var tx: DoubleArray? = null
+    @Volatile private var cat: DoubleArray? = null
+    @Volatile private var tci: DoubleArray? = null
+    @Volatile private var learned = IntArray(7)
+    @Volatile private var refused = 0
+    private val spots = StringBuilder()
+    private val done = ConcurrentHashMap<Long, String>()
+    private val lock = Object()
+
+    /** Set when the link is gone (hung up, broken, or 3 s without a word): the reason. */
+    @Volatile var gone: String? = null; private set
+    /** There and back, from the last ping and its pong: the delay shown on screen. */
+    @Volatile var rttMs = 0L; private set
+    private var pingSent = 0L
+
+    // ---- what the phone has set and the server hasn't done yet (status index -> value, call number) ----
+    private val pending = ConcurrentHashMap<Int, Pair<Double, Long>>()
+    @Volatile private var phoneAudio = false
+
+    private var seq = 0L
+    private val queue = LinkedBlockingQueue<String>()
+
+    private fun begin() {
+        Thread({ readLoop() }, "remote-read").apply { isDaemon = true }.start()
+        Thread({ writeLoop() }, "remote-write").apply { isDaemon = true }.start()
+    }
+
+    private fun lost(why: String) {
+        synchronized(lock) {
+            if (gone != null) return
+            gone = why
+            lock.notifyAll()
+        }
+        log("remote: link gone: $why")
+        runCatching { sock.close() }
+        queue.offer("")   // wakes the writer so it ends
+    }
+
+    private fun nums(w: List<String>, from: Int) = DoubleArray(w.size - from) { w[from + it].toDouble() }
+
+    private fun readLoop() {
+        try {
+            sock.soTimeout = 3000   // status comes 10 times a second: 3 s of nothing = the link is gone
+            while (gone == null) {
+                val l = reader.readLine() ?: run { lost("the server hung up"); return }
+                val w = l.split(" ")
+                when (w[0]) {
+                    "status" -> {
+                        if (w.size >= 2 + 27) { ack = w[1].toLong(); st = nums(w, 2) }
+                        pending.entries.removeIf { it.value.second <= ack }
+                    }
+                    "radio" -> { radioState = w.getOrElse(1) { "" }; radioWords = dec(w.getOrElse(2) { "" }) }
+                    "list" -> if (w.size >= 3) lists["${w[1]}/${w[2]}"] = dec(w.getOrElse(3) { "" })
+                    "done" -> {
+                        done[w[1].toLong()] = dec(w.getOrElse(2) { "" })
+                        if (done.size > 64) done.keys.filter { it < w[1].toLong() - 32 }.forEach { done.remove(it) }
+                    }
+                    "dsp" -> dsp = nums(w, 1)
+                    "tx" -> tx = nums(w, 1)
+                    "cat" -> cat = nums(w, 1)
+                    "tci" -> tci = nums(w, 1)
+                    "midilearned" -> learned = IntArray(w.size - 1) { w[it + 1].toInt() }
+                    "midirefused" -> refused = w[1].toInt()
+                    "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
+                    "pong" -> if (pingSent != 0L) { rttMs = System.currentTimeMillis() - pingSent; pingSent = 0 }
+                }
+                synchronized(lock) { lock.notifyAll() }
+            }
+        } catch (e: java.net.SocketTimeoutException) {
+            lost("no word from the server for 3 s")
+        } catch (e: Exception) {
+            lost(e.message ?: e.toString())
+        }
+    }
+
+    private fun writeLoop() {
+        try {
+            var lastPing = 0L
+            while (gone == null) {
+                val l = queue.poll(500, TimeUnit.MILLISECONDS)
+                val now = System.currentTimeMillis()
+                val sb = StringBuilder()
+                if (l != null && l.isNotEmpty()) sb.append(l).append('\n')
+                while (true) { val m = queue.poll() ?: break; if (m.isNotEmpty()) sb.append(m).append('\n') }
+                if (now - lastPing >= 2000) { sb.append("ping\n"); lastPing = now; pingSent = now }
+                if (sb.isNotEmpty()) { out.write(sb.toString().toByteArray()); out.flush() }
+            }
+        } catch (e: Exception) {
+            lost(e.message ?: e.toString())
+        }
+    }
+
+    /** Sends one call; returns its number. */
+    private fun send(name: String, vararg args: Any): Long = synchronized(queue) {
+        val n = ++seq
+        queue.offer(buildString {
+            append(n).append(' ').append(name)
+            for (a in args) append(' ').append(if (a is Boolean) (if (a) 1 else 0) else a)
+        })
+        n
+    }
+
+    /** Sends a call that sets a status value: shown as set until the server has done it. */
+    private fun sendSet(index: IntArray, values: DoubleArray, name: String, vararg args: Any) {
+        synchronized(queue) {
+            val n = send(name, *args)
+            for (i in index.indices) pending[index[i]] = values[i] to n
+        }
+    }
+
+    /** Waits for a call's answer; null when none came within [ms]. */
+    private fun answer(n: Long, ms: Long): String? {
+        val end = System.currentTimeMillis() + ms
+        synchronized(lock) {
+            while (true) {
+                done.remove(n)?.let { return it }
+                val left = end - System.currentTimeMillis()
+                if (gone != null || left <= 0) return null
+                lock.wait(left)
+            }
+        }
+    }
+
+    fun close() {
+        lost("disconnected")
+    }
+
+    // ---- Engine ----
+
+    /** Starts the server's radio (its own settings: connecting changes nothing) and waits for it. */
+    override fun start(
+        freq: Long, mode: Int, lnaDb: Double, codec: Boolean,
+        sampleRate: Int, pixels: Int, fps: Int, ip: String?, propsDir: String,
+    ): String {
+        send("start")
+        val end = System.currentTimeMillis() + 30_000
+        synchronized(lock) {
+            while (true) {
+                gone?.let { return "The link to the server dropped: $it" }
+                if (radioState == "running" && st[0] != 0.0) return ""
+                if (radioState == "error" || radioState == "waiting") return radioWords
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) return "The server didn't start the radio within 30 s"
+                lock.wait(left)
+            }
+        }
+    }
+
+    /** Stops the server's radio, then hangs up (no phone = the server lets go of the HL2). */
+    override fun stop() {
+        if (gone == null) {
+            val n = send("stop")
+            answer(n, 2000)
+        }
+        close()
+    }
+
+    override fun setFrequency(hz: Long) = sendSet(intArrayOf(1), doubleArrayOf(hz.toDouble()), "setFrequency", hz)
+    override fun setMode(mode: Int) = sendSet(intArrayOf(2), doubleArrayOf(mode.toDouble()), "setMode", mode)
+    override fun setFilter(low: Int, high: Int) =
+        sendSet(intArrayOf(3, 4), doubleArrayOf(low.toDouble(), high.toDouble()), "setFilter", low, high)
+    override fun setVolumeDb(db: Double) = sendSet(intArrayOf(10), doubleArrayOf(db), "setVolumeDb", db)
+    override fun setLnaDb(db: Double) = sendSet(intArrayOf(9), doubleArrayOf(db), "setLnaDb", db)
+    /** The phone's sound comes over the link in section 4; until then the switch just stays as set. */
+    override fun setPhoneAudio(on: Boolean) { phoneAudio = on; send("setPhoneAudio", on) }
+    override fun setZoom(zoom: Int) { send("setZoom", zoom) }
+    override fun setDisplay(fps: Int, window: Int, detector: Int, fftSize: Int) { send("setDisplay", fps, window, detector, fftSize) }
+    override fun setRowDelayMs(ms: Int) { send("setRowDelayMs", ms) }
+
+    override fun status(out: DoubleArray) {
+        val s = st.copyOf()
+        if (gone != null) s[0] = 0.0
+        for ((i, v) in pending) if (v.second > ack && i < s.size) s[i] = v.first
+        s[12] = if (phoneAudio) 1.0 else 0.0
+        System.arraycopy(s, 0, out, 0, minOf(s.size, out.size))
+    }
+
+    override fun filterPreset(index: Int) { send("filterPreset", index) }
+    override fun band(band: Int) { send("band", band) }
+    override fun bandstack(entry: Int) { send("bandstack", entry) }
+    override fun vfoOp(op: Int) { send("vfoOp", op) }
+    override fun rit(on: Boolean, hz: Long) =
+        sendSet(intArrayOf(15, 16), doubleArrayOf(if (on) 1.0 else 0.0, hz.toDouble()), "rit", on, hz)
+    override fun ctun(on: Boolean) = sendSet(intArrayOf(17), doubleArrayOf(if (on) 1.0 else 0.0), "ctun", on)
+    override fun lock(on: Boolean) = sendSet(intArrayOf(18), doubleArrayOf(if (on) 1.0 else 0.0), "lock", on)
+    override fun step(hz: Int) = sendSet(intArrayOf(20), doubleArrayOf(hz.toDouble()), "step", hz)
+    override fun agc(agc: Int) = sendSet(intArrayOf(24), doubleArrayOf(agc.toDouble()), "agc", agc)
+    override fun memory(store: Boolean, slot: Int) { send("memory", store, slot) }
+    override fun save() { send("save") }
+
+    override fun dspSet(field: Int, value: Double) { send("dspSet", field, value) }
+    override fun dspGet(out: DoubleArray): Int = copy(dsp, out)
+    override fun txSet(field: Int, value: Double) { send("txSet", field, value) }
+    override fun txGet(out: DoubleArray): Int = copy(tx, out)
+    /** PureSignal isn't run in remote (2026-12-13). */
+    override fun psDisp(out: FloatArray): Int = 0
+
+    private fun copy(src: DoubleArray?, out: DoubleArray): Int {
+        val s = src ?: return 0
+        val n = minOf(s.size, out.size)
+        System.arraycopy(s, 0, out, 0, n)
+        return n
+    }
+
+    override fun filters(mode: Int): String = lists["filters/$mode"] ?: ""
+    override fun bands(): String = lists["bands/-"] ?: ""
+    override fun bandstackEntries(band: Int): String = lists["bandstack/$band"] ?: ""
+    override fun memories(): String = lists["memories/-"] ?: ""
+
+    override fun hl2Set(field: Int, value: Double) { send("hl2Set", field, value) }
+    override fun catSet(field: Int, value: Double) { send("catSet", field, value) }
+    override fun catGet(out: DoubleArray) { copy(cat, out) }
+    override fun tciSet(field: Int, value: Double) { send("tciSet", field, value) }
+    override fun tciGet(out: DoubleArray) { copy(tci, out) }
+    override fun spotsTake(): String = synchronized(spots) { spots.toString().also { spots.setLength(0) } }
+
+    override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =
+        answer(send("xvtrSet", slot, if (title.isEmpty()) "%00" else enc(title),
+            min, max, lo, error, gain, disablePa, paCal), 2000) == "1"
+    override fun xvtrGet(): String = lists["xvtr/-"] ?: ""
+    override fun ocSet(field: Int, band: Int, value: Int) { send("ocSet", field, band, value) }
+    override fun ocGet(): String = lists["oc/-"] ?: ""
+
+    override fun midiSet(field: Int, value: Double) { send("midiSet", field, value) }
+    override fun midiOpen(slot: Int) { send("midiOpen", slot) }
+    override fun midiGone(slot: Int) { send("midiGone", slot) }
+    override fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int) {
+        var o = offset
+        var left = count
+        while (left > 0) {   // the server takes 512 bytes a call
+            val n = minOf(left, 512)
+            send("midiBytes", slot, hex(msg.copyOfRange(o, o + n)))
+            o += n; left -= n
+        }
+    }
+    override fun midiRefused(): Int = refused
+    override fun midiAssign(v: IntArray): Boolean = answer(send("midiAssign", *v.toTypedArray()), 2000) == "1"
+    override fun midiDelete(event: Int, channel: Int, note: Int) { send("midiDelete", event, channel, note) }
+    override fun midiClear() { send("midiClear") }
+    override fun midiList(): String = lists["midilist/-"] ?: ""
+    override fun midiActions(): String = lists["midiactions/-"] ?: ""
+    override fun midiLearn(on: Boolean) { send("midiLearn", on) }
+    override fun midiLearned(out: IntArray) { System.arraycopy(learned, 0, out, 0, minOf(learned.size, out.size)) }
+
+    override fun bandRxAnt(band: Int): Int =
+        lists["ant/-"]?.split(",")?.getOrNull(band)?.toIntOrNull() ?: 0
+    override fun setBandRxAnt(band: Int, ant: Int) { send("setBandRxAnt", band, ant) }
+    override fun ritStep(hz: Int) = sendSet(intArrayOf(26), doubleArrayOf(hz.toDouble()), "ritStep", hz)
+    override fun channels60m(): String = lists["ch60/-"] ?: ""
+    override fun hl2Info(): String = lists["hl2info/-"] ?: "0|0||0"
+}

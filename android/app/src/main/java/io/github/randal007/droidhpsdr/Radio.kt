@@ -228,6 +228,7 @@ object Radio {
         if (::prefs.isInitialized) return
         appCtx = ctx.applicationContext
         prefs = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
+        Remote.init(ctx)
         freq.value = prefs.getLong("freq", 14_074_000L)
         Disp.init(ctx)
         Hl2.init(ctx)
@@ -692,10 +693,13 @@ object Radio {
                 Tx.poll(tv)   // the TX meter and the PTT chip: every tick
                 if (++tick % 4 == 0) { pollPeaks(pk); Cat.poll(); Tci.poll(); Midi.poll(); Spots.pollTci() }
                 // a CAT or TCI program, or a MIDI controller, moves these too: the sliders follow
-                if (Cat.clients.value + Tci.clients.value + Midi.connected.value > 0 && a[0] != 0.0 && System.currentTimeMillis() - lastGainMs > 800) {
+                // remote: the server's (connecting changes nothing on the radio, 2b5)
+                val remote = Engines.current as? RemoteEngine
+                if ((remote != null || Cat.clients.value + Tci.clients.value + Midi.connected.value > 0) && a[0] != 0.0 && System.currentTimeMillis() - lastGainMs > 800) {
                     if (a[10] != volumeDb.value) volumeDb.value = a[10]
                     if (a[9] != lnaDb.value) lnaDb.value = a[9]
                 }
+                if (remote != null && tick % 10 == 0) Remote.msg.value = Remote.radioMsg(remote)   // the Remote page's line
                 if (tick % 20 == 0 && running && !playback.value) {   // about once a second
                     Hl2.readChannels()   // the 60 m markers
                     bands().filter { it.index >= XVTR0 }.let { if (it != xvtr.value) xvtr.value = it }

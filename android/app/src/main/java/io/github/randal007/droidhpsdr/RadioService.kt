@@ -55,7 +55,7 @@ class RadioService : Service() {
         }
 
         override fun onAvailable(network: Network) {
-            if (!wanted || Radio.running || starting) return
+            if (!wanted || Radio.running || starting || Remote.selected.value) return   // remote: no adapter in play
             Log.i("droidHPSDR", "Ethernet back")
             replugAt = System.currentTimeMillis()
             Radio.waitingForHl2.value = true   // the screen says why it waits (Screen.kt)
@@ -158,6 +158,7 @@ class RadioService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "droidHPSDR:radio").apply { acquire() }
         thread(name = "radio-start") {
             try {
+                if (Remote.selected.value) { startRemote(); return@thread }
                 val net = bindNetwork()
                 if (net == "WiFi" && wifiLock?.isHeld != true) {
                     wifiLock = getSystemService(WifiManager::class.java)
@@ -221,6 +222,49 @@ class RadioService : Service() {
                 // not receiving: don't keep the phone awake (the next start takes them again)
                 if (!Radio.running) releaseLocks()
             }
+        }
+    }
+
+    /**
+     * Remote (section 2): connect to droidhpsdr-server and start its radio. Connecting changes nothing on
+     * the radio (step 2b5): none of the phone's own settings (frequency, volume, HL2, transmit, CAT, TCI,
+     * MIDI) are sent; the screens take the server's. Only the phone's display settings go (spectrum rows).
+     * Not bound to Ethernet: the default network (WiFi, mobile data, Tailscale).
+     */
+    private fun startRemote() {
+        getSystemService(ConnectivityManager::class.java).bindProcessToNetwork(null)
+        boundNet = null
+        if (wifiLock?.isHeld != true) {
+            wifiLock = getSystemService(WifiManager::class.java)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "droidHPSDR").apply { acquire() }
+        }
+        Radio.setPhase(Phase.CONNECTING, "Connecting to the shack PC", "Remote")
+        val c = Remote.connect()
+        if (c.isNotEmpty()) {
+            Radio.setPhase(Phase.ERROR, c)
+            getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $c"))
+            return
+        }
+        Radio.setPhase(Phase.CONNECTING, "Starting the radio on the shack PC")
+        val s = Radio.status.value
+        val err = engine.start(
+            Radio.freq.value, s.mode, Radio.lnaDb.value, Hl2.codec.value,
+            Radio.sampleRate.value, Radio.PIXELS, Radio.FPS, null, filesDir.absolutePath,
+        )
+        if (err.isEmpty() && !wanted) {
+            synchronized(this) { engine.stop() }
+            Radio.setPhase(Phase.IDLE)
+        } else if (err.isEmpty()) {
+            Radio.setPhase(Phase.RUNNING, "", "Remote")
+            Radio.setSpan(Radio.span.value)
+            Radio.setDisplay()
+            lastNote = "Receiving through the shack PC (${Remote.via.value})"
+            getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
+        } else {
+            synchronized(this) { engine.stop() }   // hang up: the server lets go of the HL2
+            Remote.msg.value = Remote.Msg(Remote.Tone.AMBER, err.substringBefore(':'), err.substringAfter(':', "").trim())
+            Radio.setPhase(Phase.ERROR, err)
+            getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $err"))
         }
     }
 

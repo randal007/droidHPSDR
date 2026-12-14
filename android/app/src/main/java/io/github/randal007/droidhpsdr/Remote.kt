@@ -1,0 +1,138 @@
+// droidHPSDR - GPL v3 or later.
+package io.github.randal007.droidhpsdr
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.os.Build
+import android.util.Log
+import kotlinx.coroutines.flow.MutableStateFlow
+import java.security.SecureRandom
+
+/**
+ * Remote operation's settings and connection (remote section 2, docs/REMOTE-PLAN.md; pictures B1-B7 in
+ * remote-round2): Direct or Remote, the server's two addresses (home first, then Tailscale), the pairing
+ * key, and what the Remote page says (B5). RadioService connects through here when Remote is chosen.
+ */
+object Remote {
+    /** One line for the Remote page (B5): colour, the words, the smaller words under them. */
+    enum class Tone { BLUE, GREEN, AMBER, RED, GREY }
+    data class Msg(val tone: Tone, val head: String, val body: String = "")
+
+    private lateinit var prefs: SharedPreferences
+
+    /** Remote chosen on the Discovery page (B1); Direct otherwise. */
+    val selected = MutableStateFlow(false)
+    val home = MutableStateFlow("")
+    val away = MutableStateFlow("")
+    val port = MutableStateFlow(RemoteEngine.PORT)
+    val key = MutableStateFlow("")
+    val msg = MutableStateFlow(Msg(Tone.GREY, "Not connected"))
+    /** "home WiFi" or "Tailscale" while connected; "" otherwise. */
+    val via = MutableStateFlow("")
+
+    /** This phone's name for the server: its model and an id of its own, the same every time (the server
+     *  lets the same phone take over a connection that dropped, and names it to a second phone). */
+    lateinit var phoneName: String
+        private set
+
+    fun init(ctx: Context) {
+        if (::prefs.isInitialized) return
+        prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
+        selected.value = prefs.getBoolean("on", false)
+        home.value = prefs.getString("home", "") ?: ""
+        away.value = prefs.getString("away", "") ?: ""
+        port.value = prefs.getInt("port", RemoteEngine.PORT)
+        key.value = prefs.getString("key", "") ?: ""
+        val id = prefs.getString("id", null) ?: buildString {
+            val r = SecureRandom()
+            repeat(4) { append("ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[r.nextInt(32)]) }
+        }.also { prefs.edit().putString("id", it).apply() }
+        phoneName = "${Build.MODEL} $id"
+    }
+
+    fun select(on: Boolean) { selected.value = on; prefs.edit().putBoolean("on", on).apply() }
+    fun setHome(v: String) { home.value = v.trim(); prefs.edit().putString("home", home.value).apply() }
+    fun setAway(v: String) { away.value = v.trim(); prefs.edit().putString("away", away.value).apply() }
+    fun setPort(v: Int) { port.value = v; prefs.edit().putInt("port", v).apply() }
+    fun setKey(v: String) { key.value = v.replace(" ", "").uppercase(); prefs.edit().putString("key", key.value).apply() }
+
+    /** The test setting (step 2b4) and the scanned code (2c2): "host[,tailscale-host][:port]:KEY". */
+    fun setFromCode(code: String): Boolean {
+        val parts = code.trim().removePrefix("droidhpsdr:").split(":")
+        if (parts.size < 2) return false
+        val k = RemoteEngine.cleanKey(parts.last()) ?: return false
+        val hosts = parts[0].split(",")
+        setHome(hosts[0])
+        setAway(hosts.getOrElse(1) { "" })
+        setPort(if (parts.size >= 3) parts[1].toIntOrNull() ?: RemoteEngine.PORT else RemoteEngine.PORT)
+        setKey(k)
+        select(true)
+        return true
+    }
+
+    val engine: RemoteEngine? get() = Engines.current as? RemoteEngine
+
+    /**
+     * Connects (home address first, then Tailscale) and makes the remote engine the one the screens use.
+     * Blocking: the service's start thread. Returns "" when connected, else the words for the screen.
+     */
+    fun connect(): String {
+        engine?.let { if (it.gone == null) return "" }
+        val addrs = listOf(home.value to "home WiFi", away.value to "Tailscale").filter { it.first.isNotBlank() }
+        if (addrs.isEmpty()) return fail(Msg(Tone.RED, "No server address", "type the shack PC's address, or scan its code"))
+        if (RemoteEngine.cleanKey(key.value) == null) return fail(Msg(Tone.RED, "No pairing key", "scan the server's code, or type its 16 letters"))
+        msg.value = Msg(Tone.BLUE, "Connecting to the shack PC…", if (addrs.size > 1) "home address first, then Tailscale" else addrs[0].first)
+        var last: Msg? = null
+        for ((addr, name) in addrs) {
+            try {
+                val e = RemoteEngine.connect(addr, port.value, key.value, phoneName, name)
+                Engines.current = e
+                via.value = name
+                msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")
+                Log.i("droidHPSDR", "remote: connected to $addr ($name)")
+                return ""
+            } catch (r: RemoteEngine.Refused) {
+                // a refusal is the server's own answer: no point trying the other address
+                return fail(when (r.code) {
+                    "key" -> Msg(Tone.RED, "The key doesn't match", "the server got a new key: scan its code again")
+                    "version" -> Msg(Tone.RED, "Versions don't match", r.words)
+                    "busy" -> Msg(Tone.AMBER, "Another phone is using it", r.words)
+                    "fake" -> Msg(Tone.RED, "Not your server", r.words)
+                    else -> Msg(Tone.RED, "Not a droidHPSDR server", r.words)
+                })
+            } catch (e: Exception) {
+                Log.i("droidHPSDR", "remote: $addr: $e")
+                last = Msg(Tone.RED, "Server not answering", "is the PC on? away from home: is Tailscale on, on both?")
+            }
+        }
+        return fail(last!!)
+    }
+
+    private fun fail(m: Msg): String {
+        msg.value = m
+        via.value = ""
+        return m.head + (if (m.body.isNotEmpty()) ": " + m.body else "")
+    }
+
+    /** What the radio's state means on the page, while connected (called by the poll). */
+    fun radioMsg(e: RemoteEngine): Msg = when (e.radioState) {
+        "running" -> Msg(Tone.GREEN, "Connected · ${e.rttMs} ms · ${e.via}", hl2Words(e) + " · receive only")
+        "waiting" -> Msg(Tone.AMBER, "deskHPSDR has the radio", "close deskHPSDR on the PC; the phone never takes it over")
+        "error" -> Msg(Tone.AMBER, "The server can't find the HL2", e.radioWords.ifBlank { "power, cable, or the radio's address in the server's settings" })
+        "starting" -> Msg(Tone.BLUE, "Connected · ${e.via}", "starting the radio")
+        else -> Msg(Tone.GREY, "Connected · ${e.via}", "the radio is stopped")
+    }
+
+    private fun hl2Words(e: RemoteEngine): String {
+        val p = e.hl2Info().split("|")
+        return if (p.getOrNull(0) == "1") "HL2 with IO board" else "HL2"
+    }
+
+    /** Hangs up (the server then lets go of the HL2) and goes back to the phone's own engine. */
+    fun disconnect() {
+        engine?.stop()
+        Engines.current = Native
+        via.value = ""
+        msg.value = Msg(Tone.GREY, "Not connected")
+    }
+}

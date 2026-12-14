@@ -64,4 +64,14 @@ tasks.register<JavaExec>("spotTest") {
     mainClass = "io.github.randal007.droidhpsdr.SpotFeedTestKt"
 }
 tasks.named("check") { dependsOn("spotTest") }
+// The remote engine's PC test runs inside the host test's own network (tools/host-test/remote_test.py),
+// so it needs the classpath written down: ./gradlew remoteTestClasspath
+tasks.register("remoteTestClasspath") {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    dependsOn("compileDebugUnitTestKotlin", "bundleDebugClassesToRuntimeJar")
+    val out = layout.buildDirectory.file("remote-test.classpath")
+    val cp = unit.map { (it.testClassesDirs + it.classpath).asPath }
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(cp.get()) }
+}
 tasks.withType<Test>().configureEach { failOnNoDiscoveredTests = false }   // spotTest runs them
