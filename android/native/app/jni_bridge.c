@@ -478,6 +478,7 @@ JNIEXPORT void JNICALL FN(setPsLink)(JNIEnv *env, jobject self, jboolean etherne
   if (d) (*env)->ReleaseStringUTFChars(env, dir, d);
 }
 JNIEXPORT void JNICALL FN(netCheckReset)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_netcheck_reset(); }
+JNIEXPORT void JNICALL FN(netCheckForget)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_netcheck_forget(); }
 JNIEXPORT void JNICALL FN(netCheckLinkLost)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_netcheck_link_lost(); }
 JNIEXPORT void JNICALL FN(netCheck)(JNIEnv *env, jobject self, jdoubleArray out) {
   (void)self;

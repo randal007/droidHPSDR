@@ -69,6 +69,8 @@ object Native : Engine {
     external fun netCheckReset()
     /** The USB Ethernet went away: the link check counts a dropout until data comes again. */
     external fun netCheckLinkLost()
+    /** The user's Stop: a pending dropout is forgotten (a later start isn't one). */
+    external fun netCheckForget()
 
     // deskHPSDR's tables, one entry per line, fields split by '|'
     override external fun filters(mode: Int): String     // title|low|high

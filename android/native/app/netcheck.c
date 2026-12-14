@@ -137,19 +137,19 @@ static void win_close(double t) {
 }
 
 /* the HL2's report of its TX buffer, in one of the packet's two 512-byte frames */
-static void hl2_fifo(const unsigned char *f, int tx) {
+static void hl2_fifo(const unsigned char *f, int tx, double t) {
   static int under_pending;   /* ran dry: counted once it refills while still transmitting */
-  static int filled;          /* the buffer reached its level (40 ms, 12 in CW): its lowest counts from then */
-  static double last_ms;
+  static double tx_since;     /* key-down; its lowest level counts from 200 ms after (it fills from 0 first) */
   if (f[0] != 0x7F || f[1] != 0x7F || f[2] != 0x7F) return;
   if (((f[3] >> 3) & 0x1F) != 0) return;   /* only the address-0 reply carries it */
   int c3 = f[6], flag = c3 & 0xC0;
   if (!tx) {
     /* back to receive: the app stops sending and the HL2 empties its buffer before it switches over, so
      * an "underflow" nothing came after is the end of the transmission, not a dropout (seen on the radio) */
-    tx_seen_ok = 0; last_flag = 0; under_pending = 0; filled = 0; last_ms = 0;
+    tx_seen_ok = 0; last_flag = 0; under_pending = 0; tx_since = 0;
     return;
   }
+  if (tx_since == 0) tx_since = t;
   /* after RX -> TX the HL2 says "underflow" until its buffer starts filling: as old_protocol.c */
   if (flag != 0x80) tx_seen_ok = 1;
   if (!tx_seen_ok) return;
@@ -157,12 +157,9 @@ static void hl2_fifo(const unsigned char *f, int tx) {
   if (flag != 0x80 && under_pending) { cur.underruns++; under_pending = 0; }
   if (flag == 0xC0 && last_flag != 0xC0) cur.overruns++;
   last_flag = flag;
-  if (!(c3 & 0x80)) {
+  if (!(c3 & 0x80) && t - tx_since >= 0.2) {
     double ms = (c3 & 0x7F) * 32 / 48.0;   /* 32 samples a step, at 48 kHz */
-    /* filling up after key-down (seen on the radio: 12 ms, then 40): it counts once it stops rising */
-    if (!filled && ms >= 5 && last_ms > 0 && ms <= last_ms + 0.7) filled = 1;
-    last_ms = ms;
-    if (filled && (cur.fifo_min_ms < 0 || ms < cur.fifo_min_ms)) cur.fifo_min_ms = ms;
+    if (cur.fifo_min_ms < 0 || ms < cur.fifo_min_ms) cur.fifo_min_ms = ms;
   }
 }
 
@@ -197,12 +194,13 @@ static void packet(const unsigned char *b) {
   }
   /* a dropout: something said the data stopped (the loop thread saw none for over a second, or the Ethernet
    * went), and this packet is the first after a pause of over a second; the pause is the dropout. Packets
-   * still in flight just after "Ethernet lost" don't end it; a flag nothing came of is dropped after 2 min. */
+   * still in flight just after "Ethernet lost" don't end it. A flag older than 2 min is dropped, and a Stop,
+   * a change of link and "New check" clear it (droid_netcheck_forget). */
   long long o = atomic_load(&outage_ns);
-  if (o && last_t > 0 && t - last_t > 1.0) {
+  if (o && t - o * 1e-9 > 120) {
+    atomic_store(&outage_ns, 0);   /* old news: whatever it was, it isn't this pause */
+  } else if (o && last_t > 0 && t - last_t > 1.0) {
     cur.outage_ms = (t - last_t) * 1e3;
-    atomic_store(&outage_ns, 0);
-  } else if (o && t - o * 1e-9 > 120) {
     atomic_store(&outage_ns, 0);
   }
   have_seq = 1;
@@ -219,8 +217,8 @@ static void packet(const unsigned char *b) {
   if (tx) cur.tx = 1;
   if (tx && droid_ps_is_on()) cur.ps = 1;
   if (device == DEVICE_HERMES_LITE2) {
-    hl2_fifo(b + 8, tx);
-    hl2_fifo(b + 520, tx);
+    hl2_fifo(b + 8, tx, t);
+    hl2_fifo(b + 520, tx, t);
   }
   if (t - cur.start >= 1.0 || nts >= NC_MAX) win_close(t);
 }
@@ -393,6 +391,7 @@ void droid_netcheck_set_link(int ethernet, const char *dir) {
   static int last_link = -1;
   atomic_store(&link_ok, ethernet != 0);
   /* a new check only when the link changes: the watchdog's restarts keep the summary (and a dropout in it) */
+  if ((ethernet != 0) != last_link) droid_netcheck_forget();
   pthread_mutex_lock(&sum_lock);
   if ((ethernet != 0) != last_link) sum_reset();
   last_link = ethernet != 0;
@@ -419,8 +418,17 @@ void droid_netcheck_link_lost(void) {
   log_line("USB Ethernet lost");
 }
 
+/* A Stop (the user's, not the watchdog's), a change of link, "New check": a pending dropout is forgotten */
+void droid_netcheck_forget(void) {
+  atomic_store(&outage_ns, 0);
+  atomic_store(&last_pkt_ns, 0);
+}
+
 /* The drawer's "New check" */
-void droid_netcheck_reset(void) { atomic_fetch_add(&gen, 1); }
+void droid_netcheck_reset(void) {
+  droid_netcheck_forget();
+  atomic_fetch_add(&gen, 1);
+}
 
 /* For the drawer: see droid_app.h NC_* */
 void droid_netcheck_get(double *o) {

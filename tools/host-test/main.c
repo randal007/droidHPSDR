@@ -51,6 +51,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "pslink")) droid_netcheck_set_link(f, v[2]);
     else if (!strcmp(k, "ncreset")) droid_netcheck_reset();
     else if (!strcmp(k, "nclost")) droid_netcheck_link_lost();
+    else if (!strcmp(k, "ncforget")) droid_netcheck_forget();
     else if (!strcmp(k, "ncget")) { double n[NC_COUNT] = {0}; droid_netcheck_get(n); double t[TX_COUNT] = {0}; droid_tx_get(t);
       printf("@@ link=%.0f refused=%.0f have=%.0f windows=%.0f secs=%.1f rate=%.0f gap=%.2f burst=%.2f lost=%.0f txsecs=%.1f fifo=%.1f under=%.0f over=%.0f bad=%.0f ps=%.0f onair=%.0f drops=%.0f dropmax=%.1f\n",
              n[NC_LINK_OK], n[NC_REFUSED], n[NC_HAVE], n[NC_WINDOWS], n[NC_SECS], n[NC_RATE], n[NC_WORST_GAP], n[NC_WORST_BURST], n[NC_LOST],

@@ -317,6 +317,7 @@ class RadioService : Service() {
         }
         main.removeCallbacks(replugStart)
         Radio.waitingForHl2.value = false
+        Native.netCheckForget()   // the user's Stop: the next start isn't the end of a dropout
         stopStream()   // also writes deskHPSDR's props file
         Midi.end()
         Tx.stopped()   // no Bluetooth call mode left behind
