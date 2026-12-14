@@ -5,10 +5,8 @@
  * extension and waybar all show) on the session bus, with libsystemd's sd-bus (Randal agreed to the dependency,
  * 2026-12-14). It lives in this process: the icon is there exactly while the server runs and goes with it, even
  * on a crash (the bus drops our name). Left click (Activate) and the menu's one item, "Open the settings page",
- * open http://127.0.0.1:<page port>/ through the desktop portal (org.freedesktop.portal.OpenURI): the session
- * starts the browser in its own environment and place, not as our child (code review: a browser started by us
- * sat in the service's cgroup, so a server restart closed it, and it got our blocked signals, our sockets and the
- * service's old environment). No portal: xdg-open, started clean (signals, files, output). No session bus (a Pi without a screen, the host tests): no
+ * open http://127.0.0.1:<page port>/ (open_page: the desktop's environment, a place of its own for the browser).
+ * No session bus (a Pi without a screen, the host tests): no
  * icon, and nothing else changes.
  *
  * The tray (StatusNotifierWatcher) may come later than us or start again (the shell restarted): we register at
@@ -40,8 +38,24 @@ static char url[64];
 static char icon_dir[600];   /* where install.sh puts our icon: the tray finds it by name there too */
 static int opened;           /* times the page was opened from here (the test) */
 
-/* No portal: xdg-open ourselves, as clean as we can make it (a grandchild: nothing left for us to reap) */
-static void open_by_xdg_open(void) {
+/* Open the page in the browser (code review, twice): not as our own child in the service's place, with our blocked
+ * signals, our sockets and the environment from before the desktop was up (a server restart closed the browser; a
+ * click after "Start by itself" could open nothing); and not through the desktop portal, which on this desktop
+ * shows an "Open with" chooser and only tells the result later. So: the desktop's environment as the user's systemd
+ * has it now (uwsm puts WAYLAND_DISPLAY and the rest there at login), and `systemd-run --user --scope xdg-open`, so
+ * the browser gets a place of its own; from a clean child (signals unblocked, files closed). No user systemd on the
+ * bus, or no systemd-run: plain xdg-open. A grandchild: nothing left for us to reap. */
+static char **session_env(void) {
+  char **env = NULL;
+  if (sd_bus_get_property_strv(bus, "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+                               "org.freedesktop.systemd1.Manager", "Environment", NULL, &env) < 0)
+    return NULL;
+  return env;
+}
+
+static void open_page(void) {
+  opened++;
+  char **env = session_env();   /* NULL: ours */
   pid_t p = fork();
   if (p == 0) {
     if (fork() == 0) {
@@ -53,25 +67,27 @@ static void open_by_xdg_open(void) {
       if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
       for (int fd = 3; fd < 1024; fd++) close(fd);   /* the radio's sockets, the phone's, the bus */
       setsid();
-      execlp("xdg-open", "xdg-open", url, (char *)NULL);
+      if (env) {   /* the desktop's environment, PATH kept from ours if it has none */
+        static char path[4096];
+        const char *ours = getenv("PATH");
+        snprintf(path, sizeof path, "PATH=%s", ours ? ours : "/usr/local/bin:/usr/bin:/bin");
+        clearenv();
+        putenv(path);   /* replaced below if the desktop has its own */
+        for (char **e = env; *e; e++) putenv(*e);
+      }
+      /* the user's systemd answered: a scope of its own (systemd-run's status is xdg-open's, so it's never a reason
+       * to open the page again); it didn't (no user manager): plain xdg-open */
+      if (env) execlp("systemd-run", "systemd-run", "--user", "--scope", "--quiet", "--collect", "xdg-open", url, (char *)NULL);
+      execlp("xdg-open", "xdg-open", url, (char *)NULL);   /* also when systemd-run isn't there */
       _exit(127);
     }
     _exit(0);
   }
   if (p > 0) waitpid(p, NULL, 0);
-}
-
-static int portal_answered(sd_bus_message *m, void *u, sd_bus_error *e) {
-  if (sd_bus_message_is_method_error(m, NULL)) open_by_xdg_open();   /* no portal on this desktop */
-  return 0;
-}
-
-static void open_page(void) {
-  opened++;
-  if (sd_bus_call_method_async(bus, NULL, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
-                               "org.freedesktop.portal.OpenURI", "OpenURI", portal_answered, NULL, "ssa{sv}", "", url,
-                               0) < 0)
-    open_by_xdg_open();
+  if (env) {
+    for (char **e = env; *e; e++) free(*e);
+    free(env);
+  }
 }
 
 /* ---- org.kde.StatusNotifierItem ---- */

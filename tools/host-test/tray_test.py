@@ -16,8 +16,15 @@ open(cfg + '/droidhpsdr-server/server.conf', 'w').write('radio_ip = 127.0.0.1\np
 w = os.path.join(S, '..', '..', 'wdspWisdom01')   # made once by run.sh: else the first start plans for minutes
 if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
 OPENED = S + '/opened'
-open(fake + '/xdg-open', 'w').write(f'#!/bin/bash\necho "$1" >> {OPENED}\nls /proc/$$/fd > {S}/xdg-fds\n'
-                                    f'while read -r k v; do [ "$k" = SigBlk: ] && echo "$k $v" > {S}/xdg-sig; done < /proc/$$/status\n')   # builtins: no child to wait for
+# stand-ins: systemd-run notes what it ran and runs it; xdg-open notes the page,
+# its environment, its open files and its blocked signals
+RUNS = S + '/runs'
+open(fake + '/systemd-run', 'w').write(f'#!/bin/bash\necho "$@" >> {RUNS}\n'
+                                       'while [[ $1 == -* ]]; do shift; done\nexec "$@"\n')
+os.chmod(fake + '/systemd-run', 0o755)
+if os.path.exists(RUNS): os.remove(RUNS)
+open(fake + '/xdg-open', 'w').write(f'#!/bin/bash\necho "$1" >> {OPENED}\necho "$WAYLAND_DISPLAY" > {S}/xdg-env\nls /proc/$$/fd > {S}/xdg-fds\n'
+                                    f'while read -r k v; do [ "$k" = SigBlk: ] && echo "$k $v" > {S}/xdg-sig; done < /proc/$$/status\nexit 3\n')   # an opener that reports a failure: never opened twice   # builtins: no child to wait for
 os.chmod(fake + '/xdg-open', 0o755)
 if os.path.exists(OPENED): os.remove(OPENED)
 
@@ -60,20 +67,14 @@ def own(on):
     conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', m, p, None, 0, 3000, None)
 own(True)
 
-# a stand-in desktop portal: what it's asked to open
-PXML = '''<node><interface name="org.freedesktop.portal.OpenURI">
-<method name="OpenURI"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
-<arg type="o" direction="out"/></method></interface></node>'''
-portal_uris = []
-def on_portal(c, sender, path, iface, method, params, inv):
-    portal_uris.append(params.unpack()[1])
-    inv.return_value(GLib.Variant('(o)', ('/org/freedesktop/portal/desktop/request/1_1/t',)))
-conn.register_object('/org/freedesktop/portal/desktop', Gio.DBusNodeInfo.new_for_xml(PXML).interfaces[0], on_portal, None, None)
-def portal(on):
-    m = 'RequestName' if on else 'ReleaseName'
-    p = GLib.Variant('(su)', ('org.freedesktop.portal.Desktop', 0)) if on else GLib.Variant('(s)', ('org.freedesktop.portal.Desktop',))
-    conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', m, p, None, 0, 3000, None)
-portal(True)
+# a stand-in user systemd: the desktop's environment as uwsm left it (the server reads it at each click)
+SXML = """<node><interface name="org.freedesktop.systemd1.Manager"><property name="Environment" type="as" access="read"/>
+</interface></node>"""
+def on_sget(c, sender, path, iface, prop):
+    return GLib.Variant('as', ['WAYLAND_DISPLAY=wayland-test', 'XDG_CURRENT_DESKTOP=Hyprland', 'PATH=' + fake + ':' + os.environ['PATH']])
+conn.register_object('/org/freedesktop/systemd1', Gio.DBusNodeInfo.new_for_xml(SXML).interfaces[0], None, on_sget, None)
+conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'RequestName',
+               GLib.Variant('(su)', ('org.freedesktop.systemd1', 0)), None, 0, 3000, None)
 
 def call(dest, path, iface, method, params, ret=None):
     return conn.call_sync(dest, path, iface, method, params, GLib.VariantType(ret) if ret else None, 0, 3000, None).unpack()
@@ -110,21 +111,29 @@ try:
     ck('...about to show: nothing changes', call(name, '/MenuBar', 'com.canonical.dbusmenu', 'AboutToShow', GLib.Variant('(i)', (0,)), '(b)') == (False,))
 
     call(name, '/MenuBar', 'com.canonical.dbusmenu', 'Event', GLib.Variant('(isvu)', (1, 'clicked', GLib.Variant('s', ''), 0)))
-    ck('the menu item clicked: the desktop portal opens the page (the session starts the browser, not us)',
-       until(lambda: portal_uris == ['http://127.0.0.1:50101/'], 3) is not None and not opened(), (portal_uris, opened()))
+    ok = until(lambda: opened() == ['http://127.0.0.1:50101/'], 3)
+    runs = open(RUNS).read() if os.path.exists(RUNS) else ''
+    ck('the menu item clicked: the page opens, in a place of its own (systemd-run --user --scope)',
+       ok is not None and runs.startswith('--user --scope') and 'xdg-open http://127.0.0.1:50101/' in runs, (opened(), runs))
+    time.sleep(0.3)
+    ck('...with the desktop\'s environment as the user\'s systemd has it now', open(S + '/xdg-env').read().strip() == 'wayland-test')
     call(name, *ITEM, 'Activate', GLib.Variant('(ii)', (0, 0)))
-    ck('a left click: the page opens', until(lambda: len(portal_uris) == 2, 3) is not None, portal_uris)
+    ck('a left click: the page opens', until(lambda: len(opened()) == 2, 3) is not None, opened())
     call(name, '/MenuBar', 'com.canonical.dbusmenu', 'EventGroup',
          GLib.Variant('(a(isvu))', ([(1, 'hovered', GLib.Variant('s', ''), 0), (1, 'clicked', GLib.Variant('s', ''), 0)],)), '(ai)')
-    ck('...as a group of events too (hovered does nothing)', until(lambda: len(portal_uris) == 3, 3) is not None, portal_uris)
-    portal(False)
+    ck('...as a group of events too (hovered does nothing)', until(lambda: len(opened()) == 3, 3) is not None, opened())
+    time.sleep(0.5)
+    ck('...each click opens it once (also when the opener reports a failure)', len(opened()) == 3, opened())
+    conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ReleaseName',
+                   GLib.Variant('(s)', ('org.freedesktop.systemd1',)), None, 0, 3000, None)
+    n_runs = len(open(RUNS).read().splitlines())
     call(name, *ITEM, 'Activate', GLib.Variant('(ii)', (0, 0)))
-    ck('no desktop portal: xdg-open instead', until(lambda: opened() == ['http://127.0.0.1:50101/'], 3) is not None, opened())
+    ck('no user systemd on the bus: plain xdg-open', until(lambda: len(opened()) == 4, 3) is not None
+       and len(open(RUNS).read().splitlines()) == n_runs, opened())
     time.sleep(0.3)
     fds = sorted(int(x) for x in open(S + '/xdg-fds').read().split())
     blk = open(S + '/xdg-sig').read().split()[1]
     ck('...started clean: none of the server\'s files, no signals blocked', max(f for f in fds if f != 255) <= 3 and int(blk, 16) == 0, (fds, blk))
-    portal(True)
 
     n = len(registered)
     own(False); time.sleep(0.3); own(True)
