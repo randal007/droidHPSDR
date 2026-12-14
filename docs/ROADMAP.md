@@ -478,7 +478,9 @@ the HL2 anyway (a phone mount on the radio). Built on branch `ps-ethernet-only`:
   - **Link line on the main screen** (Randal's pick "A" of 8 pictures, `~/Pictures/droidhpsdr-link-indicator`):
     "● ETH 4 ms" under the HL2's address, the TX buffer while transmitting, red on loss/dropout/no data/ran
     dry, held 10 s; WiFi with looser limits (30/100 ms); tap: the PS drawer, whose link check now shows on
-    WiFi too. 3aa1dee + 1b86d1f, **not installed yet** (the app was in front). Remote's version ("radio" and
+    WiFi too. 3aa1dee, 1b86d1f, 63b097b: **not installed yet** (the app was in front at offload):
+    `adb install -r android/app/build/outputs/apk/debug/app-debug.apk` once it isn't. This work is reviewed
+    through 63b097b (the last review clean). Remote's version ("radio" and
     "server" dots, picture G) comes after remote section 2, with that session: needs the server to send its
     own check of the HL2 link.
 - **Still to do (radio):** whether PS was correcting (feedback level, "Correcting"), a longer test at proper
