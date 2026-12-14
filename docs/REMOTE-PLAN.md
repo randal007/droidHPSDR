@@ -91,11 +91,12 @@ tried before the next; **at most two review rounds per step, then talk to Randal
   a fake server is caught too. OpenSSL on the server (already linked for TCI), Android's own
   crypto on the phone: no new library.
 - **State 2026-12-13:** all of 2 built in one go (Randal: "work on all of 2 then review"); host test
-  `remote` (26 checks on the simulator + 17 for RemoteEngine.kt on the PC) and the other six pass. Not
-  yet tried on the real HL2, the phone, or Tailscale. Known gaps, on purpose: the SDR Device sheet shows
+  `remote` (27 checks on the simulator + 17 for RemoteEngine.kt on the PC) and the other seven pass.
+  Reviewed in two rounds; round 2's findings fixed without a third (Randal). Not yet tried on the real
+  HL2, the phone, or Tailscale. Known gaps, on purpose: the SDR Device sheet shows
   the phone's own HL2 settings in remote (the server has no read-back for them); no waterfall or phone
   sound until sections 3 and 4; the server listens on every address (firewall: below).
-- **Firewall (Randal, sudo, once):** `sudo ufw allow from 192.168.0.0/16 to any port 50100 proto tcp` and
+- **Firewall (Randal, sudo, once; added 2026-12-13):** `sudo ufw allow from 192.168.0.0/16 to any port 50100 proto tcp` and
   `sudo ufw allow in on tailscale0 to any port 50100 proto tcp`.
 - **Done when:** the phone tunes the radio through the server, and Direct is unchanged.
 
