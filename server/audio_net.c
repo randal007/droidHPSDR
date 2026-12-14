@@ -36,8 +36,11 @@ typedef struct {
   OpusEncoder *enc;
   pthread_t thread;
   atomic_int stop;
-  uint32_t seq;
 } net_out;
+
+/* the packets' numbers go on across a close and open (a radio restart): the phone takes a number that
+ * goes back as a late packet (code review) */
+static uint32_t seq;
 
 static void *pump(void *arg) {
   net_out *o = arg;
@@ -56,7 +59,7 @@ static void *pump(void *arg) {
     for (int i = 0; i < AUDIO_NET_FRAME; i++) mono[i] = 0.5f * (st[2 * i] + st[2 * i + 1]);
     int n = opus_encode_float(o->enc, mono, AUDIO_NET_FRAME, pkt + 6, AUDIO_NET_MAX);
     if (n <= 0) continue;
-    uint32_t s = ++o->seq;
+    uint32_t s = ++seq;
     pkt[0] = 'A'; pkt[1] = 1;
     pkt[2] = s & 0xff; pkt[3] = (s >> 8) & 0xff; pkt[4] = (s >> 16) & 0xff; pkt[5] = s >> 24;
     link_audio_send(pkt, (size_t)n + 6);

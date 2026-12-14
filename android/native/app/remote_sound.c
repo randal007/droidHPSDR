@@ -5,7 +5,10 @@
  *
  * The jitter buffer, all in one ring of 48 kHz mono samples:
  *  - Each packet is decoded as it comes. One missing just before it is rebuilt from its in-band FEC;
- *    more than one, Opus conceals them (PLC). A packet that comes after its turn is dropped.
+ *    more than one, Opus conceals them (PLC). A packet that comes after its turn is dropped. If the
+ *    ring ran empty meanwhile, the missing ones' time has passed: nothing is made up for them (that
+ *    would only add delay), the next packet starts afresh. So does a number far off either way (the
+ *    server's numbering started again).
  *  - Playback waits until the ring holds the target (80 ms to start). An empty ring is a gap: the
  *    target grows 20 ms (up to 300 ms) and playback waits again. 30 s in which the ring never got
  *    below 40 ms: 10 ms less (not under 60 ms). A link that stalls every so often keeps its margin.
@@ -76,13 +79,17 @@ void rs_packet(uint32_t seq, const uint8_t *data, int n) {
   if (!dec) { pthread_mutex_unlock(&dec_lock); return; }
   atomic_fetch_add(&st_packets, 1);
   int32_t d = have_seq ? (int32_t)(seq - expected) : 0;
+  if (d < -50 || d > 50) {   /* numbered afresh, or a second or more missing: start afresh */
+    opus_decoder_ctl(dec, OPUS_RESET_STATE);
+    d = 0;
+  }
   if (d < 0) {   /* after its turn (or a copy): what it held was concealed already */
     atomic_fetch_add(&st_late, 1);
     pthread_mutex_unlock(&dec_lock);
     return;
   }
-  if (d > 50) {  /* a second or more missing (the link stalled): start afresh */
-    opus_decoder_ctl(dec, OPUS_RESET_STATE);
+  if (d > 0 && atomic_load_explicit(&in_pt, memory_order_relaxed) - atomic_load_explicit(&out_pt, memory_order_acquire) < FRAME / 2) {
+    opus_decoder_ctl(dec, OPUS_RESET_STATE);   /* the ring ran dry: their time is gone, don't add delay */
     d = 0;
   }
   for (int k = 0; k < d - 1; k++) {
@@ -162,12 +169,21 @@ void rs_stats(rs_stat *s) {
 #ifdef __ANDROID__
 /* ---- the AAudio stream that plays it (as audio_aaudio.c's, reopened on a new output) ---- */
 #include <aaudio/AAudio.h>
+#include <time.h>
 #include <unistd.h>
 #include "droid_app.h"
 
 static AAudioStream *stream;
 static pthread_mutex_t stream_lock = PTHREAD_MUTEX_INITIALIZER;
-static atomic_int playing, reopening;
+static atomic_int playing, reopening;   /* playing: PHONE is on (wanted), whether or not a stream opened */
+static atomic_int have_stream;
+static long long tried_ms;              /* the last try to open one (stream_lock) */
+
+static long long now_ms(void) {
+  struct timespec t;
+  clock_gettime(CLOCK_MONOTONIC, &t);
+  return t.tv_sec * 1000LL + t.tv_nsec / 1000000;
+}
 
 static aaudio_data_callback_result_t on_data(AAudioStream *s, void *user, void *data, int32_t frames) {
   (void)s; (void)user;
@@ -211,6 +227,8 @@ static void *reopen(void *arg) {
   if (atomic_load(&playing)) {
     if (stream) AAudioStream_close(stream);
     stream = open_stream();
+    atomic_store(&have_stream, stream != NULL);
+    tried_ms = now_ms();
     droid_log("remote sound: reopened on the new output (%s)", stream ? "ok" : "failed");
   }
   pthread_mutex_unlock(&stream_lock);
@@ -233,7 +251,9 @@ void droid_remote_sound(int on) {
     rs_reset();
     atomic_store(&playing, 1);
     stream = open_stream();
-    droid_log("remote sound: %s", stream ? "playing" : "could not start");
+    atomic_store(&have_stream, stream != NULL);
+    tried_ms = now_ms();
+    droid_log("remote sound: %s", stream ? "playing" : "could not start (trying again every 2 s)");
   } else if (!on && atomic_load(&playing)) {
     atomic_store(&playing, 0);
     if (stream) {
@@ -241,6 +261,7 @@ void droid_remote_sound(int on) {
       AAudioStream_close(stream);
       stream = NULL;
     }
+    atomic_store(&have_stream, 0);
     rs_stat st;
     rs_stats(&st);
     droid_log("remote sound: off (%u packets, %u gaps, %u rebuilt by FEC, %u concealed, %u late; target %d ms)",
@@ -250,6 +271,18 @@ void droid_remote_sound(int on) {
 }
 
 void droid_remote_sound_packet(uint32_t seq, const uint8_t *data, int n) {
-  if (atomic_load(&playing)) rs_packet(seq, data, n);
+  if (!atomic_load(&playing)) return;
+  /* no stream (it couldn't open, or a reopen failed): try again every 2 s, decode nothing meanwhile (code review) */
+  if (!atomic_load(&have_stream) && !atomic_load(&reopening) && pthread_mutex_trylock(&stream_lock) == 0) {
+    if (atomic_load(&playing) && !stream && now_ms() - tried_ms >= 2000) {
+      tried_ms = now_ms();
+      rs_reset();
+      stream = open_stream();
+      atomic_store(&have_stream, stream != NULL);
+      if (stream) droid_log("remote sound: playing (on a later try)");
+    }
+    pthread_mutex_unlock(&stream_lock);
+  }
+  if (atomic_load(&have_stream)) rs_packet(seq, data, n);
 }
 #endif

@@ -100,7 +100,50 @@ static void run(double secs, double ppm, double jitter_ms, double loss, int stal
   opus_encoder_destroy(enc);
 }
 
+/* a steady stream on a clean link, with one event in the middle: the numbering starts again at 1 (the
+ * server's radio restarted), or 30 packets (600 ms) lost at once. Returns the most the ring held in
+ * the last 10 s of 30, and how many packets were dropped as late. */
+static void event(int renumber, int lose, int *fill_end, unsigned *late) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1));
+  rs_reset();
+  float pcm[960], out[240 * 2];
+  unsigned char d[400];
+  double phase = 0;
+  unsigned seq = 0;
+  *fill_end = 0;
+  for (int t = 0; t < 30000; t += 5) {
+    if (t % 20 == 0) {
+      for (int i = 0; i < 960; i++) { pcm[i] = 0.5f * (float)sin(phase); phase += 2 * M_PI * 1000 / 48000; }
+      int n = opus_encode_float(enc, pcm, 960, d, sizeof d);
+      if (renumber && t == 15000) seq = 0;
+      ++seq;
+      if (!(lose && t >= 15000 && t < 15600)) rs_packet(seq, d, n);
+    }
+    rs_pull(out, 240, 2);
+    rs_stat st;
+    rs_stats(&st);
+    if (t >= 20000 && st.fill_ms > *fill_end) *fill_end = st.fill_ms;
+  }
+  rs_stat st;
+  rs_stats(&st);
+  *late = st.late;
+  opus_encoder_destroy(enc);
+}
+
 int main(void) {
+  {
+    char b[120];
+    int f;
+    unsigned late;
+    event(1, 0, &f, &late);
+    snprintf(b, sizeof b, "%u late, the ring at most %d ms after", late, f);
+    ck("the server numbers afresh (its radio restarted): the sound goes on", late == 0 && f > 20, b);
+    event(0, 1, &f, &late);
+    snprintf(b, sizeof b, "the ring at most %d ms 5-15 s after", f);
+    ck("600 ms lost at once: no delay added after it", f < 150, b);
+  }
   char b[200];
   result r;
   /* home WiFi: a little jitter, no loss, the clocks 50 ppm apart: an hour */
