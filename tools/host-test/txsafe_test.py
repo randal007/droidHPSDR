@@ -116,11 +116,11 @@ def proc_phone(name, what):
     return p
 
 class Proxy:
-    """phone <-> server over TCP through 127.0.0.1:50101; cut() stops passing anything both ways, with both
+    """phone <-> server over TCP through 127.0.0.1:50111; cut() stops passing anything both ways, with both
     connections left open: a dead mobile link, as the server sees it"""
     def __init__(self):
         self.l = socket.socket(); self.l.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.l.bind(('127.0.0.1', 50101)); self.l.listen(1); self.cut_ = False; self.socks = []
+        self.l.bind(("127.0.0.1", 50111)); self.l.listen(1); self.cut_ = False; self.socks = []
         threading.Thread(target=self.run, daemon=True).start()
     def run(self):
         a, _ = self.l.accept(); b = socket.create_connection(('127.0.0.1', 50100)); self.socks = [a, b]
@@ -229,7 +229,7 @@ try:
     ck('...the server noticed and stopped the radio', heard('hung up', 5) is not None and heard('stopped, settings saved', 10) is not None)
 
     # --- the link cut (a dead mobile network): nothing passes, nothing is closed
-    px = Proxy(); L = link(port=50101); phone_ready(L)
+    px = Proxy(); L = link(port=50111); phone_ready(L)
     L.call('txSet', TX_TUNE, 1); a = until(on, 3); px.cut(); t = until(off, 4)
     ck('the link cut during TUNE: back to receive within 2 s', a is not None and t is not None and t < 2.0, (a, t))
     ck('...after 10 s the server lets the phone go and stops the radio',

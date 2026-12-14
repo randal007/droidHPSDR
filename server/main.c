@@ -22,6 +22,8 @@
  *
  *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key]
  *
+ * The settings page (section 8, web.c): http://127.0.0.1:<port + 1>/ on this computer only.
+ *
  * --start: run the radio right away (otherwise: the "start" command, or a phone).
  * --show-key: print the pairing key the phone needs (and, with the qrencode program, a
  * QR code holding it and this computer's addresses, to scan with the phone), and quit. --new-key: make a
@@ -79,6 +81,8 @@
 
 #include "droid_app.h"
 #include "link.h"
+#include "web.h"
+extern DISCOVERED *radio;   /* src/radio.h: the radio found */
 
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
 
@@ -238,11 +242,26 @@ static int rstate = RADIO_STOPPED;   /* what the phone is told (link.c) */
 static char rtext[256];
 
 static void set_state(int st, const char *fmt, ...) {
+  int was = rstate;
+  char old[sizeof rtext];
+  memcpy(old, rtext, sizeof rtext);
   rstate = st;
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(rtext, sizeof rtext, fmt, ap);
   va_end(ap);
+  if (st == was && !strcmp(old, rtext)) return;
+  /* the settings page's "What happened" */
+  if (st == RADIO_RUNNING) web_event("Radio started");
+  else if (st == RADIO_STOPPED && was != RADIO_STOPPED) web_event("Radio stopped%s%s", rtext[0] ? ": " : "", rtext);
+  else if (st == RADIO_WAITING || st == RADIO_ERROR) web_event("%s", rtext);
+}
+
+int web_server_port(void) { return port; }
+void server_radio_ip(char *out, size_t n) {
+  if (opts.radio_ip[0]) snprintf(out, n, "%s", opts.radio_ip);
+  else if (droid_radio_running() && radio) snprintf(out, n, "%s", inet_ntoa(radio->info.network.address.sin_addr));
+  else out[0] = 0;
 }
 
 int server_radio_state(char *text, size_t n) {
@@ -523,6 +542,9 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
+  /* the settings page: this computer only (web.c); without it the server still runs */
+  if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);
+  else say("settings page: http://127.0.0.1:%d/ (this computer only)", port + 1);
 
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s", access(config, R_OK) == 0 ? config : "defaults", data);
@@ -556,12 +578,15 @@ int main(int argc, char **argv) {
   size_t used = 0;
   int skipping = 0;   /* the rest of a line too long to keep: thrown away up to its end */
   while (!quit_signal) {
-    struct pollfd p[1 + LINK_FDS];
+    struct pollfd p[1 + LINK_FDS + WEB_FDS];
     p[0] = (struct pollfd){ .fd = have_stdin ? 0 : -1, .events = POLLIN };
-    int np = 1 + link_fds(p + 1);
+    int nl = link_fds(p + 1);
+    int nw = web_fds(p + 1 + nl);
+    int np = 1 + nl + nw;
     struct timespec wait_20ms = { 0, 20000000 };   /* rows wait at most this long (section 3) */
     int r = ppoll(p, (nfds_t)np, &wait_20ms, &waiting);
-    if (r > 0) link_io(p + 1, np - 1);
+    if (r > 0) link_io(p + 1, nl);
+    if (r > 0) web_io(p + 1 + nl, nw);
     if (r > 0 && p[0].revents) {
       ssize_t n = read(0, line + used, sizeof line - 1 - used);
       if (n <= 0) have_stdin = 0;   /* no terminal (a service): just keep running */
@@ -589,6 +614,7 @@ int main(int argc, char **argv) {
       next_tick = now_s() + 1;
     }
     link_tick(now_s());
+    web_tick();
   }
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
   stop_radio();

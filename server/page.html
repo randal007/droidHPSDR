@@ -1,0 +1,103 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>droidHPSDR server</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- The server's settings page (remote section 8, Randal's pick D 2026-12-14; picture tools/mockups/server2.html?v=D).
+     Served by server/web.c on 127.0.0.1 only; it writes this start's token into T below. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:#0b0f18;color:#e8eef8;font:14px Roboto,Inter,system-ui,sans-serif;min-height:100vh}
+h1{font-size:21px;font-weight:600}.dim{color:#8b97ad;font-size:12px}
+h2{font-size:12px;letter-spacing:.1em;color:#8b97ad;font-weight:600;margin-bottom:11px}
+.card{background:#131a29;border-radius:18px;padding:16px 18px}
+.row{display:flex;align-items:center;justify-content:space-between;background:#1a2234;border-radius:12px;padding:10px 14px;margin-bottom:8px;gap:10px}
+.row span small{display:block;margin-top:2px}
+.sw{width:40px;height:23px;border-radius:12px;background:#3a4356;position:relative;flex:none}.sw:after{content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#a7b2c6}
+.sw.on{background:#2a93b8}.sw.on:after{left:20px;background:#fff}
+.v{font-weight:600;white-space:nowrap}.btn{background:#1f3d52;color:#3fd0ff;border-radius:12px;padding:10px;text-align:center;font-weight:500}
+.stop{background:#3a2226;color:#d98a8e;border-radius:14px;padding:20px;text-align:center;font-size:19px;font-weight:700;letter-spacing:.04em;border:0;width:100%;cursor:pointer;font-family:inherit}
+.stop.live{background:#d8343a;color:#fff}.stop:active{filter:brightness(1.2)}
+.sl{height:6px;border-radius:3px;background:linear-gradient(90deg,#3fd0ff var(--p),#333c50 var(--p));margin:10px 0 4px;position:relative}
+.sl:after{content:'';position:absolute;left:calc(var(--p) - 9px);top:-6px;width:18px;height:18px;border-radius:50%;background:#fff}
+.g{color:#3ee07a}.r{color:#ff5a5f}.y{color:#ffc24d}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3ee07a;box-shadow:0 0 8px #3ee07a;margin-right:8px}
+.dot.off{background:#5b667c;box-shadow:none}.dot.y{background:#ffc24d;box-shadow:0 0 8px #ffc24d}.dot.r{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
+.box{background:#1a2234;border-radius:12px;padding:10px 14px}
+.key{font-family:'Roboto Mono',ui-monospace,monospace;letter-spacing:.08em}
+.log{overflow:auto;min-height:0}.log div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #1d2638;font-size:13px}
+.log div span:first-child{color:#8b97ad;font-family:'Roboto Mono',ui-monospace,monospace;font-size:12px;flex:none;padding-top:1px}
+.onair{background:linear-gradient(90deg,#5a1418,#2a1418);border:1px solid #ff4d4d55}
+#qr{width:120px;height:120px;background:#fff;border-radius:10px;flex:none;padding:6px}#qr img{width:100%;height:100%;display:block}
+.gone{position:fixed;inset:0;background:#0b0f18e6;display:none;align-items:center;justify-content:center;font-size:18px;flex-direction:column;gap:8px}
+.wrap{display:grid;grid-template-columns:330px 1fr;min-height:100vh}
+.left{background:#0f1420;padding:20px 22px;display:flex;flex-direction:column;gap:12px;height:100vh;position:sticky;top:0}
+.right{padding:20px 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px;align-content:start}
+</style></head><body>
+<div class="wrap">
+ <div class="left">
+  <h1>droidHPSDR server</h1><span class="dim" style="margin-top:-8px">only this computer can open this page</span>
+  <div class="card" id="state" style="padding:16px 18px"><div class="dim">RADIO</div><div style="font-size:28px;font-weight:700" id="radio">…</div><div class="dim" id="freq"></div></div>
+  <button class="stop" id="stop" title="Back to receive now, and Transmit enabled off (the phone switches it on again)">STOP TRANSMIT</button>
+  <div class="box"><span class="dot off" id="pdot"></span><span id="phone">No phone connected</span><small class="dim" style="display:block;margin-top:3px;margin-left:18px" id="phone2"></small></div>
+  <div class="box"><span class="dot off" id="hdot"></span><span id="hl2">Hermes Lite 2</span><small class="dim" style="display:block;margin-top:3px;margin-left:18px" id="hl22"></small></div>
+  <h2 style="margin:8px 0 0">WHAT HAPPENED</h2>
+  <div class="log" id="log" style="flex:1"></div>
+ </div>
+ <div class="right">
+  <div class="card"><h2>SAFETY</h2>
+   <div class="row"><span>Receive only<small class="dim">the phone can't switch Transmit on</small></span><div class="sw" id="ro"></div></div>
+   <div class="box" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>Highest drive<small class="dim" style="display:block;margin-top:2px">phone, TUNE, CAT, TCI, MIDI</small></span><span class="v" id="drive"></span></div><div class="sl" id="drivesl" style="--p:100%"></div></div>
+   <div class="box"><div style="display:flex;justify-content:space-between"><span>Longest transmission<small class="dim" style="display:block;margin-top:2px">the phone's timeout can't go over it</small></span><span class="v" id="limit"></span></div><div class="sl" id="limitsl" style="--p:20%"></div></div>
+   <small class="dim" style="display:block;margin-top:10px;line-height:17px">Always on: 1 s without the phone, or 0.5 s without its mic, and the radio goes back to receive.</small>
+  </div>
+  <div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;align-items:center"><div id="qr"></div><div class="dim" style="line-height:19px">In droidHPSDR:<br>☰ → Discovery → Remote<br>→ Scan a new key</div></div>
+   <div class="row" style="margin-top:12px"><span>Key</span><span class="v key" id="key"></span></div></div>
+  <div class="card"><h2>ADDRESSES</h2>
+   <div class="row"><span>At home<small class="dim">same WiFi</small></span><span class="v" id="home"></span></div>
+   <div class="row"><span>Away<small class="dim">Tailscale</small></span><span class="v" id="away"></span></div>
+   <div class="row"><span>Port</span><span class="v" id="port"></span></div></div>
+  <div class="card"><h2>RADIO AND COMPUTER</h2>
+   <div class="row"><span>Shack speaker<small class="dim">while a phone is connected: the phone's Remote page</small></span><div class="sw" id="spk"></div></div>
+  </div>
+ </div>
+</div>
+<div class="gone" id="gone"><div>The server isn't running.</div><div class="dim">This page comes back by itself when it starts.</div></div>
+<script>
+const T='@TOKEN@', $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const mhz=f=>{const s=String(f).padStart(7,'0');return (s.slice(0,-6)+'.'+s.slice(-6,-3)+'.'+s.slice(-3)).replace(/^0+(?=\d)/,'')};
+let lastKey='', lastAddr='', failures=0;
+async function poll(){
+  try{
+    const r=await fetch('/state',{headers:{'X-Token':T},cache:'no-store'});
+    if(r.status==403){location.reload();return}
+    show(await r.json()); failures=0; $('gone').style.display='none';
+  }catch(e){ if(++failures>2) $('gone').style.display='flex'; }
+}
+function show(s){
+  const radio=$('radio'), st=$('state'), stop=$('stop');
+  st.classList.toggle('onair',!!s.on_air); stop.classList.toggle('live',!!s.on_air);
+  if(s.on_air){radio.className='r';radio.textContent='ON AIR '+mmss(s.tx_secs)}
+  else if(s.running){radio.className='g';radio.textContent='Receiving'}
+  else{radio.className='';radio.textContent=s.phone?'Starting…':'Waiting for a phone'}
+  $('freq').textContent=s.running?mhz(s.freq)+' '+s.mode+(s.on_air&&s.fwd>0?' · '+s.fwd.toFixed(1)+' W':''):(s.radio_text||'The radio is let go while no phone is connected');
+  const p=s.phone;
+  $('pdot').className='dot'+(p?'':' off');
+  $('phone').textContent=p?p.name+' · '+(p.tailscale?'Tailscale':'home'):'No phone connected';
+  $('phone2').textContent=p?[p.rtt_ms>=0?p.rtt_ms+' ms':'',(p.kbps>=1000?(p.kbps/1000).toFixed(2)+' Mbit/s':p.kbps+' kbit/s'),'since '+p.since].filter(Boolean).join(' · '):'';
+  const h=s.hl2, good=s.running&&h.have&&!h.stall&&!h.lost;
+  $('hdot').className='dot'+(!s.running?' off':good?'':h.stall?' r':' y');
+  $('hl2').textContent='Hermes Lite 2'+(h.iob?' · IO board':'');
+  $('hl22').textContent=[h.ip,!s.running?'not in use':h.stall?'no data':h.lost?h.lost+' packets lost':'link good'].filter(Boolean).join(' · ');
+  $('log').innerHTML=s.events.map(e=>{const t=e.slice(0,5),w=e.slice(6),c=/^Back to receive|refused|STOP/.test(w)?' class="y"':'';return `<div><span>${esc(t)}</span><span${c}>${esc(w)}</span></div>`}).join('')||'<div><span></span><span class="dim">Nothing yet</span></div>';
+  $('ro').className='sw'+(s.receive_only?' on':'');
+  $('drive').textContent=s.max_drive+' %'; $('drivesl').style.setProperty('--p',s.max_drive+'%');
+  const lim=s.tx_time_limit; $('limit').textContent=lim%60?lim+' s':lim/60+' min'; $('limitsl').style.setProperty('--p',Math.min(100,lim/600*100)+'%');
+  $('spk').className='sw'+(s.speaker_muted?'':' on');
+  $('key').textContent=s.key.replace(/(.{4})(?=.)/g,'$1 ');
+  $('home').textContent=s.home||'none'; $('away').textContent=s.away||'not connected'; $('port').textContent=s.port;
+  const addr=s.key+s.home+s.away;
+  if(addr!==lastAddr){lastAddr=addr;$('qr').innerHTML=`<img alt="pairing code" src="/qr.svg?t=${T}&v=${Date.now()}">`}
+}
+$('stop').onclick=async()=>{await fetch('/do',{method:'POST',headers:{'X-Token':T},body:'stop'});poll()};
+poll(); setInterval(poll,500);
+</script></body></html>

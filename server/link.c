@@ -72,6 +72,7 @@
 #include <errno.h>
 #include <ifaddrs.h>
 #include <net/if.h>
+#include <netinet/tcp.h>
 #include <sys/wait.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -99,6 +100,7 @@
 #include "droid_app.h"
 #include "engine_text.h"
 #include "link.h"
+#include "web.h"
 #include "mic_net.h"
 #include "rows.h"
 
@@ -177,8 +179,8 @@ int link_key(const char *data_dir, int new_key, char key[17], char *err, size_t 
 /* The pairing code the phone scans (Remote.kt setFromCode): droidhpsdr:HOME[,TAILSCALE]:PORT:KEY.
  * HOME: this computer's first private IPv4 address (not the HL2's link-local one); TAILSCALE: tailscale0's,
  * or any 100.64.0.0/10 address. */
-void link_pair_code(int port, const char key[17], char *out, size_t n) {
-  char home[64] = "", away[64] = "";
+void link_addresses(char home[64], char away[64]) {
+  home[0] = away[0] = 0;
   struct ifaddrs *ifs;
   if (getifaddrs(&ifs) == 0) {
     for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
@@ -188,11 +190,16 @@ void link_pair_code(int port, const char key[17], char *out, size_t n) {
       inet_ntop(AF_INET, &((struct sockaddr_in *)i->ifa_addr)->sin_addr, t, sizeof t);
       int ts = !strcmp(i->ifa_name, "tailscale0") || (a & 0xffc00000u) == 0x64400000u;
       int priv = (a >> 24) == 10 || (a & 0xfff00000u) == 0xac100000u || (a & 0xffff0000u) == 0xc0a80000u;
-      if (ts && !away[0]) snprintf(away, sizeof away, "%s", t);
-      else if (!ts && priv && !home[0]) snprintf(home, sizeof home, "%s", t);
+      if (ts && !away[0]) snprintf(away, 64, "%s", t);
+      else if (!ts && priv && !home[0]) snprintf(home, 64, "%s", t);
     }
     freeifaddrs(ifs);
   }
+}
+
+void link_pair_code(int port, const char key[17], char *out, size_t n) {
+  char home[64], away[64];
+  link_addresses(home, away);
   if (!home[0] && away[0]) { snprintf(home, sizeof home, "%s", away); away[0] = 0; }
   snprintf(out, n, "droidhpsdr:%s%s%s:%d:%s", home, away[0] ? "," : "", away, port, key);
 }
@@ -260,6 +267,8 @@ static pthread_mutex_t peer_lock = PTHREAD_MUTEX_INITIALIZER;   /* udp_peer, udp
 static int sound_wanted;               /* the phone's PHONE chip */
 static double sound_asked;
 static uint32_t rows_out;
+static atomic_ullong sent_bytes;
+static int link_lost_said;             /* "nothing from the phone" written once per transmission */       /* everything sent to the phone, TCP and UDP: the page's data rate */
 static char phone_name[64];
 static char phone_since[16];
 
@@ -299,6 +308,7 @@ static void put(conn *c, const char *fmt, ...) {
   int n = vsnprintf(NULL, 0, fmt, ap);
   va_end(ap);
   if (n < 0) return;
+  atomic_fetch_add(&sent_bytes, (unsigned long long)n + 1);
   if (c->out_used + (size_t)n + 2 > c->out_cap) {
     size_t cap = c->out_cap ? c->out_cap : 16384;
     while (cap < c->out_used + (size_t)n + 2) cap *= 2;
@@ -339,7 +349,41 @@ static conn *the_phone(void) {
   return NULL;
 }
 
+static void phone_gone(conn *c, const char *why);
+static in_addr_t c_peer_addr(conn *c) {   /* network order; 0 unknown */
+  struct sockaddr_in a;
+  socklen_t al = sizeof a;
+  return getpeername(c->fd, (struct sockaddr *)&a, &al) == 0 && a.sin_family == AF_INET ? a.sin_addr.s_addr : 0;
+}
 int link_phone(void) { return the_phone() != NULL; }
+
+int link_phone_info(link_info *i) {
+  memset(i, 0, sizeof *i);
+  i->sent_bytes = atomic_load(&sent_bytes);
+  conn *c = the_phone();
+  if (!c) return 0;
+  snprintf(i->name, sizeof i->name, "%s", phone_name);
+  snprintf(i->since, sizeof i->since, "%s", phone_since);
+  struct sockaddr_in a;
+  socklen_t al = sizeof a;
+  if (getpeername(c->fd, (struct sockaddr *)&a, &al) == 0 && a.sin_family == AF_INET) {
+    inet_ntop(AF_INET, &a.sin_addr, i->addr, sizeof i->addr);
+    i->tailscale = (ntohl(a.sin_addr.s_addr) & 0xffc00000u) == 0x64400000u;
+  }
+  struct tcp_info ti;
+  socklen_t tl = sizeof ti;
+  i->rtt_ms = getsockopt(c->fd, IPPROTO_TCP, TCP_INFO, &ti, &tl) == 0 ? (int)(ti.tcpi_rtt / 1000) : -1;
+  return 1;
+}
+
+void link_set_key(const char key[17]) {
+  memcpy(the_key, key, 17);
+  for (int k = 0; k < MAX_CONN; k++)
+    if (cs[k].fd >= 0) {
+      if (cs[k].authed) put(&cs[k], "refused key %s", "A new key was made on the server: pair again");
+      phone_gone(&cs[k], "was let go: a new key");
+    }
+}
 
 static void udp_forget(void) {
   pthread_mutex_lock(&peer_lock);
@@ -352,7 +396,7 @@ static void udp_forget(void) {
 void link_audio_send(const uint8_t *pkt, size_t len) {
   pthread_mutex_lock(&peer_lock);
   if (udp_fd >= 0 && udp_heard && mono() - udp_heard <= 10)
-    sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer);
+    if (sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer) > 0) atomic_fetch_add(&sent_bytes, len);
   pthread_mutex_unlock(&peer_lock);
 }
 
@@ -363,6 +407,7 @@ static void phone_gone(conn *c, const char *why) {
     sound_wanted = 0;
     atomic_store(&droid_speaker_mute, 0);   /* the shack speaker back for whoever is there */
     server_say("the phone %s %s: stopping the radio", phone_name, why);
+    web_event("Phone gone: %s", why);
     server_want(0);
     forget_sent();
   }
@@ -455,7 +500,7 @@ static void udp_in(void) {
 
 static void row_send(const uint8_t *pkt, size_t len, void *ctx) {
   (void)ctx;
-  sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer);
+  if (sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer) > 0) atomic_fetch_add(&sent_bytes, len);
 }
 
 /* every new row from the analyzer: to the phone, at the quality's rate (the rest are skipped) */
@@ -521,6 +566,7 @@ static void hello(conn *c, char *line) {
   if (CRYPTO_memcmp(want, mac_c, 64) != 0) {
     refuse(c, "key", "the key doesn't match: scan the server's code again");
     server_say("a phone with the wrong key tried to connect");
+    web_event("A phone with the wrong key was refused");
     return;
   }
   dec(name);
@@ -538,6 +584,7 @@ static void hello(conn *c, char *line) {
     snprintf(w, sizeof w, "%s has it, since %s", phone_name, phone_since);
     refuse(c, "busy", w);
     server_say("another phone (%s) was told %s", name, w);
+    web_event("A second phone was told the radio is in use");
     return;
   }
   c->authed = 1;
@@ -570,6 +617,7 @@ static void hello(conn *c, char *line) {
   last_seq = 0;
   acked = 0;
   server_say("phone connected: %s", phone_name);
+  web_event("Phone connected%s", (ntohl(c_peer_addr(c)) & 0xffc00000u) == 0x64400000u ? " (Tailscale)" : " (home)");
 }
 
 /* ---- the commands: the Engine's calls by name ---- */
@@ -887,7 +935,12 @@ void link_tick(double now) {
    * transmission that starts later is caught too. */
   int silent = t - phone_heard_at > 1.0;
   atomic_store(&droid_link_silent, silent);   /* nothing new starts (transmit.c droid_blocked) */
-  if (silent) droid_tx_link_lost();           /* and what is on the air ends */
+  if (silent && droid_tx_on_air()) {           /* and what is on the air ends */
+    if (!link_lost_said) web_event("Back to receive: nothing from the phone for 1 s");
+    link_lost_said = 1;
+    droid_tx_link_lost();
+  }
+  if (!droid_tx_on_air()) link_lost_said = 0;
   mic_net_tick();                             /* 7c: the mic's release, or 0.5 s without its packets */
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   for (int i = 0; i < MAX_CONN; i++) {

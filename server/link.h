@@ -21,6 +21,10 @@ int link_key(const char *data_dir, int new_key, char key[17], char *err, size_t 
  * in the terminal (with the qrencode program; -1 when it isn't installed). */
 void link_pair_code(int port, const char key[17], char *out, size_t n);
 int link_show_qr(const char *code);
+/* This computer's home (first private) and Tailscale addresses; "" when it has none. */
+void link_addresses(char home[64], char away[64]);
+/* A new pairing key from now on: the phone connected (with the old one) is let go. */
+void link_set_key(const char key[17]);
 
 /* Listen on addr:port (addr "" = every address of this computer). 0 = done. */
 int link_init(const char *addr, int port, const char key[17], char *err, size_t n);
@@ -38,6 +42,13 @@ extern int link_receive_only;
 
 /* A phone is connected and its key checked. */
 int link_phone(void);
+/* For the settings page (web.c): the phone (1) or none (0); sent_bytes counts either way. */
+typedef struct {
+  char name[64], since[16], addr[64];
+  int tailscale, rtt_ms;                 /* rtt: the kernel's estimate for the TCP connection, -1 unknown */
+  unsigned long long sent_bytes;         /* to the phone since the start, TCP and UDP */
+} link_info;
+int link_phone_info(link_info *i);
 
 /* audio_net.c: one sound packet to the phone (any thread) */
 void link_audio_send(const uint8_t *pkt, size_t len);

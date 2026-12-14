@@ -211,8 +211,20 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 | review | Round 1 (a2e76f2a..74aa2a92): 8 findings, 7 fixed (a failed mic start spun; a quick re-press could cut the new over; the first packets thrown away by the buffer's reset; the tail cut when the buffer wasn't playing at the release; no mic permission asked in Remote, silence keyed without a word; a Bluetooth mic lost mid-over not reopened; a stale Bluetooth route), 1 written down (REVIEW-TODO 14). Host test `voice` 19. Round 2 (cab0993e): 3 fixed (a mic thread that died kept PTT dead; a slow Bluetooth mic reopened every 0.2 s, now 1 s for the first frame; granting the permission at the PTT chip didn't apply the TX page's mic route). No third round without Randal | |
 | 7f | Randal: dummy load at home (and kill -9 the server during TUNE: the HL2 unkeys), mobile data, on the air | |
 
-### 8 to 11
-- **8:** "The server's settings page" below. Could come any time after 5.
+### 8. The server's settings page
+
+Randal's pick (2026-12-14): **D** from `~/Pictures/droidhpsdr-mockups/remote-round4` (source
+`tools/mockups/server2.html?v=D`, on the air `?v=Dt`): state, STOP TRANSMIT, the phone and the HL2 down the left
+with "What happened" under them; Safety, Connect a phone, Addresses, Radio and computer in four cards on the right.
+
+| Step | What | State |
+|---|---|---|
+| 8a | The page: `server/web.c` serves it on **127.0.0.1 only**, port = the phone's port + 1 (50101). A token written into the page goes with every request, and the Host header must be localhost (another web page in the browser can't use it); it can't be framed. The left side live (polled twice a second): the radio's state and frequency, ON AIR with the time, the phone (name, home or Tailscale, delay from the kernel's TCP estimate, data rate, since), the HL2 (address, IO board, the link check), What happened. STOP TRANSMIT: back to receive now, and Transmit enabled off (the phone has to switch it on again). Host test `page` | **Built** 2026-12-14 (page 22/22; the screenshot on the simulator matches D) |
+| 8b | The settings from the page, saved into server.conf (other lines and comments kept): receive only, highest drive, longest transmission; the QR code (qrencode) and key; New key (the phone connected is let go); the addresses. The shack speaker: see 8b's notes | |
+| 8c | The computer: start by itself (a systemd user service, the switch enables or disables it), stay awake while a phone is connected (systemd-inhibit), an icon in the app launcher that opens the page | |
+| 8d | Randal at the PC: open the page, change each setting, New key and pair again, STOP during a TUNE on the dummy load | |
+
+### 9 to 11
 - **9:** the phone makes the sidetone itself and sends timed key events; the
   server plays them back slightly late but evenly. Typed CW is the easy half.
 - **10:** "Digital modes run on the server" below.

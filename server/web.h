@@ -1,0 +1,25 @@
+/*
+ * web.h — the server's settings page (remote section 8): web.c, page.html.
+ *
+ * GPL v3 or later, like the rest of droidHPSDR.
+ */
+#pragma once
+#include <poll.h>
+#include <stddef.h>
+
+/* Listen on 127.0.0.1:port (the phone's port + 1). key: the pairing key shown (kept, not copied). 0 = done. */
+int web_init(int port, const char *key, char *err, size_t n);
+void web_set_key(const char *key);
+int web_listening(void);
+/* the sockets to wait on (at most WEB_FDS), then web_io() with what ppoll() found */
+#define WEB_FDS 5
+int web_fds(struct pollfd *p);
+void web_io(const struct pollfd *p, int n);
+/* often (the main loop): on-air edges for "What happened", slow browsers */
+void web_tick(void);
+/* a line for "What happened" (main thread) */
+void web_event(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+
+/* ---- what the page asks of server/main.c ---- */
+int web_server_port(void);                  /* where phones connect */
+void server_radio_ip(char *out, size_t n);  /* the HL2's address: server.conf's, or the one found; "" none yet */

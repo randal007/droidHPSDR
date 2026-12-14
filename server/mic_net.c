@@ -34,6 +34,7 @@
 
 #include "link.h"
 #include "mic_net.h"
+#include "web.h"
 
 #define UNKEY_AFTER 0.5   /* s without a packet (Randal, 2026-12-14) */
 #define REPEAT 0.25       /* the PTT asked again this often while held (a refused press is tried again, as the screen's) */
@@ -60,6 +61,7 @@ static void unkey(const char *why) {
   droid_tx_set(TX_PTT, 0);
   rs_stat s;
   rs_stats(&s);
+  if (strcmp(why, "released")) web_event("Back to receive: %s", strcmp(why, "no mic packets for 0.5 s") ? why : "no mic for 0.5 s");
   server_say("mic: back to receive (%s); %u packets, %u rebuilt, %u concealed, %u gaps; %u ms in, %u ms played", why,
              s.packets, s.fec, s.plc, s.underruns, s.in_ms, s.out_ms);
 }

@@ -7,10 +7,10 @@ cd "$(dirname "$0")/.."
 export OUT=${OUT:-$PWD/build-android/host-test}
 tools/host-test/build.sh
 . "$OUT/flags.sh"
-for f in main p1_wrap link rows audio_net mic_net; do gcc ${CF/ -w / } -Wall -Wextra -Wno-unused-parameter -c server/$f.c -o "$OUT/server-$f.o"; done
+for f in main p1_wrap link rows audio_net mic_net web; do gcc ${CF/ -w / } -Wall -Wextra -Wno-unused-parameter -c server/$f.c -o "$OUT/server-$f.o"; done
 # the phone's mic jitter buffer is the phone's own receive one (remote_sound.c core, no Android in it)
 gcc ${CF/ -w / } -Wall -Wextra -c android/native/app/remote_sound.c -o "$OUT/server-remote_sound.o"
 # p1_wrap.c: stop our side without sending the radio a stop (when another program took it)
-gcc -o "$OUT/droidhpsdr-server" "$OUT"/o/*.o "$OUT/server-main.o" "$OUT/server-p1_wrap.o" "$OUT/server-link.o" "$OUT/server-rows.o" "$OUT/server-audio_net.o" "$OUT/server-mic_net.o" "$OUT/server-remote_sound.o" "${LIBS[@]}" -lz -lopus \
+gcc -o "$OUT/droidhpsdr-server" "$OUT"/o/*.o "$OUT/server-main.o" "$OUT/server-p1_wrap.o" "$OUT/server-link.o" "$OUT/server-rows.o" "$OUT/server-audio_net.o" "$OUT/server-mic_net.o" "$OUT/server-web.o" "$OUT/server-remote_sound.o" "${LIBS[@]}" -lz -lopus \
   -Wl,--wrap=sendto
 echo "built $OUT/droidhpsdr-server"

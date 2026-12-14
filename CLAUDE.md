@@ -411,6 +411,10 @@ that only counts up (link.c's header); a test that sends raw lines must sign the
 **Remote voice (7b-7d):** in Remote, `txSet(PTT)` doesn't go over TCP: RemoteEngine sends the phone's mic
 (remote_mic.c) as signed UDP packets carrying the PTT, and server/mic_net.c keys from them (its jitter buffer is
 remote_sound.c's core, linked into the server). Host test `voice`.
+**The settings page (section 8):** `server/web.c` serves `server/page.html` (built into the program with .incbin)
+on 127.0.0.1:<port+1> (50101) only, inside the main loop; every request but the page carries the token written into
+the page (X-Token), and the Host header must be 127.0.0.1 or localhost. "What happened" is `web_event()`. Host test
+`page`. The txsafe test's proxy is on 50111 (50101 is the page's).
 
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

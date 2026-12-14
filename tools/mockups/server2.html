@@ -1,0 +1,163 @@
+<!doctype html><meta charset="utf-8"><title>droidHPSDR server</title>
+<!-- Remote section 8 (docs/REMOTE-PLAN.md): the server's settings page in the PC's browser, round 4. Pictures only.
+     server2.html?v=A|B|C|D|At  —  chromium headless, window 1280x800, device scale factor 1.5 (shoot-server.sh) -->
+<style>
+*{box-sizing:border-box;margin:0}body{width:1280px;height:800px;background:#0b0f18;color:#e8eef8;font:14px Roboto,Inter,sans-serif;overflow:hidden}
+.bar{height:40px;background:#1a2030;display:flex;align-items:center;gap:12px;padding:0 16px;color:#8b97ad;font-size:13px}
+.bar i{width:12px;height:12px;border-radius:50%;background:#333c50}.url{flex:1;background:#0f1522;border-radius:14px;height:26px;display:flex;align-items:center;padding:0 14px;margin:0 60px}
+h1{font-size:21px;font-weight:600}.sp{flex:1}.dim{color:#8b97ad;font-size:12px}
+h2{font-size:12px;letter-spacing:.1em;color:#8b97ad;font-weight:600;margin-bottom:11px}
+.card{background:#131a29;border-radius:18px;padding:16px 18px}
+.row{display:flex;align-items:center;justify-content:space-between;background:#1a2234;border-radius:12px;padding:10px 14px;margin-bottom:8px;gap:10px}
+.row span small{display:block;margin-top:2px}
+.sw{width:40px;height:23px;border-radius:12px;background:#3a4356;position:relative;flex:none}.sw:after{content:'';position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:#a7b2c6}
+.sw.on{background:#2a93b8}.sw.on:after{left:20px;background:#fff}
+.v{font-weight:600;white-space:nowrap}.btn{background:#1f3d52;color:#3fd0ff;border-radius:12px;padding:10px;text-align:center;font-weight:500}
+.stop{background:#d8343a;color:#fff;border-radius:14px;padding:16px;text-align:center;font-size:17px;font-weight:700;letter-spacing:.04em}
+.stop.idle{background:#3a2226;color:#d98a8e}
+.sl{height:6px;border-radius:3px;background:linear-gradient(90deg,#3fd0ff var(--p),#333c50 var(--p));margin:10px 0 4px;position:relative}
+.sl:after{content:'';position:absolute;left:calc(var(--p) - 9px);top:-6px;width:18px;height:18px;border-radius:50%;background:#fff}
+.g{color:#3ee07a}.r{color:#ff5a5f}.y{color:#ffc24d}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3ee07a;box-shadow:0 0 8px #3ee07a;margin-right:8px}
+.dot.r{background:#ff4d4d;box-shadow:0 0 10px #ff4d4d}.dot.o{background:#5b667c;box-shadow:none}
+.box{background:#1a2234;border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.stat small{color:#8b97ad;font-size:11.5px;letter-spacing:.04em}.stat b{display:block;font-size:18px;font-weight:600;margin-top:2px}
+.seg{display:flex;background:#1a2234;border-radius:10px;padding:3px;gap:3px}.seg span{padding:5px 11px;border-radius:8px;color:#8b97ad;font-size:13px}.seg span.on{background:#2a93b8;color:#fff}
+.key{font-family:'Roboto Mono',monospace;letter-spacing:.08em}
+.log div{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid #1d2638;font-size:13px}.log div span:first-child{color:#8b97ad;font-family:'Roboto Mono',monospace;font-size:12px;flex:none;padding-top:1px}
+.tabs{display:flex;gap:6px}.tabs span{padding:9px 18px;border-radius:12px;color:#8b97ad;font-weight:500}.tabs span.on{background:#1a2234;color:#e8eef8}
+.onair{background:linear-gradient(90deg,#5a1418,#2a1418);border:1px solid #ff4d4d55}
+</style>
+<body>
+<div class="bar"><i></i><i></i><i></i><div class="url">localhost:50101 &nbsp;·&nbsp; droidHPSDR server</div></div>
+<div id="page"></div>
+
+<!-- ======================= A: V1 brought up to date (three cards) ======================= -->
+<template id="A">
+<div style="display:flex;align-items:center;gap:14px;padding:16px 28px 12px"><h1>droidHPSDR server</h1><span class="dim">only this computer can open this page</span><div class="sp"></div><span><span class="dot" id="phonedot"></span><span id="phone">S26 Ultra connected · since 14:02</span></span></div>
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;padding:0 28px 14px" class="stat">
+ <div class="card" style="padding:10px 16px"><small>RADIO</small><b id="radio" class="g">Receiving</b></div>
+ <div class="card" style="padding:10px 16px"><small>FREQUENCY</small><b>14.200.000 USB</b></div>
+ <div class="card" style="padding:10px 16px"><small>PHONE ↔ PC</small><b>48 ms · Tailscale</b></div>
+ <div class="card" style="padding:10px 16px"><small>DATA</small><b>0.43 Mbit/s</b></div>
+ <div class="card" style="padding:10px 16px"><small>PC ↔ HL2</small><b class="g">Good · 0 lost</b></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;padding:0 28px">
+<div class="card" style="height:548px"><h2>SAFETY</h2><div class="stop idle" id="stop">STOP TRANSMIT</div><div style="height:12px"></div>
+ <div class="row"><span>Receive only<small class="dim">the phone can't switch Transmit on</small></span><div class="sw" id="ro"></div></div>
+ <div class="box"><div style="display:flex;justify-content:space-between"><span>Highest drive<small class="dim" style="display:block;margin-top:2px">phone, TUNE, CAT, TCI, MIDI</small></span><span class="v">100 %</span></div><div class="sl" style="--p:100%"></div></div>
+ <div class="row"><span>Longest transmission<small class="dim">the phone's timeout can't go over it</small></span><span class="v">2 min</span></div>
+ <div class="box"><span class="g">✓</span> Always on, not settings<small class="dim" style="display:block;margin-top:4px;line-height:17px">1 s without the phone: back to receive.<br>0.5 s without its mic: back to receive.</small></div>
+</div>
+<div class="card" style="height:548px"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;margin-bottom:10px"><svg class="q" width="150" height="150" style="background:#fff;border-radius:12px;flex:none"></svg><div class="dim" style="line-height:19px;font-size:13px;padding-top:4px">In droidHPSDR:<br><b style="color:#e8eef8;font-weight:500">☰ → Discovery → Remote</b><br>→ Scan a new key.<br><br>Or type the address and key.</div></div>
+ <div class="row"><span>At home<small class="dim">same WiFi</small></span><span class="v">192.168.1.20</span></div>
+ <div class="row"><span>Away<small class="dim">Tailscale</small></span><span class="v">100.104.107.5</span></div>
+ <div class="row"><span>Port</span><span class="v">50100</span></div>
+ <div class="row"><span>Key</span><span class="v key">K7QM 4XPA R2TW 9BHE</span></div>
+ <div class="btn">New key (locks out the old phone)</div></div>
+<div class="card" style="height:548px"><h2>RADIO</h2><div class="box"><span class="dot"></span>Hermes Lite 2 · IO board<small class="dim" style="display:block;margin-top:3px">169.254.19.221 · gateware 75.0</small></div>
+ <div class="row"><span>Find it at</span><span class="v">169.254.19.221</span></div>
+ <div class="row"><span>Shack speaker<small class="dim">while a phone is connected</small></span><div class="sw"></div></div>
+ <div class="btn" style="margin-bottom:18px">Let go of the radio (for deskHPSDR)</div>
+ <h2>COMPUTER</h2><div class="row"><span>Start by itself<small class="dim">when you log in</small></span><div class="sw on"></div></div>
+ <div class="row"><span>Stay awake<small class="dim">while a phone is connected</small></span><div class="sw on"></div></div></div>
+</div>
+</template>
+
+<!-- ======================= B: status first, settings in tabs ======================= -->
+<template id="B">
+<div style="padding:18px 28px 0;display:flex;gap:16px">
+ <div class="card" id="bigstate" style="flex:1;display:flex;align-items:center;gap:28px;padding:20px 26px">
+  <div><div class="dim">RADIO</div><div style="font-size:34px;font-weight:700" class="g" id="radio">Receiving</div><div class="dim" style="margin-top:2px">14.200.000 USB · Hermes Lite 2</div></div>
+  <div style="width:1px;align-self:stretch;background:#24304a"></div>
+  <div><div class="dim">PHONE</div><div style="font-size:20px;font-weight:600;margin-top:4px"><span class="dot"></span>S26 Ultra</div><div class="dim" style="margin-top:2px">Tailscale · 48 ms · since 14:02</div></div>
+  <div style="width:1px;align-self:stretch;background:#24304a"></div>
+  <div><div class="dim">LINKS</div><div style="margin-top:6px;line-height:22px">PC ↔ HL2 <b class="g">good</b><br>Phone ↔ PC <b class="g">good</b> · 0.43 Mbit/s</div></div>
+ </div>
+ <div style="width:300px;display:flex;flex-direction:column;gap:10px"><div class="stop idle" style="flex:1;display:flex;align-items:center;justify-content:center;font-size:20px" id="stop">STOP TRANSMIT</div>
+  <div class="row" style="margin:0"><span>Receive only</span><div class="sw" id="ro"></div></div></div>
+</div>
+<div style="padding:18px 28px 10px" class="tabs"><span>Safety</span><span class="on">Connect a phone</span><span>Radio</span><span>Computer</span><span>What happened</span></div>
+<div style="padding:0 28px;display:grid;grid-template-columns:330px 1fr;gap:16px">
+ <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px"><svg class="q" width="230" height="230" style="background:#fff;border-radius:14px"></svg><div class="dim" style="text-align:center;line-height:19px">droidHPSDR: ☰ → Discovery → Remote<br>→ Scan a new key</div></div>
+ <div class="card">
+  <div class="row"><span>At home<small class="dim">same WiFi</small></span><span class="v">192.168.1.20</span></div>
+  <div class="row"><span>Away<small class="dim">Tailscale</small></span><span class="v">100.104.107.5</span></div>
+  <div class="row"><span>Port</span><span class="v">50100</span></div>
+  <div class="row"><span>Key<small class="dim">16 letters; the phone keeps it</small></span><span class="v key">K7QM 4XPA R2TW 9BHE</span></div>
+  <div class="row"><span>Paired phone<small class="dim">one at a time; a second is told it's in use</small></span><span class="v">S26 Ultra</span></div>
+  <div style="display:flex;gap:10px;margin-top:6px"><div class="btn" style="flex:1">New key (locks out the old phone)</div><div class="btn" style="flex:1">Disconnect the phone</div></div>
+ </div>
+</div>
+</template>
+
+<!-- ======================= C: one column, like the app's Remote page ======================= -->
+<template id="C">
+<div style="width:620px;margin:0 auto;padding:10px 0;height:760px;zoom:.94;overflow:hidden">
+ <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h1>droidHPSDR server</h1><div class="sp"></div><span class="dim">this computer only</span></div>
+ <div class="card" id="bigstate" style="display:flex;align-items:center;gap:16px;margin-bottom:12px"><span class="dot" id="phonedot" style="width:14px;height:14px"></span><div style="flex:1"><div style="font-size:18px;font-weight:600" id="radio">Receiving · 14.200.000 USB</div><div class="dim">S26 Ultra by Tailscale · 48 ms · HL2 link good</div></div><div class="stop idle" style="padding:12px 18px;font-size:14px" id="stop">STOP TRANSMIT</div></div>
+ <div class="card" style="margin-bottom:10px;padding:12px 18px"><h2>SAFETY</h2>
+  <div class="row"><span>Receive only</span><div class="sw" id="ro"></div></div>
+  <div class="row"><span>Highest drive</span><div class="seg"><span>25 %</span><span>50 %</span><span>75 %</span><span class="on">100 %</span></div></div>
+  <div class="row"><span>Longest transmission</span><div class="seg"><span>1 min</span><span class="on">2 min</span><span>5 min</span><span>10 min</span></div></div>
+ </div>
+ <div class="card" style="margin-bottom:12px;display:flex;gap:16px"><svg class="q" width="132" height="132" style="background:#fff;border-radius:12px;flex:none"></svg><div style="flex:1"><h2>CONNECT A PHONE</h2>
+  <div class="dim" style="line-height:20px">Home <b style="color:#e8eef8">192.168.1.20</b> · Away <b style="color:#e8eef8">100.104.107.5</b> · Port <b style="color:#e8eef8">50100</b><br>Key <b style="color:#e8eef8" class="key">K7QM 4XPA R2TW 9BHE</b></div>
+  <div class="btn" style="margin-top:10px">New key</div></div></div>
+ <div class="card"><h2>RADIO AND COMPUTER</h2>
+  <div class="row"><span>Shack speaker while a phone is connected</span><div class="sw"></div></div>
+  <div class="row"><span>Start by itself when you log in</span><div class="sw on"></div></div>
+  <div class="row"><span>Stay awake while a phone is connected</span><div class="sw on"></div></div>
+ </div>
+</div>
+</template>
+
+<!-- ======================= D: status and STOP on the left, settings right, and what happened ======================= -->
+<template id="D">
+<div style="display:grid;grid-template-columns:330px 1fr;height:760px">
+ <div style="background:#0f1420;padding:20px 22px;display:flex;flex-direction:column;gap:12px">
+  <h1>droidHPSDR server</h1><span class="dim" style="margin-top:-8px">only this computer can open this page</span>
+  <div class="card" id="bigstate" style="padding:16px 18px"><div class="dim">RADIO</div><div style="font-size:28px;font-weight:700" class="g" id="radio">Receiving</div><div class="dim">14.200.000 USB</div></div>
+  <div class="stop idle" id="stop" style="padding:20px;font-size:19px">STOP TRANSMIT</div>
+  <div class="box" style="margin:0"><span class="dot"></span>S26 Ultra · Tailscale<small class="dim" style="display:block;margin-top:3px;margin-left:18px">48 ms · 0.43 Mbit/s · since 14:02</small></div>
+  <div class="box" style="margin:0"><span class="dot"></span>Hermes Lite 2 · IO board<small class="dim" style="display:block;margin-top:3px;margin-left:18px">169.254.19.221 · link good</small></div>
+  <div class="sp"></div>
+  <h2 style="margin:0">WHAT HAPPENED</h2>
+  <div class="log" id="log"><div><span>14:02</span><span>S26 Ultra connected (Tailscale)</span></div><div><span>14:06</span><span>Over, 38 s</span></div><div><span>14:09</span><span>Over, 1 min 12 s</span></div><div><span>14:11</span><span class="y">Back to receive: no mic for 0.5 s</span></div></div>
+ </div>
+ <div style="padding:20px 26px;display:grid;grid-template-columns:1fr 1fr;gap:16px;align-content:start">
+  <div class="card"><h2>SAFETY</h2>
+   <div class="row"><span>Receive only<small class="dim">the phone can't switch Transmit on</small></span><div class="sw" id="ro"></div></div>
+   <div class="box"><div style="display:flex;justify-content:space-between"><span>Highest drive</span><span class="v">100 %</span></div><div class="sl" style="--p:100%"></div></div>
+   <div class="box"><div style="display:flex;justify-content:space-between"><span>Longest transmission</span><span class="v">2 min</span></div><div class="sl" style="--p:20%"></div></div>
+  </div>
+  <div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:12px;align-items:center"><svg class="q" width="120" height="120" style="background:#fff;border-radius:10px;flex:none"></svg><div class="dim" style="line-height:19px">☰ → Discovery → Remote<br>→ Scan a new key</div></div>
+   <div class="row" style="margin-top:10px"><span>Key</span><span class="v key">K7QM 4XPA R2TW 9BHE</span></div><div class="btn">New key</div></div>
+  <div class="card"><h2>ADDRESSES</h2>
+   <div class="row"><span>At home</span><span class="v">192.168.1.20</span></div>
+   <div class="row"><span>Away (Tailscale)</span><span class="v">100.104.107.5</span></div>
+   <div class="row"><span>Port</span><span class="v">50100</span></div></div>
+  <div class="card"><h2>RADIO AND COMPUTER</h2>
+   <div class="row"><span>Shack speaker<small class="dim">while a phone is connected</small></span><div class="sw"></div></div>
+   <div class="row"><span>Start by itself</span><div class="sw on"></div></div>
+   <div class="row"><span>Stay awake</span><div class="sw on"></div></div></div>
+ </div>
+</div>
+</template>
+
+<script>
+const q=new URLSearchParams(location.search), v=q.get('v')||'A', tx=v.endsWith('t'), id=v.replace(/t$/,'');
+document.getElementById('page').append(document.getElementById(id).content.cloneNode(true));
+// looks like a QR code, isn't one
+for(const el of document.querySelectorAll('.q')){const W=+el.getAttribute('width');let s=7,r=()=>(s=s*16807%2147483647)/2147483647,n=25,m=W*.08,u=(W-2*m)/n,h='';const f=(x,y)=>x<8&&y<8||x>n-9&&y<8||x<8&&y>n-9;
+for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(!f(x,y)&&r()>.5)h+=`<rect x="${m+x*u}" y="${m+y*u}" width="${u+.2}" height="${u+.2}"/>`;
+for(const[x,y]of[[0,0],[n-7,0],[0,n-7]])h+=`<rect x="${m+x*u}" y="${m+y*u}" width="${7*u}" height="${7*u}"/><rect x="${m+(x+1)*u}" y="${m+(y+1)*u}" width="${5*u}" height="${5*u}" fill="#fff"/><rect x="${m+(x+2)*u}" y="${m+(y+2)*u}" width="${3*u}" height="${3*u}"/>`;
+el.innerHTML=h}
+if(tx){   // on the air: the same page while the phone transmits
+  const r=document.getElementById('radio'); r.className='r'; r.textContent=id==='C'?'ON AIR 0:38 · 14.200.000 USB · 82 W':'ON AIR 0:38';
+  const s=document.getElementById('stop'); s.classList.remove('idle');
+  const b=document.getElementById('bigstate'); if(b) b.classList.add('onair');
+  const o=document.getElementById('ro'); if(o) o.classList.remove('on');
+}
+</script>
+</body>
