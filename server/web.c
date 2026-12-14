@@ -15,7 +15,9 @@
  *   GET /                the page
  *   GET /state           JSON, polled twice a second: the radio, the phone, the HL2, the settings, what happened
  *   GET /qr.svg?t=<tok>  the pairing QR code (the qrencode program), made again when the key or addresses change
- *   POST /do             one action as the body: "stop" (back to receive, Transmit enabled off)
+ *   POST /do             one action as the body: "stop" (back to receive, Transmit enabled off);
+ *                        "set receive_only|max_drive|tx_time_limit <n>" (applied, saved in server.conf);
+ *                        "new_key" (the phone paired with the old one is let go)
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
@@ -298,6 +300,19 @@ static void action(int fd, const char *body) {
     droid_tx_set(TX_ENABLED, 0);   /* off now, and back to receive on the loop thread (transmit.c) */
     web_event("STOP TRANSMIT pressed%s: Transmit enabled is off", was ? " on the air" : "");
     server_say("the settings page: STOP TRANSMIT (Transmit enabled off)");
+    reply_text(fd, 200, "ok");
+    return;
+  }
+  char k[32];
+  int v;
+  char err[600] = "";
+  if (sscanf(body, "set %31s %d", k, &v) == 2) {
+    if (server_setting(k, v, err, sizeof err) != 0) { reply_text(fd, 400, err); return; }
+    reply_text(fd, 200, "ok");
+    return;
+  }
+  if (!strcmp(body, "new_key")) {
+    if (server_new_key(err, sizeof err) != 0) { reply_text(fd, 400, err); return; }
     reply_text(fd, 200, "ok");
     return;
   }

@@ -8,7 +8,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location('rc', os.path.join(here, '..', 'remote-client.py'))
 rc = importlib.util.module_from_spec(spec); spec.loader.exec_module(rc)
 
-TX_ENABLED, TX_TUNE = 0, 3
+TX_ENABLED, TX_TIMEOUT, TX_TUNE, TX_TUNE_DRIVE, TX_TUNE_USE_DRIVE = 0, 1, 3, 5, 6
 USB = 1
 PAGE = 50101
 
@@ -16,8 +16,9 @@ S, OTHER = sys.argv[1], sys.argv[2]   # OTHER: this computer's address on the te
 cfg, data = S + '/cfg', S + '/data'
 shutil.rmtree(cfg, ignore_errors=True); shutil.rmtree(data, ignore_errors=True)
 os.makedirs(cfg + '/droidhpsdr-server'); os.makedirs(data + '/droidhpsdr-server')
-open(cfg + '/droidhpsdr-server/server.conf', 'w').write(
-    'radio_ip = 127.0.0.1\nport = 50100\nreceive_only = 0\ntx_time_limit = 90\nmax_drive = 40\n')
+CONF = cfg + '/droidhpsdr-server/server.conf'
+open(CONF, 'w').write('# my notes\nradio_ip = 127.0.0.1   # the simulator\nport = 50100\nreceive_only = 0\n'
+                      'tx_time_limit = 90\nmax_drive = 40\n')
 w = os.path.join(S, '..', '..', 'wdspWisdom01')
 if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
 env = dict(os.environ, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=data, DROIDHPSDR_TEST='1')
@@ -72,6 +73,12 @@ def req(method, path, host=f'127.0.0.1:{PAGE}', token=None, body=None, addr='127
     c.close()
     return out
 def state(): return json.loads(req('GET', '/state', token=tok)[2])
+def stays_off(t):
+    t0 = time.time()
+    while time.time() - t0 < t:
+        if ptt() != 0: return False
+        time.sleep(0.05)
+    return True
 
 L = None
 try:
@@ -144,6 +151,66 @@ try:
     L.call('txSet', TX_TUNE, 1)
     ck('...TUNE again stays off until the phone switches Transmit on', until(lambda: ptt() == 1, 1) is None)
     L.call('txSet', TX_TUNE, 0)
+
+    # --- the settings (8b): applied now, saved in server.conf with everything else in it kept
+    def do(body): return req('POST', '/do', token=tok, body=body)
+    L.call('txSet', TX_ENABLED, 1); L.call('txSet', TX_TUNE_USE_DRIVE, 0); L.call('txSet', TX_TUNE_DRIVE, 100)
+    L.call('txSet', TX_TUNE, 1); until(lambda: ptt() == 1, 3); time.sleep(0.5)
+    before = sim_last('TX DRIVE')
+    st = do('set max_drive 10')[0]
+    time.sleep(0.6)
+    after = sim_last('TX DRIVE')
+    ck('highest drive lowered during TUNE: the drive going out drops at once', st == 200 and before and after is not None and after < before / 2,
+       (st, before, after))
+    L.call('txSet', TX_TUNE, 0); until(lambda: ptt() == 0, 3)
+    st = [do('set tx_time_limit 300')[0], do('set max_drive 75')[0]]
+    s = state()
+    conf = open(CONF).read()
+    ck('highest drive 75, longest transmission 5 min: shown and saved', st == [200, 200] and s['max_drive'] == 75
+       and s['tx_time_limit'] == 300 and 'max_drive = 75\n' in conf and 'tx_time_limit = 300\n' in conf, conf)
+    ck('...the rest of server.conf kept, comments too', conf.startswith('# my notes\nradio_ip = 127.0.0.1   # the simulator\nport = 50100\n')
+       and conf.count('max_drive') == 1, conf)
+    do('set tx_time_limit 60')   # under the phone's own 2 min: the phone shows it (the lower of the two holds)
+    ck('...a limit under the phone\'s own timeout shows on the phone', L.wait(lambda: L.tx and L.tx[TX_TIMEOUT] == 60, 2),
+       L.tx and L.tx[TX_TIMEOUT])
+    do('set tx_time_limit 300')
+    st, _, b = do('set max_drive 150')
+    ck('a value out of range: refused with why, nothing changed', st == 400 and b'0 to 100' in b and state()['max_drive'] == 75, (st, b))
+    ck('an unknown setting: refused', do('set port 1234')[0] == 400 and 'port = 50100' in open(CONF).read())
+
+    L.call('txSet', TX_ENABLED, 1); L.call('txSet', TX_TUNE, 1); until(lambda: ptt() == 1, 3)
+    st = do('set receive_only 1')[0]
+    a = until(lambda: ptt() == 0, 2)
+    ck('receive only switched on during TUNE: off the air, saved', st == 200 and a is not None and state()['receive_only'] == 1
+       and 'receive_only = 1\n' in open(CONF).read(), (st, a))
+    r = L.call('txSet', TX_ENABLED, 1)
+    ck('...the phone can\'t switch Transmit on now', L.wait(lambda: L.tx and L.tx[TX_ENABLED] == 0, 1) and stays_off(1), r)
+    do('set receive_only 0')
+    s = state()
+    ck('what happened: each change', all(any(w in e for e in s['events']) for w in
+       ('Highest drive set to 75 %', 'Longest transmission set to 5 min', 'Receive only switched on', 'Receive only switched off')), s['events'][:6])
+
+    # --- New key: the phone is let go and can't come back with the old one
+    old = key.replace(' ', '')
+    st = do('new_key')[0]
+    gone = L.wait(lambda: L.closed, 3) if hasattr(L, 'closed') else None
+    time.sleep(0.5)
+    s = state()
+    ck('New key: a new one shown, the phone let go', st == 200 and s['key'] != old and len(s['key']) == 16 and s['phone'] is None,
+       (st, s['key'], s['phone']))
+    try:
+        rc.Link('127.0.0.1', key=key, name='SM-S948U abc123', rows=False).close(); back = True
+    except Exception as e:
+        back = str(e)
+    ck('...the old key is refused', back is not True, back)
+    try:
+        L2 = rc.Link('127.0.0.1', key=s['key'], name='SM-S948U abc123', rows=False); L2.close(); new_ok = True
+    except Exception as e:
+        new_ok = str(e)
+    ck('...the new key connects', new_ok is True, new_ok)
+    try: L.close()
+    except Exception: pass
+    L = rc.Link('127.0.0.1', key=s['key'], name='SM-S948U abc123', rows=False)
 
     L.close(); L = None
     time.sleep(1)

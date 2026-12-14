@@ -15,8 +15,12 @@ h2{font-size:12px;letter-spacing:.1em;color:#8b97ad;font-weight:600;margin-botto
 .v{font-weight:600;white-space:nowrap}.btn{background:#1f3d52;color:#3fd0ff;border-radius:12px;padding:10px;text-align:center;font-weight:500}
 .stop{background:#3a2226;color:#d98a8e;border-radius:14px;padding:20px;text-align:center;font-size:19px;font-weight:700;letter-spacing:.04em;border:0;width:100%;cursor:pointer;font-family:inherit}
 .stop.live{background:#d8343a;color:#fff}.stop:active{filter:brightness(1.2)}
-.sl{height:6px;border-radius:3px;background:linear-gradient(90deg,#3fd0ff var(--p),#333c50 var(--p));margin:10px 0 4px;position:relative}
-.sl:after{content:'';position:absolute;left:calc(var(--p) - 9px);top:-6px;width:18px;height:18px;border-radius:50%;background:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;margin:12px 0 6px;outline:none;cursor:pointer;
+ background:linear-gradient(90deg,#3fd0ff var(--p),#333c50 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+.sw{cursor:pointer}button.btn{border:0;width:100%;font:inherit;font-weight:500;cursor:pointer}
+.err{color:#ff8a8e;font-size:12px;margin-top:8px;display:none}
 .g{color:#3ee07a}.r{color:#ff5a5f}.y{color:#ffc24d}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#3ee07a;box-shadow:0 0 8px #3ee07a;margin-right:8px}
 .dot.off{background:#5b667c;box-shadow:none}.dot.y{background:#ffc24d;box-shadow:0 0 8px #ffc24d}.dot.r{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
@@ -44,18 +48,20 @@ h2{font-size:12px;letter-spacing:.1em;color:#8b97ad;font-weight:600;margin-botto
  <div class="right">
   <div class="card"><h2>SAFETY</h2>
    <div class="row"><span>Receive only<small class="dim">the phone can't switch Transmit on</small></span><div class="sw" id="ro"></div></div>
-   <div class="box" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>Highest drive<small class="dim" style="display:block;margin-top:2px">phone, TUNE, CAT, TCI, MIDI</small></span><span class="v" id="drive"></span></div><div class="sl" id="drivesl" style="--p:100%"></div></div>
-   <div class="box"><div style="display:flex;justify-content:space-between"><span>Longest transmission<small class="dim" style="display:block;margin-top:2px">the phone's timeout can't go over it</small></span><span class="v" id="limit"></span></div><div class="sl" id="limitsl" style="--p:20%"></div></div>
+   <div class="box" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between"><span>Highest drive<small class="dim" style="display:block;margin-top:2px">phone, TUNE, CAT, TCI, MIDI</small></span><span class="v" id="drive"></span></div><input type="range" id="drivesl" min="0" max="100" step="5"></div>
+   <div class="box"><div style="display:flex;justify-content:space-between"><span>Longest transmission<small class="dim" style="display:block;margin-top:2px">the phone's timeout can't go over it</small></span><span class="v" id="limit"></span></div><input type="range" id="limitsl" min="0" max="7" step="1"></div>
+   <div class="err" id="err"></div>
    <small class="dim" style="display:block;margin-top:10px;line-height:17px">Always on: 1 s without the phone, or 0.5 s without its mic, and the radio goes back to receive.</small>
   </div>
   <div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;align-items:center"><div id="qr"></div><div class="dim" style="line-height:19px">In droidHPSDR:<br>☰ → Discovery → Remote<br>→ Scan a new key</div></div>
-   <div class="row" style="margin-top:12px"><span>Key</span><span class="v key" id="key"></span></div></div>
+   <div class="row" style="margin-top:12px"><span>Key</span><span class="v key" id="key"></span></div>
+   <button class="btn" id="newkey">New key (locks out the paired phone)</button></div>
   <div class="card"><h2>ADDRESSES</h2>
    <div class="row"><span>At home<small class="dim">same WiFi</small></span><span class="v" id="home"></span></div>
    <div class="row"><span>Away<small class="dim">Tailscale</small></span><span class="v" id="away"></span></div>
    <div class="row"><span>Port</span><span class="v" id="port"></span></div></div>
   <div class="card"><h2>RADIO AND COMPUTER</h2>
-   <div class="row"><span>Shack speaker<small class="dim">while a phone is connected: the phone's Remote page</small></span><div class="sw" id="spk"></div></div>
+   <div class="row"><span>Shack speaker<small class="dim">set on the phone's Remote page</small></span><span class="v" id="spk"></span></div>
   </div>
  </div>
 </div>
@@ -90,14 +96,29 @@ function show(s){
   $('hl22').textContent=[h.ip,!s.running?'not in use':h.stall?'no data':h.lost?h.lost+' packets lost':'link good'].filter(Boolean).join(' · ');
   $('log').innerHTML=s.events.map(e=>{const t=e.slice(0,5),w=e.slice(6),c=/^Back to receive|refused|STOP/.test(w)?' class="y"':'';return `<div><span>${esc(t)}</span><span${c}>${esc(w)}</span></div>`}).join('')||'<div><span></span><span class="dim">Nothing yet</span></div>';
   $('ro').className='sw'+(s.receive_only?' on':'');
-  $('drive').textContent=s.max_drive+' %'; $('drivesl').style.setProperty('--p',s.max_drive+'%');
-  const lim=s.tx_time_limit; $('limit').textContent=lim%60?lim+' s':lim/60+' min'; $('limitsl').style.setProperty('--p',Math.min(100,lim/600*100)+'%');
-  $('spk').className='sw'+(s.speaker_muted?'':' on');
+  if(!dragging.drive){$('drivesl').value=s.max_drive;fill('drivesl');$('drive').textContent=s.max_drive+' %'}
+  if(!dragging.limit){$('limitsl').value=nearest(s.tx_time_limit);fill('limitsl');$('limit').textContent=secs(s.tx_time_limit)}
+  $('spk').textContent=!s.phone?'On (no phone)':s.speaker_muted?'Silent':'On';
   $('key').textContent=s.key.replace(/(.{4})(?=.)/g,'$1 ');
   $('home').textContent=s.home||'none'; $('away').textContent=s.away||'not connected'; $('port').textContent=s.port;
   const addr=s.key+s.home+s.away;
   if(addr!==lastAddr){lastAddr=addr;$('qr').innerHTML=`<img alt="pairing code" src="/qr.svg?t=${T}&v=${Date.now()}">`}
 }
-$('stop').onclick=async()=>{await fetch('/do',{method:'POST',headers:{'X-Token':T},body:'stop'});poll()};
+const LIMITS=[30,60,90,120,180,300,600,900];   // the longest transmission's steps (seconds)
+const secs=v=>v%60?v+' s':v/60+' min', nearest=v=>LIMITS.reduce((b,x,i)=>Math.abs(x-v)<Math.abs(LIMITS[b]-v)?i:b,0);
+const fill=id=>{const e=$(id);e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%')};
+const dragging={};
+async function act(body){
+  const r=await fetch('/do',{method:'POST',headers:{'X-Token':T},body});
+  const e=$('err'); if(r.ok){e.style.display='none'}else{e.textContent=await r.text();e.style.display='block'}
+  poll();
+}
+$('stop').onclick=()=>act('stop');
+$('ro').onclick=()=>act('set receive_only '+($('ro').classList.contains('on')?0:1));
+$('drivesl').oninput=()=>{dragging.drive=1;fill('drivesl');$('drive').textContent=$('drivesl').value+' %'};
+$('drivesl').onchange=async()=>{await act('set max_drive '+$('drivesl').value);dragging.drive=0};
+$('limitsl').oninput=()=>{dragging.limit=1;fill('limitsl');$('limit').textContent=secs(LIMITS[$('limitsl').value])};
+$('limitsl').onchange=async()=>{await act('set tx_time_limit '+LIMITS[$('limitsl').value]);dragging.limit=0};
+$('newkey').onclick=()=>{if(confirm('Make a new pairing key?\n\nThe phone paired now is let go and has to scan the new code.'))act('new_key')};
 poll(); setInterval(poll,500);
 </script></body></html>

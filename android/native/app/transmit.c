@@ -1025,6 +1025,14 @@ static gboolean link_lost_now(gpointer data) {
   droid_tx_off_hold(TXR_LINK);
   return G_SOURCE_REMOVE;
 }
+/* the remote server's highest drive changed (its settings page): what is on the air follows it now */
+static gboolean recalc_drive(gpointer data) {
+  (void)data;
+  if (transmitter != NULL && can_transmit) radio_calc_drive_level();
+  return G_SOURCE_REMOVE;
+}
+void droid_tx_cap_changed(void) { g_idle_add(recalc_drive, NULL); }
+
 void droid_tx_link_lost(void) {
   if (!droid_tx_on_air()) return;
   if (atomic_exchange(&link_lost_queued, 1)) return;   /* one queued is enough */

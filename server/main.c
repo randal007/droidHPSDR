@@ -159,6 +159,9 @@ static double hl2_value[HL2_KEYS];
 static droid_start_opts opts;
 static int port = LINK_PORT;
 static char listen_addr[64];
+static char config[512];   /* the settings file: read at the start, written by the settings page */
+static char data[512];     /* the files folder: the pairing key */
+static char key[17];       /* the pairing key (the page shows this very buffer) */
 
 static int read_config(const char *path, int must_exist) {
   FILE *f = fopen(path, "r");
@@ -258,6 +261,73 @@ static void set_state(int st, const char *fmt, ...) {
 }
 
 int web_server_port(void) { return port; }
+
+/* One setting into the settings file: its line changed (the first one not commented out), or added at the end;
+ * every other line and comment kept. Written to a new file first, then renamed over the old one. 0 = done. */
+static int conf_write(const char *k, const char *v) {
+  char tmp[600];
+  snprintf(tmp, sizeof tmp, "%s.new", config);
+  char dir[512];
+  snprintf(dir, sizeof dir, "%s", config);
+  char *sl = strrchr(dir, '/');
+  if (sl) { *sl = 0; make_dirs(dir); }
+  FILE *in = fopen(config, "r"), *out = fopen(tmp, "w");
+  if (!out) { if (in) fclose(in); return -1; }
+  char line[512];
+  int done = 0;
+  size_t kl = strlen(k);
+  while (in && fgets(line, sizeof line, in)) {
+    const char *p = line;
+    while (isspace((unsigned char)*p)) p++;
+    const char *q = p + kl;
+    while (*q == ' ' || *q == '\t') q++;
+    if (!done && !strncmp(p, k, kl) && *q == '=') { fprintf(out, "%s = %s\n", k, v); done = 1; }
+    else fputs(line, out);
+  }
+  if (!done) fprintf(out, "%s = %s\n", k, v);
+  if (in) fclose(in);
+  if (fflush(out) != 0 || fsync(fileno(out)) != 0 || fclose(out) != 0) { unlink(tmp); return -1; }
+  if (rename(tmp, config) != 0) { unlink(tmp); return -1; }
+  return 0;
+}
+
+/* The settings page changes one setting (web.c): applied now, then saved. 0 = done, else err says why. */
+int server_setting(const char *k, int v, char *err, size_t n) {
+  char val[16];
+  snprintf(val, sizeof val, "%d", v);
+  if (!strcmp(k, "receive_only")) {
+    link_receive_only = v != 0;
+    if (v) droid_tx_set(TX_ENABLED, 0);   /* switched on: off the air now, and nothing until it's off again */
+    web_event("Receive only %s", v ? "switched on" : "switched off: the phone may transmit");
+  } else if (!strcmp(k, "max_drive")) {
+    if (v < 0 || v > 100) { snprintf(err, n, "highest drive: 0 to 100 %%"); return -1; }
+    atomic_store(&droid_drive_cap, v);
+    droid_tx_cap_changed();
+    web_event("Highest drive set to %d %%", v);
+  } else if (!strcmp(k, "tx_time_limit")) {
+    if (v < 1 || v > 3600) { snprintf(err, n, "longest transmission: 1 to 3600 s"); return -1; }
+    atomic_store(&droid_tx_time_cap, v);
+    if (v % 60) web_event("Longest transmission set to %d s", v);
+    else web_event("Longest transmission set to %d min", v / 60);
+  } else {
+    snprintf(err, n, "unknown setting %s", k);
+    return -1;
+  }
+  say("the settings page: %s = %s", k, val);
+  if (conf_write(k, val) != 0) { snprintf(err, n, "applied, but can't save %s: %s", config, strerror(errno)); return -1; }
+  return 0;
+}
+
+/* The settings page's New key: the phone paired with the old one is let go and can't come back. 0 = done. */
+int server_new_key(char *err, size_t n) {
+  char k[17];
+  if (link_key(data, 1, k, err, n) != 0) return -1;
+  memcpy(key, k, sizeof key);
+  link_set_key(key);
+  web_event("New key: the phone has to scan the new code");
+  say("the settings page: a new pairing key");
+  return 0;
+}
 void server_radio_ip(char *out, size_t n) {
   if (opts.radio_ip[0]) snprintf(out, n, "%s", opts.radio_ip);
   else if (droid_radio_running() && radio) snprintf(out, n, "%s", inet_ntoa(radio->info.network.address.sin_addr));
@@ -474,7 +544,6 @@ static void command(char *line) {
 }
 
 int main(int argc, char **argv) {
-  char config[512] = "", data[512];
   int start_now = 0, config_given = 0, show_key = 0, new_key = 0;
   atomic_store(&droid_tx_time_cap, 120);   /* the server's TX time limit unless server.conf says otherwise (Randal, 2026-12-14) */
   for (int i = 1; i < argc; i++) {
@@ -499,7 +568,7 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  char key[17], kerr[700];
+  char kerr[700];
   if (show_key) {
     if (link_key(data, 0, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
     if (read_config(config, config_given) != 0) return 1;   /* the port */
