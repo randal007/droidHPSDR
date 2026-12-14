@@ -812,7 +812,9 @@ void link_tick(double now) {
   /* Section 6: anything on the air (PTT, TUNE, Two Tone, VOX, CAT, TCI, MIDI, the radio's key) needs the phone heard
    * within the last second: it sends "here" every 250 ms. No phone at all counts the same. Checked every tick, so a
    * transmission that starts later is caught too. */
-  if (t - phone_heard_at > 1.0) droid_tx_link_lost();
+  int silent = t - phone_heard_at > 1.0;
+  atomic_store(&droid_link_silent, silent);   /* nothing new starts (transmit.c droid_blocked) */
+  if (silent) droid_tx_link_lost();           /* and what is on the air ends */
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   for (int i = 0; i < MAX_CONN; i++) {
     conn *c = &cs[i];

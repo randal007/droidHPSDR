@@ -376,6 +376,9 @@ void droid_tx_off_hold(int why);               /* ...and what holds PTT has to l
 /* The remote server's limits (remote section 6; the app leaves them as they are): the highest drive in %, and the
  * longest transmission in s (0: none; the TX page's timeout can't go over it, and its "off" becomes it). */
 extern atomic_int droid_drive_cap, droid_tx_time_cap;
+/* The server, every tick: 1 while the phone hasn't been heard for a second (or there is none). Holds the radio out of
+ * transmit like "Transmit enabled" off, so nothing starts only to be cut a tick later (code review). */
+extern atomic_int droid_link_silent;
 void droid_tx_link_lost(void);                 /* the server, any thread: the phone went quiet: back to receive, held */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */

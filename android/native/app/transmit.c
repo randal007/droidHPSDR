@@ -126,6 +126,7 @@ static atomic_int pa_file_ok;          /* last PA calibration Save (1, -1 failed
 /* remote section 6: the server's limits (droid_app.h); the app keeps these */
 atomic_int droid_drive_cap = 100;
 atomic_int droid_tx_time_cap = 0;
+atomic_int droid_link_silent = 0;
 
 /* the TX timeout that applies: the TX page's, within the server's limit */
 static int time_limit(void) {
@@ -141,12 +142,16 @@ static atomic_int tx_stopped;   /* from a stop to the next start's first round: 
                                  * meanwhile must not key the radio then (code review) */
 void droid_tx_stopped(int on) { atomic_store(&tx_stopped, on); }
 static int droid_blocked(void) {
-  return !atomic_load(&tx_enabled) || atomic_load(&droid_playback_on) || !can_transmit || atomic_load(&tx_stopped);
+  return !atomic_load(&tx_enabled) || atomic_load(&droid_playback_on) || !can_transmit || atomic_load(&tx_stopped) ||
+         atomic_load(&droid_link_silent);
 }
 
 /* ---- radio.c: TX inhibit (hardware input, serial input) ---- */
 
-static int inhibit_reason(void) { return droid_blocked() ? TXR_DISABLED : droid_tx_moved() ? TXR_MOVED : TXR_INHIBIT; }
+static int inhibit_reason(void) {
+  if (atomic_load(&droid_link_silent) && atomic_load(&tx_enabled)) return TXR_LINK;
+  return droid_blocked() ? TXR_DISABLED : droid_tx_moved() ? TXR_MOVED : TXR_INHIBIT;
+}
 
 #define TX_INHIBIT_SOURCE_HARDWARE 0x01
 #define TX_INHIBIT_SOURCE_SERIAL   0x02

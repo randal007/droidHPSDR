@@ -45,6 +45,9 @@ class RemoteEngine private constructor(
 
     companion object {
         const val PROTO = 2   // server/link.h LINK_PROTO
+        /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
+         *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
+        fun nowMs(): Long = System.nanoTime() / 1_000_000
         /** At least one line this often: the server ends any transmission after a second without one (section 6). */
         const val HERE_MS = 250L
         const val PORT = 50100
@@ -136,7 +139,7 @@ class RemoteEngine private constructor(
     private val gaps = LongArray(32)    // hold-ups over 200 ms: when, how long (pairs; the reader writes)
     private var gapN = 0
     val statusGapMs: Long get() = synchronized(gaps) {
-        val now = System.currentTimeMillis()
+        val now = nowMs()
         var m = 0L
         for (i in 0 until minOf(gapN, 16)) if (now - gaps[2 * i] < 10_000 && gaps[2 * i + 1] > m) m = gaps[2 * i + 1]
         m
@@ -205,7 +208,7 @@ class RemoteEngine private constructor(
                 when (w[0]) {
                     "status" -> {
                         if (w.size >= 2 + 27) { ack = w[1].toLong(); st = nums(w, 2) }
-                        val now = System.currentTimeMillis()
+                        val now = nowMs()
                         val gap = if (lastStatusAt != 0L) now - lastStatusAt else 0L
                         if (gap > 200) synchronized(gaps) { val i = gapN++ % 16; gaps[2 * i] = now; gaps[2 * i + 1] = gap }
                         lastStatusAt = now
@@ -225,7 +228,7 @@ class RemoteEngine private constructor(
                     "midilearned" -> learned = IntArray(w.size - 1) { w[it + 1].toInt() }
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
-                    "pong" -> if (pingSent != 0L) { rttMs = System.currentTimeMillis() - pingSent; pingSent = 0 }
+                    "pong" -> if (pingSent != 0L) { rttMs = nowMs() - pingSent; pingSent = 0 }
                     "udp" -> if (udp == null && w.size >= 2) startRows(w[1])
                 }
                 synchronized(lock) { lock.notifyAll() }
@@ -243,7 +246,7 @@ class RemoteEngine private constructor(
             var lastSent = 0L
             while (gone == null) {
                 val l = queue.poll(HERE_MS, TimeUnit.MILLISECONDS)
-                val now = System.currentTimeMillis()
+                val now = nowMs()
                 val sb = StringBuilder()
                 if (l != null && l.isNotEmpty()) sb.append(l).append('\n')
                 while (true) { val m = queue.poll() ?: break; if (m.isNotEmpty()) sb.append(m).append('\n') }
@@ -277,11 +280,11 @@ class RemoteEngine private constructor(
 
     /** Waits for a call's answer; null when none came within [ms]. */
     private fun answer(n: Long, ms: Long): String? {
-        val end = System.currentTimeMillis() + ms
+        val end = nowMs() + ms
         synchronized(lock) {
             while (true) {
                 done.remove(n)?.let { return it }
-                val left = end - System.currentTimeMillis()
+                val left = end - nowMs()
                 if (gone != null || left <= 0) return null
                 lock.wait(left)
             }
@@ -333,7 +336,7 @@ class RemoteEngine private constructor(
             got = 0
         }
         while (gone == null) {
-            val now = System.currentTimeMillis()
+            val now = nowMs()
             if (now - hiAt >= 2000) { runCatching { u.send(DatagramPacket(hi, hi.size)) }; hiAt = now }
             try { u.receive(pkt) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: Exception) {
                 // an ICMP "unreachable" for one hi (a WiFi roam, a network change) shows up here: carry on, the
@@ -390,13 +393,13 @@ class RemoteEngine private constructor(
         sampleRate: Int, pixels: Int, fps: Int, ip: String?, propsDir: String,
     ): String {
         send("start")
-        val end = System.currentTimeMillis() + 30_000
+        val end = nowMs() + 30_000
         synchronized(lock) {
             while (true) {
                 gone?.let { return "The link to the server dropped: $it" }
                 if (radioState == "running" && st[0] != 0.0) return ""
                 if (radioState == "error" || radioState == "waiting") return radioWords
-                val left = end - System.currentTimeMillis()
+                val left = end - nowMs()
                 if (left <= 0) return "The server didn't start the radio within 30 s"
                 lock.wait(left)
             }

@@ -499,7 +499,7 @@ private fun RemoteLine(st: Status, open: () -> Unit) {
     val relink by Remote.relinking.collectAsState()
     var tick by remember { mutableLongStateOf(0L) }
     LaunchedEffect(Unit) { while (true) { delay(500); tick++ } }
-    val now = tick.let { System.currentTimeMillis() }   // read again every half second
+    val now = tick.let { RemoteEngine.nowMs() }   // read again every half second; RemoteEngine's clock (lastStatusAt)
     val e = Remote.engine
     val dot: @Composable (Color) -> Unit = { c -> Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
     if (st.phase != Phase.RUNNING || e == null) {
