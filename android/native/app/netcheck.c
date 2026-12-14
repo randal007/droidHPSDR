@@ -142,18 +142,19 @@ static void win_close(double t) {
 static void hl2_fifo(const unsigned char *f, int tx, double t) {
   static int under_pending;   /* ran dry: counted once it refills while still transmitting */
   static double tx_since;     /* key-down; its lowest level counts from 200 ms after (it fills from 0 first) */
-  static int ending;          /* key-up started (tx_off.c drains): the HL2 empties its buffer, it doesn't count */
+  static double ending_until; /* key-up draining (tx_off.c), and 0.3 s on: the HL2 empties its buffer, it doesn't
+                               * count. Not until RX: a VOX or PTT re-key cancels the drain and goes on sending */
   if (f[0] != 0x7F || f[1] != 0x7F || f[2] != 0x7F) return;
   if (((f[3] >> 3) & 0x1F) != 0) return;   /* only the address-0 reply carries it */
   int c3 = f[6], flag = c3 & 0xC0;
   if (!tx) {
     /* back to receive: the app stops sending and the HL2 empties its buffer before it switches over, so
      * an "underflow" nothing came after is the end of the transmission, not a dropout (seen on the radio) */
-    tx_seen_ok = 0; last_flag = 0; under_pending = 0; tx_since = 0; ending = 0;
+    tx_seen_ok = 0; last_flag = 0; under_pending = 0; tx_since = 0; ending_until = 0;
     return;
   }
   if (tx_since == 0) tx_since = t;
-  if (tx_off_pending_target(TX_OFF_TARGET_MOX) || tx_off_pending_target(TX_OFF_TARGET_VOX)) ending = 1;   /* seen on the radio */
+  if (tx_off_pending_target(TX_OFF_TARGET_MOX) || tx_off_pending_target(TX_OFF_TARGET_VOX)) ending_until = t + 0.3;
   /* after RX -> TX the HL2 says "underflow" until its buffer starts filling: as old_protocol.c */
   if (flag != 0x80) tx_seen_ok = 1;
   if (!tx_seen_ok) return;
@@ -161,7 +162,7 @@ static void hl2_fifo(const unsigned char *f, int tx, double t) {
   if (flag != 0x80 && under_pending) { cur.underruns++; under_pending = 0; }
   if (flag == 0xC0 && last_flag != 0xC0) cur.overruns++;
   last_flag = flag;
-  if (!(c3 & 0x80) && t - tx_since >= 0.2 && !ending) {
+  if (!(c3 & 0x80) && t - tx_since >= 0.2 && t >= ending_until) {
     double ms = (c3 & 0x7F) * 32 / 48.0;   /* 32 samples a step, at 48 kHz */
     if (cur.fifo_min_ms < 0 || ms < cur.fifo_min_ms) cur.fifo_min_ms = ms;
   }
