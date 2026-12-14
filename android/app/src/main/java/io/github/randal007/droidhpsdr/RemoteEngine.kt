@@ -507,11 +507,20 @@ class RemoteEngine private constructor(
         micDown = true
         // the last over's release still going out: that thread carries on with this over (one mic, one thread;
         // code review: a second thread stopped the mic under this one)
-        if (micThread != null) return@synchronized
+        if (micThread?.isAlive == true) return@synchronized
         micThread = Thread({ micRun(src) }, "remote-mic").apply { isDaemon = true; start() }
     }
 
     private fun micRun(src: MicSource) {
+        try { micOvers(src) } catch (e: Exception) {
+            log("remote mic: stopped by $e")
+        } finally {
+            // whatever ended it: the next press starts a new thread (code review: a thread that died kept PTT dead)
+            synchronized(micLock) { if (micThread == Thread.currentThread()) { micThread = null; micDown = false } }
+        }
+    }
+
+    private fun micOvers(src: MicSource) {
         val signer = Signer(session)
         val u = udp ?: runCatching { DatagramSocket().apply { connect(sock.inetAddress, sock.port) } }.getOrNull()
         val buf = ByteArray(400)
@@ -532,18 +541,19 @@ class RemoteEngine private constructor(
         while (true) {
             open()
             var lastFrame = nowMs()
+            var started = false   // the first frame can take a while (a Bluetooth headset): 1 s for it, then 0.2 s
             try {
                 while (micDown && gone == null) {
                     // the screen repeats PTT every 250 ms while the finger is down: 1.5 s without = the finger is gone
                     if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); micDown = false; break }
                     val n = src.next(buf, 100)
-                    if (n > 0) { packet(true, n); lastFrame = nowMs() }
+                    if (n > 0) { packet(true, n); lastFrame = nowMs(); started = true }
                     else if (n < 0) runCatching { Thread.sleep(20) }   // it stopped (it couldn't start): don't spin
                     // the mic stopped giving sound (a Bluetooth headset gone, the route changed): open it again,
                     // or silence (code review)
-                    if (nowMs() - lastFrame > 200) {
-                        log("remote mic: nothing from the mic for 0.2 s: opening it again")
-                        src.stop(); open(); lastFrame = nowMs()
+                    if (nowMs() - lastFrame > (if (started) 200 else 1000)) {
+                        log("remote mic: nothing from the mic for ${if (started) "0.2" else "1"} s: opening it again")
+                        src.stop(); open(); lastFrame = nowMs(); started = false
                     }
                 }
             } finally {
@@ -552,7 +562,7 @@ class RemoteEngine private constructor(
                 repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
             }
             synchronized(micLock) {
-                if (!micDown || gone != null) { micThread = null; return }   // else pressed again meanwhile: the next over
+                if (!micDown || gone != null) return   // else pressed again meanwhile: the next over (micRun clears up)
             }
         }
     }

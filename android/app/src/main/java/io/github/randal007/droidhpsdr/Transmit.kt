@@ -238,7 +238,7 @@ object Tx {
         applyMic()
     }
 
-    private fun applyMic() {
+    internal fun applyMic() {
         val am = appCtx.getSystemService(AudioManager::class.java)
         val src = micSource.value
         if (src == 0 || !hasMicPermission(appCtx)) {
@@ -387,6 +387,7 @@ internal fun PttChip(modifier: Modifier = Modifier) {
     // Remote voice sends the phone's mic whatever the TX page's mic is: ask for it at the first press (code review)
     val askMic = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) Tx.applyMic()   // the mic the TX page picked (a Bluetooth headset's route), now that it may (code review)
         Tx.note.value = (if (ok) "Microphone allowed: press PTT again" else "Remote voice needs the microphone permission") to System.currentTimeMillis()
     }
     // the app going to the background with the finger down, or the chip leaving the screen: release
