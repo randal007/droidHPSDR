@@ -71,6 +71,8 @@ object Native : Engine {
     external fun netCheckLinkLost()
     /** The user's Stop: a pending dropout is forgotten (a later start isn't one). */
     external fun netCheckForget()
+    /** Test switch: the thread that reads the radio's stream at a higher priority (netcheck.c). */
+    external fun setNetBoost(on: Boolean)
 
     // deskHPSDR's tables, one entry per line, fields split by '|'
     override external fun filters(mode: Int): String     // title|low|high

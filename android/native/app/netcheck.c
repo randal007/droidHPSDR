@@ -37,6 +37,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
@@ -166,8 +167,34 @@ static void hl2_fifo(const unsigned char *f, int tx, double t) {
   }
 }
 
+/* Test switch (Randal, 2026-12-13): is the stream steadier when the thread that reads it runs at a higher
+ * priority? Gaps were 7-14 ms while the phone ran Bluetooth music and call audio at once, 2-5 ms otherwise.
+ * Set from the drawer, applied by the receive thread itself (a thread can only renice itself here). */
+static atomic_int boost_want, boost_state, boost_nice;   /* state: 0 off, 1 on, 2 Android refused */
+static int boost_applied, boost_orig;                    /* the receive thread's own */
+
+static void boost_apply(int on) {
+  int e = errno;
+  if (on) {
+    errno = 0;
+    boost_orig = getpriority(PRIO_PROCESS, 0);   /* on Linux: this thread */
+    if (errno) boost_orig = 0;
+    atomic_store(&boost_state, setpriority(PRIO_PROCESS, 0, -19) == 0 ? 1 : 2);
+  } else {
+    setpriority(PRIO_PROCESS, 0, boost_orig);
+    atomic_store(&boost_state, 0);
+  }
+  atomic_store(&boost_nice, getpriority(PRIO_PROCESS, 0));
+  boost_applied = on;
+  errno = e;
+}
+
+void droid_netcheck_set_boost(int on) { atomic_store(&boost_want, on != 0); }
+
 static void packet(const unsigned char *b) {
   double t = now_s();
+  int bw = atomic_load(&boost_want);
+  if (bw != boost_applied) boost_apply(bw);
   uint32_t s = (uint32_t)b[4] << 24 | (uint32_t)b[5] << 16 | (uint32_t)b[6] << 8 | b[7];
   int g = atomic_load(&gen);
   if (g != rx_gen || cur.start == 0) {
@@ -334,6 +361,14 @@ void droid_netcheck_poll(void) {
   }
   pthread_mutex_unlock(&sum_lock);
   if (button) log_line("new check (button)");
+  static int boost_logged;
+  int bs = atomic_load(&boost_state);
+  if (bs != boost_logged) {
+    boost_logged = bs;
+    if (bs == 1) log_line("test switch on: the receive thread at priority %d", atomic_load(&boost_nice));
+    else if (bs == 2) log_line("test switch on, but Android refused the priority (still %d)", atomic_load(&boost_nice));
+    else log_line("test switch off: the receive thread back at priority %d", atomic_load(&boost_nice));
+  }
   /* the radio runs (this is its loop thread) but nothing came for over a second: a dropout began */
   long long lp = atomic_load(&last_pkt_ns), none = 0;
   if (lp && now_s() - lp * 1e-9 > 1.0 && atomic_compare_exchange_strong(&outage_ns, &none, lp))
@@ -456,5 +491,7 @@ void droid_netcheck_get(double *o) {
   o[NC_WINDOWS] = sum.windows;
   o[NC_OUTAGES] = sum.outages;
   o[NC_WORST_OUTAGE] = sum.worst_outage / 1e3;
+  o[NC_BOOST] = atomic_load(&boost_state);
+  o[NC_BOOST_NICE] = atomic_load(&boost_nice);
   pthread_mutex_unlock(&sum_lock);
 }

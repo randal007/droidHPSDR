@@ -221,7 +221,9 @@ private object NetCheck {
     const val GAP = 5; const val BURST = 6; const val SECS = 7; const val TX_SECS = 8; const val WORST_GAP = 9
     const val WORST_BURST = 10; const val LOST = 11; const val UNDERRUNS = 12; const val OVERRUNS = 13
     const val FIFO_MIN = 14; const val MARGINAL = 15; const val BAD = 16; const val WINDOWS = 17; const val OUTAGES = 18
-    const val WORST_OUTAGE = 19; const val COUNT = 20
+    const val WORST_OUTAGE = 19; const val BOOST = 20; const val BOOST_NICE = 21; const val COUNT = 22
+    /** The test switch, as asked (not saved: off at every app start). */
+    var boost = false
 }
 
 /** Phone-only (Native, not the engine): in remote the link check says "not Ethernet", so PS stays locked. */
@@ -276,7 +278,33 @@ private fun LinkCheck(nc: DoubleArray) {
         else "Transmit (Two Tone) to check the radio's TX buffer too.",
         color = Dim, fontSize = 10.sp,
     )
+    BoostSwitch(nc)
     Text("Every second is written to netcheck.log in the app's folder.", color = Dim, fontSize = 10.sp)
+}
+
+/** Test switch (2026-12-13): is the stream steadier with the receive thread at a higher priority? Each
+ * change starts a new check, so the numbers above are for one setting only. */
+@Composable
+private fun BoostSwitch(nc: DoubleArray) {
+    var on by remember { mutableStateOf(NetCheck.boost) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        val state = nc[NetCheck.BOOST].toInt()
+        Text(
+            "Test: radio thread priority · " + when {
+                on && state == 1 -> "on (%d)".format(nc[NetCheck.BOOST_NICE].toInt())
+                on && state == 2 -> "Android refused it"
+                on -> "on…"
+                else -> "off"
+            },
+            color = if (on && state == 2) Amb else Dim, fontSize = 10.sp,
+        )
+        SmallButton(if (on) "Turn off" else "Turn on", on = on) {
+            on = !on
+            NetCheck.boost = on
+            Native.setNetBoost(on)
+            Native.netCheckReset()
+        }
+    }
 }
 
 /** The pages' frame, with a back button to the drawer. */

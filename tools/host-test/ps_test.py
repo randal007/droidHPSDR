@@ -49,6 +49,9 @@ try:
     ck('...and the props file remembers it was on',re.search(r'(?m)^droid_ps_held=1$',t) is not None)
     cmd('pslink 1 0'); l=restart(); w(2.5); a=nc(); ck('next Ethernet start: PS back on',a['ps']==1,a)
     cmd(f'tx {ENABLE} 0'); w(1); cmd('pslink 0 0'); restart(); w(1); cmd('pslink 1 0'); restart(); w(2); a=nc(); ck('switched off by hand: stays off',a['ps']==0,a)
+    # the test switch: the receive thread's priority (here, as on a phone without the right, it may be refused)
+    cmd('boost 1 0'); w(1); a=nc(); cmd('boost 0 0'); w(1); b=nc()
+    ck('test switch: the receive thread takes it (or says refused), and goes back',a['boost'] in (1,2) and b['boost']==0 and (a['boost']==2 or a['nice']==-19),f'{a} {b}')
     # dropouts: the Ethernet lost over a restart; a plain stop and start; last, the simulator frozen for 2.5 s
     # (last: after the freeze it floods its backlog and may stop sending; a real HL2 doesn't do that)
     w(1.5); a=nc(); cmd('nclost 0 0','stop 0 0'); line(); w(2); cmd('pslink 1 0'); cmd('start 0 0'); line(); w(2); c=nc()
