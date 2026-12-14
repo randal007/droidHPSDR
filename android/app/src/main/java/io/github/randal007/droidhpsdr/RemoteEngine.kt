@@ -38,13 +38,15 @@ class RemoteEngine private constructor(
     private val out: OutputStream,
     /** which address answered, for the screen (home WiFi / Tailscale) */
     val via: String,
+    /** the session key (section 7a): every line and hi this phone sends is signed with it */
+    private val session: ByteArray,
 ) : Engine {
 
     /** Why the server said no: version, key, busy, bad; or fake (the server didn't know the key). */
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 2   // server/link.h LINK_PROTO
+        const val PROTO = 3   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -85,6 +87,12 @@ class RemoteEngine private constructor(
             return o.toString("UTF-8")
         }
 
+        /** A signer for one thread: the first 16 bytes of HMAC-SHA256(session, msg) as 32 hex digits. */
+        internal class Signer(session: ByteArray) {
+            private val m = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(session, "HmacSHA256")) }
+            fun sig(msg: String): String = hex(m.doFinal(msg.toByteArray()).copyOf(16))
+        }
+
         private fun mac(key: String, what: String, a: String, b: String): String {
             val m = Mac.getInstance("HmacSHA256")
             m.init(SecretKeySpec(key.toByteArray(), "HmacSHA256"))
@@ -120,7 +128,11 @@ class RemoteEngine private constructor(
                     throw Refused("fake", "the server doesn't know the key: it isn't yours")
                 }
                 s.soTimeout = 0
-                return RemoteEngine(s, r, o, via).also { it.begin() }
+                // 7a: the session key, new every connection and never sent (server/link.c)
+                val m = Mac.getInstance("HmacSHA256")
+                m.init(SecretKeySpec(k.toByteArray(), "HmacSHA256"))
+                val session = m.doFinal("session $nonceS $nonceC".toByteArray())
+                return RemoteEngine(s, r, o, via, session).also { it.begin() }
             } catch (e: Exception) {
                 runCatching { s.close() }
                 throw e
@@ -229,7 +241,7 @@ class RemoteEngine private constructor(
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "pong" -> if (pingSent != 0L) { rttMs = nowMs() - pingSent; pingSent = 0 }
-                    "udp" -> if (udp == null && w.size >= 2) startRows(w[1])
+                    "udp" -> if (udp == null) startRows()
                 }
                 synchronized(lock) { lock.notifyAll() }
             }
@@ -244,15 +256,19 @@ class RemoteEngine private constructor(
         try {
             var lastPing = 0L
             var lastSent = 0L
+            // 7a: each line signed over its number, counting from 1; the server lets the phone go on any mismatch
+            val signer = Signer(session)
+            var n = 0L
+            fun line(sb: StringBuilder, l: String) { sb.append(l).append(' ').append(signer.sig("${++n} $l")).append('\n') }
             while (gone == null) {
                 val l = queue.poll(HERE_MS, TimeUnit.MILLISECONDS)
                 val now = nowMs()
                 val sb = StringBuilder()
-                if (l != null && l.isNotEmpty()) sb.append(l).append('\n')
-                while (true) { val m = queue.poll() ?: break; if (m.isNotEmpty()) sb.append(m).append('\n') }
-                if (now - lastPing >= 2000) { sb.append("ping\n"); lastPing = now; pingSent = now }
+                if (l != null && l.isNotEmpty()) line(sb, l)
+                while (true) { val m = queue.poll() ?: break; if (m.isNotEmpty()) line(sb, m) }
+                if (now - lastPing >= 2000) { line(sb, "ping"); lastPing = now; pingSent = now }
                 // transmit safety (remote section 6): the server ends any transmission after a second without a line
-                if (sb.isEmpty() && now - lastSent >= HERE_MS) sb.append("here\n")
+                if (sb.isEmpty() && now - lastSent >= HERE_MS) line(sb, "here")
                 if (sb.isNotEmpty()) { out.write(sb.toString().toByteArray()); out.flush(); lastSent = now }
             }
         } catch (e: Exception) {
@@ -307,15 +323,17 @@ class RemoteEngine private constructor(
     /** The waterfall's quality: points across the screen, rows a second (REMOTE-PLAN section 3d). */
     fun rowsQuality(points: Int, fps: Int) = send("rowsQuality", points, fps)
 
-    private fun startRows(token: String) {
+    private fun startRows() {
         val u = runCatching { DatagramSocket().apply { connect(sock.inetAddress, sock.port); soTimeout = 500 } }.getOrNull() ?: return
         udp = u
         if (gone != null) { u.close(); return }
-        Thread({ rowsLoop(u, token) }, "remote-rows").apply { isDaemon = true }.start()
+        Thread({ rowsLoop(u) }, "remote-rows").apply { isDaemon = true }.start()
     }
 
-    private fun rowsLoop(u: DatagramSocket, token: String) {
-        val hi = "hi $token".toByteArray()
+    private fun rowsLoop(u: DatagramSocket) {
+        // 7a: "hi <n> <sig>", n counting up (the server drops an old one: a replay)
+        val signer = Signer(session)
+        var hiN = 0L
         var hiAt = 0L
         val buf = ByteArray(2048)
         val pkt = DatagramPacket(buf, buf.size)
@@ -337,7 +355,10 @@ class RemoteEngine private constructor(
         }
         while (gone == null) {
             val now = nowMs()
-            if (now - hiAt >= 2000) { runCatching { u.send(DatagramPacket(hi, hi.size)) }; hiAt = now }
+            if (now - hiAt >= 2000) {
+                val hi = "hi ${++hiN}".let { "$it ${signer.sig(it)}" }.toByteArray()
+                runCatching { u.send(DatagramPacket(hi, hi.size)) }; hiAt = now
+            }
             try { u.receive(pkt) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: Exception) {
                 // an ICMP "unreachable" for one hi (a WiFi roam, a network change) shows up here: carry on, the
                 // next hi gets through. Only a closed socket (the link gone) ends it.

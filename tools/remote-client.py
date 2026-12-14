@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 2
+PROTO = 3
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -46,13 +46,16 @@ class Link:
         if len(hi) != 3 or hi[0] != 'droidhpsdr':
             raise Refused('bad', 'not a droidhpsdr-server: ' + ' '.join(hi))
         nonce_s, nonce_c = hi[2], os.urandom(16).hex()
-        self._send(f'hello {PROTO} {nonce_c} {self._mac("phone", nonce_s, nonce_c)} {enc(name)}')
+        self._send(f'hello {PROTO} {nonce_c} {self._mac("phone", nonce_s, nonce_c)} {enc(name)}', signed=False)
         w = self._line().split()
         if w and w[0] == 'refused':
             raise Refused(w[1] if len(w) > 1 else '?', dec(w[2]) if len(w) > 2 else '')
         if len(w) < 2 or w[0] != 'welcome' or not hmac.compare_digest(w[1], self._mac('server', nonce_c, nonce_s)):
             raise Refused('fake', "the server doesn't know the key: not ours")
         self.s.settimeout(None)
+        # 7a: the session key; every line from here on is signed over its number (server/link.c)
+        self.session = hmac.new(self.key, f'session {nonce_s} {nonce_c}'.encode(), hashlib.sha256).digest()
+        self.n_out, self.hi_n = 0, 0
         self.seq, self.lock = 0, threading.Lock()
         self.status, self.ack, self.radio, self.lists, self.done = [], 0, ('', ''), {}, {}
         self.on_status = None   # tests: called with (ack, status) for every status line
@@ -70,7 +73,14 @@ class Link:
             raise ConnectionError('the server hung up')
         return l.decode().rstrip('\r\n')
 
-    def _send(self, t):
+    def sig(self, msg):
+        return hmac.new(self.session, msg.encode(), hashlib.sha256).hexdigest()[:32]
+
+    def _send(self, t, signed=True, n=None):
+        """one line; after welcome signed over its number (n: a test's own number, to try a replay)"""
+        if signed and hasattr(self, 'session'):
+            if n is None: self.n_out += 1; n = self.n_out
+            t = f'{t} {self.sig(f"{n} {t}")}'
         self.s.sendall((t + '\n').encode())
 
     def _reader(self):
@@ -88,7 +98,6 @@ class Link:
                     elif k in ('dsp', 'tx', 'cat', 'tci', 'net'): setattr(self, k, [float(x) for x in w[1:]])
                     elif k == 'spots': self.spots += dec(w[1])
                     elif k == 'udp' and self.want_rows and self.udp is None:
-                        self.token = w[1]
                         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                         self.udp.connect((self.host, self.port))
                         self.udp.settimeout(0.5)
@@ -98,12 +107,17 @@ class Link:
             with self.changed:
                 self.gone = str(e); self.changed.notify_all()
 
+    def hi(self, n=None):
+        """the UDP hi, signed over its number (counting up; n: a test's own, to try a replay)"""
+        if n is None: self.hi_n += 1; n = self.hi_n
+        return f'hi {n} {self.sig(f"hi {n}")}'.encode()
+
     def _rows(self):
-        """the waterfall by UDP (server/rows.c): 'hi <token>' every 2 s, rows put back together"""
+        """the waterfall by UDP (server/rows.c): signed 'hi <n> <sig>' every 2 s, rows put back together"""
         parts, hi_at = {}, 0
         while self.gone is None:
             if time.time() - hi_at >= 2:
-                try: self.udp.send(f'hi {self.token}'.encode())
+                try: self.udp.send(self.hi())
                 except OSError: pass
                 hi_at = time.time()
             try: p = self.udp.recv(2048)

@@ -119,11 +119,17 @@ try:
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.settimeout(0.3); u.connect(('127.0.0.1', 50100))
     got = 0
     for i in range(6):
-        u.send(b'hi ' + b'0' * 32)
+        u.send(b'hi 999999 ' + b'0' * 32)   # a wrong signature
+        try: got += len(u.recv(2048))
+        except socket.timeout: pass
+    ck('a hi with a wrong signature gets no rows', got == 0, got)
+    got = 0
+    for i in range(6):
+        u.send(L.hi(1))   # the phone's first hi again, from elsewhere: a replay
         try: got += len(u.recv(2048))
         except socket.timeout: pass
     u.close()
-    ck('a wrong token gets no rows', got == 0, got)
+    ck('a replayed hi (an old number) gets no rows', got == 0, got)
     # the sound (section 4): Opus packets by UDP while PHONE is on; the simulator's carrier as a 1 kHz tone in USB
     L.call('setMode', 1); L.call('setFrequency', 14099000)
     ck('no sound before PHONE is on', not L.sound, len(L.sound))
@@ -184,11 +190,31 @@ try:
        sorted(set(seen_net)))
     L.close(); heard('stopped, settings saved')
 
+    # 7a: every line signed over its number; anything else lets the phone go
+    L = rc.Link('127.0.0.1', key=key, name='signing test')
+    L.call('setVolumeDb', -20)
+    with L.lock: L._send('99 setVolumeDb -10', signed=False)   # no signature
+    ck('a line without a signature: the phone is let go', heard('wrong signature', 5) is not None and L.wait(lambda: L.gone is not None, 3), L.gone)
+    L.close()
+    L = rc.Link('127.0.0.1', key=key, name='signing test')
+    L.call('setVolumeDb', -20)
+    with L.lock: L.seq += 1; L._send(f'{L.seq} setVolumeDb -10', n=1)   # signed, but with the first line's number: a replay
+    ck('a replayed line (an old number): the phone is let go', heard('wrong signature', 5) is not None and L.wait(lambda: L.gone is not None, 3), L.gone)
+    L.close()
+    L = rc.Link('127.0.0.1', key=key, name='signing test')
+    with L.lock:
+        L.seq += 1; L.n_out += 1; t = f'{L.seq} setVolumeDb -10'
+        L.s.sendall(f'{L.seq} setVolumeDb 0 {L.sig(f"{L.n_out} {t}")}\n'.encode())   # signed, then changed
+    ck('a changed line: the phone is let go', heard('wrong signature', 5) is not None and L.wait(lambda: L.gone is not None, 3), L.gone)
+    L.close()
+
     # a phone that goes quiet without hanging up (no pings): let go after 10 s
     s, f = raw(); nonce_s = f.readline().decode().split()[2]; nc = '1' * 32
     import hmac, hashlib
     m = hmac.new(key.replace(' ', '').encode(), f'phone {nonce_s} {nc}'.encode(), hashlib.sha256).hexdigest()
-    s.sendall(f'hello {rc.PROTO} {nc} {m} quiet\n'.encode()); f.readline(); s.sendall(b'1 start\n'); t0 = time.time()
+    s.sendall(f'hello {rc.PROTO} {nc} {m} quiet\n'.encode()); f.readline()
+    sk = hmac.new(key.replace(' ', '').encode(), f'session {nonce_s} {nc}'.encode(), hashlib.sha256).digest()
+    s.sendall(f'1 start {hmac.new(sk, b"1 1 start", hashlib.sha256).hexdigest()[:32]}\n'.encode()); t0 = time.time()
     ck('a phone that goes quiet: dropped after 10 s and the radio stopped',
        heard('went quiet for 10 s', 20) is not None and 9 < time.time() - t0 < 14 and heard('stopped, settings saved') is not None,
        f'{time.time() - t0:.1f} s')

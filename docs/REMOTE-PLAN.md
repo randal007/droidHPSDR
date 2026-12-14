@@ -194,6 +194,19 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 - **First:** sign every command after the handshake (a session key from the two nonces, a MAC per line),
   or put the link in TLS: today only the handshake proves the key (docs/REVIEW-TODO.md 11).
 - **Done when:** dummy load at home, then over mobile data, then on the air.
+- **Started 2026-12-14** (Randal away from the radio: "lets start on section 7"). **Randal's picks:** the mic goes
+  to the server **only while PTT is held** (no VOX in remote); the server **unkeys 0.5 s** after the mic packets stop;
+  mic quality: he asked whether 48 kbit/s helps 5 kHz ESSB: measure 32 vs 48 below 5 kHz (Opus limited to the
+  band that's sent, music mode) and show him the numbers.
+
+| Step | What | State |
+|---|---|---|
+| 7a | Signed link: session key = HMAC-SHA256(key, "session " nonce_s " " nonce_c); every phone line ends with the first 16 bytes of HMAC(session, "<n> <line>"), n counting lines; the UDP hi is "hi <n> <sig>", n counting up. A mismatch lets the phone go; an old hi is dropped. Link protocol 3. REVIEW-TODO 11 and 12 | **Built**, host test `remote`: no signature, a replayed line, a changed line, a forged hi, a replayed hi |
+| 7b | Phone mic to the server: Opus over UDP, numbered and signed; a jitter buffer on the server into upstream's mic ring (audio_net.c's input side). In Remote the mic is always the phone's | |
+| 7c | PTT inside the mic packets: key once ~80 ms is buffered; the release unkeys after the buffer has played out; packets stop for 0.5 s: unkey (section 6's 1 s check behind it) | |
+| 7d | The phone: mic (built-in or Bluetooth) -> Opus -> signed packets while the PTT chip is held | |
+| 7e | Simulator tests: a tone with PTT, keying times, first and last words there, the link lost mid-over, forged or replayed packets key nothing, made-up jitter and loss | |
+| 7f | Randal: dummy load at home (and kill -9 the server during TUNE: the HL2 unkeys), mobile data, on the air | |
 
 ### 8 to 11
 - **8:** "The server's settings page" below. Could come any time after 5.

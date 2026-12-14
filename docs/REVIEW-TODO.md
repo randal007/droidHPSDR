@@ -89,10 +89,10 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
 10. **server/link.c** Two connection slots; one that hasn't said hello keeps its slot 5 s, and a third is closed at
    once. Something on the LAN holding the spare slot could keep the phone from relinking. Nothing in the shack
    does that; the server listens only where the firewall lets it (home LAN, Tailscale).
-11. **server/link.c** Only the handshake proves the key: commands after it carry no signature, so someone who can
+11. **Done 2026-12-14 (remote 7a):** every phone line is signed with a session key over its number. Was: **server/link.c** Only the handshake proves the key: commands after it carry no signature, so someone who can
     inject into the TCP stream on the LAN could send commands. Receive only for now; **settle it before section 7
     (transmit)** (REMOTE-PLAN.md section 7 says so).
-12. **server/link.c** The waterfall's UDP token travels in plain text over TCP: someone who reads it could send a
+12. **Done 2026-12-14 (remote 7a):** the hi is signed over a number counting up (no token). Was: **server/link.c** The waterfall's UDP token travels in plain text over TCP: someone who reads it could send a
     `hi` from a forged address and point about 30 rows a second at it for as long as they keep sending (each
     `hi` moves the rows; the phone's own every 2 s only wins them back for a moment), blanking the phone's waterfall.
     Goes with item 11, before section 7: bind `hi` to the session (an HMAC over a counter). Review of remote

@@ -17,6 +17,12 @@
  * phone again (same name: the phone puts an id of its own in it) takes over its old connection, which
  * the server may not yet know is gone; the radio keeps running.
  *
+ * After welcome both sides make the session key, HMAC-SHA256(key, "session " nonce_s " " nonce_c) (32 bytes),
+ * and every line the phone sends ends with " <sig>": the first 16 bytes, as 32 hex digits, of
+ * HMAC-SHA256(session key, "<n> <line>"), n counting the phone's lines from 1. A line made up, changed, replayed or
+ * left out doesn't match and the server lets the phone go (section 7a; before it, only the handshake proved the
+ * key). What the server sends isn't signed: it can't key the radio. The signatures are left out below.
+ *
  * Then the phone sends commands, each with its own number counting up:
  *   <seq> <name> <args...>      the Engine's calls by name (Engine.kt), e.g. "17 setFrequency 14074000"
  * and the server answers every one, in order:
@@ -34,10 +40,11 @@
  *                               shown on the phone). 10 s of nothing = gone.
  * The phone also sends "here" (no answer) every 250 ms when it has sent nothing else: transmit safety (section 6),
  * below.
- *   udp <token>                 once, after welcome: the waterfall comes by UDP (below)
+ *   udp                         once, after welcome: the waterfall comes by UDP (below)
  * The phone gone (or "stop"): the server stops the radio and lets go of it (REMOTE-PLAN decision 3).
  *
- * The waterfall (section 3): UDP on the same port number. The phone sends "hi <token>" by UDP every 2 s
+ * The waterfall (section 3): UDP on the same port number. The phone sends "hi <n> <sig>" by UDP every 2 s (n
+ * counting up, sig as above over "hi <n>"; an old n is a replay and dropped)
  * from its own socket (so it gets through home routers and Tailscale: the phone opens the way); the rows
  * go to wherever the last good "hi" came from, packed as rows.c says. Nothing without a "hi" in the last
  * 10 s. The phone picks the quality with the command "rowsQuality <points per screen> <rows a second>".
@@ -214,6 +221,7 @@ typedef struct {
   char in[8192];
   size_t in_used;
   int skipping;               /* the rest of a line too long to keep */
+  unsigned long long in_n;    /* lines taken since welcome: each one's signature covers its number (7a) */
   char *out;
   size_t out_used, out_cap;
   int closing;                /* send what's queued, then hang up */
@@ -223,7 +231,17 @@ typedef struct {
 static conn cs[MAX_CONN];
 static int listen_fd = -1;
 static int udp_fd = -1;
-static char udp_token[33];             /* the phone's, for its UDP "hi"; "" = no phone */
+static unsigned char session[32];      /* the phone's session key (7a), from the pairing key and both nonces */
+static int have_session;               /* a phone is connected: its "hi" and packets are checked with session */
+static unsigned long long hi_last;     /* the number of the last "hi" taken: an older one is a replay */
+
+/* a signature after the handshake (7a): the first 16 bytes of HMAC-SHA256(session key, msg), as 32 hex digits */
+static void sig(const char *msg, size_t n, char out[33]) {
+  unsigned char m[32];
+  unsigned int len = sizeof m;
+  HMAC(EVP_sha256(), session, sizeof session, (const unsigned char *)msg, n, m, &len);
+  hex(m, 16, out);
+}
 static struct sockaddr_in udp_peer;    /* where the rows go */
 static double udp_heard;               /* the last good "hi"; 0 = none */
 static int q_points = 2048, q_fps = 30;
@@ -316,7 +334,7 @@ int link_phone(void) { return the_phone() != NULL; }
 
 static void udp_forget(void) {
   pthread_mutex_lock(&peer_lock);
-  udp_token[0] = 0;
+  have_session = 0;
   udp_heard = 0;
   pthread_mutex_unlock(&peer_lock);
 }
@@ -379,7 +397,8 @@ int link_fds(struct pollfd *p) {
   return k;
 }
 
-/* The phone's UDP "hi <token>": that's where the rows go. Anything else is dropped unread. */
+/* The phone's UDP "hi <n> <sig>" (n counting up, sig over "hi <n>"): that's where the rows go. Anything else, an
+ * old number (a replay) or a wrong signature, is dropped unread. */
 static void udp_in(void) {
   for (int i = 0; i < 16; i++) {
     char b[80];
@@ -388,7 +407,13 @@ static void udp_in(void) {
     ssize_t r = recvfrom(udp_fd, b, sizeof b - 1, 0, (struct sockaddr *)&from, &fl);
     if (r < 0) return;
     b[r] = 0;
-    if (!udp_token[0] || r != 3 + 32 || strncmp(b, "hi ", 3) || CRYPTO_memcmp(b + 3, udp_token, 32)) continue;
+    unsigned long long n;
+    char got[40], want[33], msg[40];
+    if (!have_session || sscanf(b, "hi %llu %39s", &n, got) != 2 || strlen(got) != 32 || n <= hi_last) continue;
+    int ml = snprintf(msg, sizeof msg, "hi %llu", n);
+    sig(msg, (size_t)ml, want);
+    if (CRYPTO_memcmp(want, got, 32)) continue;
+    hi_last = n;
     if (!udp_heard || from.sin_addr.s_addr != udp_peer.sin_addr.s_addr || from.sin_port != udp_peer.sin_port) {
       char a[INET_ADDRSTRLEN];
       inet_ntop(AF_INET, &from.sin_addr, a, sizeof a);
@@ -497,14 +522,18 @@ static void hello(conn *c, char *line) {
   char back[65];
   mac("server", nonce_c, c->nonce, back);
   put(c, "welcome %s droidhpsdr-server", back);
-  unsigned char r[16];
-  if (getrandom(r, sizeof r, 0) == (ssize_t)sizeof r) {
-    pthread_mutex_lock(&peer_lock);
-    hex(r, sizeof r, udp_token);
-    udp_heard = 0;
-    pthread_mutex_unlock(&peer_lock);
-    put(c, "udp %s", udp_token);
-  }
+  /* 7a: the session key, HMAC-SHA256(pairing key, "session <nonce_s> <nonce_c>"): new every connection, never sent */
+  char sm[128];
+  int sl = snprintf(sm, sizeof sm, "session %s %s", c->nonce, nonce_c);
+  unsigned int len = sizeof session;
+  pthread_mutex_lock(&peer_lock);
+  HMAC(EVP_sha256(), the_key, 16, (const unsigned char *)sm, (size_t)sl, session, &len);
+  have_session = 1;
+  hi_last = 0;
+  udp_heard = 0;
+  pthread_mutex_unlock(&peer_lock);
+  c->in_n = 0;
+  put(c, "udp");
   sound_wanted = 0;
   atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
   forget_sent();
@@ -630,6 +659,17 @@ static void line_in(conn *c, char *line) {
   c->heard = mono();
   if (c->closing) return;
   if (!c->authed) { hello(c, line); return; }
+  /* 7a: every line ends with " <sig>", sig over "<number> <line>", the number counting lines since welcome: a
+   * line made up, changed, replayed or left out doesn't match, and the phone is let go */
+  char *sp = strrchr(line, ' ');
+  static char msg[sizeof ((conn *)0)->in + 32];
+  char want[33];
+  int ml = sp && strlen(sp + 1) == 32 ? (*sp = 0, snprintf(msg, sizeof msg, "%llu %s", ++c->in_n, line)) : -1;
+  if (ml > 0 && (size_t)ml < sizeof msg) sig(msg, (size_t)ml, want);
+  if (ml <= 0 || (size_t)ml >= sizeof msg || CRYPTO_memcmp(want, sp + 1, 32)) {
+    phone_gone(c, "sent a line with a wrong signature");
+    return;
+  }
   phone_heard_at = c->heard;
   atomic_store(&droid_link_silent, 0);   /* now, not at the next tick: a PTT in this same batch must not be refused */
   command(c, line);
