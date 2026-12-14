@@ -167,9 +167,10 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
   release, crash the server, two phones at once. Each must end in receive.
 - **Done when:** every one of those is an automatic test.
 - **State 2026-12-14: built and tested on the simulator** (Randal away from the radio, "let's start on section 6"):
-  host test `txsafe`, 31 checks, the simulator's own PTT bit as the truth. Review round 1 (e6ac560d): two fixes,
+  host test `txsafe`, 32 checks, the simulator's own PTT bit as the truth. Review round 1 (e6ac560d): two fixes,
   a silent link now refuses new keying up front (`droid_link_silent`, like Transmit enabled off) instead of
-  starting it and cutting it 20 ms later, and the phone times its lines on a clock that doesn't step back. Round 2: the fixes; nothing to try on the
+  starting it and cutting it 20 ms later, and the phone times its lines on a clock that doesn't step back. Round 2 (24fd005b): one fix, the first line back after a stall clears the
+  silent flag itself (a TUNE in it was refused as "link lost"). No third round without Randal; nothing to try on the
   real radio until section 7 (the server stays receive only).
 - **Randal, 2026-12-14:** a second without the phone = **just back to receive**, held until the PTT (or the CAT/TCI
   program) lets go, as after the TX timeout; "Transmit enabled" stays on. **Highest drive 100 %** (no cap) unless

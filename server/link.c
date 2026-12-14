@@ -490,6 +490,7 @@ static void hello(conn *c, char *line) {
   }
   c->authed = 1;
   phone_heard_at = mono();
+  atomic_store(&droid_link_silent, 0);
   snprintf(phone_name, sizeof phone_name, "%.63s", name);
   time_t t = time(NULL);
   strftime(phone_since, sizeof phone_since, "%H:%M", localtime(&t));
@@ -630,6 +631,7 @@ static void line_in(conn *c, char *line) {
   if (c->closing) return;
   if (!c->authed) { hello(c, line); return; }
   phone_heard_at = c->heard;
+  atomic_store(&droid_link_silent, 0);   /* now, not at the next tick: a PTT in this same batch must not be refused */
   command(c, line);
 }
 

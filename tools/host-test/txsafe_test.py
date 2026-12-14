@@ -179,6 +179,12 @@ try:
     L.quiet = False
     ck('...and the phone is told why (the link)', L.wait(lambda: L.tx[TXS_REFUSED] == TXR_LINK, 3), L.tx[TXS_REFUSED])
     ck('...TUNE does not come back when it is heard again', stays(off, 2))
+    # quiet for 1.5 s, then TUNE as the first line back: it works (code review round 2: the silent flag is cleared by
+    # the line itself, not at the next tick)
+    L.quiet = True; time.sleep(1.5)
+    with L.lock: L.seq += 1; L._send(f'{L.seq} txSet {TX_TUNE} 1'); L.quiet = False
+    ck('quiet for 1.5 s, then TUNE as the first line back: it transmits', until(on, 2) is not None, L.tx[TXS_REFUSED])
+    L.call('txSet', TX_TUNE, 0); until(off, 2)
     # PureSignal's Two Tone (not locked in remote: only PureSignal itself is)
     L.call('txSet', TWOTONE, 1); a = until(on, 3); L.quiet = True; t = until(off, 4); L.quiet = False
     ck('Two Tone, the phone goes quiet: back to receive within 2 s', a is not None and t is not None and t < 2.0, (a, t))
