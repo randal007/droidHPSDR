@@ -51,7 +51,8 @@
 __asm__(".section .rodata\n.global web_page_html\nweb_page_html:\n.incbin \"server/page.html\"\n.byte 0\n.previous");
 extern const char web_page_html[];
 
-#define CLIENTS 16   /* browsers open spare connections ahead and say nothing on them: STOP must still get in */
+#define CLIENTS WEB_CLIENTS   /* web_fds() fills 1 + CLIENTS: main.c's array is WEB_FDS long (code review) */
+_Static_assert(1 + CLIENTS <= WEB_FDS, "main.c's pollfd array must hold the page's sockets");
 typedef struct {
   int fd;
   double opened;

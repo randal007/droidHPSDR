@@ -11,8 +11,9 @@
 int web_init(int port, const char *key, char *err, size_t n);
 void web_set_key(const char *key);
 int web_listening(void);
-/* the sockets to wait on (at most WEB_FDS), then web_io() with what ppoll() found */
-#define WEB_FDS 5
+/* the sockets to wait on (at most WEB_FDS: the listener and the clients), then web_io() with what ppoll() found */
+#define WEB_CLIENTS 16   /* browsers open spare connections ahead and say nothing on them: STOP must still get in */
+#define WEB_FDS (1 + WEB_CLIENTS)
 int web_fds(struct pollfd *p);
 void web_io(const struct pollfd *p, int n);
 /* often (the main loop): on-air edges for "What happened", slow browsers */

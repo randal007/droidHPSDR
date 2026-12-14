@@ -18,7 +18,7 @@ shutil.rmtree(cfg, ignore_errors=True); shutil.rmtree(data, ignore_errors=True)
 os.makedirs(cfg + '/droidhpsdr-server'); os.makedirs(data + '/droidhpsdr-server')
 CONF = cfg + '/droidhpsdr-server/server.conf'
 open(CONF, 'w').write('# my notes\nradio_ip = 127.0.0.1   # the simulator\nport = 50100\nreceive_only = 0\n'
-                      'tx_time_limit = 90\nmax_drive = 40\n')
+                      'tx_time_limit = 90\nmax_drive = 30\nmax_drive = 40\n')   # twice: the last one counts
 w = os.path.join(S, '..', '..', 'wdspWisdom01')
 if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
 # 8c: a stand-in systemd-inhibit (no logind here) that marks while it holds, and the service installed
@@ -181,7 +181,7 @@ try:
     ck('highest drive 75, longest transmission 5 min: shown and saved', st == [200, 200] and s['max_drive'] == 75
        and s['tx_time_limit'] == 300 and 'max_drive = 75\n' in conf and 'tx_time_limit = 300\n' in conf, conf)
     ck('...the rest of server.conf kept, comments too', conf.startswith('# my notes\nradio_ip = 127.0.0.1   # the simulator\nport = 50100\n')
-       and conf.count('max_drive') == 1, conf)
+       and conf.count('max_drive') == 1, conf)   # the second copy dropped: it would undo the change at the next start
     do('set tx_time_limit 60')   # under the phone's own 2 min: the phone shows it (the lower of the two holds)
     ck('...a limit under the phone\'s own timeout shows on the phone', L.wait(lambda: L.tx and L.tx[TX_TIMEOUT] == 60, 2),
        L.tx and L.tx[TX_TIMEOUT])

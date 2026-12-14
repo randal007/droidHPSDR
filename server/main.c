@@ -276,7 +276,9 @@ static int conf_write(const char *k, const char *v) {
   snprintf(dir, sizeof dir, "%s", config);
   char *sl = strrchr(dir, '/');
   if (sl) { *sl = 0; make_dirs(dir); }
-  FILE *in = fopen(config, "r"), *out = fopen(tmp, "w");
+  FILE *in = fopen(config, "r");
+  if (!in && errno != ENOENT) return -1;   /* unreadable: never write a file with only this line (code review) */
+  FILE *out = fopen(tmp, "w");
   if (!out) { if (in) fclose(in); return -1; }
   char line[512];
   int done = 0;
@@ -286,8 +288,11 @@ static int conf_write(const char *k, const char *v) {
     while (isspace((unsigned char)*p)) p++;
     const char *q = p + kl;
     while (*q == ' ' || *q == '\t') q++;
-    if (!done && !strncmp(p, k, kl) && *q == '=') { fprintf(out, "%s = %s\n", k, v); done = 1; }
-    else fputs(line, out);
+    if (!strncmp(p, k, kl) && *q == '=') {   /* the first one changed, any later ones dropped: read_config takes the
+                                                last, so a later copy would undo this at the next start (code review) */
+      if (!done) fprintf(out, "%s = %s\n", k, v);
+      done = 1;
+    } else fputs(line, out);
   }
   if (!done) fprintf(out, "%s = %s\n", k, v);
   if (in) fclose(in);

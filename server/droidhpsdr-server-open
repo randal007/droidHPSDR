@@ -2,7 +2,7 @@
 # droidHPSDR server's icon (remote section 8c): start the server if it isn't running (its systemd user service),
 # wait for its settings page, open it in the browser. Installed by server/install.sh.
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/droidhpsdr-server/server.conf
-port=$(sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$conf" 2>/dev/null | head -1)
+port=$(sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$conf" 2>/dev/null | tail -1)   # the last one counts, as for the server
 page=$(( ${port:-50100} + 1 ))
 url="http://127.0.0.1:$page/"
 up() { (exec 3<>"/dev/tcp/127.0.0.1/$page") 2>/dev/null; }

@@ -115,8 +115,11 @@ const secs=v=>v%60?v+' s':v/60+' min', nearest=v=>LIMITS.reduce((b,x,i)=>Math.ab
 const fill=id=>{const e=$(id);e.style.setProperty('--p',(e.value-e.min)/(e.max-e.min)*100+'%')};
 const dragging={};
 async function act(body){
-  const r=await fetch('/do',{method:'POST',headers:{'X-Token':T},body});
-  const e=$('err'); if(r.ok){e.style.display='none'}else{e.textContent=await r.text();e.style.display='block'}
+  const e=$('err');
+  try{
+    const r=await fetch('/do',{method:'POST',headers:{'X-Token':T},body});
+    if(r.ok){e.style.display='none'}else{e.textContent=await r.text();e.style.display='block'}
+  }catch(x){e.textContent='Not changed: the server can\'t be reached';e.style.display='block'}
   poll();
 }
 // STOP must get through (code review): tried again 4 times, and said on the button if it still didn't
@@ -132,9 +135,9 @@ $('stop').onclick=async()=>{
 };
 $('ro').onclick=()=>act('set receive_only '+($('ro').classList.contains('on')?0:1));
 $('drivesl').oninput=()=>{dragging.drive=1;fill('drivesl');$('drive').textContent=$('drivesl').value+' %'};
-$('drivesl').onchange=async()=>{await act('set max_drive '+$('drivesl').value);dragging.drive=0};
+$('drivesl').onchange=async()=>{try{await act('set max_drive '+$('drivesl').value)}finally{dragging.drive=0}};
 $('limitsl').oninput=()=>{dragging.limit=1;fill('limitsl');$('limit').textContent=secs(LIMITS[$('limitsl').value])};
-$('limitsl').onchange=async()=>{await act('set tx_time_limit '+LIMITS[$('limitsl').value]);dragging.limit=0};
+$('limitsl').onchange=async()=>{try{await act('set tx_time_limit '+LIMITS[$('limitsl').value])}finally{dragging.limit=0}};
 $('auto').onclick=()=>act('set autostart '+($('auto').classList.contains('on')?0:1));
 $('awake').onclick=()=>act('set stay_awake '+($('awake').classList.contains('on')?0:1));
 $('newkey').onclick=()=>{if(confirm('Make a new pairing key?\n\nThe phone paired now is let go and has to scan the new code.'))act('new_key')};
