@@ -62,6 +62,8 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
    <div class="row"><span>Port</span><span class="v" id="port"></span></div></div>
   <div class="card"><h2>RADIO AND COMPUTER</h2>
    <div class="row"><span>Shack speaker<small class="dim">set on the phone's Remote page</small></span><span class="v" id="spk"></span></div>
+   <div class="row"><span>Start by itself<small class="dim" id="autonote">when you log in</small></span><div class="sw" id="auto"></div></div>
+   <div class="row"><span>Stay awake<small class="dim" id="awakenote">while a phone is connected</small></span><div class="sw" id="awake"></div></div>
   </div>
  </div>
 </div>
@@ -98,6 +100,10 @@ function show(s){
   $('ro').className='sw'+(s.receive_only?' on':'');
   if(!dragging.drive){$('drivesl').value=s.max_drive;fill('drivesl');$('drive').textContent=s.max_drive+' %'}
   if(!dragging.limit){$('limitsl').value=nearest(s.tx_time_limit);fill('limitsl');$('limit').textContent=secs(s.tx_time_limit)}
+  $('auto').className='sw'+(s.autostart>0?' on':''); $('auto').style.opacity=s.autostart<0?.4:1;
+  $('autonote').textContent=s.autostart<0?'not installed: run server/install.sh':'when you log in';
+  $('awake').className='sw'+(s.stay_awake?' on':'');
+  $('awakenote').textContent='while a phone is connected'+(s.awake_held?' · holding now':'');
   $('spk').textContent=!s.phone?'On (no phone)':s.speaker_muted?'Silent':'On';
   $('key').textContent=s.key.replace(/(.{4})(?=.)/g,'$1 ');
   $('home').textContent=s.home||'none'; $('away').textContent=s.away||'not connected'; $('port').textContent=s.port;
@@ -119,6 +125,8 @@ $('drivesl').oninput=()=>{dragging.drive=1;fill('drivesl');$('drive').textConten
 $('drivesl').onchange=async()=>{await act('set max_drive '+$('drivesl').value);dragging.drive=0};
 $('limitsl').oninput=()=>{dragging.limit=1;fill('limitsl');$('limit').textContent=secs(LIMITS[$('limitsl').value])};
 $('limitsl').onchange=async()=>{await act('set tx_time_limit '+LIMITS[$('limitsl').value]);dragging.limit=0};
+$('auto').onclick=()=>act('set autostart '+($('auto').classList.contains('on')?0:1));
+$('awake').onclick=()=>act('set stay_awake '+($('awake').classList.contains('on')?0:1));
 $('newkey').onclick=()=>{if(confirm('Make a new pairing key?\n\nThe phone paired now is let go and has to scan the new code.'))act('new_key')};
 poll(); setInterval(poll,500);
 </script></body></html>

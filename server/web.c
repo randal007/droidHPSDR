@@ -16,7 +16,8 @@
  *   GET /state           JSON, polled twice a second: the radio, the phone, the HL2, the settings, what happened
  *   GET /qr.svg?t=<tok>  the pairing QR code (the qrencode program), made again when the key or addresses change
  *   POST /do             one action as the body: "stop" (back to receive, Transmit enabled off);
- *                        "set receive_only|max_drive|tx_time_limit <n>" (applied, saved in server.conf);
+ *                        "set receive_only|max_drive|tx_time_limit|stay_awake <n>" (applied, saved in server.conf);
+ *                        "set autostart <0|1>" (the systemd user service, computer.c);
  *                        "new_key" (the phone paired with the old one is let go)
  *
  * GPL v3 or later, like the rest of droidHPSDR.
@@ -44,6 +45,7 @@
 #include "engine_text.h"
 #include "link.h"
 #include "web.h"
+#include "computer.h"
 
 /* the page, built in (build.sh compiles from the repo's top folder) */
 __asm__(".section .rodata\n.global web_page_html\nweb_page_html:\n.incbin \"server/page.html\"\n.byte 0\n.previous");
@@ -237,6 +239,8 @@ static void state_json(buf *o) {
       link_receive_only, atomic_load(&droid_drive_cap), atomic_load(&droid_tx_time_cap),
       atomic_load(&droid_speaker_mute), web_server_port());
   add_str(o, key_now ? key_now : "");
+  add(o, ",\"autostart\":%d,\"stay_awake\":%d,\"awake_held\":%d", computer_autostart(), computer_stay_awake,
+      computer_awake_held());
   add(o, ",\"home\":");
   add_str(o, home);
   add(o, ",\"away\":");

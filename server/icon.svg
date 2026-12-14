@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="256" height="256">
+<!-- droidHPSDR server: the app's launcher drawing (android/app/src/main/res/drawable/ic_launcher.xml) -->
+<rect width="108" height="108" rx="20" fill="#0A1430"/>
+<path d="M18,72 L34,70 L40,52 L46,70 L58,69 L64,38 L70,69 L90,70" fill="none" stroke="#1FA84A" stroke-width="3"/>
+<path d="M18,84 L34,82 L40,62 L46,82 L58,81 L64,46 L70,81 L90,82" fill="none" stroke="#F2862A" stroke-width="3"/>
+</svg>

@@ -47,6 +47,8 @@
  *   max_drive     the highest drive in %, whatever asks (phone, TUNE, CAT, TCI, MIDI); default 100
  *   tx_time_limit the longest transmission in seconds; the phone's TX timeout can't go over it, and its
  *                 "off" becomes it (default 120, Randal 2026-12-14)
+ *   stay_awake    1: no sleep or idle lock while a phone is connected (systemd-inhibit; default), 0: off
+ * The settings page writes receive_only, max_drive, tx_time_limit and stay_awake back into this file.
  *   hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
  *   hl2_split_off, hl2_region_60m, hl2_iaru_region: the app's SDR Device
  *                 settings (droid_app.h HL2_*), sent after each start when given
@@ -82,6 +84,7 @@
 #include "droid_app.h"
 #include "link.h"
 #include "web.h"
+#include "computer.h"
 extern DISCOVERED *radio;   /* src/radio.h: the radio found */
 
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
@@ -214,6 +217,7 @@ static int read_config(const char *path, int must_exist) {
     }
     else if (!strcmp(k, "freq")) opts.freq = (long long)d;
     else if (!strcmp(k, "receive_only")) link_receive_only = d != 0;
+    else if (!strcmp(k, "stay_awake")) computer_stay_awake = d != 0;
     else if (!strcmp(k, "max_drive")) {
       if (d < 0 || d > 100) { say("%s:%d: max_drive: 0 to 100 (%%)", path, n); bad = 1; }
       else atomic_store(&droid_drive_cap, (int)d);
@@ -309,6 +313,14 @@ int server_setting(const char *k, int v, char *err, size_t n) {
     atomic_store(&droid_tx_time_cap, v);
     if (v % 60) web_event("Longest transmission set to %d s", v);
     else web_event("Longest transmission set to %d min", v / 60);
+  } else if (!strcmp(k, "stay_awake")) {
+    computer_stay_awake = v != 0;
+    web_event("Stay awake %s", v ? "on" : "off");
+  } else if (!strcmp(k, "autostart")) {   /* not in server.conf: the service's own link (computer.c) */
+    if (computer_set_autostart(v != 0, err, n) != 0) return -1;
+    web_event("Start by itself %s", v ? "on (from the next login)" : "off");
+    say("the settings page: start by itself %s", v ? "on" : "off");
+    return 0;
   } else {
     snprintf(err, n, "unknown setting %s", k);
     return -1;
@@ -457,6 +469,10 @@ static void tick(void) {
   int sp = atomic_load(&start_phase);
   if (sp == 1) return;          /* starting: discovery can take a while */
   if (sp == 2) start_done();
+  if (computer_tick(link_phone()) < 0) {
+    say("couldn't keep the computer awake (systemd-inhibit)");
+    web_event("Couldn't keep the computer awake (systemd-inhibit)");
+  }
   if (!wanted && droid_radio_running() && !quit_signal) {   /* the phone left while it was starting */
     stop_radio();
     droid_netcheck_forget();
@@ -561,6 +577,13 @@ int main(int argc, char **argv) {
     char dir[480];
     xdg_dir(dir, sizeof dir, "XDG_CONFIG_HOME", ".config");
     snprintf(config, sizeof config, "%s/server.conf", dir);
+  }
+  {
+    const char *x = getenv("XDG_CONFIG_HOME"), *home = getenv("HOME");
+    char ch[480];
+    if (x && x[0] == '/') snprintf(ch, sizeof ch, "%s", x);
+    else snprintf(ch, sizeof ch, "%s/.config", home ? home : ".");
+    computer_init(ch);
   }
   xdg_dir(data, sizeof data, "XDG_DATA_HOME", ".local/share");
   if (make_dirs(data) != 0) {
@@ -687,6 +710,7 @@ int main(int argc, char **argv) {
   }
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
   stop_radio();
+  computer_quit();
   say("bye");
   return 0;
 }

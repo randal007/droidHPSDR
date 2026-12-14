@@ -1,0 +1,18 @@
+#!/bin/bash
+# droidHPSDR server's icon (remote section 8c): start the server if it isn't running (its systemd user service),
+# wait for its settings page, open it in the browser. Installed by server/install.sh.
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/droidhpsdr-server/server.conf
+port=$(sed -n 's/^[[:space:]]*port[[:space:]]*=[[:space:]]*\([0-9]*\).*/\1/p' "$conf" 2>/dev/null | head -1)
+page=$(( ${port:-50100} + 1 ))
+url="http://127.0.0.1:$page/"
+up() { (exec 3<>"/dev/tcp/127.0.0.1/$page") 2>/dev/null; }
+if ! up; then
+  systemctl --user start droidhpsdr-server.service 2>/dev/null
+  for _ in $(seq 1 100); do up && break; sleep 0.2; done   # the first start makes FFT plans: it can take a while
+fi
+if ! up; then
+  notify-send "droidHPSDR server" "It didn't start: journalctl --user -u droidhpsdr-server" 2>/dev/null ||
+    echo "droidHPSDR server didn't start: journalctl --user -u droidhpsdr-server" >&2
+  exit 1
+fi
+exec xdg-open "$url"

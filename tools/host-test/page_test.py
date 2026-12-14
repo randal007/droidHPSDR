@@ -21,7 +21,17 @@ open(CONF, 'w').write('# my notes\nradio_ip = 127.0.0.1   # the simulator\nport 
                       'tx_time_limit = 90\nmax_drive = 40\n')
 w = os.path.join(S, '..', '..', 'wdspWisdom01')
 if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
-env = dict(os.environ, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=data, DROIDHPSDR_TEST='1')
+# 8c: a stand-in systemd-inhibit (no logind here) that marks while it holds, and the service installed
+fake = S + '/fake'
+os.makedirs(fake, exist_ok=True)
+HELD = S + '/inhibit.held'
+open(fake + '/systemd-inhibit', 'w').write(f'#!/bin/bash\necho "$@" > {HELD}\n"${{@: -1}}"\nrm -f {HELD}\n')
+os.chmod(fake + '/systemd-inhibit', 0o755)
+if os.path.exists(HELD): os.remove(HELD)
+os.makedirs(cfg + '/systemd/user')
+open(cfg + '/systemd/user/droidhpsdr-server.service', 'w').write('[Service]\nExecStart=/bin/true\n')
+WANTS = cfg + '/systemd/user/default.target.wants/droidhpsdr-server.service'
+env = dict(os.environ, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=data, DROIDHPSDR_TEST='1', PATH=fake + ':' + os.environ['PATH'])
 
 simlog = S + '/sim-page.log'
 sim = subprocess.Popen(['stdbuf', '-oL', S + '/hpsdrsim', '-hermeslite2'], stdin=subprocess.PIPE, stdout=open(simlog, 'w'),
@@ -125,6 +135,8 @@ try:
     ck('the radio: receiving on 14.200 USB', s['running'] and s['freq'] == 14200000 and s['mode'] == 'USB' and not s['on_air'],
        (s['running'], s['freq'], s['mode']))
     ck('the HL2: its address, the link good', s['hl2']['ip'] == '127.0.0.1' and s['hl2']['have'] and not s['hl2']['stall'], s['hl2'])
+    ck('stay awake: held while the phone is connected (sleep and idle)', until(lambda: os.path.exists(HELD), 3) is not None
+       and '--what=sleep:idle' in open(HELD).read() and s['awake_held'] == 1 and s['stay_awake'] == 1, s.get('awake_held'))
     ck('what happened: radio started, phone connected (home)',
        any('Radio started' in e for e in s['events']) and any('Phone connected (home)' in e for e in s['events']), s['events'])
 
@@ -212,17 +224,41 @@ try:
     except Exception: pass
     L = rc.Link('127.0.0.1', key=s['key'], name='SM-S948U abc123', rows=False)
 
+    # --- 8c: start by itself, stay awake
+    ck('start by itself: off at first (installed)', state()['autostart'] == 0)
+    st = do('set autostart 1')[0]
+    ck('...switched on: the service\'s link in default.target.wants', st == 200 and os.path.islink(WANTS)
+       and os.readlink(WANTS).endswith('/systemd/user/droidhpsdr-server.service') and state()['autostart'] == 1)
+    st = do('set autostart 0')[0]
+    ck('...switched off: the link gone', st == 200 and not os.path.lexists(WANTS) and state()['autostart'] == 0)
+    st = do('set stay_awake 0')[0]
+    ck('stay awake switched off: let go at once, saved', st == 200 and until(lambda: not os.path.exists(HELD), 3) is not None
+       and 'stay_awake = 0\n' in open(CONF).read())
+    do('set stay_awake 1')
+    ck('...on again: held again', until(lambda: os.path.exists(HELD), 3) is not None)
+
     L.close(); L = None
+    ck('the phone gone: stay awake lets go', until(lambda: not os.path.exists(HELD), 3) is not None)
     time.sleep(1)
     s = state()
     ck('the phone gone: no phone, said in what happened', s['phone'] is None and any('Phone gone' in e for e in s['events']),
        s['events'][:3])
+    # the server killed (kill -9) with a phone connected: the hold ends by itself (its pipe closes)
+    L = rc.Link('127.0.0.1', key=state()['key'], name='SM-S948U abc123', rows=False)
+    held = until(lambda: os.path.exists(HELD), 3)
+    srv.kill(); srv.wait()
+    ck('the server killed (kill -9) while holding: the hold still ends', held is not None
+       and until(lambda: not os.path.exists(HELD), 3) is not None)
+    L.close(); L = None
 finally:
     if L: L.close()
-    try:
-        srv.stdin.write('quit\n'); srv.stdin.flush(); srv.wait(10)
-    except Exception:
-        srv.kill()
+    if srv.poll() is None:
+        try:
+            srv.stdin.write('quit\n'); srv.stdin.flush(); srv.wait(10)
+        except Exception:
+            srv.kill()
+    try: srv.stdin.close()
+    except Exception: pass
     sim.kill()
 print(f'PAGE: {sum(res)}/{len(res)}' + (' passed' if all(res) else ''))
 sys.exit(0 if all(res) else 1)
