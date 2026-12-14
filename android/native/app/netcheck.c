@@ -158,7 +158,8 @@ static void hl2_fifo(const unsigned char *f, int tx, double t) {
   /* after RX -> TX the HL2 says "underflow" until its buffer starts filling: as old_protocol.c */
   if (flag != 0x80) tx_seen_ok = 1;
   if (!tx_seen_ok) return;
-  if (flag == 0x80 && last_flag != 0x80) under_pending = 1;
+  if (t < ending_until) under_pending = 0;   /* emptying at key-up, and a re-key refilling it: not a dropout */
+  else if (flag == 0x80 && last_flag != 0x80) under_pending = 1;
   if (flag != 0x80 && under_pending) { cur.underruns++; under_pending = 0; }
   if (flag == 0xC0 && last_flag != 0xC0) cur.overruns++;
   last_flag = flag;
@@ -471,9 +472,10 @@ void droid_netcheck_forget(void) {
   atomic_store(&last_pkt_ns, 0);
 }
 
-/* The drawer's "New check" */
+/* The drawer's "New check": a pending dropout is forgotten, but not when the last packet came (while no data
+ * comes, the main screen's "no data" stays, and the dropout is flagged again for the new check) */
 void droid_netcheck_reset(void) {
-  droid_netcheck_forget();
+  atomic_store(&outage_ns, 0);
   atomic_fetch_add(&gen, 1);
 }
 
