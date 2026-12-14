@@ -207,7 +207,7 @@ class RadioService : Service() {
                     engine.setRowDelayMs(Radio.rowDelayMs.value)
                     // no engine.step(): the props file brought back each mode's own step
                     Radio.setPhase(Phase.RUNNING, "", net)
-                    Radio.setPhoneAudio(Radio.phoneAudio.value)   // via Radio (needs RUNNING): the poll waits for it
+                    Radio.setPhoneAudio(Radio.savedPhoneAudio())   // via Radio (needs RUNNING): the poll waits for it
                     Radio.fitSpan()   // re-clamped and zoomed for the (new) sample rate
                     Radio.setDisplay()
                     Hl2.apply()   // M6: the HL2 settings of the SDR Device sheet
@@ -278,6 +278,7 @@ class RadioService : Service() {
             Radio.setPhase(Phase.IDLE)
         } else if (err.isEmpty()) {
             Radio.setPhase(Phase.RUNNING, "", "Remote")
+            Radio.setPhoneAudio(Radio.savedPhoneAudio())   // the sound on the phone (remote section 4)
             Radio.fitSpan()
             Radio.setDisplay()
             lastNote = "Receiving through the shack PC (${Remote.via.value})"

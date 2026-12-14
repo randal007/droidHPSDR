@@ -6,6 +6,7 @@
 #   rnnoise   (DL1BZ's fork)      ->  librnnoise.a     (WDSP rnnr.c, NR3)
 #   libspecbleach (DL1BZ's fork)  ->  libspecbleach.a  (WDSP sbnr.c, NR4)
 #   libwebsockets (TCI)                        ->  libwebsockets.a
+#   libopus 1.6.1 (remote sound, REMOTE-PLAN section 4) ->  libopus.a
 #   WDSP (wdsp-2.11 from upstream deskHPSDR)  ->  libwdsp.a
 #
 # Same libraries and versions upstream's build-fftw.sh and update_libs.sh use,
@@ -15,7 +16,7 @@
 # Output:  build-android/arm64-v8a/{fftw-double,fftw-float,wdsp-libs,wdsp}
 # Sources: build-android/src
 #
-# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|lws|wdsp|smoke]
+# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|lws|opus|wdsp|smoke]
 
 set -euo pipefail
 
@@ -29,6 +30,9 @@ FFTW_VERSION=3.3.11
 FFTW_MD5=40ec8d0447d03b8f01f8c90aa77bd16f   # fftw.org/fftw-3.3.11.tar.gz.md5sum
 # TCI (tci.c). deskHPSDR clones the newest; pinned here so a build doesn't change by itself. MIT licence.
 LWS_COMMIT=74631a5338e24407bc828d943840e3388a2fd4e7
+# The remote sound (Randal, 2026-12-06 and 12-13: the one audio library allowed). BSD licence.
+OPUS_VERSION=1.6.1
+OPUS_SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1   # downloads.xiph.org SHA256SUMS.txt
 
 SRC="$REPO/build-android/src"
 OUT="$REPO/build-android/$ABI"
@@ -148,6 +152,25 @@ build_lws() {
   "$cm/cmake" --install "$SRC/lws-build" >"$SRC/lws-install.log"
 }
 
+build_opus() {
+  local tarball="$SRC/opus-$OPUS_VERSION.tar.gz"
+  if [[ ! -f "$tarball" ]]; then
+    log "Downloading opus $OPUS_VERSION"
+    curl -fsSL -o "$tarball.part" "https://downloads.xiph.org/releases/opus/opus-$OPUS_VERSION.tar.gz"
+    mv "$tarball.part" "$tarball"
+  fi
+  echo "$OPUS_SHA256  $tarball" | sha256sum -c --quiet
+  [[ -d "$SRC/opus-$OPUS_VERSION" ]] || tar -xzf "$tarball" -C "$SRC"
+  log "opus $OPUS_VERSION"
+  rm -rf "$SRC/opus-build" "$OUT/opus"
+  cmake -S "$SRC/opus-$OPUS_VERSION" -B "$SRC/opus-build" -G Ninja \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
+    -DOPUS_BUILD_TESTING=OFF -DOPUS_BUILD_PROGRAMS=OFF -DCMAKE_INSTALL_PREFIX="$OUT/opus" >"$SRC/opus-cmake.log"
+  cmake --build "$SRC/opus-build" >"$SRC/opus-build.log"
+  cmake --install "$SRC/opus-build" >"$SRC/opus-install.log"
+}
+
 build_wdsp() {
   log "WDSP ($(basename "$WDSP_DIR"))"
   local obj="$OUT/wdsp/obj"
@@ -187,7 +210,7 @@ summary() {
   log "Result"
   local f
   for f in fftw-double/lib/libfftw3.a fftw-float/lib/libfftw3f.a \
-           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a lws/lib/libwebsockets.a wdsp/libwdsp.a; do
+           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a lws/lib/libwebsockets.a opus/lib/libopus.a wdsp/libwdsp.a; do
     if [[ -f "$OUT/$f" ]]; then
       printf '%-34s %6s KB  %s\n' "$f" "$(( $(stat -c %s "$OUT/$f") / 1024 ))" \
         "$("$TC/bin/llvm-readelf" -h "$OUT/$f" | grep -m1 Machine | sed 's/ *Machine: *//')"
@@ -198,12 +221,13 @@ summary() {
 }
 
 case "${1:-all}" in
-  all)        build_fftw; build_rnnoise; build_specbleach; build_lws; build_wdsp; build_smoke; summary ;;
+  all)        build_fftw; build_rnnoise; build_specbleach; build_lws; build_opus; build_wdsp; build_smoke; summary ;;
   fftw)       build_fftw ;;
   rnnoise)    build_rnnoise ;;
+  opus)       build_opus ;;
   specbleach) build_specbleach ;;
   lws)        build_lws; summary ;;
   wdsp)       build_wdsp; summary ;;
   smoke)      build_smoke ;;
-  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|lws|wdsp|smoke]" >&2; exit 1 ;;
+  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|lws|opus|wdsp|smoke]" >&2; exit 1 ;;
 esac

@@ -7,6 +7,7 @@
 #pragma once
 #include <poll.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* Changes whenever the messages change; the phone and the server must agree (RemoteEngine.kt PROTO). */
 #define LINK_PROTO 1
@@ -34,6 +35,9 @@ void link_tick(double now);
 
 /* A phone is connected and its key checked. */
 int link_phone(void);
+
+/* audio_net.c: one sound packet to the phone (any thread) */
+void link_audio_send(const uint8_t *pkt, size_t len);
 
 /* ---- what the link asks of server/main.c ---- */
 enum { RADIO_STOPPED, RADIO_STARTING, RADIO_RUNNING, RADIO_WAITING, RADIO_ERROR };

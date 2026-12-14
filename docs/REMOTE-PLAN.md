@@ -136,6 +136,17 @@ end, two rounds at most, then Randal tries it):
   speaker.
 - **Done when:** an hour of listening on home WiFi without clicks or growing
   delay, also with made-up loss and delay (a test proxy on the PC).
+- Randal, 2026-12-13: libopus in the app and the server (Android's own decoder has no control over
+  rebuilding lost packets); the shack speaker a switch on the Remote page, off by default, no pictures.
+
+Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randal's real test):
+
+| Step | What | State |
+|---|---|---|
+| 4a | Server: `server/audio_net.c` is upstream's audio backend for the server: a thread pulls 20 ms from buffered_audio.c's ring every 20 ms (the ring evens out the radio's clock against the PC's), mono, Opus 32 kbit/s with in-band FEC, packet `'A', 1, seq u32, Opus` by UDP to where the rows go. `setPhoneAudio` (the PHONE chip) turns it on, put back by itself after a radio restart. About 15 MB an hour | Built. Simulator: 50 packets a second, no gaps; the 14.1 MHz carrier decodes as 1000 Hz in USB |
+| 4b | Phone: `android/native/app/remote_sound.c`: each packet decoded as it comes; one lost rebuilt from the next one's FEC, more concealed; a ring that starts playing at 80 ms, grows 20 ms after a gap (300 ms at most), shrinks 10 ms after 30 s that never got below 40 ms (60 ms at least); 1 % faster or slower (interpolated) when it drifts 60 ms over or under half the target: the two clocks. AAudio, reopened on a new output (Bluetooth). PHONE in Remote is its own setting, on unless turned off | Built |
+| 4c | Shack speaker: `droid_speaker_mute` in playback.c's wrap of `old_protocol_audio_samples` (zeros, still sent: they pace the packets to the radio). Silent while a phone is connected unless the Remote page's switch is on; back on when the phone goes | Built |
+| 4d | The test proxy, in simulated time: host test `sound` runs remote_sound.c on a made-up network for an hour, three times. Home WiFi (20 ms jitter, clocks 50 ppm apart either way): no gaps, no clicks, the delay settles at 60-100 ms. A bad link (60 ms jitter, 3 % lost, a 250 ms stall every 20 s, 200 ppm): 5208 packets rebuilt by FEC and 171 concealed, 33 short gaps an hour, the buffer at about 250 ms | Passes. Then an hour on the real radio over home WiFi |
 
 ### 5. Away from home
 - Tailscale on the PC and the phone. First thing, before any code: is it direct

@@ -87,6 +87,8 @@ internal fun RemotePage(st: Status, onStart: () -> Unit, onStop: () -> Unit) {
             QualitySeg()
             Text("Full is what you see on a cable. Light saves mobile data: a blurrier, slower waterfall.",
                 color = Dim, fontSize = 11.sp, lineHeight = 13.sp)
+            val spk by Remote.shackSpeaker.collectAsState()
+            Toggle("Shack speaker", spk, Modifier.fillMaxWidth(), sub = "the HL2+ speaker at home plays too") { Remote.setShackSpeaker(it) }
             GridButtons(listOf(if (busy) "Disconnect" else "Connect", "Scan a new key"), if (busy) "Disconnect" else null, 2) {
                 when (it) {
                     0 -> if (busy) onStop() else onStart()

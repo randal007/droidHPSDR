@@ -501,8 +501,13 @@ object Radio {
         lastPhoneMs = System.currentTimeMillis()
         phoneAudio.value = on
         if (running) engine.setPhoneAudio(on)
-        if (!playback.value) prefs.edit().putBoolean("phoneAudio", on).apply()   // the demo's PHONE isn't the radio's
+        if (!playback.value) prefs.edit().putBoolean(phoneKey(), on).apply()   // the demo's PHONE isn't the radio's
     }
+
+    /** PHONE is kept apart for Remote, on unless turned off: there the HL2+ speaker is silent, so it's the only
+     *  way to hear the radio (remote section 4). */
+    private fun phoneKey() = if (Remote.engine != null) "phoneAudioRemote" else "phoneAudio"
+    fun savedPhoneAudio() = prefs.getBoolean(phoneKey(), Remote.engine != null)
 
     fun setFlat(on: Boolean) { flat.value = on; prefs.edit().putBoolean("flat", on).apply() }
     fun setWfTheme(t: Int) { wfTheme.value = t; prefs.edit().putInt("wfTheme", t).apply() }

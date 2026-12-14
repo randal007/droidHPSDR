@@ -1,0 +1,129 @@
+/*
+ * sound_test.c — the phone's jitter buffer for remote sound (android/native/app/remote_sound.c) on a
+ * made-up network, in simulated time: the plan's "an hour of listening without clicks or growing
+ * delay, also with made-up loss and delay" (REMOTE-PLAN section 4).
+ *
+ * A 1 kHz tone, Opus-coded as server/audio_net.c does (20 ms, 32 kbit/s, in-band FEC), sent every
+ * 20 ms by the "PC's" clock; each packet delayed by the "network" (a base delay, random jitter, in
+ * order as on one path, some lost, now and then a stall that holds everything up, then lets it all through at once); played by
+ * the "phone" 5 ms at a time by its own clock, a little faster or slower than the PC's.
+ * Checks: the tone comes out right, few gaps, the delay doesn't grow, loss is rebuilt.
+ *
+ * GPL v3 or later, like the rest of droidHPSDR.
+ */
+#include <math.h>
+#include <opus/opus.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "remote_sound.h"
+
+static int pass, fail;
+static void ck(const char *name, int ok, const char *info) {
+  printf("%s %s   [%s]\n", ok ? "PASS" : "FAIL", name, info);
+  ok ? pass++ : fail++;
+}
+
+typedef struct { double at; unsigned seq; int n; unsigned char d[400]; } pkt;
+
+static unsigned rnd = 12345;
+static double urand(void) { rnd = rnd * 1103515245u + 12345u; return ((rnd >> 8) & 0xffffff) / 16777216.0; }
+
+/* one run: `secs` of simulated time; returns through *res what was measured */
+typedef struct { unsigned gaps, fec, plc, late; int fill_first, fill_last, target_last, maxfill; double hz, clicks_per_min; } result;
+
+static void run(double secs, double ppm, double jitter_ms, double loss, int stalls, result *res) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  opus_encoder_ctl(enc, OPUS_SET_BITRATE(32000));
+  opus_encoder_ctl(enc, OPUS_SET_INBAND_FEC(1));
+  opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(10));
+  rs_reset();
+  static pkt q[4096];   /* in flight, in order (a ring: head .. tail) */
+  unsigned qh = 0, qt = 0;
+  unsigned seq = 0;
+  double next_send = 0, next_pull = 0, phase = 0, last_at = 0;
+  double pc_ms = 20.0 * (1 + ppm * 1e-6);   /* the PC's 20 ms, by the phone's clock */
+  float out[240 * 2], prev = 0;
+  long crossings = 0, cross_from = (long)(secs * 1000) - 60000, clicks = 0, minutes = 0;
+  int last_sign = 0, fill_sum = 0, fill_n = 0;
+  memset(res, 0, sizeof *res);
+  res->fill_first = -1;
+  for (long t = 0; t < (long)(secs * 1000); t++) {
+    while (t >= next_send) {   /* the server: a packet every 20 ms of its clock */
+      float pcm[960];
+      for (int i = 0; i < 960; i++) { pcm[i] = 0.5f * (float)sin(phase); phase += 2 * M_PI * 1000 / 48000; }
+      pkt *p = &q[qt % 4096];
+      p->n = opus_encode_float(enc, pcm, 960, p->d, sizeof p->d);
+      p->seq = ++seq;
+      double delay = 30 + jitter_ms * urand() * urand() * 2;   /* mostly small, now and then large */
+      if (stalls && fmod(next_send, 20000) < 250) delay += 250 - fmod(next_send, 20000);   /* every 20 s: held 250 ms */
+      p->at = next_send + delay;
+      if (p->at < last_at) p->at = last_at;   /* one path keeps them in order: a held-up packet holds up those after it */
+      last_at = p->at;
+      if (urand() >= loss && qt - qh < 4095) qt++;
+      next_send += pc_ms;
+    }
+    while (qh != qt && q[qh % 4096].at <= t) {   /* the network: what has arrived */
+      pkt *p = &q[qh++ % 4096];
+      rs_packet(p->seq, p->d, p->n);
+    }
+    if (t >= next_pull) {   /* the phone: 5 ms at a time */
+      rs_pull(out, 240, 2);
+      next_pull += 5;
+      for (int i = 0; i < 240; i++) {
+        float v = out[2 * i];
+        if (fabsf(v - prev) > 0.2f) clicks++;   /* a 1 kHz tone at 0.5 moves at most 0.065 a sample */
+        prev = v;
+        int s = v > 0.05f ? 1 : v < -0.05f ? -1 : 0;
+        if (s && s != last_sign) { if (last_sign && t >= cross_from) crossings++; last_sign = s; }
+      }
+      rs_stat st;
+      rs_stats(&st);
+      if (t % 60000 == 0 && t > 0) {   /* the average fill each minute */
+        minutes++;
+        int avg = fill_n ? fill_sum / fill_n : 0;
+        if (minutes == 2) res->fill_first = avg;
+        res->fill_last = avg;
+        fill_sum = fill_n = 0;
+      }
+      fill_sum += st.fill_ms; fill_n++;
+      if (t > 60000 && st.fill_ms > res->maxfill) res->maxfill = st.fill_ms;
+    }
+  }
+  rs_stat st;
+  rs_stats(&st);
+  res->gaps = st.underruns; res->fec = st.fec; res->plc = st.plc; res->late = st.late; res->target_last = st.target_ms;
+  res->hz = crossings / 2.0 / 60.0;
+  res->clicks_per_min = clicks / (secs / 60);
+  opus_encoder_destroy(enc);
+}
+
+int main(void) {
+  char b[200];
+  result r;
+  /* home WiFi: a little jitter, no loss, the clocks 50 ppm apart: an hour */
+  run(3600, 50, 20, 0, 0, &r);
+  snprintf(b, sizeof b, "%.1f Hz", r.hz);
+  ck("home WiFi, an hour: the tone comes out at 1 kHz", fabs(r.hz - 1000) < 15, b);
+  snprintf(b, sizeof b, "%u gaps, %.2f clicks a minute", r.gaps, r.clicks_per_min);
+  ck("...no gaps after the start, no clicks", r.gaps <= 1 && r.clicks_per_min < 0.5, b);
+  snprintf(b, sizeof b, "minute 2 %d ms, minute 60 %d ms, target %d ms", r.fill_first, r.fill_last, r.target_last);
+  ck("...the delay doesn't grow (the PC's clock 50 ppm slow)", r.fill_last <= r.fill_first + 20 && r.fill_last < 150, b);
+  run(1200, -50, 20, 0, 0, &r);
+  snprintf(b, sizeof b, "minute 2 %d ms, minute 60 %d ms, %u gaps", r.fill_first, r.fill_last, r.gaps);
+  ck("...nor shrink into gaps (the PC's clock 50 ppm fast, 20 minutes)", r.fill_last >= 30 && r.gaps <= 1, b);
+  /* a bad link: 60 ms of jitter, 3 % lost, a 250 ms stall every 20 s, the clocks 200 ppm apart: an hour */
+  run(3600, 200, 60, 0.03, 1, &r);
+  snprintf(b, sizeof b, "%.1f Hz", r.hz);
+  ck("bad link, an hour: the tone still comes out at 1 kHz", fabs(r.hz - 1000) < 25, b);
+  snprintf(b, sizeof b, "%u rebuilt by FEC, %u concealed, %u late", r.fec, r.plc, r.late);
+  ck("...lost packets rebuilt (FEC) or concealed", r.fec + r.plc > 3000, b);
+  snprintf(b, sizeof b, "%u gaps in an hour, target %d ms, the most held %d ms", r.gaps, r.target_last, r.maxfill);
+  ck("...the buffer grows to ride the stalls: at most a gap a minute, delay bounded", r.gaps <= 60 && r.target_last <= 300 && r.maxfill < 700, b);
+  snprintf(b, sizeof b, "minute 2 %d ms, minute 60 %d ms", r.fill_first, r.fill_last);
+  ck("...and the delay doesn't keep growing", r.fill_last <= r.fill_first + 150, b);
+  printf("SOUND: %d/%d\n", pass, pass + fail);
+  return fail != 0;
+}

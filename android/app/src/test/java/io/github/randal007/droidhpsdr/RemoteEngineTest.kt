@@ -57,6 +57,25 @@ fun main(args: Array<String>) {
         ck("...about 30 rows a second", (e.rowsGot - g0) in 45..70, (e.rowsGot - g0) / 2.0)
         RemoteEngine.onRow = null
 
+        // the sound: Opus packets by UDP while PHONE is on, handed on with their numbers; playing switched with it
+        val nums = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+        var soundOn: Boolean? = null
+        RemoteEngine.onSound = { sq, d, o, n -> if (n in 1..400 && o == 6 && d.size >= o + n) nums.add(sq) }
+        RemoteEngine.onSoundOn = { soundOn = it }
+        e.setPhoneAudio(true)
+        ck("PHONE on: the player is switched on", soundOn == true)
+        ck("...sound packets come and are handed on", until(6000) { nums.size >= 50 }, nums.size)
+        val n0 = nums.size; Thread.sleep(2000)
+        val got = nums.toList()
+        ck("...50 a second, numbered in order", (got.size - n0) in 90..110 && got.zipWithNext().all { (a, b) -> b == a + 1 },
+            "${(got.size - n0) / 2.0}/s")
+        e.setPhoneAudio(false)
+        ck("PHONE off: the player is switched off", soundOn == false)
+        Thread.sleep(600); val m0 = nums.size; Thread.sleep(1000)
+        ck("...and the sound stops", nums.size - m0 <= 1, nums.size - m0)
+        e.setPhoneAudio(true)
+        RemoteEngine.onSound = null
+
         e.setFrequency(7074000)
         ck("setFrequency shows at once (before the server answers)", s(1) == 7074000.0)
         Thread.sleep(400)
@@ -84,8 +103,10 @@ fun main(args: Array<String>) {
         cur = e2
         ck("the same phone again takes over; the radio keeps running", until { e.gone != null } && until { s(0) == 1.0 && s(1) == 7200000.0 }, s(1))
         e = e2
+        soundOn = true
         e.stop()
         ck("stop: the link closes", e.gone != null)
+        ck("...and the player is switched off", soundOn == false)
         Thread.sleep(500)
         e = RemoteEngine.connect(host, port, key, "kt test ABCD", "home WiFi")
         cur = e

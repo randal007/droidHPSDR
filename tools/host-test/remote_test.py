@@ -124,6 +124,28 @@ try:
         except socket.timeout: pass
     u.close()
     ck('a wrong token gets no rows', got == 0, got)
+    # the sound (section 4): Opus packets by UDP while PHONE is on; the simulator's carrier as a 1 kHz tone in USB
+    L.call('setMode', 1); L.call('setFrequency', 14099000)
+    ck('no sound before PHONE is on', not L.sound, len(L.sound))
+    L.call('setPhoneAudio', 1)
+    ck('PHONE on: sound packets come', L.wait(lambda: len(L.sound) >= 100, 6), len(L.sound))
+    s0, b0, t0 = L.sound[-1][0], L.sound_bytes, time.time(); time.sleep(2)
+    with L.changed: snd = list(L.sound)
+    rate, kbit = (snd[-1][0] - s0) / (time.time() - t0), (L.sound_bytes - b0) * 8 / (time.time() - t0) / 1e3
+    seqs = [q for q, _ in snd[-100:]]
+    ck('...50 a second (20 ms each), numbered without a gap', 45 <= rate <= 55 and seqs == list(range(seqs[0], seqs[0] + 100)),
+       f'{rate:.1f}/s, {kbit:.0f} kbit/s with UDP headers')
+    dec = rc.opus_decoder()
+    if dec:
+        pcm = dec([p for _, p in snd[-150:]])[-48000:]   # the last second, after the decoder has settled
+        cross = sum(1 for a, b in zip(pcm, pcm[1:]) if (a < 0) != (b < 0)) / 2 * 48000 / len(pcm)
+        peak = max(abs(x) for x in pcm)
+        ck('...the 14.1 MHz carrier is a 1 kHz tone (USB, 1 kHz below it)', abs(cross - 1000) < 30 and peak > 0.01, f'{cross:.0f} Hz, peak {peak:.2f}')
+    else:
+        ck('...libopus on this PC to check the sound (pacman -S opus)', False)
+    ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')
+    L.call('setPhoneAudio', 0); time.sleep(.5); n0 = L.sound[-1][0]; time.sleep(1)
+    ck('PHONE off: no more sound', L.sound[-1][0] - n0 <= 1, L.sound[-1][0] - n0)
     L.call('setMode', 0)
     ck('setMode LSB', L.wait(lambda: L.status[2] == 0), L.status[2])
     bands = L.lists[('bands', '-')].splitlines(); b20 = next(i for i, l in enumerate(bands) if l.startswith('20'))

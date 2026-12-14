@@ -40,6 +40,10 @@
  * go to wherever the last good "hi" came from, packed as rows.c says. Nothing without a "hi" in the last
  * 10 s. The phone picks the quality with the command "rowsQuality <points per screen> <rows a second>".
  *
+ * The sound (section 4): the same way, Opus packets from audio_net.c ('A' first) while the phone's
+ * "setPhoneAudio 1" holds (put back by itself after a radio restart). "shackSpeaker <0|1>": the HL2+
+ * speaker while the phone is connected (0 = silent, the default); back on when the phone goes.
+ *
  * RECEIVE ONLY until section 7: "Transmit enabled" can't be switched on from here, and every way into
  * transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
  *
@@ -49,6 +53,8 @@
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <sys/wait.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -216,6 +222,9 @@ static double udp_heard;               /* the last good "hi"; 0 = none */
 static int q_points = 2048, q_fps = 30;
 static double rows_credit, rows_credit_at;   /* rows we may send now (the quality's rate, a few saved up) */
 static uint64_t rows_pulled;
+static pthread_mutex_t peer_lock = PTHREAD_MUTEX_INITIALIZER;   /* udp_peer, udp_heard: audio_net.c's thread reads them */
+static int sound_wanted;               /* the phone's PHONE chip */
+static double sound_asked;
 static uint32_t rows_out;
 static char phone_name[64];
 static char phone_since[16];
@@ -297,13 +306,25 @@ static conn *the_phone(void) {
 int link_phone(void) { return the_phone() != NULL; }
 
 static void udp_forget(void) {
+  pthread_mutex_lock(&peer_lock);
   udp_token[0] = 0;
   udp_heard = 0;
+  pthread_mutex_unlock(&peer_lock);
+}
+
+/* audio_net.c's thread, every 20 ms: a sound packet to where the rows go */
+void link_audio_send(const uint8_t *pkt, size_t len) {
+  pthread_mutex_lock(&peer_lock);
+  if (udp_fd >= 0 && udp_heard && mono() - udp_heard <= 10)
+    sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer);
+  pthread_mutex_unlock(&peer_lock);
 }
 
 static void phone_gone(conn *c, const char *why) {
   if (c->authed) {
     udp_forget();
+    sound_wanted = 0;
+    atomic_store(&droid_speaker_mute, 0);   /* the shack speaker back for whoever is there */
     server_say("the phone %s %s: stopping the radio", phone_name, why);
     server_want(0);
     forget_sent();
@@ -364,8 +385,10 @@ static void udp_in(void) {
       inet_ntop(AF_INET, &from.sin_addr, a, sizeof a);
       server_say("waterfall: to %s:%d", a, ntohs(from.sin_port));
     }
+    pthread_mutex_lock(&peer_lock);
     udp_peer = from;
     udp_heard = mono();
+    pthread_mutex_unlock(&peer_lock);
   }
 }
 
@@ -464,10 +487,14 @@ static void hello(conn *c, char *line) {
   put(c, "welcome %s droidhpsdr-server", back);
   unsigned char r[16];
   if (getrandom(r, sizeof r, 0) == (ssize_t)sizeof r) {
+    pthread_mutex_lock(&peer_lock);
     hex(r, sizeof r, udp_token);
     udp_heard = 0;
+    pthread_mutex_unlock(&peer_lock);
     put(c, "udp %s", udp_token);
   }
+  sound_wanted = 0;
+  atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
   forget_sent();
   last_seq = 0;
   acked = 0;
@@ -494,7 +521,8 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "setFilter")) { NEED(2); droid_set_filter(I(a, 0), I(a, 1)); }
   else if (!strcmp(name, "setVolumeDb")) { NEED(1); droid_set_volume_db(D(a, 0)); }
   else if (!strcmp(name, "setLnaDb")) { NEED(1); droid_set_lna_db(D(a, 0)); }
-  else if (!strcmp(name, "setPhoneAudio")) { NEED(1); }   /* the phone's sound comes in section 4; the PC's stays off */
+  else if (!strcmp(name, "setPhoneAudio")) { NEED(1); sound_wanted = I(a, 0) != 0; sound_asked = mono(); droid_set_phone_audio(sound_wanted); }
+  else if (!strcmp(name, "shackSpeaker")) { NEED(1); atomic_store(&droid_speaker_mute, I(a, 0) == 0); }
   else if (!strcmp(name, "setZoom")) { NEED(1); droid_set_zoom(I(a, 0)); }
   else if (!strcmp(name, "rowsQuality")) {   /* the waterfall: points per screen, rows a second */
     NEED(2);
@@ -783,6 +811,12 @@ void link_tick(double now) {
       double v[DROID_STATUS_N];
       char line[1024];
       droid_status_values(v);
+      /* the sound is off after a radio restart (radio_core.c's stop): the phone still wants it */
+      char rw[160];
+      if (sound_wanted && v[12] == 0 && t - sound_asked > 2 && server_radio_state(rw, sizeof rw) == RADIO_RUNNING) {
+        droid_set_phone_audio(1);
+        sound_asked = t;
+      }
       nums(line, sizeof line, v, DROID_STATUS_N);
       if (t - last_cmd_at >= 0.05) acked = last_seq;   /* else the old value with the new ack: a jump back */
       put(c, "status %lld%s", acked, line);

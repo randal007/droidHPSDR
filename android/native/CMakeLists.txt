@@ -100,7 +100,8 @@ add_library(droidhpsdr SHARED
   app/engine_text.c              # the status and lists as text, shared with the remote server
   app/hl2.c
   app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
-  app/playback.c)
+  app/playback.c
+  app/remote_sound.c)            # remote section 4: the server's sound (Opus) on the phone
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
@@ -122,9 +123,9 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app ${DEPS}/lws/include)
+target_include_directories(droidhpsdr PRIVATE app ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
-target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a)
+target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
 # netcheck.c: old_protocol.c's packets are timed on their way in (the second is the fortified recvfrom)

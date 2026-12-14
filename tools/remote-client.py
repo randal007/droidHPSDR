@@ -38,6 +38,8 @@ class Link:
         self.key = key.replace(' ', '').upper().encode()
         self.host, self.port, self.want_rows = host, port, rows
         self.rows, self.row_bytes, self.udp, self.token, self.max_pkt = [], 0, None, None, 0   # rows: (seq, fmin, hzpp, [dBm]), newest last
+        self.sound = []        # (seq, opus bytes) of the sound packets (server/audio_net.c), newest last
+        self.sound_bytes = 0
         self.s = socket.create_connection((host, port), timeout)
         self.f = self.s.makefile('rb')
         hi = self._line().split()
@@ -106,6 +108,11 @@ class Link:
                 hi_at = time.time()
             try: p = self.udp.recv(2048)
             except (socket.timeout, OSError): continue
+            if len(p) > 6 and p[0:1] == b'A' and p[1] == 1:
+                with self.changed:
+                    self.sound.append((struct.unpack_from('<I', p, 2)[0], p[6:])); self.sound = self.sound[-500:]
+                    self.sound_bytes += len(p) + 28
+                continue
             if len(p) < 30 or p[0:1] != b'R' or p[1] != 1: continue
             seq, part, nparts, first, n, width = struct.unpack_from('<IBBHHH', p, 2)
             fmin, hzpp = struct.unpack_from('<dd', p, 14)
@@ -188,3 +195,23 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+
+def opus_decoder():
+    """the PC's libopus through ctypes: a function from a list of Opus packets to 48 kHz mono floats (None if no libopus)"""
+    import ctypes
+    try: lib = ctypes.CDLL('libopus.so.0')
+    except OSError: return None
+    lib.opus_decoder_create.restype = ctypes.c_void_p
+    lib.opus_decoder_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    lib.opus_decode_float.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int32, ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_int]
+    err = ctypes.c_int()
+    dec = lib.opus_decoder_create(48000, 1, ctypes.byref(err))
+    buf = (ctypes.c_float * 5760)()
+    def decode(packets):
+        out = []
+        for p in packets:
+            n = lib.opus_decode_float(dec, p, len(p), buf, 5760, 0)
+            out.extend(buf[:max(n, 0)])
+        return out
+    return decode

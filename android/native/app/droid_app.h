@@ -74,6 +74,7 @@ int droid_playback_open(const char *path, int *sample_rate, char *msg, int msgle
 void droid_playback_run(void);
 void droid_playback_stop(void);
 extern atomic_int droid_playback_on;
+extern atomic_int droid_speaker_mute;   /* playback.c: the HL2+ speaker silent (the server, while remote) */
 /* the HL2 discovery found this run (NULL before): radio points at the recording while one plays */
 struct _DISCOVERED;
 struct _DISCOVERED *droid_real_radio(void);

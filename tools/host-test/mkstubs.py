@@ -5,7 +5,7 @@ print('#include <stdio.h>\n#include <stdarg.h>\n#include <gtk/gtk.h>\n#include "
 h = re.sub(r'/\*.*?\*/|//[^\n]*', '', h, flags=re.S)
 for m in re.finditer(r'(?:extern\s+)?([\w ]+?[\w\*])\s+(\**audio_backend_\w+)\s*\(([^;]*?)\)\s*;', h, flags=re.S):
     ret, name, args = m[1].strip().replace('extern ', ''), m[2], ' '.join(m[3].split())
-    print(f"{ret} {name}({args}) {{ {'' if ret == 'void' and name[0] != '*' else 'return 0;'} }}")
+    print(f"__attribute__((weak)) {ret} {name}({args}) {{ {'' if ret == 'void' and name[0] != '*' else 'return 0;'} }}")
 print('''unsigned droid_mic_frames(void) { return 0; }
 float droid_mic_peak(void) { return 0; }
 int droid_test_mute(void) { return receiver[0]->local_audio_mute; }

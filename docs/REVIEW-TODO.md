@@ -97,3 +97,7 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
     `hi` moves the rows; the phone's own every 2 s only wins them back for a moment), blanking the phone's waterfall.
     Goes with item 11, before section 7: bind `hi` to the session (an HMAC over a counter). Review of remote
     section 3, 2026-12-13.
+13. **tools/host-test/ps_test.py** (not a code finding) "the main screen's line says "no data" during it, then
+    shows the dropout" fails about every other run, alone too, also on c882b12a before the sound work
+    (2026-12-14): 2 s after the simulator is let go, `rstall` is still 1 (its own comment: after the freeze
+    the simulator floods its backlog and may stop sending). Wait longer or retry there.

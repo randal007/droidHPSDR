@@ -89,7 +89,8 @@ the main path and always plays. A PHONE switch also plays the receiver on the
 phone (and so on Bluetooth headphones). It is deskHPSDR's own "local audio":
 upstream `src/buffered_audio.c` compiled unchanged, with
 `android/native/app/audio_aaudio.c` as its backend on Android's built-in
-AAudio. Still no Oboe or other audio library. "Phone only" (HL2+ speaker
+AAudio. Still no Oboe or other audio library (the one exception: libopus
+for remote sound, below). "Phone only" (HL2+ speaker
 muted) is not built: there is no clean upstream way to mute only the
 AK4951 speaker; ask before adding one.
 
@@ -302,7 +303,7 @@ Decided; don't widen these without a reason.
 ## Building and running (today)
 
 ```
-android/deps/build-deps.sh            # once: FFTW, rnnoise, libspecbleach, WDSP -> build-android/arm64-v8a
+android/deps/build-deps.sh            # once: FFTW, rnnoise, libspecbleach, libwebsockets, libopus, WDSP -> build-android/arm64-v8a
 ADB_SERIAL=<ip:port> android/build-app.sh install   # the app (Gradle builds the native part too)
 # headless test, still works:
 cmake -S android/native -B build-android/cmake -G Ninja \
@@ -461,7 +462,11 @@ every step, then report. Nothing may live only in this conversation.
 - Don't add dependencies without asking. Every one has to cross-compile.
 - Don't reformat upstream files (see git strategy).
 - Don't write network interface configuration code — it needs root.
-- Phone audio only through upstream's local-audio path and AAudio (decision 1); no audio libraries.
+- Phone audio only through upstream's local-audio path and AAudio (decision 1); no audio libraries,
+  except libopus for remote sound (Randal, 2026-12-06 and 12-13; `android/deps/build-deps.sh opus`).
+  In Remote the sound is `server/audio_net.c` (the server's audio backend) → UDP →
+  `android/native/app/remote_sound.c` (jitter buffer, AAudio); the server mutes the HL2+ speaker while a
+  phone is connected (`droid_speaker_mute`, playback.c) unless the Remote page's switch says otherwise.
 - Preserve per-file GPL copyright headers when moving or copying code.
 - Don't edit `vendor/` — patch via build scripts.
 

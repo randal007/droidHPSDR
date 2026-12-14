@@ -52,6 +52,10 @@ class RemoteEngine private constructor(
         /** Where a finished waterfall row goes (dBm per point, points, Hz at point 0's left edge, Hz per point):
          *  the phone's own droid_rows_push() (Remote.kt), so it's drawn like a row in Direct. */
         @Volatile var onRow: ((FloatArray, Int, Double, Double) -> Unit)? = null
+        /** The sound (section 4): each Opus packet as it comes (number, bytes, where in them, how many), and
+         *  playing on or off (the PHONE chip, the link gone): the phone's remote_sound.c (Remote.kt). */
+        @Volatile var onSound: ((Long, ByteArray, Int, Int) -> Unit)? = null
+        @Volatile var onSoundOn: ((Boolean) -> Unit)? = null
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
@@ -174,6 +178,7 @@ class RemoteEngine private constructor(
             lock.notifyAll()
         }
         udp?.close()
+        onSoundOn?.invoke(false)
         log("remote: link gone: $why")
         runCatching { sock.close() }
         queue.offer("")   // wakes the writer so it ends
@@ -288,6 +293,8 @@ class RemoteEngine private constructor(
     /** Rows put together and handed on, and the bytes they came in (UDP and IP headers too): for the screen. */
     @Volatile var rowsGot = 0L; private set
     @Volatile var rowBytes = 0L; private set
+    /** Sound packets that came (server/audio_net.c). */
+    @Volatile var soundGot = 0L; private set
 
     /** The waterfall's quality: points across the screen, rows a second (REMOTE-PLAN section 3d). */
     fun rowsQuality(points: Int, fps: Int) = send("rowsQuality", points, fps)
@@ -331,6 +338,12 @@ class RemoteEngine private constructor(
                 continue
             }
             val n = pkt.length
+            if (n > 6 && buf[0] == 'A'.code.toByte() && buf[1].toInt() == 1) {   // a sound packet: 'A', 1, seq, Opus
+                val s = ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN).getInt(2).toLong() and 0xffffffffL
+                soundGot++
+                onSound?.invoke(s, buf, 6, n - 6)
+                continue
+            }
             if (n < 31 || buf[0] != 'R'.code.toByte() || buf[1].toInt() != 1) continue
             rowBytes += n + 28
             val b = ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN)
@@ -396,7 +409,13 @@ class RemoteEngine private constructor(
     override fun setVolumeDb(db: Double) = sendSet(intArrayOf(10), doubleArrayOf(db), "setVolumeDb", db)
     override fun setLnaDb(db: Double) = sendSet(intArrayOf(9), doubleArrayOf(db), "setLnaDb", db)
     /** The phone's sound comes over the link in section 4; until then the switch just stays as set. */
-    override fun setPhoneAudio(on: Boolean) { phoneAudio = on; send("setPhoneAudio", on) }
+    override fun setPhoneAudio(on: Boolean) {
+        phoneAudio = on
+        if (gone == null) onSoundOn?.invoke(on)
+        send("setPhoneAudio", on)
+    }
+    /** The HL2+ speaker in the shack while this phone is connected (the server's default: off). */
+    fun shackSpeaker(on: Boolean) = send("shackSpeaker", on)
     override fun setZoom(zoom: Int) { send("setZoom", zoom) }
     override fun setDisplay(fps: Int, window: Int, detector: Int, fftSize: Int) { send("setDisplay", fps, window, detector, fftSize) }
     override fun setRowDelayMs(ms: Int) { send("setRowDelayMs", ms) }

@@ -56,13 +56,25 @@ object Remote {
 
     private fun applyQuality(e: RemoteEngine) = QUALITIES[quality.value].let { e.rowsQuality(it.points, it.fps) }
 
+    /** The HL2+ speaker in the shack while the phone is connected (Randal 2026-12-13: off unless turned on). */
+    val shackSpeaker = MutableStateFlow(false)
+
+    fun setShackSpeaker(on: Boolean) {
+        shackSpeaker.value = on
+        prefs.edit().putBoolean("shackSpeaker", on).apply()
+        engine?.shackSpeaker(on)
+    }
+
     fun init(ctx: Context) {
         RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
+        RemoteEngine.onSound = { s, d, o, n -> Native.remoteSoundPacket(s, d, o, n) }
+        RemoteEngine.onSoundOn = { Native.remoteSound(it) }
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
         selected.value = prefs.getBoolean("on", false)
         home.value = prefs.getString("home", "") ?: ""
         quality.value = prefs.getInt("quality", 2).coerceIn(0, QUALITIES.size - 1)
+        shackSpeaker.value = prefs.getBoolean("shackSpeaker", false)
         away.value = prefs.getString("away", "") ?: ""
         port.value = prefs.getInt("port", RemoteEngine.PORT)
         key.value = prefs.getString("key", "") ?: ""
@@ -113,6 +125,7 @@ object Remote {
                 val e = RemoteEngine.connect(addr, port.value, key.value, phoneName, name)
                 if (!selected.value) { e.stop(); return fail(Msg(Tone.GREY, "Not connected")) }   // Direct picked meanwhile
                 applyQuality(e)
+                if (shackSpeaker.value) e.shackSpeaker(true)
                 Engines.current = e
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")

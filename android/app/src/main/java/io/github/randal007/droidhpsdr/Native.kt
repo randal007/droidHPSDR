@@ -83,6 +83,9 @@ object Native : Engine {
     /** The made-up 20 m band (demo.c), for the display without a radio. */
     /** Remote: a waterfall row from the server, drawn like the radio's own (display_bridge.c). */
     external fun rowsPush(db: FloatArray, width: Int, fmin: Double, hzpp: Double)
+    /** Remote section 4: the server's sound played on the phone (remote_sound.c), and its packets. */
+    external fun remoteSound(on: Boolean)
+    external fun remoteSoundPacket(seq: Long, data: ByteArray, off: Int, len: Int)
     external fun demoStart()
     external fun demoStop()
     external fun demoSetFrequency(hz: Long)

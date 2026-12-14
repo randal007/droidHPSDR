@@ -162,7 +162,11 @@ void droid_playback_stop(void) {
 
 /* receiver.c's audio for the radio (the HL2+ speaker): none while a recording plays */
 void __real_old_protocol_audio_samples(short left, short right);
+atomic_int droid_speaker_mute;
 void __wrap_old_protocol_audio_samples(short left, short right) {
   if (atomic_load(&droid_playback_on)) return;
+  /* the server's "shack speaker off" (remote): silence, still sent, since these samples pace the
+   * packets to the radio (old_protocol.c sends one when 126 have come) */
+  if (atomic_load(&droid_speaker_mute)) left = right = 0;
   __real_old_protocol_audio_samples(left, right);
 }
