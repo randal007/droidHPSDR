@@ -645,7 +645,6 @@ int main(int argc, char **argv) {
   /* the settings page: this computer only (web.c); without it the server still runs */
   if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);
   else say("settings page: http://127.0.0.1:%d/ (this computer only)", port + 1);
-  if (tray_init(port + 1) == 0) say("the tray icon is offered (its click opens the settings page)");
 
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s", access(config, R_OK) == 0 ? config : "defaults", data);
@@ -658,6 +657,10 @@ int main(int argc, char **argv) {
   snprintf(wdir, sizeof wdir, "%s/", data);   /* WDSP adds the file name straight on */
   say("FFT plans (the first time takes a while)");
   droid_wisdom(wdir);   /* nothing to stop yet: Ctrl-C here simply ends the program */
+
+  /* the tray icon once the loop is about to answer it: the FFT plans above can take minutes the first time, and a
+   * tray that gets no answer drops the icon (code review) */
+  if (tray_init(port + 1) == 0) say("the tray icon is offered (its click opens the settings page)");
 
   /* from here on, before any engine thread exists (they inherit the mask) */
   sigset_t quit, waiting;

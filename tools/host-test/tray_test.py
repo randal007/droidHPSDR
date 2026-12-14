@@ -16,7 +16,8 @@ open(cfg + '/droidhpsdr-server/server.conf', 'w').write('radio_ip = 127.0.0.1\np
 w = os.path.join(S, '..', '..', 'wdspWisdom01')   # made once by run.sh: else the first start plans for minutes
 if os.path.exists(w): shutil.copy(w, data + '/droidhpsdr-server/')
 OPENED = S + '/opened'
-open(fake + '/xdg-open', 'w').write(f'#!/bin/bash\necho "$1" >> {OPENED}\n')
+open(fake + '/xdg-open', 'w').write(f'#!/bin/bash\necho "$1" >> {OPENED}\nls /proc/$$/fd > {S}/xdg-fds\n'
+                                    f'while read -r k v; do [ "$k" = SigBlk: ] && echo "$k $v" > {S}/xdg-sig; done < /proc/$$/status\n')   # builtins: no child to wait for
 os.chmod(fake + '/xdg-open', 0o755)
 if os.path.exists(OPENED): os.remove(OPENED)
 
@@ -31,7 +32,13 @@ def until(cond, t):
     return None
 def opened(): return open(OPENED).read().split() if os.path.exists(OPENED) else []
 
-bus_d = subprocess.Popen(['dbus-daemon', '--session', '--nofork', '--print-address=1'], stdout=subprocess.PIPE, text=True)
+# a bus of its own that can't start anything: the stock session config would start this desktop's real services
+# (the portal, a file chooser...) when the server asks for one that this test hasn't stood in for
+open(S + '/bus.conf', 'w').write(f'''<busconfig><type>session</type><listen>unix:dir={S}</listen><auth>EXTERNAL</auth>
+<policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>''')
+bus_d = subprocess.Popen(['dbus-daemon', '--config-file=' + S + '/bus.conf', '--nofork', '--print-address=1'],
+                         stdout=subprocess.PIPE, text=True)
 addr = bus_d.stdout.readline().strip()
 
 conn = Gio.DBusConnection.new_for_address_sync(
@@ -52,6 +59,21 @@ def own(on):
     p = GLib.Variant('(su)', (WATCHER, 0)) if on else GLib.Variant('(s)', (WATCHER,))
     conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', m, p, None, 0, 3000, None)
 own(True)
+
+# a stand-in desktop portal: what it's asked to open
+PXML = '''<node><interface name="org.freedesktop.portal.OpenURI">
+<method name="OpenURI"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{sv}" direction="in"/>
+<arg type="o" direction="out"/></method></interface></node>'''
+portal_uris = []
+def on_portal(c, sender, path, iface, method, params, inv):
+    portal_uris.append(params.unpack()[1])
+    inv.return_value(GLib.Variant('(o)', ('/org/freedesktop/portal/desktop/request/1_1/t',)))
+conn.register_object('/org/freedesktop/portal/desktop', Gio.DBusNodeInfo.new_for_xml(PXML).interfaces[0], on_portal, None, None)
+def portal(on):
+    m = 'RequestName' if on else 'ReleaseName'
+    p = GLib.Variant('(su)', ('org.freedesktop.portal.Desktop', 0)) if on else GLib.Variant('(s)', ('org.freedesktop.portal.Desktop',))
+    conn.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', m, p, None, 0, 3000, None)
+portal(True)
 
 def call(dest, path, iface, method, params, ret=None):
     return conn.call_sync(dest, path, iface, method, params, GLib.VariantType(ret) if ret else None, 0, 3000, None).unpack()
@@ -88,12 +110,21 @@ try:
     ck('...about to show: nothing changes', call(name, '/MenuBar', 'com.canonical.dbusmenu', 'AboutToShow', GLib.Variant('(i)', (0,)), '(b)') == (False,))
 
     call(name, '/MenuBar', 'com.canonical.dbusmenu', 'Event', GLib.Variant('(isvu)', (1, 'clicked', GLib.Variant('s', ''), 0)))
-    ck('the menu item clicked: the settings page opens', until(lambda: opened() == ['http://127.0.0.1:50101/'], 3) is not None, opened())
+    ck('the menu item clicked: the desktop portal opens the page (the session starts the browser, not us)',
+       until(lambda: portal_uris == ['http://127.0.0.1:50101/'], 3) is not None and not opened(), (portal_uris, opened()))
     call(name, *ITEM, 'Activate', GLib.Variant('(ii)', (0, 0)))
-    ck('a left click: the page opens', until(lambda: len(opened()) == 2, 3) is not None and opened()[1] == 'http://127.0.0.1:50101/', opened())
+    ck('a left click: the page opens', until(lambda: len(portal_uris) == 2, 3) is not None, portal_uris)
     call(name, '/MenuBar', 'com.canonical.dbusmenu', 'EventGroup',
          GLib.Variant('(a(isvu))', ([(1, 'hovered', GLib.Variant('s', ''), 0), (1, 'clicked', GLib.Variant('s', ''), 0)],)), '(ai)')
-    ck('...as a group of events too (hovered does nothing)', until(lambda: len(opened()) == 3, 3) is not None, opened())
+    ck('...as a group of events too (hovered does nothing)', until(lambda: len(portal_uris) == 3, 3) is not None, portal_uris)
+    portal(False)
+    call(name, *ITEM, 'Activate', GLib.Variant('(ii)', (0, 0)))
+    ck('no desktop portal: xdg-open instead', until(lambda: opened() == ['http://127.0.0.1:50101/'], 3) is not None, opened())
+    time.sleep(0.3)
+    fds = sorted(int(x) for x in open(S + '/xdg-fds').read().split())
+    blk = open(S + '/xdg-sig').read().split()[1]
+    ck('...started clean: none of the server\'s files, no signals blocked', max(f for f in fds if f != 255) <= 3 and int(blk, 16) == 0, (fds, blk))
+    portal(True)
 
     n = len(registered)
     own(False); time.sleep(0.3); own(True)

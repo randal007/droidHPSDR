@@ -5,7 +5,10 @@
  * extension and waybar all show) on the session bus, with libsystemd's sd-bus (Randal agreed to the dependency,
  * 2026-12-14). It lives in this process: the icon is there exactly while the server runs and goes with it, even
  * on a crash (the bus drops our name). Left click (Activate) and the menu's one item, "Open the settings page",
- * open http://127.0.0.1:<page port>/ with xdg-open. No session bus (a Pi without a screen, the host tests): no
+ * open http://127.0.0.1:<page port>/ through the desktop portal (org.freedesktop.portal.OpenURI): the session
+ * starts the browser in its own environment and place, not as our child (code review: a browser started by us
+ * sat in the service's cgroup, so a server restart closed it, and it got our blocked signals, our sockets and the
+ * service's old environment). No portal: xdg-open, started clean (signals, files, output). No session bus (a Pi without a screen, the host tests): no
  * icon, and nothing else changes.
  *
  * The tray (StatusNotifierWatcher) may come later than us or start again (the shell restarted): we register at
@@ -16,6 +19,8 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,11 +40,18 @@ static char url[64];
 static char icon_dir[600];   /* where install.sh puts our icon: the tray finds it by name there too */
 static int opened;           /* times the page was opened from here (the test) */
 
-static void open_page(void) {
-  opened++;
+/* No portal: xdg-open ourselves, as clean as we can make it (a grandchild: nothing left for us to reap) */
+static void open_by_xdg_open(void) {
   pid_t p = fork();
-  if (p == 0) {   /* a grandchild runs xdg-open, so nothing is left for us to reap */
+  if (p == 0) {
     if (fork() == 0) {
+      sigset_t none;
+      sigemptyset(&none);
+      sigprocmask(SIG_SETMASK, &none, NULL);   /* main.c blocks SIGINT/TERM/HUP outside ppoll: not for the browser */
+      signal(SIGPIPE, SIG_DFL);
+      int null = open("/dev/null", O_RDWR);
+      if (null >= 0) { dup2(null, 0); dup2(null, 1); dup2(null, 2); }
+      for (int fd = 3; fd < 1024; fd++) close(fd);   /* the radio's sockets, the phone's, the bus */
       setsid();
       execlp("xdg-open", "xdg-open", url, (char *)NULL);
       _exit(127);
@@ -47,6 +59,19 @@ static void open_page(void) {
     _exit(0);
   }
   if (p > 0) waitpid(p, NULL, 0);
+}
+
+static int portal_answered(sd_bus_message *m, void *u, sd_bus_error *e) {
+  if (sd_bus_message_is_method_error(m, NULL)) open_by_xdg_open();   /* no portal on this desktop */
+  return 0;
+}
+
+static void open_page(void) {
+  opened++;
+  if (sd_bus_call_method_async(bus, NULL, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                               "org.freedesktop.portal.OpenURI", "OpenURI", portal_answered, NULL, "ssa{sv}", "", url,
+                               0) < 0)
+    open_by_xdg_open();
 }
 
 /* ---- org.kde.StatusNotifierItem ---- */

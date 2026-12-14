@@ -21,6 +21,7 @@ export WISDOM="$OUT/"
 test1() {
   mkdir -p "$OUT/t/$1"; ln -sf "$OUT/cattest" "$OUT/hpsdrsim" "$OUT/droidhpsdr-server" "$OUT/soundtest" "$OUT/t/$1/"
   unshare -rn bash -c 'ip link set lo up; ip link add v0 type veth peer name v1; ip addr add 192.168.77.1/24 dev v0; ip link set v0 up; ip link set v1 up
+    unset DBUS_SESSION_BUS_ADDRESS; export XDG_RUNTIME_DIR="$1"   # no tray icons from the tests on the real bar
     exec setpriv --bounding-set=-all --inh-caps=-all timeout 400 python3 "tools/host-test/$0_test.py" "$1" 192.168.77.1' "$1" "$OUT/t/$1" > "$OUT/t/$1/log" 2>&1
   echo $? > "$OUT/t/$1/rc"
   [ "$JOBS" = 1 ] && cat "$OUT/t/$1/log" || { grep -E '^FAIL|Error' "$OUT/t/$1/log"; tail -1 "$OUT/t/$1/log"; }
