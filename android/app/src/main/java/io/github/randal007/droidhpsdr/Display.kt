@@ -440,7 +440,8 @@ internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, ope
                     },
                     color = Dim, fontSize = 9.5.sp, style = shadow, textAlign = TextAlign.Center,
                 )
-                if (live) LinkLine(st.network == "Ethernet", openLink)
+                // the radio itself only: not an IQ recording playing (the check would show what's left of the radio's)
+                if (live && st.network in setOf("Ethernet", "WiFi")) LinkLine(st.network == "Ethernet", openLink)
             }
         }
     }()
