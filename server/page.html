@@ -119,7 +119,17 @@ async function act(body){
   const e=$('err'); if(r.ok){e.style.display='none'}else{e.textContent=await r.text();e.style.display='block'}
   poll();
 }
-$('stop').onclick=()=>act('stop');
+// STOP must get through (code review): tried again 4 times, and said on the button if it still didn't
+$('stop').onclick=async()=>{
+  const b=$('stop'); b.textContent='STOPPING…';
+  for(let i=0;i<5;i++){
+    try{const r=await fetch('/do',{method:'POST',headers:{'X-Token':T},body:'stop'});
+        if(r.ok){b.textContent='STOP TRANSMIT';poll();return}
+        if(r.status==403){b.textContent='PAGE OUT OF DATE: RELOADING';setTimeout(()=>location.reload(),800);return}}catch(e){}
+    await new Promise(z=>setTimeout(z,250));
+  }
+  b.textContent='STOP FAILED: PRESS AGAIN';
+};
 $('ro').onclick=()=>act('set receive_only '+($('ro').classList.contains('on')?0:1));
 $('drivesl').oninput=()=>{dragging.drive=1;fill('drivesl');$('drive').textContent=$('drivesl').value+' %'};
 $('drivesl').onchange=async()=>{await act('set max_drive '+$('drivesl').value);dragging.drive=0};

@@ -51,7 +51,7 @@
 __asm__(".section .rodata\n.global web_page_html\nweb_page_html:\n.incbin \"server/page.html\"\n.byte 0\n.previous");
 extern const char web_page_html[];
 
-#define CLIENTS 4
+#define CLIENTS 16   /* browsers open spare connections ahead and say nothing on them: STOP must still get in */
 typedef struct {
   int fd;
   double opened;

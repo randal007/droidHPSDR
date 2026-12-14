@@ -260,7 +260,8 @@ static void set_state(int st, const char *fmt, ...) {
   if (st == was && !strcmp(old, rtext)) return;
   /* the settings page's "What happened" */
   if (st == RADIO_RUNNING) web_event("Radio started");
-  else if (st == RADIO_STOPPED && was != RADIO_STOPPED) web_event("Radio stopped%s%s", rtext[0] ? ": " : "", rtext);
+  else if (st == RADIO_STOPPED && (was != RADIO_STOPPED || rtext[0]))   /* a reason after the plain stop: said too (code review) */
+    web_event("Radio stopped%s%s", rtext[0] ? ": " : "", rtext);
   else if (st == RADIO_WAITING || st == RADIO_ERROR) web_event("%s", rtext);
 }
 

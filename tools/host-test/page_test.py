@@ -224,6 +224,12 @@ try:
     except Exception: pass
     L = rc.Link('127.0.0.1', key=s['key'], name='SM-S948U abc123', rows=False)
 
+    # --- STOP still gets in with the browser's spare connections all open and silent (code review)
+    idle = [socket.create_connection(('127.0.0.1', PAGE)) for _ in range(6)]
+    st = req('POST', '/do', token=tok, body='stop')[0]
+    ck('STOP with 6 silent connections open: still answered', st == 200, st)
+    for x in idle: x.close()
+
     # --- 8c: start by itself, stay awake
     ck('start by itself: off at first (installed)', state()['autostart'] == 0)
     st = do('set autostart 1')[0]

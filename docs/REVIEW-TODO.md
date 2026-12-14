@@ -112,3 +112,10 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
     with a buffer that decodes at play time. Revisit if remote voice sounds rough on a reordering link (Tailscale
     relayed).
 
+# Remote section 8a (the settings page), review of 3344fbb5..6209635f (2026-12-14): written down, not fixed
+
+15. **server/main.c** `port = 65535` in server.conf makes the page's port 65536 (htons wraps to 0, a random port).
+    Not fixed: the port is 50100 in Randal's setup. Fix if it ever matters: limit `port` to 65534.
+16. **server/web.c** (a nit) the token is compared with strcmp (not constant time), and `/qr.svg?t=` puts it in a URL
+    that a cross-origin `<img>` can probe without a preflight. 128 random bits can't be guessed that way; if it
+    matters: CRYPTO_memcmp, and fetch the QR code with the X-Token header as a blob.
