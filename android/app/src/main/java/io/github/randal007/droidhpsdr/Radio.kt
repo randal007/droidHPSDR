@@ -239,6 +239,7 @@ object Radio {
         Spots.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
+        askedSpan = span.value
         style.value = prefs.getInt("style", 0)
         volumeDb.value = prefs.getFloat("volume", -12f).toDouble()
         lnaDb.value = prefs.getFloat("lna", 20f).toDouble()
@@ -399,9 +400,21 @@ object Radio {
         prefs.edit().putFloat("lna", lnaDb.value.toFloat()).apply()
     }
 
+    /** The span the user picked, before any sample rate clamped it: a narrower rate (the server's, a
+     *  recording's) must not shrink it for good. */
+    private var askedSpan = 48_000.0
+
+    /** The user picks a span. */
     fun setSpan(hz: Double) {
-        span.value = hz.coerceIn(1_500.0, rate() * 0.95)
-        if (!playback.value) prefs.edit().putFloat("span", span.value.toFloat()).apply()   // a recording's width isn't the radio's
+        askedSpan = hz
+        fitSpan()
+    }
+
+    /** The span the user picked, fitted to the rate running now (a start, a new rate, the server's rate). Saved
+     *  only for the phone's own radio: a recording's or the server's rate isn't the radio's. */
+    fun fitSpan() {
+        span.value = askedSpan.coerceIn(1_500.0, rate() * 0.95)
+        if (!playback.value && Remote.engine == null) prefs.edit().putFloat("span", span.value.toFloat()).apply()
         applyZoom()
     }
 
@@ -602,7 +615,7 @@ object Radio {
             engine.setPhoneAudio(true)   // there's no HL2+ speaker: the recording plays on the phone
             phoneAudio.value = true      // the PHONE chip shows it; not saved (setPhoneAudio's pref stays the radio's)
             lastPhoneMs = System.currentTimeMillis()
-            setSpan(span.value)
+            fitSpan()
             setDisplay()
         }
     }
@@ -664,7 +677,7 @@ object Radio {
                         bandstack = a[22].toInt(), filter = a[23].toInt(), agc = a[24].toInt(), rows = a[25].toLong(),
                         ritStep = if (System.currentTimeMillis() - lastRitMs > 800) a[26].toInt() else status.value.ritStep,
                     )
-                    if (rateChanged && Remote.engine != null) setSpan(span.value)   // the server's rate came: span and zoom by it
+                    if (rateChanged && Remote.engine != null) fitSpan()   // the server's rate came: span and zoom by it
                     // The radio moves the frequency itself on band changes, A/B swaps and memory
                     // recalls: follow it, unless the user is tuning right now.
                     val nf = a[1].toLong()

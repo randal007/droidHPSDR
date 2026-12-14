@@ -120,9 +120,14 @@ class RemoteEngine private constructor(
     /** When the last status line came, and the longest wait between two of them in the last 10 s (the "server" dot). */
     @Volatile var lastStatusAt = 0L
         private set
-    @Volatile private var bigGapMs = 0L
-    @Volatile private var bigGapAt = 0L
-    val statusGapMs: Long get() = if (System.currentTimeMillis() - bigGapAt < 10_000) bigGapMs else 0L
+    private val gaps = LongArray(32)    // hold-ups over 200 ms: when, how long (pairs; the reader writes)
+    private var gapN = 0
+    val statusGapMs: Long get() = synchronized(gaps) {
+        val now = System.currentTimeMillis()
+        var m = 0L
+        for (i in 0 until minOf(gapN, 16)) if (now - gaps[2 * i] < 10_000 && gaps[2 * i + 1] > m) m = gaps[2 * i + 1]
+        m
+    }
     @Volatile private var ack = 0L
     @Volatile var radioState = ""; private set
     @Volatile var radioWords = ""; private set
@@ -187,7 +192,7 @@ class RemoteEngine private constructor(
                         if (w.size >= 2 + 27) { ack = w[1].toLong(); st = nums(w, 2) }
                         val now = System.currentTimeMillis()
                         val gap = if (lastStatusAt != 0L) now - lastStatusAt else 0L
-                        if (gap >= statusGapMs) { bigGapMs = gap; bigGapAt = now }
+                        if (gap > 200) synchronized(gaps) { val i = gapN++ % 16; gaps[2 * i] = now; gaps[2 * i + 1] = gap }
                         lastStatusAt = now
                         pending.entries.removeIf { it.value.second <= ack }
                     }

@@ -296,6 +296,9 @@ static void try_start(void) {
   busy_said = 0;
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
   start_msg[0] = 0;
+  /* the link check (the phone's "radio" dot) starts afresh, as RadioService does: an old last packet would
+   * show "no data" and then the stop as a dropout. 0: PureSignal stays locked on the server (netcheck.c). */
+  droid_netcheck_set_link(0, NULL);
   atomic_store(&start_phase, 1);
   threaded = pthread_create(&starter, NULL, start_thread, NULL) == 0;
   if (!threaded) start_thread(NULL);   /* no thread: here, then */
@@ -393,6 +396,7 @@ void server_want(int on) {
     }
   } else {
     wanted = 0;
+    droid_netcheck_forget();   /* the phone's stop or hang-up: not a dropout of the HL2's link */
     if (!atomic_load(&start_phase)) stop_radio();   /* starting: tick() stops it when the start is done */
     set_state(RADIO_STOPPED, "");
   }

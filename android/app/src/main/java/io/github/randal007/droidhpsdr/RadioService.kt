@@ -208,7 +208,7 @@ class RadioService : Service() {
                     // no engine.step(): the props file brought back each mode's own step
                     Radio.setPhase(Phase.RUNNING, "", net)
                     Radio.setPhoneAudio(Radio.phoneAudio.value)   // via Radio (needs RUNNING): the poll waits for it
-                    Radio.setSpan(Radio.span.value)   // re-clamped and zoomed for the (new) sample rate
+                    Radio.fitSpan()   // re-clamped and zoomed for the (new) sample rate
                     Radio.setDisplay()
                     Hl2.apply()   // M6: the HL2 settings of the SDR Device sheet
                     Tx.apply()    // M7: the TX safety switch and the microphone
@@ -278,7 +278,7 @@ class RadioService : Service() {
             Radio.setPhase(Phase.IDLE)
         } else if (err.isEmpty()) {
             Radio.setPhase(Phase.RUNNING, "", "Remote")
-            Radio.setSpan(Radio.span.value)
+            Radio.fitSpan()
             Radio.setDisplay()
             lastNote = "Receiving through the shack PC (${Remote.via.value})"
             getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))

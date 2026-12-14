@@ -119,6 +119,16 @@ try:
     ck('connect again: stopped, no fight over it', L.wait(lambda: L.radio[0] == 'stopped', 3), L.radio)
     L.call('start'); ok = L.wait(lambda: L.radio[0] == 'running', 30)
     ck('...and start again', ok and L.wait(lambda: L.status[1] == 14074000, 3), L.status[1] if L.status else None)
+    # the radio dot after a stop and a new start: no "no data", no dropout from the stop (NC_R_DROP 28, NC_R_STALL 29).
+    # Only a guard: the false dropout needs the loop's first check to beat the first packet, which the simulator's
+    # quick packets almost never allow (it passed without main.c's droid_netcheck_set_link/forget too, 2026-12-13).
+    seen_net = []
+    end = time.time() + 4
+    while time.time() < end:
+        if L.net: seen_net.append((L.net[28], L.net[29]))
+        time.sleep(0.2)
+    ck("...the radio dot after the restart: no dropout, no 'no data'", seen_net and all(d == 0 and st == 0 for d, st in seen_net),
+       sorted(set(seen_net)))
     L.close(); heard('stopped, settings saved')
 
     # a phone that goes quiet without hanging up (no pings): let go after 10 s

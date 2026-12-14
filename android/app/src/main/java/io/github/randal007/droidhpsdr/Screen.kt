@@ -1318,7 +1318,7 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                 // first row: Close / Restart Protocol / Iconify
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MenuButton("Close", Modifier.weight(1f), onClick = close)
-                    if (st.phase == Phase.RUNNING && Remote.selected.value) {
+                    if (st.phase == Phase.RUNNING && Remote.selected.value && !Radio.playback.value) {
                         Spacer(Modifier.weight(1f))   // Remote: no protocol here to restart (Discovery disconnects)
                     } else if (st.phase == Phase.RUNNING && !Radio.playback.value) {
                         MenuButton("Restart Protocol P1", Modifier.weight(1f)) { RadioService.restart(ctx); close() }
