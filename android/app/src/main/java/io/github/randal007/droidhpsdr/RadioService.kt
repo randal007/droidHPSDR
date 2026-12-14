@@ -237,6 +237,7 @@ class RadioService : Service() {
      * Not bound to Ethernet: the default network (WiFi, mobile data, Tailscale).
      */
     private fun startRemote() {
+        Native.setPsLink(false, filesDir.absolutePath)   // no PureSignal in remote (Randal, 2026-12-13): the drawer says so
         getSystemService(ConnectivityManager::class.java).bindProcessToNetwork(null)
         boundNet = null
         if (wifiLock?.isHeld != true) {
