@@ -67,6 +67,7 @@ typedef struct {
   double fifo_min_ms;               /* the HL2's TX buffer at its lowest while transmitting; -1: no report */
   int underruns, overruns;
   int level;                        /* 0 good, 1 marginal, 2 bad */
+  int gen;                          /* the check it belongs to: one from before a reset is dropped */
 } nc_window;
 
 static double ts[NC_MAX];           /* arrival times of this window's packets */
@@ -80,7 +81,8 @@ static int last_flag;
 
 static nc_window ring[NC_RING];
 static atomic_int ring_head, ring_tail;
-static atomic_int reset_req;
+static atomic_int gen;              /* grows with each reset (a start, "New check"); both threads follow it */
+static int rx_gen;                  /* the receive thread's */
 
 static double now_s(void) {
   struct timespec t;
@@ -92,6 +94,7 @@ static void win_open(double t) {
   memset(&cur, 0, sizeof cur);
   cur.start = t;
   cur.fifo_min_ms = -1;
+  cur.gen = rx_gen;
   nts = 0;   /* the sequence check carries on across windows: a packet lost at the boundary still counts */
 }
 
@@ -147,17 +150,20 @@ static void hl2_fifo(const unsigned char *f, int tx) {
 static void packet(const unsigned char *b) {
   double t = now_s();
   uint32_t s = (uint32_t)b[4] << 24 | (uint32_t)b[5] << 16 | (uint32_t)b[6] << 8 | b[7];
-  if (atomic_exchange(&reset_req, 0)) win_open(t);
-  if (cur.start == 0) win_open(t);
-  /* sequence 0, or a jump back: the radio restarted its stream (start, PureSignal on/off, sample rate),
-   * not a gap and not a loss */
-  if (have_seq && (s == 0 || (s < next_seq && next_seq - s >= 1000))) {
+  int g = atomic_load(&gen);
+  if (g != rx_gen || cur.start == 0) {
+    rx_gen = g;
+    win_open(t);
+  }
+  /* sequence 0, or a big jump either way: the radio restarted its stream (start, PureSignal on/off,
+   * sample rate), not a gap and not a loss; the count starts again from here */
+  if (have_seq && (s == 0 || (s < next_seq && next_seq - s >= 1000) || (s > next_seq && s - next_seq >= 100000))) {
     if (nts >= 2) cur.restarts++;
     win_close(t);
     have_seq = 0;
   }
   if (have_seq && s != next_seq) {
-    if (s > next_seq && s - next_seq < 100000) {
+    if (s > next_seq) {
       cur.lost += s - next_seq;
     } else {
       cur.misorder++;
@@ -213,6 +219,7 @@ ssize_t __wrap___recvfrom_chk(int fd, void *buf, size_t len, size_t buflen, int 
 
 static pthread_mutex_t sum_lock = PTHREAD_MUTEX_INITIALIZER;
 static nc_window last;              /* the newest window */
+static int sum_gen;                 /* the check the summary is for (under sum_lock) */
 static struct {
   double secs, tx_secs, worst_gap, worst_burst, fifo_min;
   int windows, marginal, bad, lost, misorder, underruns, overruns, have;
@@ -277,18 +284,23 @@ static void flush_rx_acc(void) {
 }
 
 void droid_netcheck_poll(void) {
-  if (atomic_load(&reset_req) == 2) {   /* "New check": the loop thread clears the summary */
-    atomic_store(&reset_req, 1);
-    pthread_mutex_lock(&sum_lock);
+  pthread_mutex_lock(&sum_lock);
+  int g = atomic_load(&gen), button = g != sum_gen;   /* a start resets sum_gen itself: this is "New check" */
+  if (button) {
     sum_reset();
-    pthread_mutex_unlock(&sum_lock);
-    log_line("new check (button)");
+    sum_gen = g;
   }
+  pthread_mutex_unlock(&sum_lock);
+  if (button) log_line("new check (button)");
   while (atomic_load(&ring_tail) != atomic_load(&ring_head)) {
     int t = atomic_load(&ring_tail);
     nc_window w = ring[t];
     atomic_store(&ring_tail, (t + 1) % NC_RING);
     pthread_mutex_lock(&sum_lock);
+    if (w.gen != sum_gen) {   /* measured before the reset */
+      pthread_mutex_unlock(&sum_lock);
+      continue;
+    }
     last = w;
     sum.have = 1;
     sum.windows++;
@@ -330,8 +342,8 @@ void droid_netcheck_set_link(int ethernet, const char *dir) {
   atomic_store(&link_ok, ethernet != 0);
   pthread_mutex_lock(&sum_lock);
   sum_reset();
+  sum_gen = atomic_fetch_add(&gen, 1) + 1;
   pthread_mutex_unlock(&sum_lock);
-  atomic_store(&reset_req, 1);
   if (dir && dir[0] && strlen(dir) < sizeof log_path - 16) {
     char p[sizeof log_path];
     snprintf(p, sizeof p, "%s/netcheck.log", dir);
@@ -346,7 +358,7 @@ void droid_netcheck_set_link(int ethernet, const char *dir) {
 }
 
 /* The drawer's "New check" */
-void droid_netcheck_reset(void) { atomic_store(&reset_req, 2); }
+void droid_netcheck_reset(void) { atomic_fetch_add(&gen, 1); }
 
 /* For the drawer: see droid_app.h NC_* */
 void droid_netcheck_get(double *o) {

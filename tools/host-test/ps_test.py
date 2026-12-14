@@ -35,8 +35,9 @@ try:
     cmd('pslink 1 0'); w(.3); cmd(f'tx {ENABLE} 1'); w(2); a=nc(); ck('USB Ethernet: PS switches on',a['link']==1 and a['ps']==1,a)
     cmd(f'tx {ENABLE} 0'); w(1.5); cat('ZZLI1;'); w(1.5); a=nc(); ck('...and CAT may switch it on',a['ps']==1 and cat('ZZLI;')=='ZZLI1;',a)
     # the check: the simulator's stream, timed
-    cmd('ncreset 0 0'); w(3.5); a=nc()
+    b=nc(); cmd('ncreset 0 0'); w(3.5); a=nc()
     ck('the check counts the radio\'s packets',a['have']==1 and a['windows']>=2 and a['rate']>100,a)
+    ck('"New check" starts the summary again',b['windows']>=5 and a['windows']<=4 and a['secs']<4.5,f"{b['windows']} -> {a['windows']}")
     ck('...no losses on this PC',a['lost']==0,a)
     ck('...a PS on/off restart is not counted as a gap',a['gap']<100,a)
     # transmitting: the HL2's TX buffer report (the simulator sends count 0, no under/overflow)
