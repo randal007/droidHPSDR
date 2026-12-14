@@ -6,28 +6,28 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-10.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
+*Offload 2026-12-14.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
 - **Remote operation (M10) started at Randal's request** (2026-12-08): plan in 11 sections, `docs/REMOTE-PLAN.md`.
   **Section 1 done:** `server/` runs the HL2 from this PC, receive only; tried on the real HL2 (receives; steps aside
   without a stop when deskHPSDR takes the radio). **Section 2 done 2026-12-13, works on the real HL2 and the phone**
   (pairing by QR code, Connect, tuning, bands, the two-dot link line; Tailscale away not tried yet). **Section 3, the waterfall,
-  done 2026-12-13 and working on the real radio** (UDP, three qualities on the Remote page). **Next: section 4, the sound.** Start the server: `build-android/host-test/droidhpsdr-server` (after `server/build.sh`).
+  done 2026-12-13 and working on the real radio** (UDP, three qualities on the Remote page). **Section 4, the sound,
+  done 2026-12-14 and working on the real radio** (Opus over UDP, the phone's jitter buffer, the shack speaker switch;
+  Randal: "audio seems to work great", a few short gaps far from the WiFi router). **Next: section 5, away from home
+  (Tailscale): start fresh there**, REMOTE-PLAN "5. Away from home" (first thing: direct or relayed on mobile data, and the
+  delay). Start the server: `server/build.sh`, then `build-android/host-test/droidhpsdr-server` (not running now).
   - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
     check that couldn't work. CLAUDE.md now has "Reviews have an end" and "try it on the radio before polishing".
   - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's props in
     `~/.local/share/droidhpsdr-server`. The HL2 is wired to the USB Ethernet adapter, NetworkManager profile
     `hermes-lite-2` (link-local; it is tied to the adapter's USB port: in another port it doesn't come up).
 - **Waiting, from before (unchanged since 2026-12-07):**
-  1. **Install** HEAD's app build (the phone wasn't on adb this session). Randal has said "install" (not while the app is in
-     front or the radio runs). `adb devices`, then `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`
-     (build it again first: `android/build-app.sh`). The app's native code is unchanged by section 1.
-  2. **Radio checks** (below), receive first.
-  3. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
-  4. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: 858942f (2026-12-06), which must not transmit** (Randal was told): a stuck key or PTT can put out power
-  past the TX timeout or with the app showing receive, a PTT or TUNE pressed while stopping goes out at the next start,
-  and a drive changed while stopped can be lost. All fixed since (6389857 to 310eed0), not installed.
+  1. **Radio checks** (below), receive first.
+  2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
+  3. M7 **step 3b voice keyer** and **step 5**.
+- **On the phone: d677c177 (2026-12-14)**, installed over adb on WiFi (wireless debugging; it lasts until the phone
+  restarts or switches it off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
   - **MIDI** (midi_app.c, Midi.kt; Q3, Q4), Bluetooth and USB. Randal has no controller: **a tester is wanted**.
@@ -37,9 +37,10 @@ next, what's waiting on whom. Session history lives in git and in
   - Transmit safety: a key or PTT held at the radio while the app isn't transmitting keeps the PA off until it lets go.
   - **Spots** (☰ → Spots, deskHPSDR's Extras; built 2026-12-07, the M8 section has its check list).
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
-- **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
-  TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
-- **Code review: next one starts after `ea5a4c3b`** (remote section 4, the sound, 2026-12-14: round 1 three fixes; round 2 found one: the phone's retry to open its audio output runs on the UDP thread and could stall the waterfall while the output stayed unavailable. Randal: fix it, no further review; fixed, the retry has its own thread). Fixes get reviewed too (CLAUDE.md). Five rare
+- **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): nine at once, a few minutes. At d677c177:
+  OC 28, PS 23 (its "no data" check fails now and then: REVIEW-TODO 13), REMOTE 43, CAT 54, SOUND 10, MIDI 105, TCI 58,
+  TX 38, XVTR 76, all passing; the phone's RemoteEngine on the PC JVM 29.
+- **Code review: next one starts after `d677c177`** (remote section 4, the sound, 2026-12-14: round 1 three fixes; round 2 found one: the phone's retry to open its audio output ran on the UDP thread and could stall the waterfall while the output stayed unavailable. Randal: fix it, no further review; d677c177 gives the retry its own thread). Fixes get reviewed too (CLAUDE.md). Five rare
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
@@ -471,6 +472,10 @@ the HL2 anyway (a phone mount on the radio). Built on branch `ps-ethernet-only`:
   transmitting with PS (Two Tone, ~0.13 W, six goes) the HL2's TX buffer full at 39-42 ms every second, no
   underflows, gaps under 3 ms. **Good enough for PS on this phone so far** (Randal's summary went to DL1BZ).
   Fixed from the tests: dropouts counted, the HL2's counter wrap (2^20), the TX buffer at key-down/up.
+- **DL1BZ's answer (2026-12-14):** a burst is a timing problem (jitter), not packet loss, so check the packet timing.
+  Randal's reply (drafted with Claude, sent by him): the link check already times every packet (biggest gap, burst
+  depth) and reads the HL2's TX buffer while transmitting, besides counting losses; the numbers above. Whether PS
+  actually corrects is the next PS test.
 - **Built after the tests (Randal's asks, 2026-12-13), installed up to b97e3cc on the S26:**
   - **Test switch "radio thread priority"** (PS drawer, link check): the receive thread at nice -19; Android
     allows it. With it on: 5 min, gaps 4-6.6 ms. **Still to do: the same time with it off** (only 27 s so
