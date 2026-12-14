@@ -98,6 +98,26 @@ fun main(args: Array<String>) {
         ck("...and the list shows it", until(3000) { e.xvtrGet().contains("2m TV") }, e.xvtrGet().take(80))
         ck("xvtrSet with no title removes it", e.xvtrSet(0, "", 0, 0, 0, 0, 0, true, 53.0) && until(3000) { !e.xvtrGet().contains("2m TV") })
 
+        // remote voice (7d): PTT held for a second goes out as signed mic packets (a stand-in mic: 1-byte Opus
+        // frames every 20 ms); the remote test checks the server took them, saw PTT and the release (receive only:
+        // it can't key)
+        var micStarted = false; var micStopped = false
+        RemoteEngine.mic = object : RemoteEngine.Companion.MicSource {
+            @Volatile var on = false
+            override fun start(): Boolean { on = true; micStarted = true; return true }
+            override fun next(buf: ByteArray, timeoutMs: Int): Int {
+                if (!on) return -1
+                Thread.sleep(20); buf[0] = 0xF8.toByte(); return 1
+            }
+            override fun stop() { on = false; micStopped = true }
+        }
+        val pttEnd = System.currentTimeMillis() + 1000
+        while (System.currentTimeMillis() < pttEnd) { e.txSet(2, 1.0); Thread.sleep(250) }
+        e.txSet(2, 0.0)
+        ck("PTT in remote: the mic runs while it's held, and mic packets go out", until(2000) { micStopped } && micStarted && e.micSent >= 40, e.micSent)
+        Thread.sleep(300)
+        println("MICTEST sent ${e.micSent}")
+
         // the link drops without a goodbye, the same phone comes back: it takes over, the radio keeps running
         val e2 = RemoteEngine.connect(host, port, key, "kt test ABCD", "home WiFi")
         cur = e2

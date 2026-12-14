@@ -63,6 +63,13 @@ class RemoteEngine private constructor(
          *  playing on or off (the PHONE chip, the link gone): the phone's remote_sound.c (Remote.kt). */
         @Volatile var onSound: ((Long, ByteArray, Int, Int) -> Unit)? = null
         @Volatile var onSoundOn: ((Boolean) -> Unit)? = null
+        /** Remote voice (section 7d): the phone's mic, Native.remoteMic / remoteMicNext (Remote.kt); a stand-in on
+         *  the PC test. start(): true = the mic opened (false: silence, PTT still keys). next(): an Opus packet's
+         *  length, 0 = none yet, -1 = stopped. */
+        interface MicSource { fun start(): Boolean; fun next(buf: ByteArray, timeoutMs: Int): Int; fun stop() }
+        @Volatile var mic: MicSource? = null
+        /** Transmit.PTT (not referenced: Transmit is Android only) */
+        private const val PTT_FIELD = 2
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
@@ -91,6 +98,7 @@ class RemoteEngine private constructor(
         internal class Signer(session: ByteArray) {
             private val m = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(session, "HmacSHA256")) }
             fun sig(msg: String): String = hex(m.doFinal(msg.toByteArray()).copyOf(16))
+            fun raw(b: ByteArray, off: Int, len: Int): ByteArray { m.update(b, off, len); return m.doFinal().copyOf(16) }
         }
 
         private fun mac(key: String, what: String, a: String, b: String): String {
@@ -472,7 +480,63 @@ class RemoteEngine private constructor(
 
     override fun dspSet(field: Int, value: Double) { send("dspSet", field, value) }
     override fun dspGet(out: DoubleArray): Int = copy(dsp, out)
-    override fun txSet(field: Int, value: Double) { send("txSet", field, value) }
+    override fun txSet(field: Int, value: Double) {
+        if (field == PTT_FIELD) { ptt(value != 0.0); return }   // 7c: PTT rides in the mic packets, not beside them
+        send("txSet", field, value)
+    }
+
+    // ---- remote voice (sections 7c/7d): the mic and its PTT, by UDP ----
+    private val micLock = Any()
+    @Volatile private var micDown = false
+    @Volatile private var micHeldAt = 0L
+    private var micThread: Thread? = null
+    private var micSeq = 0L   // from 1 each connection: the server takes only a number newer than the last
+    /** false while the mic couldn't open (silence goes out, PTT still keys): for the screen. */
+    @Volatile var micOk = true; private set
+    /** Mic packets sent (for the tests and the screen). */
+    @Volatile var micSent = 0L; private set
+
+    /** The screen's PTT: down (and its repeats every 250 ms) or up. */
+    private fun ptt(down: Boolean) = synchronized(micLock) {
+        if (!down) { micDown = false; return@synchronized }
+        micHeldAt = nowMs()
+        if (micDown) return@synchronized
+        val src = mic ?: return@synchronized
+        micThread?.let { if (it.isAlive) it.join(300) }   // the last over's release still going out
+        micDown = true
+        micThread = Thread({ micLoop(src) }, "remote-mic").apply { isDaemon = true; start() }
+    }
+
+    private fun micLoop(src: MicSource) {
+        val signer = Signer(session)
+        val u = udp ?: runCatching { DatagramSocket().apply { connect(sock.inetAddress, sock.port) } }.getOrNull()
+        val buf = ByteArray(400)
+        fun packet(ptt: Boolean, n: Int) {
+            val seq = ++micSeq
+            val p = ByteArray(7 + n + 16)
+            p[0] = 'M'.code.toByte(); p[1] = 1; p[2] = if (ptt) 1 else 0
+            for (i in 0 until 4) p[3 + i] = (seq shr (8 * i)).toByte()
+            System.arraycopy(buf, 0, p, 7, n)
+            System.arraycopy(signer.raw(p, 0, 7 + n), 0, p, 7 + n, 16)
+            runCatching { u?.send(DatagramPacket(p, p.size)) }
+            micSent++
+        }
+        micOk = src.start()
+        if (!micOk) log("remote mic: couldn't open the mic: silence goes out, PTT still keys")
+        try {
+            while (micDown && gone == null) {
+                // the screen repeats PTT every 250 ms while the finger is down: 1.5 s without = the finger is gone
+                if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); break }
+                val n = src.next(buf, 100)
+                if (n > 0) packet(true, n)
+            }
+        } finally {
+            src.stop()
+            while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
+            repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
+            micDown = false
+        }
+    }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)
     /** PureSignal isn't run in remote (2026-12-13). */
     override fun psDisp(out: FloatArray): Int = 0

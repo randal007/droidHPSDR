@@ -9,7 +9,7 @@
  * where the waterfall goes. Packet: 'A', version 1, seq (u32, little-endian), the Opus frame.
  *
  * The phone turns it on and off with "setPhoneAudio" (its PHONE chip), like phone audio in Direct.
- * Receive only: no input (microphone) until section 7.
+ * The input side (section 7b) is the phone's microphone: mic_net.c.
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
@@ -30,6 +30,8 @@
 
 #include "audio_net.h"
 #include "link.h"
+#include "mic_net.h"
+#include "remote_sound.h"
 
 typedef struct {
   RECEIVER *rx;
@@ -100,11 +102,53 @@ void audio_backend_output_close(void *handle) {
 
 int audio_backend_output_is_alive(void *handle) { return handle != NULL; }
 
-/* receive only: no microphone or TCI monitor from here */
-void *audio_backend_input_open(const char *device_name) { (void)device_name; return NULL; }
-void audio_backend_input_close(void *handle) { (void)handle; }
+/* The microphone (section 7b): the phone's, from mic_net.c's jitter buffer into upstream's mic ring, 20 ms every
+ * 20 ms by this PC's clock; silence between overs. The TX page's "phone mic" (TX_MIC_LOCAL) opens it; on the server
+ * it is always on while a phone is connected (link.c). */
+typedef struct {
+  pthread_t thread;
+  atomic_int stop;
+} net_in;
+
+static void *mic_pump(void *arg) {
+  net_in *m = arg;
+  float v[AUDIO_NET_FRAME];
+  struct timespec next;
+  clock_gettime(CLOCK_MONOTONIC, &next);
+  while (!atomic_load(&m->stop)) {
+    next.tv_nsec += 20 * 1000000L;
+    if (next.tv_nsec >= 1000000000L) { next.tv_nsec -= 1000000000L; next.tv_sec++; }
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL) == EINTR) {}
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    if ((now.tv_sec - next.tv_sec) * 1000 + (now.tv_nsec - next.tv_nsec) / 1000000 > 100) next = now;
+    if (mic_net_active()) rs_pull(v, AUDIO_NET_FRAME, 1);
+    else memset(v, 0, sizeof v);
+    audio_process_local_mic_input(v, AUDIO_NET_FRAME);
+  }
+  return NULL;
+}
+
+void *audio_backend_input_open(const char *device_name) {
+  (void)device_name;
+  net_in *m = calloc(1, sizeof *m);
+  if (!m) return NULL;
+  if (pthread_create(&m->thread, NULL, mic_pump, m) != 0) { free(m); return NULL; }
+  server_say("mic: the phone's, by the network");
+  return m;
+}
+
+void audio_backend_input_close(void *handle) {
+  net_in *m = handle;
+  if (!m) return;
+  atomic_store(&m->stop, 1);
+  pthread_join(m->thread, NULL);
+  free(m);
+}
+
+/* no TCI monitor from here */
 void *audio_backend_tci_monitor_open(const char *device_name, int *channels) { (void)device_name; (void)channels; return NULL; }
 void audio_backend_tci_monitor_close(void *handle) { (void)handle; }
-int audio_backend_input_is_alive(void *handle) { (void)handle; return 0; }
+int audio_backend_input_is_alive(void *handle) { return handle != NULL; }
 int audio_backend_tci_monitor_is_alive(void *handle) { (void)handle; return 0; }
 int audio_backend_get_cards(void) { return 0; }

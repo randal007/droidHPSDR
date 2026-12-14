@@ -406,6 +406,11 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h) and RemoteEngine.PROTO together. Host test `txsafe`.
+**Signed link (7a):** every phone line and UDP packet is signed with a per-connection session key over a number
+that only counts up (link.c's header); a test that sends raw lines must sign them (remote-client.py does).
+**Remote voice (7b-7d):** in Remote, `txSet(PTT)` doesn't go over TCP: RemoteEngine sends the phone's mic
+(remote_mic.c) as signed UDP packets carrying the PTT, and server/mic_net.c keys from them (its jitter buffer is
+remote_sound.c's core, linked into the server). Host test `voice`.
 
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

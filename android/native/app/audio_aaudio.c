@@ -179,6 +179,12 @@ void droid_mic_route(int device_id, int bluetooth) {
   atomic_store(&mic_bluetooth, bluetooth);
 }
 
+/* remote_mic.c (remote voice) opens the same device */
+int droid_mic_device(int *bluetooth) {
+  *bluetooth = atomic_load(&mic_bluetooth);
+  return atomic_load(&mic_device);
+}
+
 static aaudio_data_callback_result_t on_mic(AAudioStream *s, void *user, void *data, int32_t frames) {
   (void)s; (void)user;
   const float *f = data;

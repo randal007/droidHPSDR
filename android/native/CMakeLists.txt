@@ -101,7 +101,8 @@ add_library(droidhpsdr SHARED
   app/hl2.c
   app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
   app/playback.c
-  app/remote_sound.c)            # remote section 4: the server's sound (Opus) on the phone
+  app/remote_sound.c             # remote section 4: the server's sound (Opus) on the phone
+  app/remote_mic.c)              # remote section 7d: the phone's mic to the server
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS

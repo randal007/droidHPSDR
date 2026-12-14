@@ -196,16 +196,18 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 - **Done when:** dummy load at home, then over mobile data, then on the air.
 - **Started 2026-12-14** (Randal away from the radio: "lets start on section 7"). **Randal's picks:** the mic goes
   to the server **only while PTT is held** (no VOX in remote); the server **unkeys 0.5 s** after the mic packets stop;
-  mic quality: he asked whether 48 kbit/s helps 5 kHz ESSB: measure 32 vs 48 below 5 kHz (Opus limited to the
-  band that's sent, music mode) and show him the numbers.
+  mic quality: he asked whether 48 kbit/s helps 5 kHz ESSB. Measured (a voice-like test signal, 1/3-octave band
+  levels 63 Hz-5 kHz, mean error): 32k as the receive sound 0.72 dB, 32k top 8 kHz music 0.64, 48k 0.54, **48k top
+  8 kHz music 0.42** (95 % under 1.8 dB), 64k 0.39. Picked: 48 kbit/s, top 8 kHz, music mode (about 18 MB an hour
+  of talking); by ear on the air decides.
 
 | Step | What | State |
 |---|---|---|
 | 7a | Signed link: session key = HMAC-SHA256(key, "session " nonce_s " " nonce_c); every phone line ends with the first 16 bytes of HMAC(session, "<n> <line>"), n counting lines; the UDP hi is "hi <n> <sig>", n counting up. A mismatch lets the phone go; an old hi is dropped. Link protocol 3. REVIEW-TODO 11 and 12 | **Built**, host test `remote`: no signature, a replayed line, a changed line, a forged hi, a replayed hi |
-| 7b | Phone mic to the server: Opus over UDP, numbered and signed; a jitter buffer on the server into upstream's mic ring (audio_net.c's input side). In Remote the mic is always the phone's | |
-| 7c | PTT inside the mic packets: key once ~80 ms is buffered; the release unkeys after the buffer has played out; packets stop for 0.5 s: unkey (section 6's 1 s check behind it) | |
-| 7d | The phone: mic (built-in or Bluetooth) -> Opus -> signed packets while the PTT chip is held | |
-| 7e | Simulator tests: a tone with PTT, keying times, first and last words there, the link lost mid-over, forged or replayed packets key nothing, made-up jitter and loss | |
+| 7b | Phone mic to the server: 'M' packets by UDP, numbered and signed (server/mic_net.h); the jitter buffer is the phone's own receive one (remote_sound.c core, linked into the server), into upstream's mic ring by audio_net.c's input side, 20 ms every 20 ms. In remote the server's mic is always the phone's (TX_MIC_LOCAL at every start; the phone can't pick the HL2+ jack) | **Built** (server/mic_net.c) |
+| 7c | PTT inside the mic packets: the first keys (the radio sends silence while the buffer fills to 80 ms); every packet counts as the PTT still held; the release keys off once what's buffered has gone out (+40 ms, then upstream's graceful MOX off); a re-press before that stays one over; 0.5 s without a packet: unkey. Section 6's 1 s check is behind it | **Built** |
+| 7d | The phone: remote_mic.c (AAudio, the TX page's mic: built-in or Bluetooth; Opus 48 kbit/s, top 8 kHz, music mode, FEC; silence if the mic can't open, so PTT still keys) -> RemoteEngine.kt signs and sends while the PTT chip is held (in Remote `txSet(PTT)` drives the mic, no TCP PTT); 1.5 s without the screen's PTT repeat: lets go; then the queue and three "let go" packets | **Built**; PC test: RemoteEngine's packets taken by the server as PTT and release |
+| 7e | Simulator tests (host test `voice`, 16): keyed 0.04 s after the first packet; the 1 kHz tone on the WDSP mic meter (-10 dB); release 0.35 s after the last packet, all 153 packets played, no gap; no release: receive after 0.6 s; 60 ms jitter + 3 % lost: one over (47 rebuilt by FEC, 11 concealed, 1 gap); re-press: one over; replayed / wrong / no signature: nothing; Transmit enabled off: refused, told why; the TCP lines stop while the mic still comes: section 6 ends it in 1.1 s; hung up mid-over: receive | **Passes** |
 | 7f | Randal: dummy load at home (and kill -9 the server during TUNE: the HL2 unkeys), mobile data, on the air | |
 
 ### 8 to 11

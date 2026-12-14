@@ -55,7 +55,7 @@ class Link:
         self.s.settimeout(None)
         # 7a: the session key; every line from here on is signed over its number (server/link.c)
         self.session = hmac.new(self.key, f'session {nonce_s} {nonce_c}'.encode(), hashlib.sha256).digest()
-        self.n_out, self.hi_n = 0, 0
+        self.n_out, self.hi_n, self.mic_n, self.mic_sock = 0, 0, 0, None
         self.seq, self.lock = 0, threading.Lock()
         self.status, self.ack, self.radio, self.lists, self.done = [], 0, ('', ''), {}, {}
         self.on_status = None   # tests: called with (ack, status) for every status line
@@ -106,6 +106,17 @@ class Link:
         except Exception as e:
             with self.changed:
                 self.gone = str(e); self.changed.notify_all()
+
+    def mic_packet(self, ptt, opus, seq=None):
+        """7b: the phone's mic packet (server/mic_net.h): 'M', 1, flags (PTT), seq, one Opus frame, signed"""
+        if seq is None: self.mic_n += 1; seq = self.mic_n
+        p = b'M\x01' + bytes([1 if ptt else 0]) + struct.pack('<I', seq & 0xffffffff) + opus
+        return p + hmac.new(self.session, p, hashlib.sha256).digest()[:16]
+
+    def send_mic(self, pkt):
+        if self.mic_sock is None:
+            self.mic_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.mic_sock.connect((self.host, self.port))
+        self.mic_sock.send(pkt)
 
     def hi(self, n=None):
         """the UDP hi, signed over its number (counting up; n: a test's own, to try a replay)"""
@@ -234,3 +245,27 @@ def opus_decoder():
             out.extend(buf[:max(n, 0)])
         return out
     return decode
+
+
+def opus_encoder(bitrate=48000):
+    """the PC's libopus through ctypes, set as the phone's mic encoder (7b): a function from 960 floats (20 ms, 48 kHz
+    mono) to one Opus packet; None if no libopus"""
+    import ctypes
+    try: lib = ctypes.CDLL('libopus.so.0')
+    except OSError: return None
+    lib.opus_encoder_create.restype = ctypes.c_void_p
+    lib.opus_encoder_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+    lib.opus_encode_float.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float), ctypes.c_int, ctypes.c_char_p, ctypes.c_int32]
+    lib.opus_encoder_ctl.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    err = ctypes.c_int()
+    enc = lib.opus_encoder_create(48000, 1, 2049, ctypes.byref(err))   # OPUS_APPLICATION_AUDIO
+    for ctl, v in ((4002, bitrate), (4012, 1), (4014, 10), (4004, 1103), (4024, 3002)):
+        lib.opus_encoder_ctl(enc, ctl, v)   # bitrate, in-band FEC, 10 % loss, top 8 kHz (wideband), music
+    pcm = (ctypes.c_float * 960)()
+    out = ctypes.create_string_buffer(1500)
+    def encode(frame):
+        for i, v in enumerate(frame): pcm[i] = v
+        n = lib.opus_encode_float(enc, pcm, 960, out, 1500)
+        return out.raw[:max(n, 0)]
+    return encode
+

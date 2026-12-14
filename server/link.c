@@ -53,6 +53,12 @@
  * "setPhoneAudio 1" holds (put back by itself after a radio restart). "shackSpeaker <0|1>": the HL2+
  * speaker while the phone is connected (0 = silent, the default); back on when the phone goes.
  *
+ * The phone's microphone (section 7b/7c, mic_net.h): while its PTT is held the phone sends 20 ms Opus packets by
+ * UDP, 'M', 1, flags (bit 0: PTT), seq (u32, little-endian), Opus, then 16 bytes of HMAC(session key, all before
+ * them). A wrong signature, or a number not newer than the last one taken, is dropped. PTT rides in them, not
+ * beside them: mic_net.c keys on the first, unkeys after the release once the buffer has gone out, or 0.5 s after
+ * they stop. In remote the server's mic is always this one (TX_MIC_LOCAL; the phone can't pick the HL2+ jack).
+ *
  * RECEIVE ONLY unless server.conf says receive_only = 0: "Transmit enabled" can't be switched on from here, and
  * every way into transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
  *
@@ -93,6 +99,7 @@
 #include "droid_app.h"
 #include "engine_text.h"
 #include "link.h"
+#include "mic_net.h"
 #include "rows.h"
 
 /* ---- small helpers ---- */
@@ -234,6 +241,8 @@ static int udp_fd = -1;
 static unsigned char session[32];      /* the phone's session key (7a), from the pairing key and both nonces */
 static int have_session;               /* a phone is connected: its "hi" and packets are checked with session */
 static unsigned long long hi_last;     /* the number of the last "hi" taken: an older one is a replay */
+static uint32_t mic_last;              /* the number of the last mic packet taken (7b) */
+static int mic_any;                    /* one taken since this phone connected */
 
 /* a signature after the handshake (7a): the first 16 bytes of HMAC-SHA256(session key, msg), as 32 hex digits */
 static void sig(const char *msg, size_t n, char out[33]) {
@@ -349,6 +358,7 @@ void link_audio_send(const uint8_t *pkt, size_t len) {
 
 static void phone_gone(conn *c, const char *why) {
   if (c->authed) {
+    mic_net_reset("the phone went");
     udp_forget();
     sound_wanted = 0;
     atomic_store(&droid_speaker_mute, 0);   /* the shack speaker back for whoever is there */
@@ -397,15 +407,32 @@ int link_fds(struct pollfd *p) {
   return k;
 }
 
-/* The phone's UDP "hi <n> <sig>" (n counting up, sig over "hi <n>"): that's where the rows go. Anything else, an
- * old number (a replay) or a wrong signature, is dropped unread. */
+/* The phone's mic packet (7b, mic_net.h): signed over all of it, its number newer than the last one taken (so
+ * nothing old can be played, or key the radio, again). */
+static void mic_in(const uint8_t *b, size_t r) {
+  if (!have_session || r < MIC_HDR + MIC_SIG || b[1] != 1) return;   /* the release's may carry no sound */
+  unsigned char m[32];
+  unsigned int len = sizeof m;
+  HMAC(EVP_sha256(), session, sizeof session, b, r - MIC_SIG, m, &len);
+  if (CRYPTO_memcmp(m, b + r - MIC_SIG, MIC_SIG)) return;
+  uint32_t seq = (uint32_t)b[3] | (uint32_t)b[4] << 8 | (uint32_t)b[5] << 16 | (uint32_t)b[6] << 24;
+  if (mic_any && (int32_t)(seq - mic_last) <= 0) return;
+  mic_any = 1;
+  mic_last = seq;
+  mic_net_packet(seq, b[2] & 1, b + MIC_HDR, (int)(r - MIC_HDR - MIC_SIG));
+}
+
+/* The phone's UDP: mic packets ('M'), and "hi <n> <sig>" (n counting up, sig over "hi <n>"): that's where the rows
+ * go. Anything else, an old number (a replay) or a wrong signature, is dropped unread. */
 static void udp_in(void) {
-  for (int i = 0; i < 16; i++) {
-    char b[80];
+  for (int i = 0; i < 64; i++) {
+    char b[1500];
     struct sockaddr_in from;
     socklen_t fl = sizeof from;
     ssize_t r = recvfrom(udp_fd, b, sizeof b - 1, 0, (struct sockaddr *)&from, &fl);
     if (r < 0) return;
+    if (r > 0 && b[0] == 'M') { mic_in((const uint8_t *)b, (size_t)r); continue; }
+    if (r > 80) continue;
     b[r] = 0;
     unsigned long long n;
     char got[40], want[33], msg[40];
@@ -533,6 +560,9 @@ static void hello(conn *c, char *line) {
   udp_heard = 0;
   pthread_mutex_unlock(&peer_lock);
   c->in_n = 0;
+  mic_any = 0;
+  mic_net_reset("a phone connected");
+  droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: in remote the mic is always the phone's, by the network (audio_net.c) */
   put(c, "udp");
   sound_wanted = 0;
   atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
@@ -594,6 +624,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "txSet")) {
     NEED(2);
     if (I(a, 0) == TX_ENABLED && D(a, 1) != 0 && link_receive_only) snprintf(res, rn, "receive only");
+    else if (I(a, 0) == TX_MIC_LOCAL && D(a, 1) == 0) snprintf(res, rn, "remote: the phone's mic");   /* 7b */
     else droid_tx_set(I(a, 0), D(a, 1));
   }
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); }
@@ -857,6 +888,7 @@ void link_tick(double now) {
   int silent = t - phone_heard_at > 1.0;
   atomic_store(&droid_link_silent, silent);   /* nothing new starts (transmit.c droid_blocked) */
   if (silent) droid_tx_link_lost();           /* and what is on the air ends */
+  mic_net_tick();                             /* 7c: the mic's release, or 0.5 s without its packets */
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   for (int i = 0; i < MAX_CONN; i++) {
     conn *c = &cs[i];

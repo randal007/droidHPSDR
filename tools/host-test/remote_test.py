@@ -229,6 +229,8 @@ try:
                             '127.0.0.1', '50100', key], capture_output=True, text=True, timeout=180)
         print(p.stdout, end='', flush=True)
         ck("the phone's remote engine (RemoteEngine.kt)", p.returncode == 0, p.stderr[-300:])
+        ck("...its mic packets (7d): the server took them as PTT, then the release", heard('mic: PTT from the phone', 5) is not None
+           and (heard('mic: back to receive (released)', 5) or '') != '', p.stdout[-200:])
     else:
         ck("the phone's remote engine: run tools/host-test/run.sh (it builds the classpath)", False, cpf)
 finally:

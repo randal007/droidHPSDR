@@ -86,6 +86,10 @@ object Native : Engine {
     /** Remote section 4: the server's sound played on the phone (remote_sound.c), and its packets. */
     external fun remoteSound(on: Boolean)
     external fun remoteSoundPacket(seq: Long, data: ByteArray, off: Int, len: Int)
+    /** Remote section 7d: the phone's mic for remote voice (remote_mic.c): on (true = the mic opened; false =
+     *  silence instead) or off; the next Opus packet into buf (its length, 0 = none yet, -1 = stopped). */
+    external fun remoteMic(on: Boolean): Boolean
+    external fun remoteMicNext(buf: ByteArray, timeoutMs: Int): Int
     external fun demoStart()
     external fun demoStop()
     external fun demoSetFrequency(hz: Long)

@@ -69,6 +69,11 @@ object Remote {
         RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
         RemoteEngine.onSound = { s, d, o, n -> Native.remoteSoundPacket(s, d, o, n) }
         RemoteEngine.onSoundOn = { Native.remoteSound(it) }
+        RemoteEngine.mic = object : RemoteEngine.Companion.MicSource {   // remote voice (7d): remote_mic.c
+            override fun start() = Native.remoteMic(true)
+            override fun next(buf: ByteArray, timeoutMs: Int) = Native.remoteMicNext(buf, timeoutMs)
+            override fun stop() { Native.remoteMic(false) }
+        }
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
         selected.value = prefs.getBoolean("on", false)

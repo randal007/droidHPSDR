@@ -16,6 +16,7 @@
 
 #include "droid_app.h"
 #include "remote_sound.h"
+#include "remote_mic.h"
 #include "engine_text.h"
 
 void droid_log(const char *fmt, ...) {
@@ -458,6 +459,23 @@ JNIEXPORT void JNICALL FN(remoteSoundPacket)(JNIEnv *env, jobject self, jlong se
   if (len <= 0 || len > (jint)sizeof b || off < 0 || off + len > (*env)->GetArrayLength(env, data)) return;
   (*env)->GetByteArrayRegion(env, data, off, len, (jbyte *)b);
   droid_remote_sound_packet((uint32_t)seq, b, len);
+}
+
+/* remote voice (7d): the mic on or off; the next Opus packet into buf (its length, 0 none yet, -1 stopped) */
+JNIEXPORT jboolean JNICALL FN(remoteMic)(JNIEnv *env, jobject self, jboolean on) {
+  (void)env; (void)self;
+  return droid_remote_mic(on) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jint JNICALL FN(remoteMicNext)(JNIEnv *env, jobject self, jbyteArray buf, jint timeoutMs) {
+  (void)self;
+  uint8_t b[400];
+  int n = droid_remote_mic_next(b, (int)sizeof b, timeoutMs);
+  if (n > 0) {
+    if (n > (*env)->GetArrayLength(env, buf)) return 0;
+    (*env)->SetByteArrayRegion(env, buf, 0, n, (const jbyte *)b);
+  }
+  return n;
 }
 
 JNIEXPORT void JNICALL FN(demoStart)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_demo_start(); }
