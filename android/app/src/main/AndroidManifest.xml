@@ -44,6 +44,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Offered when a USB Ethernet adapter is plugged in (res/xml/usb_ethernet.xml) -->
+            <intent-filter>
+                <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
+                android:resource="@xml/usb_ethernet" />
         </activity>
 
         <!-- Owns the radio: keeps streaming with the screen off (CLAUDE.md decision 4). -->
