@@ -213,6 +213,9 @@ static struct {
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
 } sent;
 static long long last_seq;     /* the last command done */
+static long long acked;        /* what status says is done: last_seq, once radio_core.c's loop thread has had
+                                * time to run it (the setters only queue; it runs the queue every 4 ms) */
+static double last_cmd_at;
 
 static void conn_reset(conn *c) {
   if (c->fd >= 0) close(c->fd);
@@ -228,7 +231,7 @@ static void forget_sent(void) {
 }
 
 static void put(conn *c, const char *fmt, ...) {
-  if (c->fd < 0) return;
+  if (c->fd < 0 || c->closing == 2) return;
   va_list ap;
   va_start(ap, fmt);
   int n = vsnprintf(NULL, 0, fmt, ap);
@@ -240,7 +243,7 @@ static void put(conn *c, const char *fmt, ...) {
     if (cap > (4u << 20)) {   /* the phone isn't reading: let it go */
       server_say("the phone isn't reading what it's sent: hanging up");
       c->out_used = 0;
-      c->closing = 1;
+      c->closing = 2;   /* now: waiting for it to read would never end */
       return;
     }
     char *o = realloc(c->out, cap);
@@ -388,6 +391,7 @@ static void hello(conn *c, char *line) {
   put(c, "welcome %s droidhpsdr-server", back);
   forget_sent();
   last_seq = 0;
+  acked = 0;
   server_say("phone connected: %s", phone_name);
 }
 
@@ -489,6 +493,7 @@ static void command(conn *c, char *line) {
     snprintf(res, sizeof res, "unknown");
   }
   last_seq = seq;
+  last_cmd_at = mono();
   char *r = enc(res);
   if (r && r[0]) put(c, "done %lld %s", seq, r);
   else put(c, "done %lld", seq);
@@ -684,7 +689,8 @@ void link_tick(double now) {
       char line[1024];
       droid_status_values(v);
       nums(line, sizeof line, v, DROID_STATUS_N);
-      put(c, "status %lld%s", last_seq, line);
+      if (t - last_cmd_at >= 0.05) acked = last_seq;   /* else the old value with the new ack: a jump back */
+      put(c, "status %lld%s", acked, line);
       send_changes(c);
       sent.status_at = t + 0.1;
     }

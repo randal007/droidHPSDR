@@ -83,6 +83,7 @@ object Remote {
      * Connects (home address first, then Tailscale) and makes the remote engine the one the screens use.
      * Blocking: the service's start thread. Returns "" when connected, else the words for the screen.
      */
+    @Synchronized   // with disconnect(): switching to Direct during a connect waits for it, then hangs up
     fun connect(): String {
         engine?.let { if (it.gone == null) return "" }
         retryable = false
@@ -94,6 +95,7 @@ object Remote {
         for ((addr, name) in addrs) {
             try {
                 val e = RemoteEngine.connect(addr, port.value, key.value, phoneName, name)
+                if (!selected.value) { e.stop(); return fail(Msg(Tone.GREY, "Not connected")) }   // Direct picked meanwhile
                 Engines.current = e
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")
@@ -138,6 +140,7 @@ object Remote {
     }
 
     /** Hangs up (the server then lets go of the HL2) and goes back to the phone's own engine. */
+    @Synchronized
     fun disconnect() {
         relinking.value = false
         engine?.stop()

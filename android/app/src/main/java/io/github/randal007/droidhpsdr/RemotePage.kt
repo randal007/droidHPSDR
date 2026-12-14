@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -143,7 +144,8 @@ private fun TextRow(label: String, value: String, hint: String, set: (String) ->
 @Composable
 private fun KeyRow(key: String, set: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
-    var text by remember(key, editing) { mutableStateOf(if (editing) "" else key) }
+    var seen by remember(editing) { mutableStateOf(false) }   // the field had focus once: leaving it ends editing
+    var text by remember(editing) { mutableStateOf("") }   // a new key is typed whole; the old one stays until then
     Row(
         Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0DFFFFFF))
             .clickable { editing = true }.padding(horizontal = 12.dp),
@@ -157,18 +159,20 @@ private fun KeyRow(key: String, set: (String) -> Unit) {
             )
         } else {
             val ok = RemoteEngine.cleanKey(text) != null
+            val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+            androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }   // the keyboard comes up at once
             BasicTextField(
                 value = text,
                 onValueChange = { t ->
                     text = t.uppercase().filter { it in 'A'..'Z' || it in '2'..'7' || it == ' ' }.take(19)
-                    RemoteEngine.cleanKey(text)?.let { set(it) }
+                    RemoteEngine.cleanKey(text)?.let { set(it); editing = false }   // 16 letters: saved, shown hidden again
                 },
                 singleLine = true,
                 textStyle = TextStyle(color = if (ok) Grn else Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     textAlign = androidx.compose.ui.text.style.TextAlign.End),
                 cursorBrush = SolidColor(Acc),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
-                modifier = Modifier.weight(1.3f).onFocusChanged { if (!it.isFocused && text.isNotEmpty()) editing = false },
+                modifier = Modifier.weight(1.3f).focusRequester(focus).onFocusChanged { if (it.isFocused) seen = true else if (seen) editing = false },
             )
         }
     }

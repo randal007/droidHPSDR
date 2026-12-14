@@ -465,9 +465,11 @@ internal fun RxSheet(st: Status) {
     val phone by Radio.phoneAudio.collectAsState()
     SheetTitle("RX")
     val rate by Radio.sampleRate.collectAsState()
-    Label("Sample rate: how wide a band the radio hears at once (restarts the stream)")
+    val remote by Remote.selected.collectAsState()
+    Label(if (remote) "Sample rate: in Remote the shack PC's server sets it (its settings file)"
+          else "Sample rate: how wide a band the radio hears at once (restarts the stream)")
     val rates = listOf(96000, 192000, 384000)
-    Seg(rates.map { "${it / 1000} kHz" }, rates.indexOf(rate)) {
+    Seg(rates.map { "${it / 1000} kHz" }, if (remote) -1 else rates.indexOf(rate), enabled = !remote) {
         if (rates[it] != rate) {
             Radio.setSampleRate(rates[it])
             // the demo's recording has its own rate: the new one is for the radio's next start

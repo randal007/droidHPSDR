@@ -157,7 +157,15 @@ class RemoteEngine private constructor(
         queue.offer("")   // wakes the writer so it ends
     }
 
-    private fun nums(w: List<String>, from: Int) = DoubleArray(w.size - from) { w[from + it].toDouble() }
+    private fun nums(w: List<String>, from: Int) = DoubleArray(w.size - from) { num(w[from + it]) }
+
+    /** The server prints with C's %g: "inf", "-inf" and "nan" too, which Kotlin's toDouble() doesn't read. */
+    private fun num(t: String): Double = when (t) {
+        "inf" -> Double.POSITIVE_INFINITY
+        "-inf" -> Double.NEGATIVE_INFINITY
+        "nan", "-nan" -> Double.NaN
+        else -> t.toDoubleOrNull() ?: 0.0
+    }
 
     private fun readLoop() {
         try {

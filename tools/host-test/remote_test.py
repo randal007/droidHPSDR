@@ -80,6 +80,16 @@ try:
     ck('dsp, tx, cat and tci values arrive', all(x is not None for x in (L.dsp, L.tx, L.cat, L.tci)))
     n = L.seq + 1; L.call('setFrequency', 7074000)
     ck('setFrequency: the status follows, and says the command was done', L.wait(lambda: L.ack >= n and L.status[1] == 7074000), (L.ack, L.status[1]))
+    # no jumping back: every status that says a command is done already carries its value (setters only queue;
+    # the radio's loop runs the queue), even with commands arriving just before a status is due
+    seen = []
+    L.on_status = lambda ack, st: seen.append((ack, st[1]))
+    want = {}
+    for i, hz in enumerate([7080000, 7081000, 7082000, 7083000, 7084000, 7085000, 7086000, 7087000]):
+        want[L.seq + 1] = hz; L.call('setFrequency', hz, wait=False); time.sleep(0.037 * (i % 3 + 1))
+    L.wait(lambda: L.ack >= max(want)); time.sleep(.3); L.on_status = None
+    bad = [(a, f) for a, f in seen if a in want and f not in [h for b, h in want.items() if b >= a]]   # an older value
+    ck('no jumping back: a status that says a command is done shows its value', not bad and seen, bad[:3])
     L.call('setMode', 0)
     ck('setMode LSB', L.wait(lambda: L.status[2] == 0), L.status[2])
     bands = L.lists[('bands', '-')].splitlines(); b20 = next(i for i, l in enumerate(bands) if l.startswith('20'))

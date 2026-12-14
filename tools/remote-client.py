@@ -51,6 +51,7 @@ class Link:
         self.s.settimeout(None)
         self.seq, self.lock = 0, threading.Lock()
         self.status, self.ack, self.radio, self.lists, self.done = [], 0, ('', ''), {}, {}
+        self.on_status = None   # tests: called with (ack, status) for every status line
         self.dsp = self.tx = self.cat = self.tci = None
         self.spots, self.gone, self.changed = '', None, threading.Condition()
         threading.Thread(target=self._reader, daemon=True).start()
@@ -74,7 +75,9 @@ class Link:
                 w = self._line().split(' ')
                 k = w[0]
                 with self.changed:
-                    if k == 'status': self.ack, self.status = int(w[1]), [float(x) for x in w[2:]]
+                    if k == 'status':
+                        self.ack, self.status = int(w[1]), [float(x) for x in w[2:]]
+                        if self.on_status: self.on_status(self.ack, self.status)
                     elif k == 'radio': self.radio = (w[1], dec(w[2]) if len(w) > 2 else '')
                     elif k == 'list': self.lists[(w[1], w[2])] = dec(w[3]) if len(w) > 3 else ''
                     elif k == 'done': self.done[int(w[1])] = dec(w[2]) if len(w) > 2 else ''

@@ -76,3 +76,15 @@ round) or leave it.
    watchdog restarts a stream that has been silent 1.5-3 s, so a real dropout always ends that way.
    Suggested fix: a pause of more than 1 s before a restart counts as a bad second ("outage"); PS on/off
    and sample-rate restarts pause only about 0.1-0.2 s.
+
+From the review of remote section 2 (cab1a70..0532e257), round 1, written down instead of fixed:
+
+9. **RemoteEngine.kt** `xvtrSet()` and `midiAssign()` wait up to 2 s for the server's answer on the screen's thread
+   (the XVTR and MIDI sheets' Save). On home WiFi or Tailscale the answer takes milliseconds; the 2 s only happens
+   on a link that is already dying, and stays under Android's 5 s "not responding".
+10. **server/link.c** Two connection slots; one that hasn't said hello keeps its slot 5 s, and a third is closed at
+   once. Something on the LAN holding the spare slot could keep the phone from relinking. Nothing in the shack
+   does that; the server listens only where the firewall lets it (home LAN, Tailscale).
+11. **server/link.c** Only the handshake proves the key: commands after it carry no signature, so someone who can
+    inject into the TCP stream on the LAN could send commands. Receive only for now; **settle it before section 7
+    (transmit)** (REMOTE-PLAN.md section 7 says so).

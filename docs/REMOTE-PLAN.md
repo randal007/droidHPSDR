@@ -127,6 +127,8 @@ tried before the next; **at most two review rounds per step, then talk to Randal
 
 ### 7. Voice transmit
 - Phone mic to the server; PTT inside the sound packets (below).
+- **First:** sign every command after the handshake (a session key from the two nonces, a MAC per line),
+  or put the link in TLS: today only the handshake proves the key (docs/REVIEW-TODO.md 11).
 - **Done when:** dummy load at home, then over mobile data, then on the air.
 
 ### 8 to 11

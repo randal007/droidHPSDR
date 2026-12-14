@@ -98,7 +98,7 @@ class RadioService : Service() {
         }
         // the radio wanted while the demo plays its recording: the demo gives way first
         if (Radio.playback.value) Radio.stopDemo()
-        if (intent?.action == ACTION_RESTART && Radio.running && !starting) {
+        if (intent?.action == ACTION_RESTART && Radio.running && !starting && !Remote.selected.value) {
             // new sample rate: stop the stream and start it again, keeping the service
             stopStream()
             Radio.setPhase(Phase.CONNECTING, "Restarting at ${Radio.sampleRate.value / 1000} kHz")
@@ -256,7 +256,10 @@ class RadioService : Service() {
             c = Remote.connect()
         }
         Remote.relinking.value = false
-        if (!wanted) return   // Stop pressed while it was trying: shutdown() has said so already
+        if (!wanted) {   // Stop pressed while it was connecting: shutdown() has said so already; hang up
+            Remote.engine?.stop()
+            return
+        }
         if (c.isNotEmpty()) {
             Radio.setPhase(Phase.ERROR, c)
             getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $c"))

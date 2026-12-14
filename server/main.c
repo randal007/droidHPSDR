@@ -50,6 +50,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -269,8 +270,21 @@ static int deskhpsdr_running(void) {
   return found;
 }
 
+/* The start runs on its own thread: discovery by broadcast waits 5 s on each network of this computer,
+ * and the loop has to keep the phone's link alive meanwhile. 1 = starting, 2 = done (tick() takes it). */
+static atomic_int start_phase;
+static pthread_t starter;
+static int start_rc;
+static char start_msg[256];
+
+static void *start_thread(void *unused) {
+  (void)unused;
+  start_rc = droid_radio_start(&opts, start_msg, sizeof start_msg);
+  atomic_store(&start_phase, 2);
+  return NULL;
+}
+
 static void try_start(void) {
-  char msg[256] = "";
   if (deskhpsdr_running()) {
     if (!busy_said) say("deskHPSDR is running on this computer: waiting until it is closed");
     busy_said = 1;
@@ -280,8 +294,18 @@ static void try_start(void) {
   }
   busy_said = 0;
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
-  int rc = droid_radio_start(&opts, msg, sizeof msg);
-  if (rc != 0) {
+  start_msg[0] = 0;
+  atomic_store(&start_phase, 1);
+  if (pthread_create(&starter, NULL, start_thread, NULL) != 0) start_thread(NULL);   /* no thread: here, then */
+}
+
+/* The start thread has finished (start_phase 2): its result. */
+static void start_done(void) {
+  if (atomic_load(&start_phase) == 0) return;
+  pthread_join(starter, NULL);
+  atomic_store(&start_phase, 0);
+  const char *msg = start_msg;
+  if (start_rc != 0) {
     say("can't start: %s; trying again in 5 s", msg);
     set_state(RADIO_ERROR, "%s", msg);
     retry_at = now_s() + 5;
@@ -301,7 +325,10 @@ static void try_start(void) {
   rate_rows = st.rows;
 }
 
+/* Stops the radio. A start under way is waited for first (only on quitting: otherwise tick() stops it
+ * once the start is done, so the loop never waits on discovery). */
 static void stop_radio(void) {
+  if (atomic_load(&start_phase)) start_done();
   if (!droid_radio_running()) return;
   droid_radio_stop();   /* back to receive first (radio_core.c), then saves the props file */
   say("stopped, settings saved");
@@ -311,6 +338,13 @@ static void stop_radio(void) {
 /* every second: start when wanted, the data watchdog, a status line every minute */
 static void tick(void) {
   double t = now_s();
+  int sp = atomic_load(&start_phase);
+  if (sp == 1) return;          /* starting: discovery can take a while */
+  if (sp == 2) start_done();
+  if (!wanted && droid_radio_running() && !quit_signal) {   /* the phone left while it was starting */
+    stop_radio();
+    return;
+  }
   if (!wanted || quit_signal) return;   /* quitting: no start now */
   if (!droid_radio_running()) {
     if (t >= retry_at) try_start();
@@ -349,7 +383,7 @@ void server_want(int on) {
     }
   } else {
     wanted = 0;
-    stop_radio();
+    if (!atomic_load(&start_phase)) stop_radio();   /* starting: tick() stops it when the start is done */
     set_state(RADIO_STOPPED, "");
   }
 }
