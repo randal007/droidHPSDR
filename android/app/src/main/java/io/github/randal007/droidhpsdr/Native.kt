@@ -67,6 +67,8 @@ object Native : Engine {
     external fun netCheck(out: DoubleArray)
     /** "New check": the summary starts again. */
     external fun netCheckReset()
+    /** The USB Ethernet went away: the link check counts a dropout until data comes again. */
+    external fun netCheckLinkLost()
 
     // deskHPSDR's tables, one entry per line, fields split by '|'
     override external fun filters(mode: Int): String     // title|low|high

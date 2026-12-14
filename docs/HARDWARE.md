@@ -133,4 +133,26 @@ over the USB Ethernet link, and measures the stream (`android/native/app/netchec
   receive summed up once a minute; logcat tag droidHPSDR for bad seconds.
 - deskHPSDR's simulator (host test `ps`): 381 packets/s at 48k, 1263 with PS's extra receivers; gaps
   2.7 ms, bursts under 2 ms, nothing lost. It reports the TX buffer as 0 (no real FIFO).
-- **Real HL2 over the phone's USB Ethernet and WiFi: not measured yet** (ROADMAP M7, step 4).
+- **Dropouts** (since 2026-12-13, after the first radio test): no data for over a second while the radio
+  runs (the loop thread notices), or the USB Ethernet lost (RadioService), and then data again: the pause
+  between the two packets is a dropout, a bad second, shown in the drawer and logged. The watchdog's
+  restarts keep the summary; only a change of link (or "New check") starts a new one.
+
+### Measured on the radio, 2026-12-13 (S26 Ultra, USB-C Ethernet adapter, HL2 gateware 75.0, 384 kHz)
+
+- **Receive, about 15 min:** ~10,100 packets/s (four receivers' worth at 384k), **nothing lost**. Android
+  does deliver in small bunches: usually 5-8 ms, worst 14 ms. Before the dropout below the bunches were
+  7-14 ms, after it 4-6 ms; the one thing seen to change was the Bluetooth headset going from A2DP (music)
+  to SCO (headset) output. Not confirmed: switching phone audio off and on would tell.
+- **Transmit with PS (Two Tone, drive 4, ~0.13 W, ~40 s in three goes):** gaps under 2 ms, nothing lost,
+  **the HL2's TX buffer full at 40-42 ms every second**, no real underflows. Whether PS was correcting
+  wasn't checked yet.
+- **The HL2's packet counter wraps after 1,048,575 (2^20 - 1)**, every ~104 s at this rate: inferred
+  from five "restarts" with no restart in the app's log, all 103.8 s apart (the new build logs the number
+  it wraps at, to confirm). Not a restart: deskHPSDR's own sequence check also takes 0 silently.
+- **The end of every transmission looks like an underflow:** the app stops sending and the HL2 empties
+  its buffer before it switches back to receive. Counted only if the buffer refills while transmitting.
+  Likewise the buffer fills from 0 to 40 ms at key-down: its lowest counts once it stops rising.
+- **The adapter's link dropped once** (17:48:17, Android: "Ethernet lost", 14 s; then the HL2's ~18 s
+  DHCP wait): ~33 s without data. Cause unknown (cable, connector or adapter); not a burst problem.
+- WiFi: not measured yet (PS is locked there anyway).

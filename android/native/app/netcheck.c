@@ -66,14 +66,20 @@ typedef struct {
   int tx, ps;                       /* some of it while transmitting / with PureSignal on */
   double fifo_min_ms;               /* the HL2's TX buffer at its lowest while transmitting; -1: no report */
   int underruns, overruns;
+  double outage_ms;                  /* a dropout ended in this window: how long there was no data */
+  uint32_t wrap_at;                 /* the radio's packet counter went back to 0 after this number */
+  uint32_t restart_at;              /* the stream started again after this number */
   int level;                        /* 0 good, 1 marginal, 2 bad */
   int gen;                          /* the check it belongs to: one from before a reset is dropped */
 } nc_window;
 
 static double ts[NC_MAX];           /* arrival times of this window's packets */
-static uint32_t sq[NC_MAX];         /* their sequence numbers, from the window's first */
+static uint32_t sq[NC_MAX];         /* their place in the stream, counted from the window's first */
 static int nts;
-static uint32_t seq0, next_seq;
+static uint32_t next_seq, last_pos;
+static double last_t;               /* the last packet's arrival */
+static atomic_llong last_pkt_ns;    /* the same for the loop thread's dropout watch; 0 = none since the start */
+static atomic_llong outage_ns;      /* something said the data stopped, at this time; 0 = nothing pending */
 static int have_seq;
 static nc_window cur;
 static int tx_seen_ok;              /* old_protocol.c's tx_fifo_flag: "underflow" counts only once it went away */
@@ -116,10 +122,11 @@ static void win_close(double t) {
     cur.max_gap_ms = mg * 1e3;
     cur.burst_ms = (hi - lo) * 1e3;
   }
+  if (cur.outage_ms > cur.max_gap_ms) cur.max_gap_ms = cur.outage_ms;
   int bad = cur.lost || cur.misorder || cur.underruns || cur.overruns || cur.max_gap_ms > 30 || cur.burst_ms > 30;
   int marginal = cur.max_gap_ms > 10 || cur.burst_ms > 10 || (cur.fifo_min_ms >= 0 && cur.fifo_min_ms < 10);
   cur.level = bad ? 2 : marginal ? 1 : 0;
-  if (nts >= 2) {
+  if (nts >= 2 || cur.outage_ms > 0) {
     int h = atomic_load(&ring_head), n = (h + 1) % NC_RING;
     if (n != atomic_load(&ring_tail)) {   /* full: the loop thread is stuck; drop it rather than wait */
       ring[h] = cur;
@@ -131,19 +138,31 @@ static void win_close(double t) {
 
 /* the HL2's report of its TX buffer, in one of the packet's two 512-byte frames */
 static void hl2_fifo(const unsigned char *f, int tx) {
+  static int under_pending;   /* ran dry: counted once it refills while still transmitting */
+  static int filled;          /* the buffer reached its level (40 ms, 12 in CW): its lowest counts from then */
+  static double last_ms;
   if (f[0] != 0x7F || f[1] != 0x7F || f[2] != 0x7F) return;
   if (((f[3] >> 3) & 0x1F) != 0) return;   /* only the address-0 reply carries it */
   int c3 = f[6], flag = c3 & 0xC0;
-  if (!tx) { tx_seen_ok = 0; last_flag = 0; return; }
+  if (!tx) {
+    /* back to receive: the app stops sending and the HL2 empties its buffer before it switches over, so
+     * an "underflow" nothing came after is the end of the transmission, not a dropout (seen on the radio) */
+    tx_seen_ok = 0; last_flag = 0; under_pending = 0; filled = 0; last_ms = 0;
+    return;
+  }
   /* after RX -> TX the HL2 says "underflow" until its buffer starts filling: as old_protocol.c */
   if (flag != 0x80) tx_seen_ok = 1;
   if (!tx_seen_ok) return;
-  if (flag == 0x80 && last_flag != 0x80) cur.underruns++;
+  if (flag == 0x80 && last_flag != 0x80) under_pending = 1;
+  if (flag != 0x80 && under_pending) { cur.underruns++; under_pending = 0; }
   if (flag == 0xC0 && last_flag != 0xC0) cur.overruns++;
   last_flag = flag;
   if (!(c3 & 0x80)) {
     double ms = (c3 & 0x7F) * 32 / 48.0;   /* 32 samples a step, at 48 kHz */
-    if (cur.fifo_min_ms < 0 || ms < cur.fifo_min_ms) cur.fifo_min_ms = ms;
+    /* filling up after key-down (seen on the radio: 12 ms, then 40): it counts once it stops rising */
+    if (!filled && ms >= 5 && last_ms > 0 && ms <= last_ms + 0.7) filled = 1;
+    last_ms = ms;
+    if (filled && (cur.fifo_min_ms < 0 || ms < cur.fifo_min_ms)) cur.fifo_min_ms = ms;
   }
 }
 
@@ -155,27 +174,45 @@ static void packet(const unsigned char *b) {
     rx_gen = g;
     win_open(t);
   }
-  /* sequence 0, or a big jump either way: the radio restarted its stream (start, PureSignal on/off,
-   * sample rate), not a gap and not a loss; the count starts again from here */
-  if (have_seq && (s == 0 || (s < next_seq && next_seq - s >= 1000) || (s > next_seq && s - next_seq >= 100000))) {
+  uint32_t step = 1;   /* how far on in the stream this packet is from the last one */
+  if (have_seq && s == 0 && next_seq != 0 && t - last_t < 0.03) {
+    /* back to 0 with no pause: the radio's counter wrapped (the HL2's seems to at 2^20), not a restart */
+    cur.wrap_at = next_seq - 1;
+  } else if (have_seq && (s == 0 || (s < next_seq && next_seq - s >= 1000) || (s > next_seq && s - next_seq >= 100000))) {
+    /* sequence 0 after a pause, or a big jump: the radio started its stream again (start, PureSignal on/off,
+     * sample rate): not a gap and not a loss; the count starts again from here */
+    uint32_t at = next_seq - 1;
     if (nts >= 2) cur.restarts++;
     win_close(t);
+    cur.restart_at = at;
     have_seq = 0;
-  }
-  if (have_seq && s != next_seq) {
+  } else if (have_seq && s != next_seq) {
     if (s > next_seq) {
       cur.lost += s - next_seq;
+      step += s - next_seq;
     } else {
       cur.misorder++;
       return;   /* old_protocol.c drops a late EP6 packet too */
     }
   }
+  /* a dropout: something said the data stopped (the loop thread saw none for over a second, or the Ethernet
+   * went), and this packet is the first after a pause of over a second; the pause is the dropout. Packets
+   * still in flight just after "Ethernet lost" don't end it; a flag nothing came of is dropped after 2 min. */
+  long long o = atomic_load(&outage_ns);
+  if (o && last_t > 0 && t - last_t > 1.0) {
+    cur.outage_ms = (t - last_t) * 1e3;
+    atomic_store(&outage_ns, 0);
+  } else if (o && t - o * 1e-9 > 120) {
+    atomic_store(&outage_ns, 0);
+  }
   have_seq = 1;
-  if (nts == 0) seq0 = s;
   next_seq = s + 1;
+  last_t = t;
+  atomic_store(&last_pkt_ns, (long long)(t * 1e9));
+  last_pos = nts == 0 ? 0 : last_pos + step;
   if (nts < NC_MAX) {
     ts[nts] = t;
-    sq[nts] = s - seq0;
+    sq[nts] = last_pos;
     nts++;
   }
   int tx = radio_is_transmitting();
@@ -222,7 +259,8 @@ static nc_window last;              /* the newest window */
 static int sum_gen;                 /* the check the summary is for (under sum_lock) */
 static struct {
   double secs, tx_secs, worst_gap, worst_burst, fifo_min;
-  int windows, marginal, bad, lost, misorder, underruns, overruns, have;
+  int windows, marginal, bad, lost, misorder, underruns, overruns, have, outages;
+  double worst_outage;
 } sum;
 static char log_path[512];
 static FILE *log_fp;
@@ -272,9 +310,12 @@ static void log_window(const nc_window *w, const char *what) {
   char fifo[80] = "", m[16] = "?";
   if (w->fifo_min_ms >= 0) snprintf(m, sizeof m, "%.1f", w->fifo_min_ms);
   if (w->tx) snprintf(fifo, sizeof fifo, "  TX buffer min %s ms, under %d, over %d", m, w->underruns, w->overruns);
+  char extra[96] = "";
+  if (w->outage_ms > 0) snprintf(extra, sizeof extra, "  DROPOUT: no data for %.1f s", w->outage_ms / 1e3);
+  else if (w->restart_at) snprintf(extra, sizeof extra, "  (stream restarted after packet %u)", w->restart_at);
+  else if (w->wrap_at) snprintf(extra, sizeof extra, "  (the radio's counter wrapped after %u)", w->wrap_at);
   log_line("%-8s %5.1f s  %6.0f pkt/s  gap max %5.1f ms  burst %5.1f ms  lost %d  late %d%s%s  -> %s", what, w->secs,
-           w->rate, w->max_gap_ms, w->burst_ms, w->lost, w->misorder, fifo, w->restarts ? "  (restarted)" : "",
-           word(w->level));
+           w->rate, w->max_gap_ms, w->burst_ms, w->lost, w->misorder, fifo, extra, word(w->level));
 }
 
 static void flush_rx_acc(void) {
@@ -292,6 +333,10 @@ void droid_netcheck_poll(void) {
   }
   pthread_mutex_unlock(&sum_lock);
   if (button) log_line("new check (button)");
+  /* the radio runs (this is its loop thread) but nothing came for over a second: a dropout began */
+  long long lp = atomic_load(&last_pkt_ns), none = 0;
+  if (lp && now_s() - lp * 1e-9 > 1.0 && atomic_compare_exchange_strong(&outage_ns, &none, lp))
+    log_line("no data from the radio for over a second");
   while (atomic_load(&ring_tail) != atomic_load(&ring_head)) {
     int t = atomic_load(&ring_tail);
     nc_window w = ring[t];
@@ -315,13 +360,17 @@ void droid_netcheck_poll(void) {
     if (w.max_gap_ms > sum.worst_gap) sum.worst_gap = w.max_gap_ms;
     if (w.burst_ms > sum.worst_burst) sum.worst_burst = w.burst_ms;
     if (w.fifo_min_ms >= 0 && (sum.fifo_min < 0 || w.fifo_min_ms < sum.fifo_min)) sum.fifo_min = w.fifo_min_ms;
+    if (w.outage_ms > 0) {
+      sum.outages++;
+      if (w.outage_ms > sum.worst_outage) sum.worst_outage = w.outage_ms;
+    }
     pthread_mutex_unlock(&sum_lock);
     /* the log: every second while transmitting or when something is off; quiet receive once a minute */
-    if (w.tx || w.level) {
+    if (w.tx || w.level || w.wrap_at || w.restart_at) {
       flush_rx_acc();
       log_window(&w, w.tx ? (w.ps ? "TX+PS" : "TX") : "RX");
-      if (w.level == 2) droid_log("netcheck: %s window: gap %.1f ms, burst %.1f ms, lost %d, TX under %d",
-                                  w.tx ? "TX" : "RX", w.max_gap_ms, w.burst_ms, w.lost, w.underruns);
+      if (w.level == 2) droid_log("netcheck: %s window: gap %.1f ms, burst %.1f ms, lost %d, TX under %d, dropout %.1f s",
+                                  w.tx ? "TX" : "RX", w.max_gap_ms, w.burst_ms, w.lost, w.underruns, w.outage_ms / 1e3);
     } else {
       if (!rx_acc_n) { rx_acc = w; rx_quiet_since = w.start; }
       else {
@@ -330,6 +379,8 @@ void droid_netcheck_poll(void) {
         if (w.max_gap_ms > rx_acc.max_gap_ms) rx_acc.max_gap_ms = w.max_gap_ms;
         if (w.burst_ms > rx_acc.burst_ms) rx_acc.burst_ms = w.burst_ms;
         rx_acc.restarts += w.restarts;
+        if (w.wrap_at) rx_acc.wrap_at = w.wrap_at;
+        if (w.restart_at) rx_acc.restart_at = w.restart_at;
       }
       rx_acc_n++;
       if (w.start - rx_quiet_since >= 60) flush_rx_acc();
@@ -339,11 +390,15 @@ void droid_netcheck_poll(void) {
 
 /* RadioService, before each start: Ethernet or not, and where the log goes. Clears the summary. */
 void droid_netcheck_set_link(int ethernet, const char *dir) {
+  static int last_link = -1;
   atomic_store(&link_ok, ethernet != 0);
+  /* a new check only when the link changes: the watchdog's restarts keep the summary (and a dropout in it) */
   pthread_mutex_lock(&sum_lock);
-  sum_reset();
+  if ((ethernet != 0) != last_link) sum_reset();
+  last_link = ethernet != 0;
   sum_gen = atomic_fetch_add(&gen, 1) + 1;
   pthread_mutex_unlock(&sum_lock);
+  if (!atomic_load(&outage_ns)) atomic_store(&last_pkt_ns, 0);   /* a start, not a dropout: don't count the stop */
   if (dir && dir[0] && strlen(dir) < sizeof log_path - 16) {
     char p[sizeof log_path];
     snprintf(p, sizeof p, "%s/netcheck.log", dir);
@@ -355,6 +410,13 @@ void droid_netcheck_set_link(int ethernet, const char *dir) {
   }
   log_line("start: %s, PureSignal %s", ethernet ? "USB Ethernet" : "not Ethernet (WiFi)",
            ethernet ? "allowed" : "locked");
+}
+
+/* RadioService: the USB Ethernet went away (the stream stops): a dropout from the last packet on */
+void droid_netcheck_link_lost(void) {
+  long long lp = atomic_load(&last_pkt_ns), none = 0;
+  if (lp) atomic_compare_exchange_strong(&outage_ns, &none, lp);
+  log_line("USB Ethernet lost");
 }
 
 /* The drawer's "New check" */
@@ -381,5 +443,7 @@ void droid_netcheck_get(double *o) {
   o[NC_MARGINAL] = sum.marginal;
   o[NC_BAD] = sum.bad;
   o[NC_WINDOWS] = sum.windows;
+  o[NC_OUTAGES] = sum.outages;
+  o[NC_WORST_OUTAGE] = sum.worst_outage / 1e3;
   pthread_mutex_unlock(&sum_lock);
 }

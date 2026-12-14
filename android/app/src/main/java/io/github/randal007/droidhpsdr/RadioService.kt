@@ -48,6 +48,7 @@ class RadioService : Service() {
         override fun onLost(network: Network) {
             if (network != boundNet) return
             Log.i("droidHPSDR", "Ethernet lost")
+            Native.netCheckLinkLost()   // the link check counts it as a dropout until data comes again
             Radio.waitingForHl2.value = false
             stopStream()
             boundNet = null

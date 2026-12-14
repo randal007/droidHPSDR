@@ -464,6 +464,12 @@ the HL2 anyway (a phone mount on the radio). Built on branch `ps-ethernet-only`:
   3. On WiFi (HL2 on the LAN): PS can't be switched on, the drawer says why; the log shows WiFi's
      bursts for comparison (receive only).
   4. Thresholds (10 / 30 ms) are first guesses: adjust them from these logs.
+- **First radio test 2026-12-13 (docs/HARDWARE.md "Measured on the radio"):** on USB Ethernet at 384k
+  nothing lost in ~15 min, bunches 4-14 ms; transmitting with PS the HL2's TX buffer stayed full (40 ms),
+  no underflows. Good enough for PS on this phone so far. Still to do: whether PS was correcting (feedback
+  level, "Correcting"), a longer test at proper power, the A2DP/SCO question, WiFi for comparison, and
+  watch the adapter for another dropout. The fixes from the test (dropouts, the counter wrap, the TX
+  buffer at key-down and key-up) are in the build after it: install it.
 **Step 1 leftovers (Randal 2026-11-25):** built: the external TX inhibit
 input switch (TX page, as deskHPSDR's radio menu), XIT (VFO panel, with
 split now enabled), PA calibration Save / Load saved (band.c's own file in

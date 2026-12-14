@@ -220,7 +220,8 @@ private object NetCheck {
     const val LINK_OK = 0; const val REFUSED = 1; const val HAVE = 2; const val LEVEL = 3; const val RATE = 4
     const val GAP = 5; const val BURST = 6; const val SECS = 7; const val TX_SECS = 8; const val WORST_GAP = 9
     const val WORST_BURST = 10; const val LOST = 11; const val UNDERRUNS = 12; const val OVERRUNS = 13
-    const val FIFO_MIN = 14; const val MARGINAL = 15; const val BAD = 16; const val WINDOWS = 17; const val COUNT = 18
+    const val FIFO_MIN = 14; const val MARGINAL = 15; const val BAD = 16; const val WINDOWS = 17; const val OUTAGES = 18
+    const val WORST_OUTAGE = 19; const val COUNT = 20
 }
 
 /** Phone-only (Native, not the engine): in remote the link check says "not Ethernet", so PS stays locked. */
@@ -253,7 +254,9 @@ private fun LinkCheck(nc: DoubleArray) {
     }
     val bad = nc[NetCheck.BAD].toInt()
     val uneven = nc[NetCheck.MARGINAL].toInt()
+    val drops = nc[NetCheck.OUTAGES].toInt()
     val (text, colour) = when {
+        drops > 0 -> "Not steady: $drops dropout${if (drops == 1) "" else "s"} (longest %.0f s)".format(nc[NetCheck.WORST_OUTAGE]) to PsRed
         bad > 0 -> "Not steady: $bad bad second${if (bad == 1) "" else "s"}" to PsRed
         uneven > 0 -> "Mostly steady: $uneven uneven second${if (uneven == 1) "" else "s"}" to Amb
         else -> "Steady" to Grn
