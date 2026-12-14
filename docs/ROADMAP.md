@@ -39,7 +39,7 @@ next, what's waiting on whom. Session history lives in git and in
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
   TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
-- **Code review: next one starts after `1ba9f789`** (remote section 3, the waterfall, 2026-12-13: round 1 one fix, round 2 only a wording note on REVIEW-TODO 12). Fixes get reviewed too (CLAUDE.md). Five rare
+- **Code review: next one starts after `ea5a4c3b`** (remote section 4, the sound, 2026-12-14: round 1 three fixes; round 2 found one: the phone's retry to open its audio output runs on the UDP thread and can stall the waterfall while the output stays unavailable. Waiting on Randal: fix it or not). Fixes get reviewed too (CLAUDE.md). Five rare
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
