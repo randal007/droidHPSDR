@@ -177,7 +177,7 @@ static AAudioStream *stream;
 static pthread_mutex_t stream_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_int playing, reopening;   /* playing: PHONE is on (wanted), whether or not a stream opened */
 static atomic_int have_stream;
-static long long tried_ms;              /* the last try to open one (stream_lock) */
+static _Atomic long long tried_ms;      /* the last try to open one */
 
 static long long now_ms(void) {
   struct timespec t;
@@ -270,19 +270,35 @@ void droid_remote_sound(int on) {
   pthread_mutex_unlock(&stream_lock);
 }
 
+/* a later try to open the stream, on its own thread: opening can take a few hundred ms,
+   and the packets come on RemoteEngine's UDP thread, which also carries the waterfall (code review) */
+static void *retry(void *arg) {
+  (void)arg;
+  pthread_mutex_lock(&stream_lock);
+  if (atomic_load(&playing) && !stream) {
+    rs_reset();
+    stream = open_stream();
+    atomic_store(&have_stream, stream != NULL);
+    if (stream) droid_log("remote sound: playing (on a later try)");
+  }
+  atomic_store(&tried_ms, now_ms());
+  pthread_mutex_unlock(&stream_lock);
+  atomic_store(&reopening, 0);
+  return NULL;
+}
+
 void droid_remote_sound_packet(uint32_t seq, const uint8_t *data, int n) {
   if (!atomic_load(&playing)) return;
-  /* no stream (it couldn't open, or a reopen failed): try again every 2 s, decode nothing meanwhile (code review) */
-  if (!atomic_load(&have_stream) && !atomic_load(&reopening) && pthread_mutex_trylock(&stream_lock) == 0) {
-    if (atomic_load(&playing) && !stream && now_ms() - tried_ms >= 2000) {
-      tried_ms = now_ms();
-      rs_reset();
-      stream = open_stream();
-      atomic_store(&have_stream, stream != NULL);
-      if (stream) droid_log("remote sound: playing (on a later try)");
+  /* no stream (it couldn't open, or a reopen failed): try again every 2 s, decode nothing meanwhile */
+  if (!atomic_load(&have_stream)) {
+    if (now_ms() - atomic_load(&tried_ms) >= 2000 && !atomic_exchange(&reopening, 1)) {
+      atomic_store(&tried_ms, now_ms());   /* no second thread while this one runs */
+      pthread_t t;
+      if (pthread_create(&t, NULL, retry, NULL) == 0) pthread_detach(t);
+      else atomic_store(&reopening, 0);
     }
-    pthread_mutex_unlock(&stream_lock);
+    return;
   }
-  if (atomic_load(&have_stream)) rs_packet(seq, data, n);
+  rs_packet(seq, data, n);
 }
 #endif
