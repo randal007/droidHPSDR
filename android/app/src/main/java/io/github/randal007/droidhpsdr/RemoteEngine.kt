@@ -5,7 +5,11 @@ import android.util.Log
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.net.Socket
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -45,6 +49,9 @@ class RemoteEngine private constructor(
         private const val TAG = "droidHPSDR"
         /** Where it logs: logcat; the PC test (RemoteEngineTest.kt) prints instead. */
         var log: (String) -> Unit = { Log.i(TAG, it) }
+        /** Where a finished waterfall row goes (dBm per point, points, Hz at point 0's left edge, Hz per point):
+         *  the phone's own droid_rows_push() (Remote.kt), so it's drawn like a row in Direct. */
+        @Volatile var onRow: ((FloatArray, Int, Double, Double) -> Unit)? = null
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
@@ -166,6 +173,7 @@ class RemoteEngine private constructor(
             gone = why
             lock.notifyAll()
         }
+        udp?.close()
         log("remote: link gone: $why")
         runCatching { sock.close() }
         queue.offer("")   // wakes the writer so it ends
@@ -211,6 +219,7 @@ class RemoteEngine private constructor(
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "pong" -> if (pingSent != 0L) { rttMs = System.currentTimeMillis() - pingSent; pingSent = 0 }
+                    "udp" -> if (udp == null && w.size >= 2) startRows(w[1])
                 }
                 synchronized(lock) { lock.notifyAll() }
             }
@@ -271,6 +280,82 @@ class RemoteEngine private constructor(
 
     fun close() {
         lost("disconnected")
+    }
+
+    // ---- the waterfall: rows by UDP (server/rows.c says how they're packed) ----
+
+    @Volatile private var udp: DatagramSocket? = null
+    /** Rows put together and handed on, and the bytes they came in (UDP and IP headers too): for the screen. */
+    @Volatile var rowsGot = 0L; private set
+    @Volatile var rowBytes = 0L; private set
+
+    /** The waterfall's quality: points across the screen, rows a second (REMOTE-PLAN section 3d). */
+    fun rowsQuality(points: Int, fps: Int) = send("rowsQuality", points, fps)
+
+    private fun startRows(token: String) {
+        val u = runCatching { DatagramSocket().apply { connect(sock.inetAddress, sock.port); soTimeout = 500 } }.getOrNull() ?: return
+        udp = u
+        if (gone != null) { u.close(); return }
+        Thread({ rowsLoop(u, token) }, "remote-rows").apply { isDaemon = true }.start()
+    }
+
+    private fun rowsLoop(u: DatagramSocket, token: String) {
+        val hi = "hi $token".toByteArray()
+        var hiAt = 0L
+        val buf = ByteArray(2048)
+        val pkt = DatagramPacket(buf, buf.size)
+        val inf = java.util.zip.Inflater()
+        val raw = ByteArray(4096)
+        var seq = -1L; var parts = 0; var got = 0
+        var row = FloatArray(0); var width = 0; var fmin = 0.0; var hzpp = 0.0
+        var last = FloatArray(0)   // the row before: fills a lost packet's piece when the row is the same shape
+        fun finish() {
+            if (got == 0) return
+            if (got < parts) {
+                val same = last.size == width
+                for (i in 0 until width) if (row[i].isNaN()) row[i] = if (same) last[i] else -140f
+            }
+            onRow?.invoke(row, width, fmin, hzpp)
+            rowsGot++
+            last = row.copyOf(width)
+            got = 0
+        }
+        while (gone == null) {
+            val now = System.currentTimeMillis()
+            if (now - hiAt >= 2000) { runCatching { u.send(DatagramPacket(hi, hi.size)) }; hiAt = now }
+            try { u.receive(pkt) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: Exception) { break }
+            val n = pkt.length
+            if (n < 31 || buf[0] != 'R'.code.toByte() || buf[1].toInt() != 1) continue
+            rowBytes += n + 28
+            val b = ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN)
+            val s = b.getInt(2).toLong() and 0xffffffffL
+            val part = buf[6].toInt() and 0xff
+            val np = buf[7].toInt() and 0xff
+            val first = b.getShort(8).toInt() and 0xffff
+            val k = b.getShort(10).toInt() and 0xffff
+            val w = b.getShort(12).toInt() and 0xffff
+            if (k > raw.size || first + k > w || part >= np) continue
+            if (s < seq) continue                     // an old row's straggler
+            if (s > seq) {                            // a new row: hand on what came of the last one
+                finish()
+                seq = s; parts = np; got = 0; width = w
+                fmin = b.getDouble(14); hzpp = b.getDouble(22)
+                if (row.size < w) row = FloatArray(w)
+                java.util.Arrays.fill(row, 0, w, Float.NaN)
+            }
+            inf.reset()
+            inf.setInput(buf, 30, n - 30)
+            val m = try { inf.inflate(raw, 0, k) } catch (e: Exception) { continue }
+            if (m != k || !row[first].isNaN()) continue
+            var v = 0
+            for (i in 0 until k) {
+                v = if (i == 0) raw[0].toInt() and 0xff else (v + (raw[i].toInt() and 0xff)) and 0xff
+                row[first + i] = (v - 200).toFloat()
+            }
+            if (++got == parts) finish()
+        }
+        inf.end()
+        u.close()
     }
 
     // ---- Engine ----

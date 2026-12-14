@@ -43,6 +43,7 @@ object Remote {
         private set
 
     fun init(ctx: Context) {
+        RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("remote", Context.MODE_PRIVATE)
         selected.value = prefs.getBoolean("on", false)
@@ -96,6 +97,7 @@ object Remote {
             try {
                 val e = RemoteEngine.connect(addr, port.value, key.value, phoneName, name)
                 if (!selected.value) { e.stop(); return fail(Msg(Tone.GREY, "Not connected")) }   // Direct picked meanwhile
+                e.rowsQuality(2048, 30)   // the waterfall: Full, as Direct (the setting comes with section 3d)
                 Engines.current = e
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")

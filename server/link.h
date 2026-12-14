@@ -25,7 +25,7 @@ int link_show_qr(const char *code);
 int link_init(const char *addr, int port, const char key[17], char *err, size_t n);
 
 /* The sockets to wait on (at most LINK_FDS), then link_io() with what ppoll() found. */
-#define LINK_FDS 3
+#define LINK_FDS 4
 int link_fds(struct pollfd *p);
 void link_io(const struct pollfd *p, int n);
 
@@ -39,5 +39,6 @@ int link_phone(void);
 enum { RADIO_STOPPED, RADIO_STARTING, RADIO_RUNNING, RADIO_WAITING, RADIO_ERROR };
 void server_want(int on);                  /* the phone's start / stop (and a phone gone: stop) */
 int server_radio_state(char *text, size_t n);   /* RADIO_*, and the words for it */
-int server_starting(void);                 /* the radio is starting: its tables are being filled */
+int server_starting(void);
+int server_pixels(void);                   /* the analyzer's points across the phone's screen */                 /* the radio is starting: its tables are being filled */
 void server_say(const char *fmt, ...);

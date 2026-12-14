@@ -81,6 +81,8 @@ object Native : Engine {
     override external fun memories(): String             // freq|mode
 
     /** The made-up 20 m band (demo.c), for the display without a radio. */
+    /** Remote: a waterfall row from the server, drawn like the radio's own (display_bridge.c). */
+    external fun rowsPush(db: FloatArray, width: Int, fmin: Double, hzpp: Double)
     external fun demoStart()
     external fun demoStop()
     external fun demoSetFrequency(hz: Long)

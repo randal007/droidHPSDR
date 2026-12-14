@@ -93,6 +93,37 @@ try:
     L.wait(lambda: L.ack >= max(want)); time.sleep(.3); L.on_status = None
     bad = [(a, f) for a, f in seen if a in want and f not in [h for b, h in want.items() if b >= a]]   # an older value
     ck('no jumping back: a status that says a command is done shows its value', not bad and seen, bad[:3])
+    # the waterfall by UDP (section 3): rows after the phone's "hi", the simulator's 14.1 MHz carrier in them
+    # zoom 2: the analyzer row is two screens (4096 points), so the half screens each side are there to send
+    L.call('setFrequency', 14074000); L.call('setZoom', 2)
+    ck('waterfall rows arrive by UDP after the hi', L.wait(lambda: len(L.rows) >= 10, 6), len(L.rows))
+    L.wait(lambda: L.rows and L.rows[-1][1] > 13.8e6 and len(L.rows[-1][3]) == 4096, 5)
+    def carrier():
+        seq, fmin, hzpp, row = L.rows[-1]
+        i = max(range(len(row)), key=lambda k: row[k])
+        return fmin + (i + 0.5) * hzpp, row[i], fmin, fmin + len(row) * hzpp
+    f, top, lo, hi = carrier()
+    ck('...the 14.1 MHz carrier is where it is, well above the noise', abs(f - 14.1e6) < 3000 and top > -100, (round(f), top, round(lo), round(hi)))
+    ck('...the row: the 192 kHz view and half a screen each side (zoom 2 at 384 kHz: all of it)',
+       abs(lo - (14.074e6 - 192e3)) < 2e3 and abs(hi - (14.074e6 + 192e3)) < 2e3, (round(lo), round(hi)))
+    ck('...every packet under 1240 bytes (Tailscale)', 0 < L.max_pkt <= 1240, L.max_pkt)
+    def rate(secs=3):
+        n0, b0 = (L.rows[-1][0] if L.rows else 0), L.row_bytes; time.sleep(secs)
+        return (L.rows[-1][0] - n0) / secs, (L.row_bytes - b0) * 8 / secs / 1e6, len(L.rows[-1][3])
+    for name, pts, fps in [('Full', 2048, 30), ('Medium', 2048, 25), ('Light', 1024, 15)]:
+        L.call('rowsQuality', pts, fps); time.sleep(.5)
+        r, mbit, n = rate()
+        ck(f'quality {name}: about {fps} rows a second, {pts} points a screen', abs(r - fps) <= max(3, fps * .15) and n == 2 * pts,
+           f'{r:.1f} rows/s, {n} points, {mbit:.2f} Mbit/s')
+    L.call('rowsQuality', 2048, 30)
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.settimeout(0.3); u.connect(('127.0.0.1', 50100))
+    got = 0
+    for i in range(6):
+        u.send(b'hi ' + b'0' * 32)
+        try: got += len(u.recv(2048))
+        except socket.timeout: pass
+    u.close()
+    ck('a wrong token gets no rows', got == 0, got)
     L.call('setMode', 0)
     ck('setMode LSB', L.wait(lambda: L.status[2] == 0), L.status[2])
     bands = L.lists[('bands', '-')].splitlines(); b20 = next(i for i, l in enumerate(bands) if l.startswith('20'))

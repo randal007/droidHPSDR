@@ -42,6 +42,21 @@ fun main(args: Array<String>) {
         ck("the server's link check of its HL2 (the radio dot)", until { e.net.size == 30 && e.net[22] == 1.0 })
         ck("status lines come steadily (the server dot)", until { e.lastStatusAt > 0 } && e.statusGapMs < 1000)
 
+        // the waterfall by UDP: rows put back together and handed on, the simulator's 14.1 MHz carrier in them
+        var lastRow: Triple<FloatArray, Double, Double>? = null
+        RemoteEngine.onRow = { db, w, f, h -> lastRow = Triple(db.copyOf(w), f, h) }
+        e.setFrequency(14074000); e.setZoom(2); e.rowsQuality(2048, 30)
+        ck("waterfall rows come by UDP", until(6000) { e.rowsGot >= 10 }, e.rowsGot)
+        ck("...at the new frequency, two screens wide", until(5000) { lastRow?.let { it.second > 13.8e6 && it.first.size == 4096 } == true },
+            lastRow?.let { "${it.second.toLong()} ${it.first.size}" })
+        val (row, f0, hz) = lastRow!!
+        val top = row.indices.maxByOrNull { row[it] }!!
+        val f = f0 + (top + 0.5) * hz
+        ck("...the 14.1 MHz carrier where it is, well above the noise", Math.abs(f - 14.1e6) < 3000 && row[top] > -100, "${f.toLong()} ${row[top]}")
+        val g0 = e.rowsGot; Thread.sleep(2000)
+        ck("...about 30 rows a second", (e.rowsGot - g0) in 45..70, (e.rowsGot - g0) / 2.0)
+        RemoteEngine.onRow = null
+
         e.setFrequency(7074000)
         ck("setFrequency shows at once (before the server answers)", s(1) == 7074000.0)
         Thread.sleep(400)

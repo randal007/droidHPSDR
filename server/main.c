@@ -386,6 +386,7 @@ static void tick(void) {
 }
 
 int server_starting(void) { return atomic_load(&start_phase) != 0; }
+int server_pixels(void) { return opts.pixels; }
 
 void server_want(int on) {
   if (on) {
@@ -538,8 +539,8 @@ int main(int argc, char **argv) {
     struct pollfd p[1 + LINK_FDS];
     p[0] = (struct pollfd){ .fd = have_stdin ? 0 : -1, .events = POLLIN };
     int np = 1 + link_fds(p + 1);
-    struct timespec wait_50ms = { 0, 50000000 };
-    int r = ppoll(p, (nfds_t)np, &wait_50ms, &waiting);
+    struct timespec wait_20ms = { 0, 20000000 };   /* rows wait at most this long (section 3) */
+    int r = ppoll(p, (nfds_t)np, &wait_20ms, &waiting);
     if (r > 0) link_io(p + 1, np - 1);
     if (r > 0 && p[0].revents) {
       ssize_t n = read(0, line + used, sizeof line - 1 - used);

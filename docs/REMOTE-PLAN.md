@@ -113,6 +113,21 @@ tried before the next; **at most two review rounds per step, then talk to Randal
   three quality settings. 2D, 3D and every theme as now.
 - **Done when:** the bands look right on home WiFi and dragging feels instant.
 
+Steps (laid out 2026-12-13, built and tested on the simulator one by one, one review of the whole section at the
+end, two rounds at most, then Randal tries it):
+
+| Step | What | Check |
+|---|---|---|
+| 3a | UDP beside the TCP link, on the same port number. After `welcome` the server sends a one-time token over TCP; the phone sends `hi <token>` by UDP every 2 s from its own socket, so it works through home routers and Tailscale (the phone opens the way). Rows go to wherever the last good `hi` came from | Host test: rows reach a PC client; a wrong token gets nothing |
+| 3b | Server: each row the analyzer makes (already 2048 points a screen, 30 a second, zoomed by the phone's `setZoom`) is cut to the view plus half a screen each side, thinned to the quality's points (the highest point of each group kept, so no signal vanishes), 1 dB steps in a byte, each point minus its left neighbour, 1024 points a packet, each packet zlib'd on its own (a lost one loses only its piece). Packets stay under Tailscale's 1280 bytes | Host test: rows decode to the simulator's signals at the right frequencies; Mbit/s per quality |
+| 3c | Phone: RemoteEngine reads them and hands each row to the phone's own `droid_rows_push()` (a new JNI call), so 2D, 3D, every theme, the peaks and the auto levels work unchanged | PC test of RemoteEngine; then the real radio: the bands look right |
+| 3d | The quality setting: **Light** (1024 points, 15 rows/s), **Medium** (2048, 25), **Full** (2048, 30: the same as Direct; the plan's 3120 is more than the phone draws even on a cable). Pictures first, Randal picks where it goes | His pick |
+
+- zlib is the system's on the PC (already there for libwebsockets) and Android's own `java.util.zip` on the
+  phone: no new library.
+- The token keeps strangers' packets out of the phone's waterfall. Receive only: signing every UDP packet (the
+  plan's "signed the same way") comes with section 6/7, before PTT rides in the sound packets.
+
 ### 4. The sound
 - Opus; the server's audio backend; the phone's buffer. A switch for the shack
   speaker.

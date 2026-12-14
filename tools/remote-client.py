@@ -7,7 +7,7 @@ phone does (server/link.c describes the messages), shows what the radio does, an
 Then type calls, one per line, as Engine.kt names them: start, stop, setFrequency 7074000, setMode 1,
 band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server --show-key.
 Also used as a module by tools/host-test/remote_test.py."""
-import hashlib, hmac, os, queue, socket, sys, threading, time
+import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
 PROTO = 1
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
@@ -34,8 +34,10 @@ class Refused(Exception):
 
 
 class Link:
-    def __init__(self, host, port=50100, key='', name='test client', timeout=5):
+    def __init__(self, host, port=50100, key='', name='test client', timeout=5, rows=True):
         self.key = key.replace(' ', '').upper().encode()
+        self.host, self.port, self.want_rows = host, port, rows
+        self.rows, self.row_bytes, self.udp, self.token, self.max_pkt = [], 0, None, None, 0   # rows: (seq, fmin, hzpp, [dBm]), newest last
         self.s = socket.create_connection((host, port), timeout)
         self.f = self.s.makefile('rb')
         hi = self._line().split()
@@ -83,10 +85,45 @@ class Link:
                     elif k == 'done': self.done[int(w[1])] = dec(w[2]) if len(w) > 2 else ''
                     elif k in ('dsp', 'tx', 'cat', 'tci', 'net'): setattr(self, k, [float(x) for x in w[1:]])
                     elif k == 'spots': self.spots += dec(w[1])
+                    elif k == 'udp' and self.want_rows and self.udp is None:
+                        self.token = w[1]
+                        self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                        self.udp.connect((self.host, self.port))
+                        self.udp.settimeout(0.5)
+                        threading.Thread(target=self._rows, daemon=True).start()
                     self.changed.notify_all()
         except Exception as e:
             with self.changed:
                 self.gone = str(e); self.changed.notify_all()
+
+    def _rows(self):
+        """the waterfall by UDP (server/rows.c): 'hi <token>' every 2 s, rows put back together"""
+        parts, hi_at = {}, 0
+        while self.gone is None:
+            if time.time() - hi_at >= 2:
+                try: self.udp.send(f'hi {self.token}'.encode())
+                except OSError: pass
+                hi_at = time.time()
+            try: p = self.udp.recv(2048)
+            except (socket.timeout, OSError): continue
+            if len(p) < 30 or p[0:1] != b'R' or p[1] != 1: continue
+            seq, part, nparts, first, n, width = struct.unpack_from('<IBBHHH', p, 2)
+            fmin, hzpp = struct.unpack_from('<dd', p, 14)
+            raw = zlib.decompress(p[30:])
+            vals, b = [], 0
+            for i, d in enumerate(raw):
+                b = d if i == 0 else (b + d) & 255
+                vals.append(b - 200.0)
+            self.row_bytes += len(p) + 28
+            self.max_pkt = max(self.max_pkt, len(p))
+            got = parts.setdefault(seq, {})
+            got[first] = vals
+            if len(got) == nparts:
+                row = [v for k in sorted(got) for v in got[k]]
+                del parts[seq]
+                with self.changed:
+                    self.rows.append((seq, fmin, hzpp, row)); self.rows = self.rows[-50:]; self.changed.notify_all()
+            for old in [s for s in parts if s < seq - 4]: del parts[old]
 
     def _pinger(self):
         while self.gone is None:

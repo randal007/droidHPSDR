@@ -434,6 +434,18 @@ JNIEXPORT jint JNICALL FN(peaks)(JNIEnv *env, jobject self, jdouble view_lo, jdo
   return n;
 }
 
+/* Remote: a waterfall row from the server (RemoteEngine.kt), into the same queue the renderer drains */
+JNIEXPORT void JNICALL FN(rowsPush)(JNIEnv *env, jobject self, jfloatArray db, jint width, jdouble fmin, jdouble hzpp) {
+  (void)self;
+  static float b[DROID_ROW_MAX];   /* only RemoteEngine's row thread calls */
+  jsize n = (*env)->GetArrayLength(env, db);
+  if (width > n) width = n;
+  if (width > DROID_ROW_MAX) width = DROID_ROW_MAX;
+  if (width <= 0) return;
+  (*env)->GetFloatArrayRegion(env, db, 0, width, b);
+  droid_rows_push(b, 0.0f, width, fmin, hzpp);
+}
+
 JNIEXPORT void JNICALL FN(demoStart)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_demo_start(); }
 JNIEXPORT void JNICALL FN(demoStop)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_demo_stop(); }
 JNIEXPORT void JNICALL FN(demoSetFrequency)(JNIEnv *env, jobject self, jlong hz) {

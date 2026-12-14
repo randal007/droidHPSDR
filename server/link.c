@@ -32,7 +32,13 @@
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
+ *   udp <token>                 once, after welcome: the waterfall comes by UDP (below)
  * The phone gone (or "stop"): the server stops the radio and lets go of it (REMOTE-PLAN decision 3).
+ *
+ * The waterfall (section 3): UDP on the same port number. The phone sends "hi <token>" by UDP every 2 s
+ * from its own socket (so it gets through home routers and Tailscale: the phone opens the way); the rows
+ * go to wherever the last good "hi" came from, packed as rows.c says. Nothing without a "hi" in the last
+ * 10 s. The phone picks the quality with the command "rowsQuality <points per screen> <rows a second>".
  *
  * RECEIVE ONLY until section 7: "Transmit enabled" can't be switched on from here, and every way into
  * transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
@@ -67,6 +73,7 @@
 #include "droid_app.h"
 #include "engine_text.h"
 #include "link.h"
+#include "rows.h"
 
 /* ---- small helpers ---- */
 
@@ -202,6 +209,14 @@ typedef struct {
 #define MAX_CONN 2            /* the phone, plus one more to be told "busy" */
 static conn cs[MAX_CONN];
 static int listen_fd = -1;
+static int udp_fd = -1;
+static char udp_token[33];             /* the phone's, for its UDP "hi"; "" = no phone */
+static struct sockaddr_in udp_peer;    /* where the rows go */
+static double udp_heard;               /* the last good "hi"; 0 = none */
+static int q_points = 2048, q_fps = 30;
+static double rows_credit, rows_credit_at;   /* rows we may send now (the quality's rate, a few saved up) */
+static uint64_t rows_pulled;
+static uint32_t rows_out;
 static char phone_name[64];
 static char phone_since[16];
 
@@ -281,8 +296,14 @@ static conn *the_phone(void) {
 
 int link_phone(void) { return the_phone() != NULL; }
 
+static void udp_forget(void) {
+  udp_token[0] = 0;
+  udp_heard = 0;
+}
+
 static void phone_gone(conn *c, const char *why) {
   if (c->authed) {
+    udp_forget();
     server_say("the phone %s %s: stopping the radio", phone_name, why);
     server_want(0);
     forget_sent();
@@ -307,15 +328,65 @@ int link_init(const char *addr, int port, const char key[17], char *err, size_t 
     listen_fd = -1;
     return -1;
   }
+  udp_fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+  if (udp_fd < 0 || bind(udp_fd, (struct sockaddr *)&a, sizeof a) != 0) {
+    snprintf(err, n, "can't use UDP port %d: %s", port, strerror(errno));
+    close(listen_fd);
+    listen_fd = -1;
+    if (udp_fd >= 0) close(udp_fd);
+    udp_fd = -1;
+    return -1;
+  }
   return 0;
 }
 
 int link_fds(struct pollfd *p) {
   int k = 0;
   if (listen_fd >= 0) p[k++] = (struct pollfd){ .fd = listen_fd, .events = POLLIN };
+  if (udp_fd >= 0) p[k++] = (struct pollfd){ .fd = udp_fd, .events = POLLIN };
   for (int i = 0; i < MAX_CONN; i++)
     if (cs[i].fd >= 0) p[k++] = (struct pollfd){ .fd = cs[i].fd, .events = POLLIN | (cs[i].out_used ? POLLOUT : 0) };
   return k;
+}
+
+/* The phone's UDP "hi <token>": that's where the rows go. Anything else is dropped unread. */
+static void udp_in(void) {
+  for (int i = 0; i < 16; i++) {
+    char b[80];
+    struct sockaddr_in from;
+    socklen_t fl = sizeof from;
+    ssize_t r = recvfrom(udp_fd, b, sizeof b - 1, 0, (struct sockaddr *)&from, &fl);
+    if (r < 0) return;
+    b[r] = 0;
+    if (!udp_token[0] || r != 3 + 32 || strncmp(b, "hi ", 3) || CRYPTO_memcmp(b + 3, udp_token, 32)) continue;
+    if (!udp_heard || from.sin_addr.s_addr != udp_peer.sin_addr.s_addr || from.sin_port != udp_peer.sin_port) {
+      char a[INET_ADDRSTRLEN];
+      inet_ntop(AF_INET, &from.sin_addr, a, sizeof a);
+      server_say("waterfall: to %s:%d", a, ntohs(from.sin_port));
+    }
+    udp_peer = from;
+    udp_heard = mono();
+  }
+}
+
+static void row_send(const uint8_t *pkt, size_t len, void *ctx) {
+  (void)ctx;
+  sendto(udp_fd, pkt, len, 0, (struct sockaddr *)&udp_peer, sizeof udp_peer);
+}
+
+/* every new row from the analyzer: to the phone, at the quality's rate (the rest are skipped) */
+static void row_out(const droid_row *row, void *ctx) {
+  double t = *(const double *)ctx;
+  rows_credit += (t - rows_credit_at) * q_fps;
+  rows_credit_at = t;
+  if (rows_credit > 2) rows_credit = 2;
+  if (!udp_heard || t - udp_heard > 10 || rows_credit < 1) return;
+  static float v[ROWS_MAX];
+  double fmin, hzpp;
+  int n = rows_cut(row->db, row->width, row->fmin, row->hzpp, server_pixels(), q_points, v, &fmin, &hzpp);
+  if (n <= 0) return;
+  rows_pack(++rows_out, v, n, fmin, hzpp, row_send, NULL);
+  rows_credit -= 1;
 }
 
 static void accept_one(void) {
@@ -391,6 +462,12 @@ static void hello(conn *c, char *line) {
   char back[65];
   mac("server", nonce_c, c->nonce, back);
   put(c, "welcome %s droidhpsdr-server", back);
+  unsigned char r[16];
+  if (getrandom(r, sizeof r, 0) == (ssize_t)sizeof r) {
+    hex(r, sizeof r, udp_token);
+    udp_heard = 0;
+    put(c, "udp %s", udp_token);
+  }
   forget_sent();
   last_seq = 0;
   acked = 0;
@@ -419,6 +496,12 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "setLnaDb")) { NEED(1); droid_set_lna_db(D(a, 0)); }
   else if (!strcmp(name, "setPhoneAudio")) { NEED(1); }   /* the phone's sound comes in section 4; the PC's stays off */
   else if (!strcmp(name, "setZoom")) { NEED(1); droid_set_zoom(I(a, 0)); }
+  else if (!strcmp(name, "rowsQuality")) {   /* the waterfall: points per screen, rows a second */
+    NEED(2);
+    int p = I(a, 0), f = I(a, 1);
+    q_points = p < 128 ? 128 : p > 4096 ? 4096 : p;
+    q_fps = f < 1 ? 1 : f > 60 ? 60 : f;
+  }
   else if (!strcmp(name, "setDisplay")) {
     NEED(4);
     droid_set_fps(I(a, 0));
@@ -513,6 +596,7 @@ void link_io(const struct pollfd *p, int n) {
   for (int k = 0; k < n; k++) {
     if (!p[k].revents) continue;
     if (p[k].fd == listen_fd) { accept_one(); continue; }
+    if (p[k].fd == udp_fd) { udp_in(); continue; }
     conn *c = NULL;
     for (int i = 0; i < MAX_CONN; i++) if (cs[i].fd == p[k].fd) c = &cs[i];
     if (!c) continue;
@@ -684,6 +768,7 @@ static void send_changes(conn *c) {
 void link_tick(double now) {
   (void)now;
   double t = mono();
+  droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   for (int i = 0; i < MAX_CONN; i++) {
     conn *c = &cs[i];
     if (c->fd < 0) continue;
