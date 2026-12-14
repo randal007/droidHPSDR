@@ -69,14 +69,14 @@ tried before the next; **at most two review rounds per step, then talk to Randal
 | Step | What | Randal tries |
 |---|---|---|
 | 2a | The screens talk to an `Engine`; `Native` is the Direct one | **Done**, reviewed in 2 rounds (round 1: 2 fixes; round 2: clean). Nothing to see: Direct as before |
-| 2b1 | Server: a pairing key, listens on port 50100, checks the key both ways, one phone at a time | A PC test client: right key in, wrong key out, a second client told "in use" |
-| 2b2 | Server sends: status 10 times a second, the lists (bands, filters, memories...) when they change, and the radio's state (running / deskHPSDR has it / can't find the HL2) | The test client shows the real HL2's frequency and S-meter |
-| 2b3 | Server takes commands: every `Engine` call by name; receive only enforced | Tune and change band from the test client, heard on the HL2+ speaker |
-| 2b4 | Phone: the remote `Engine` (connect, key, copy of status and lists, commands, no jumping back). Switched on by a hidden test setting, no page yet | Tune the HL2 from the phone through the PC on home WiFi (HL2+ speaker; no waterfall or phone sound until 3 and 4). **Needs a firewall rule for port 50100 (sudo, Randal)** |
-| 2b5 | Connecting changes nothing: in Remote the phone sends none of its own settings at start, reads the server's, Transmit enabled stays off | Connect: the radio stays where the PC left it |
-| 2c1 | The Remote page (B1) with B5's messages; type address and key | Connect and disconnect from the page; deskHPSDR open on the PC = "deskHPSDR has the radio" |
-| 2c2 | Pairing by code (B4): the server shows a QR code in its terminal (its page is section 8), the phone scans it with **Google's code scanner (Play services; Randal agreed 2026-12-13)**; typing stays for phones without it | Scan, connected |
-| 2c3 | Two addresses (home, then Tailscale), B6's REMOTE block, B7's link lost and reconnect | Pull the PC's network cable: the card, then it reconnects. Direct still works as before |
+| 2b1 | Server: a pairing key, listens on port 50100, checks the key both ways, one phone at a time | **Built 2026-12-13**, simulator tests pass. A PC test client: right key in, wrong key out, a second client told "in use" |
+| 2b2 | Server sends: status 10 times a second, the lists (bands, filters, memories...) when they change, and the radio's state (running / deskHPSDR has it / can't find the HL2) | **Built.** The test client shows the real HL2's frequency and S-meter |
+| 2b3 | Server takes commands: every `Engine` call by name; receive only enforced | **Built.** Tune and change band from the test client, heard on the HL2+ speaker |
+| 2b4 | Phone: the remote `Engine` (connect, key, copy of status and lists, commands, no jumping back). **Built**; PC test of RemoteEngine.kt passes. Test setting: `adb shell am start -n io.github.randal007.droidhpsdr/.MainActivity --es remote "192.168.x.y:KEY"` | Tune the HL2 from the phone through the PC on home WiFi (HL2+ speaker; no waterfall or phone sound until 3 and 4). **Needs a firewall rule for port 50100 (sudo, Randal)** |
+| 2b5 | Connecting changes nothing: in Remote the phone sends none of its own settings at start, reads the server's, Transmit enabled stays off. **Built** | Connect: the radio stays where the PC left it |
+| 2c1 | The Remote page (B1) with B5's messages; type address and key. **Built** (RemotePage.kt) | Connect and disconnect from the page; deskHPSDR open on the PC = "deskHPSDR has the radio" |
+| 2c2 | Pairing by code (B4): the server shows a QR code in its terminal (its page is section 8), the phone scans it with **Google's code scanner (Play services; Randal agreed 2026-12-13)**; typing stays for phones without it. **Built** (Scan.kt; `droidhpsdr-server --show-key` draws the code with the qrencode program) | Scan, connected |
+| 2c3 | Two addresses (home, then Tailscale), B6's REMOTE block, B7's link lost and reconnect. **Built** | Pull the PC's network cable: the card, then it reconnects. Direct still works as before |
 
 - 2a details: `Engine.kt` (59 radio calls), `Native` implements it unchanged (same 75 JNI methods,
   checked with javap), the screens call `engine.x()`. Phone-only calls stay on `Native`: drawing,
@@ -90,6 +90,13 @@ tried before the next; **at most two review rounds per step, then talk to Randal
   sends a random challenge and checks the other's HMAC-SHA256 of it, so the key never travels and
   a fake server is caught too. OpenSSL on the server (already linked for TCI), Android's own
   crypto on the phone: no new library.
+- **State 2026-12-13:** all of 2 built in one go (Randal: "work on all of 2 then review"); host test
+  `remote` (26 checks on the simulator + 17 for RemoteEngine.kt on the PC) and the other six pass. Not
+  yet tried on the real HL2, the phone, or Tailscale. Known gaps, on purpose: the SDR Device sheet shows
+  the phone's own HL2 settings in remote (the server has no read-back for them); no waterfall or phone
+  sound until sections 3 and 4; the server listens on every address (firewall: below).
+- **Firewall (Randal, sudo, once):** `sudo ufw allow from 192.168.0.0/16 to any port 50100 proto tcp` and
+  `sudo ufw allow in on tailscale0 to any port 50100 proto tcp`.
 - **Done when:** the phone tunes the radio through the server, and Direct is unchanged.
 
 ### 3. The waterfall

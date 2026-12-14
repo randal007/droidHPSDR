@@ -16,6 +16,11 @@
  * locked out). Fills key[17] with the 16 letters. 0 = done. */
 int link_key(const char *data_dir, int new_key, char key[17], char *err, size_t n);
 
+/* The code the phone scans to pair (B4): droidhpsdr:HOME[,TAILSCALE]:PORT:KEY; and showing it as a QR code
+ * in the terminal (with the qrencode program; -1 when it isn't installed). */
+void link_pair_code(int port, const char key[17], char *out, size_t n);
+int link_show_qr(const char *code);
+
 /* Listen on addr:port (addr "" = every address of this computer). 0 = done. */
 int link_init(const char *addr, int port, const char key[17], char *err, size_t n);
 

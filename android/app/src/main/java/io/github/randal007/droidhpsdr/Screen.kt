@@ -159,7 +159,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 VfoPill(freq, status, onAir, { sheet = Sheet.MODE }, { sheet = Sheet.FILTER }, { sheet = Sheet.FREQ }, { sheet = Sheet.VFO },
                     Modifier.align(Alignment.TopCenter).padding(top = 8.dp).onGloballyPositioned { pillRect = it.boundsInParent() })
                 SegmentTag(freq, Modifier.align(Alignment.TopCenter).padding(top = 76.dp))
-                InfoGaps(status, meterRect, pillRect, buttonsRect)
+                InfoGaps(status, meterRect, pillRect, buttonsRect) { sheet = Sheet.DISCOVERY }
             }
             Flash(flash, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp))
 
@@ -999,14 +999,15 @@ private fun StatusCard(st: Status, onStart: () -> Unit, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val title = when (st.phase) {
+        val relink by Remote.relinking.collectAsState()
+        val title = if (relink && st.phase == Phase.CONNECTING) "Link to the shack PC lost" else when (st.phase) {
             Phase.IDLE -> "Radio stopped"
             Phase.PREPARING -> "Getting ready"
             Phase.CONNECTING -> "Connecting"
             Phase.ERROR -> "Not connected"
             Phase.RUNNING, Phase.DEMO -> ""
         }
-        Text(title, color = if (st.phase == Phase.ERROR) Red else Txt, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+        Text(title, color = if (st.phase == Phase.ERROR) Red else if (relink) Amb else Txt, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         if (st.message.isNotEmpty()) Text(st.message, color = Dim, fontSize = 12.sp)
         if (st.phase == Phase.ERROR || st.phase == Phase.IDLE) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1368,13 +1369,16 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS)
+private val WIDE_SHEETS = setOf(Sheet.DISCOVERY, Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable
 private fun DiscoverySheet(st: Status, onStart: () -> Unit, onStop: () -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current
     SheetTitle("Discovery")
+    DirectRemoteSwitch(st, onStop)
+    val remote by Remote.selected.collectAsState()
+    if (remote) { RemotePage(st, onStart, onStop); return }
     val wired by Radio.wiredIp.collectAsState()
     val wifi by Radio.wifiIp.collectAsState()
     Label("Radio address: on the USB Ethernet link / on WiFi")

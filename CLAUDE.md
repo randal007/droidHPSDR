@@ -383,8 +383,22 @@ and the remote server's `server/build.sh` link from it.
 
 **The remote server** (`server/`, docs/REMOTE-PLAN.md): `server/build.sh`
 makes `build-android/host-test/droidhpsdr-server`, the native core plus
-`server/main.c`, for this PC. Try it on the simulator inside `unshare -rn`
-as the host tests do: outside it, the simulator answers discovery on the LAN.
+`server/main.c` and `server/link.c` (the phone's connection: its protocol is
+the comment at the top of link.c), for this PC. Try it on the simulator inside
+`unshare -rn` as the host tests do: outside it, the simulator answers discovery
+on the LAN. `--show-key` prints the pairing key and the QR code the phone scans;
+`tools/remote-client.py` is a PC test client. Host test `remote` runs both the
+server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
+
+**The phone's two engines (remote section 2a):** the screens call `engine.x()`
+(Engine.kt), never `Native.x()`, for anything that talks to the radio:
+`Native` is Direct, `RemoteEngine` is the server. Only phone-only calls stay
+on `Native` (drawing, peaks, wisdom, the demo, the mic device, HL2
+reboot/DHCP/MAC). A new radio call goes into `Engine`, `Native`,
+`RemoteEngine` and link.c's `run()` table. Remote's settings and connection:
+Remote.kt; its page: RemotePage.kt; the scanner: Scan.kt (Google's code
+scanner, agreed 2026-12-13). `jni_bridge.c` and link.c share
+`engine_text.c` for the status and lists.
 
 How the native build works and why: `docs/PORTING-NOTES.md`. Hardware
 (HL2+ codec, IO board): `docs/HARDWARE.md`.

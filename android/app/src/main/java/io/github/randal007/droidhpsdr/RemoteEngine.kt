@@ -267,14 +267,9 @@ class RemoteEngine private constructor(
         }
     }
 
-    /** Stops the server's radio, then hangs up (no phone = the server lets go of the HL2). */
-    override fun stop() {
-        if (gone == null) {
-            val n = send("stop")
-            answer(n, 2000)
-        }
-        close()
-    }
+    /** Hangs up: the server then stops the radio and lets go of the HL2 (no phone = no radio). Never
+     *  waits, so the service's main thread can call it. */
+    override fun stop() = close()
 
     override fun setFrequency(hz: Long) = sendSet(intArrayOf(1), doubleArrayOf(hz.toDouble()), "setFrequency", hz)
     override fun setMode(mode: Int) = sendSet(intArrayOf(2), doubleArrayOf(mode.toDouble()), "setMode", mode)

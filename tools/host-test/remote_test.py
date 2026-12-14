@@ -19,7 +19,9 @@ sim = subprocess.Popen([S + '/hpsdrsim', '-hermeslite2'], stdin=subprocess.PIPE,
                        stderr=subprocess.STDOUT, cwd=S)
 time.sleep(1)
 key = subprocess.run([S + '/droidhpsdr-server', '--show-key'], env=env, capture_output=True, text=True).stdout
-key = key.split(':', 1)[1].strip()
+shown = key
+key = next(l for l in shown.splitlines() if l.startswith('pairing key:')).split(':', 1)[1].strip()
+code = next((l for l in shown.splitlines() if l.startswith('code: ')), '')[6:]
 srv = subprocess.Popen([S + '/droidhpsdr-server'], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, cwd=S)
 said = queue.Queue()
@@ -55,6 +57,8 @@ def raw():
 TX_ENABLED = 0
 try:
     ck('the server listens', heard('phones connect to port 50100', 30) is not None)
+    ck('--show-key gives the pairing code: address, port, key',
+       code.startswith('droidhpsdr:192.168.77.1:50100:') and code.endswith(key.replace(' ', '')), code)
     e = refused(key='AAAA AAAA AAAA AAAA')
     ck('a wrong key is refused', e is not None and e.code == 'key', e)
     s, f = raw(); hi = f.readline().decode().split()

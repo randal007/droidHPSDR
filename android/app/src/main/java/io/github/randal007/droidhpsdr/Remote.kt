@@ -29,6 +29,13 @@ object Remote {
     val msg = MutableStateFlow(Msg(Tone.GREY, "Not connected"))
     /** "home WiFi" or "Tailscale" while connected; "" otherwise. */
     val via = MutableStateFlow("")
+    /** There and back to the server, ms (the main screen's REMOTE line, B6). */
+    val rtt = MutableStateFlow(0L)
+    /** The link dropped and the phone is getting it back by itself (B7). */
+    val relinking = MutableStateFlow(false)
+    /** The last connect() failed in a way worth trying again (no answer), not a refusal that needs the user. */
+    @Volatile var retryable = false
+        private set
 
     /** This phone's name for the server: its model and an id of its own, the same every time (the server
      *  lets the same phone take over a connection that dropped, and names it to a second phone). */
@@ -78,6 +85,7 @@ object Remote {
      */
     fun connect(): String {
         engine?.let { if (it.gone == null) return "" }
+        retryable = false
         val addrs = listOf(home.value to "home WiFi", away.value to "Tailscale").filter { it.first.isNotBlank() }
         if (addrs.isEmpty()) return fail(Msg(Tone.RED, "No server address", "type the shack PC's address, or scan its code"))
         if (RemoteEngine.cleanKey(key.value) == null) return fail(Msg(Tone.RED, "No pairing key", "scan the server's code, or type its 16 letters"))
@@ -103,6 +111,7 @@ object Remote {
             } catch (e: Exception) {
                 Log.i("droidHPSDR", "remote: $addr: $e")
                 last = Msg(Tone.RED, "Server not answering", "is the PC on? away from home: is Tailscale on, on both?")
+                retryable = true
             }
         }
         return fail(last!!)
@@ -130,6 +139,7 @@ object Remote {
 
     /** Hangs up (the server then lets go of the HL2) and goes back to the phone's own engine. */
     fun disconnect() {
+        relinking.value = false
         engine?.stop()
         Engines.current = Native
         via.value = ""

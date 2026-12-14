@@ -142,7 +142,10 @@ class RadioService : Service() {
                 if (now - quietSince > quietMs) {
                     Log.i("droidHPSDR", "no data for ${quietMs / 1000.0} s: restarting the stream")
                     stopStream()
-                    Radio.setPhase(Phase.CONNECTING, "No data from the radio: trying again")
+                    if (Remote.selected.value) {
+                        Remote.relinking.value = true   // B7: the card says so, startRemote() keeps trying
+                        Radio.setPhase(Phase.CONNECTING, "trying again every 2 s · the radio is in receive", "Remote")
+                    } else Radio.setPhase(Phase.CONNECTING, "No data from the radio: trying again")
                     lastRows = -1
                     startRadio()
                 }
@@ -238,8 +241,19 @@ class RadioService : Service() {
             wifiLock = getSystemService(WifiManager::class.java)
                 .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "droidHPSDR").apply { acquire() }
         }
-        Radio.setPhase(Phase.CONNECTING, "Connecting to the shack PC", "Remote")
-        val c = Remote.connect()
+        if (!Remote.relinking.value) Radio.setPhase(Phase.CONNECTING, "Connecting to the shack PC", "Remote")
+        var c = Remote.connect()
+        // the link dropped (B7): keep trying every 2 s by ourselves while it doesn't answer; a refusal
+        // (key, version, another phone) needs the user, so that ends it
+        var tries = 0
+        while (c.isNotEmpty() && Remote.relinking.value && Remote.retryable && wanted) {
+            Radio.setPhase(Phase.CONNECTING, "trying again every 2 s (${++tries}) · the radio is in receive", "Remote")
+            Thread.sleep(2000)
+            if (!wanted) return
+            c = Remote.connect()
+        }
+        Remote.relinking.value = false
+        if (!wanted) return   // Stop pressed while it was trying: shutdown() has said so already
         if (c.isNotEmpty()) {
             Radio.setPhase(Phase.ERROR, c)
             getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $c"))

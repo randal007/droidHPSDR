@@ -21,7 +21,8 @@
  *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key]
  *
  * --start: run the radio right away (otherwise: the "start" command, or a phone).
- * --show-key: print the pairing key the phone needs, and quit. --new-key: make a
+ * --show-key: print the pairing key the phone needs (and, with the qrencode program, a
+ * QR code holding it and this computer's addresses, to scan with the phone), and quit. --new-key: make a
  * new one (the phone paired with the old one can't connect any more), print it, quit.
  * The key lives in ~/.local/share/droidhpsdr-server/pairing.key (made at the first start).
  * Commands, one per line on standard input: start, stop, status,
@@ -413,7 +414,12 @@ int main(int argc, char **argv) {
   char key[17], kerr[700];
   if (show_key) {
     if (link_key(data, 0, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
+    if (read_config(config, config_given) != 0) return 1;   /* the port */
+    char code[200];
+    link_pair_code(port, key, code, sizeof code);
+    if (isatty(1) && link_show_qr(code) == 0) printf("Scan this with the phone: Discovery > Remote > Scan a new key.\n");
     printf("pairing key: %.4s %.4s %.4s %.4s\n", key, key + 4, key + 8, key + 12);
+    printf("code: %s\n", code);
     return 0;
   }
 

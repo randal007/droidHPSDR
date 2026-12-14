@@ -55,6 +55,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.core:core-ktx:1.19.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
+    // Remote 2c2: scanning the server's pairing code; Google's scanner (Play services), Randal agreed 2026-12-13
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }
 
 // The Spots engine's tests on the PC, without a test library: ./gradlew spotTest

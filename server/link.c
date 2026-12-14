@@ -38,6 +38,9 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <errno.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <sys/wait.h>
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -133,6 +136,41 @@ int link_key(const char *data_dir, int new_key, char key[17], char *err, size_t 
     return -1;
   }
   return 0;
+}
+
+/* The pairing code the phone scans (Remote.kt setFromCode): droidhpsdr:HOME[,TAILSCALE]:PORT:KEY.
+ * HOME: this computer's first private IPv4 address (not the HL2's link-local one); TAILSCALE: tailscale0's,
+ * or any 100.64.0.0/10 address. */
+void link_pair_code(int port, const char key[17], char *out, size_t n) {
+  char home[64] = "", away[64] = "";
+  struct ifaddrs *ifs;
+  if (getifaddrs(&ifs) == 0) {
+    for (struct ifaddrs *i = ifs; i; i = i->ifa_next) {
+      if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || (i->ifa_flags & IFF_LOOPBACK)) continue;
+      unsigned a = ntohl(((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr);
+      char t[64];
+      inet_ntop(AF_INET, &((struct sockaddr_in *)i->ifa_addr)->sin_addr, t, sizeof t);
+      int ts = !strcmp(i->ifa_name, "tailscale0") || (a & 0xffc00000u) == 0x64400000u;
+      int priv = (a >> 24) == 10 || (a & 0xfff00000u) == 0xac100000u || (a & 0xffff0000u) == 0xc0a80000u;
+      if (ts && !away[0]) snprintf(away, sizeof away, "%s", t);
+      else if (!ts && priv && !home[0]) snprintf(home, sizeof home, "%s", t);
+    }
+    freeifaddrs(ifs);
+  }
+  if (!home[0] && away[0]) { snprintf(home, sizeof home, "%s", away); away[0] = 0; }
+  snprintf(out, n, "droidhpsdr:%s%s%s:%d:%s", home, away[0] ? "," : "", away, port, key);
+}
+
+/* Prints the code as a QR code in the terminal with the qrencode program, if it is there. 0 = shown. */
+int link_show_qr(const char *code) {
+  pid_t p = fork();
+  if (p == 0) {
+    execlp("qrencode", "qrencode", "-t", "ANSIUTF8", "-m", "2", code, (char *)NULL);
+    _exit(127);
+  }
+  int st = 0;
+  if (p < 0 || waitpid(p, &st, 0) < 0) return -1;
+  return WIFEXITED(st) && WEXITSTATUS(st) == 0 ? 0 : -1;
 }
 
 static void mac(const char *what, const char *a, const char *b, char out[65]) {

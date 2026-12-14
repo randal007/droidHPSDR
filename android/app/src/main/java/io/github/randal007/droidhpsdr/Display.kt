@@ -384,7 +384,7 @@ internal fun ScreenSheet() {
  * stays empty instead of covering anything.
  */
 @Composable
-internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?) {
+internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, openRemote: () -> Unit = {}) {
     val show by Disp.showInfo.collectAsState()
     val clock by Disp.infoClock.collectAsState()
     val adc by Disp.infoAdc.collectAsState()
@@ -429,7 +429,8 @@ internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?) {
                     Text("lower the LNA", color = Color(0xFFFFD0D0), fontSize = 9.5.sp, style = shadow)
                 } else Text("ADC OK", color = Grn, fontSize = 10.5.sp, style = shadow)
             }
-            if (radio) {
+            if (radio && st.network == "Remote") RemoteLine(st, openRemote)   // B6
+            else if (radio) {
                 val ip = if (st.network == "Ethernet") Radio.wiredIp.value else Radio.wifiIp.value
                 Text(
                     when (st.phase) {
@@ -442,6 +443,26 @@ internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?) {
             }
         }
     }()
+}
+
+/** B6: while remote, where Direct shows the HL2's address: REMOTE, the delay, and which way. Tap: Discovery. */
+@Composable
+private fun RemoteLine(st: Status, open: () -> Unit) {
+    val rtt by Remote.rtt.collectAsState()
+    val via by Remote.via.collectAsState()
+    val relink by Remote.relinking.collectAsState()
+    val (c, top, under) = when {
+        st.phase == Phase.RUNNING -> Triple(Grn, "REMOTE · $rtt ms", "shack PC · $via")
+        relink -> Triple(Amb, "REMOTE · lost", "trying again")
+        else -> Triple(Dim, "REMOTE", "not connected")
+    }
+    Column(Modifier.clickable(onClick = open), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
+            Text(top, color = c, fontSize = 10.5.sp, style = shadow)
+        }
+        Text(under, color = Dim, fontSize = 9.5.sp, style = shadow)
+    }
 }
 
 private val shadow = androidx.compose.ui.text.TextStyle(
