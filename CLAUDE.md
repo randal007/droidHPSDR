@@ -416,6 +416,8 @@ on 127.0.0.1:<port+1> (50101) only, inside the main loop; every request but the 
 the page (X-Token), and the Host header must be 127.0.0.1 or localhost. "What happened" is `web_event()`. Host test
 `page`. The txsafe test's proxy is on 50111 (50101 is the page's). Start by itself and stay awake: `server/computer.c`;
 `server/install.sh` installs the program, a systemd user service and the launcher icon for this user (`--remove`).
+The tray icon (8e): `server/tray.c`, sd-bus from libsystemd (the server's one extra library, Randal agreed
+2026-12-14; a Pi needs libsystemd-dev to build); no session bus = no icon. Host test `tray` (its own dbus-daemon).
 
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

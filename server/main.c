@@ -22,7 +22,8 @@
  *
  *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key]
  *
- * The settings page (section 8, web.c): http://127.0.0.1:<port + 1>/ on this computer only.
+ * The settings page (section 8, web.c): http://127.0.0.1:<port + 1>/ on this computer only; and an icon in the
+ * desktop's tray while the server runs (tray.c), whose click opens it.
  *
  * --start: run the radio right away (otherwise: the "start" command, or a phone).
  * --show-key: print the pairing key the phone needs (and, with the qrencode program, a
@@ -85,6 +86,7 @@
 #include "link.h"
 #include "web.h"
 #include "computer.h"
+#include "tray.h"
 extern DISCOVERED *radio;   /* src/radio.h: the radio found */
 
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
@@ -643,6 +645,7 @@ int main(int argc, char **argv) {
   /* the settings page: this computer only (web.c); without it the server still runs */
   if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);
   else say("settings page: http://127.0.0.1:%d/ (this computer only)", port + 1);
+  if (tray_init(port + 1) == 0) say("the tray icon is offered (its click opens the settings page)");
 
   signal(SIGPIPE, SIG_IGN);
   say("settings: %s; files: %s", access(config, R_OK) == 0 ? config : "defaults", data);
@@ -676,15 +679,17 @@ int main(int argc, char **argv) {
   size_t used = 0;
   int skipping = 0;   /* the rest of a line too long to keep: thrown away up to its end */
   while (!quit_signal) {
-    struct pollfd p[1 + LINK_FDS + WEB_FDS];
+    struct pollfd p[1 + LINK_FDS + WEB_FDS + 1];
     p[0] = (struct pollfd){ .fd = have_stdin ? 0 : -1, .events = POLLIN };
     int nl = link_fds(p + 1);
     int nw = web_fds(p + 1 + nl);
-    int np = 1 + nl + nw;
+    p[1 + nl + nw] = (struct pollfd){ .fd = tray_fd(), .events = POLLIN };
+    int np = 1 + nl + nw + 1;
     struct timespec wait_20ms = { 0, 20000000 };   /* rows wait at most this long (section 3) */
     int r = ppoll(p, (nfds_t)np, &wait_20ms, &waiting);
     if (r > 0) link_io(p + 1, nl);
     if (r > 0) web_io(p + 1 + nl, nw);
+    tray_io();
     if (r > 0 && p[0].revents) {
       ssize_t n = read(0, line + used, sizeof line - 1 - used);
       if (n <= 0) have_stdin = 0;   /* no terminal (a service): just keep running */
@@ -717,6 +722,7 @@ int main(int argc, char **argv) {
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
   stop_radio();
   computer_quit();
+  tray_quit();
   say("bye");
   return 0;
 }
