@@ -39,7 +39,7 @@ next, what's waiting on whom. Session history lives in git and in
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): all six at once, about 2 minutes. CAT 54,
   TCI 53, MIDI 105, OC 28, TX 38, XVTR 76, all passing at 9a47ece.
-- **Code review: next one starts after `9332d0e4`** (remote section 2: round 1 of cab1a70..0532e257, round 2 of the fixes 367dcedd; Randal had round 2's five findings fixed with no third review, 2026-12-13). Fixes get reviewed too (CLAUDE.md). Five rare
+- **Code review: next one starts after `01bf836f`** (remote section 2 and its link line, 2026-12-13: two rounds each; the last round's fixes, `01bf836f`, unreviewed by Randal's choice).
   XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
