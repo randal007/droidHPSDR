@@ -330,6 +330,9 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   UDP socket to a new Android network with dup2 (adapter replugged).
 - **adb**: wireless debugging (pair with the code, `adb mdns services` for
   the ports); it switches itself off, and the phone's WiFi address changes.
+  If `adb connect` fails while the port is open, the phone forgot the PC:
+  Randal opens "Pair device with pairing code", `adb mdns services` shows the
+  `_adb-tls-pairing` port, `adb pair <ip:port> <code>` (2026-12-13).
 - **Replug takes ~20 s and that is the HL2**, not the app: when its link
   comes back it looks for a DHCP server first, as at power-on (log
   2026-11-25: the app restarted within 1 s, data came 19 s later). After a
@@ -363,7 +366,10 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   Ethernet; the server never unlocks it) and times every packet from the radio
   through `-Wl,--wrap=recvfrom,--wrap=__recvfrom_chk`. Anything new that
   switches PS on must go through `droid_ps_onoff()` / `ps_may_start()`
-  (upstream callers are renamed in CMakeLists.txt). docs/HARDWARE.md.
+  (upstream callers are renamed in CMakeLists.txt). docs/HARDWARE.md. The same check feeds the main
+  screen's link line (Display.kt `LinkLine`, NC_R_* = the last 10 s, Ethernet and WiFi) and the PS
+  drawer's link check; `netcheck.log` is in the app's folder (`adb shell run-as io.github.randal007.droidhpsdr
+  cat files/netcheck.log`). The HL2's packet counter wraps at 2^20: not a restart.
 - The Gradle build is Debug: it keeps code the release build drops, so a
   missing upstream symbol may only show there (vfo.c's VFO bar did).
 - **Demo band**: `adb shell am start -n io.github.randal007.droidhpsdr/.MainActivity --ez demo true`

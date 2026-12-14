@@ -140,19 +140,36 @@ over the USB Ethernet link, and measures the stream (`android/native/app/netchec
 
 ### Measured on the radio, 2026-12-13 (S26 Ultra, USB-C Ethernet adapter, HL2 gateware 75.0, 384 kHz)
 
-- **Receive, about 15 min:** ~10,100 packets/s (four receivers' worth at 384k), **nothing lost**. Android
-  does deliver in small bunches: usually 5-8 ms, worst 14 ms. Before the dropout below the bunches were
-  7-14 ms, after it 4-6 ms; the one thing seen to change was the Bluetooth headset going from A2DP (music)
-  to SCO (headset) output. Not confirmed: switching phone audio off and on would tell.
-- **Transmit with PS (Two Tone, drive 4, ~0.13 W, ~40 s in three goes):** gaps under 2 ms, nothing lost,
-  **the HL2's TX buffer full at 40-42 ms every second**, no real underflows. Whether PS was correcting
+- **Receive:** ~10,100 packets/s (four receivers' worth at 384k), **nothing lost in any test**. Android
+  does deliver in small bunches. Biggest gap per minute, by what the phone was doing:
+
+  | When | Phone audio | Biggest gaps |
+  |---|---|---|
+  | 17:44-17:48 | Bluetooth headset in music (A2DP) and call (SCO) mode at once | 7-14 ms |
+  | 17:49-17:57 | headset in call mode only | 4-6 ms |
+  | 18:29-18:31 | phone speaker | 3.4-4.6 ms, one 11.5 ms |
+  | 18:31-18:35 | headset in music mode only | 1.9-2.4 ms |
+  | 20:51, switch off | as before | one 11.4 ms second in 27 s |
+  | 20:51-20:56, switch on | as before | 4-6.6 ms, 5 min |
+
+  So not "Bluetooth is heavy": music mode alone was the steadiest. A guess, not checked: how fast the
+  phone wakes the reading thread (power saving), which some audio states keep up. **The test switch**
+  (PS drawer, "radio thread priority": the receive thread at nice -19; Android allows it, the log says so)
+  is there to find out; its "off" turn still needs a few minutes.
+- **Transmit with PS (Two Tone, drive 4, ~0.13 W, six goes, 17:56-18:35):** gaps under 3 ms, nothing lost,
+  **the HL2's TX buffer full at 39-42 ms every second**, no real underflows. Whether PS was correcting
   wasn't checked yet.
-- **The HL2's packet counter wraps after 1,048,575 (2^20 - 1)**, every ~104 s at this rate: inferred
-  from five "restarts" with no restart in the app's log, all 103.8 s apart (the new build logs the number
-  it wraps at, to confirm). Not a restart: deskHPSDR's own sequence check also takes 0 silently.
+- **The HL2's packet counter wraps after 1,048,575 (2^20 - 1)**, every ~104 s at this rate: confirmed
+  (the log says "the radio's counter wrapped after 1048575"). Not a restart: deskHPSDR's own sequence
+  check also takes 0 silently.
 - **The end of every transmission looks like an underflow:** the app stops sending and the HL2 empties
-  its buffer before it switches back to receive. Counted only if the buffer refills while transmitting.
-  Likewise the buffer fills from 0 to 40 ms at key-down: its lowest counts once it stops rising.
-- **The adapter's link dropped once** (17:48:17, Android: "Ethernet lost", 14 s; then the HL2's ~18 s
-  DHCP wait): ~33 s without data. Cause unknown (cable, connector or adapter); not a burst problem.
+  its buffer before it switches back to receive (the last second read "0 ms"). So the buffer's level
+  doesn't count while upstream's key-up drain runs (`tx_off_pending_target`) and 0.3 s after (a VOX or PTT
+  re-key cancels the drain), an underflow counts only if the buffer refills while transmitting, and at
+  key-down (it fills from 0 to 40 ms) the lowest counts from 200 ms on.
+- **The ASIX AX88179A adapter restarts itself** (0b95:1790, Android's NCM driver): its Ethernet link goes
+  down, ~6 s later it disappears from USB and comes back, ~3 s later the link is up. Three times within a
+  minute of plugging in (20:50, Randal touched nothing), and mid-session at 17:48 (~33 s without data,
+  with the HL2's DHCP wait) and 18:35. Which end drops the link first isn't visible from the phone: try
+  another cable, then an RTL8153 adapter. Not a burst problem; the check counts each one as a dropout.
 - WiFi: not measured yet (PS is locked there anyway).

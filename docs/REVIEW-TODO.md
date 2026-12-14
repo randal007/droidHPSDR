@@ -70,7 +70,10 @@ From the review of the rebuild (9bc06b8..e80d991), about uses that aren't real y
 
 Two rounds done (round 1: 3 fixes in dcfcc6e; round 2: this one). **Randal: fix it (2026-12-13), after a
 real 33 s dropout on the radio didn't show. Fixed** (dropouts, see docs/HARDWARE.md); a third review round
-was his call.
+was his call. Round 3 (of 355e774) found 4 more edge cases in that fix: **Randal: simplify and try it on the
+radio instead of a fourth round** (813335f: the TX buffer counted 200 ms after key-down, a pending dropout
+forgotten on Stop, link change and "New check"). It worked on the radio; the later commits (key-up drain,
+test switch, plug-in, link line) each had their one review.
 
 8. **netcheck.c** A dropout that ends with the stream starting again (sequence 0, or a jump of 100000+)
    counts as a restart: no lost packets, no gap, the second stays "good (restarted)". On the phone the

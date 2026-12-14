@@ -464,12 +464,28 @@ the HL2 anyway (a phone mount on the radio). Built on branch `ps-ethernet-only`:
   3. On WiFi (HL2 on the LAN): PS can't be switched on, the drawer says why; the log shows WiFi's
      bursts for comparison (receive only).
   4. Thresholds (10 / 30 ms) are first guesses: adjust them from these logs.
-- **First radio test 2026-12-13 (docs/HARDWARE.md "Measured on the radio"):** on USB Ethernet at 384k
-  nothing lost in ~15 min, bunches 4-14 ms; transmitting with PS the HL2's TX buffer stayed full (40 ms),
-  no underflows. Good enough for PS on this phone so far. Still to do: whether PS was correcting (feedback
-  level, "Correcting"), a longer test at proper power, the A2DP/SCO question, WiFi for comparison, and
-  watch the adapter for another dropout. The fixes from the test (dropouts, the counter wrap, the TX
-  buffer at key-down and key-up) are in the build after it: install it.
+- **Radio tests 2026-12-13 (docs/HARDWARE.md "Measured on the radio"):** on USB Ethernet at 384k nothing
+  lost in any test; bunches 4-14 ms receiving (worst with the Bluetooth headset in music + call mode at once);
+  transmitting with PS (Two Tone, ~0.13 W, six goes) the HL2's TX buffer full at 39-42 ms every second, no
+  underflows, gaps under 3 ms. **Good enough for PS on this phone so far** (Randal's summary went to DL1BZ).
+  Fixed from the tests: dropouts counted, the HL2's counter wrap (2^20), the TX buffer at key-down/up.
+- **Built after the tests (Randal's asks, 2026-12-13), installed up to b97e3cc on the S26:**
+  - **Test switch "radio thread priority"** (PS drawer, link check): the receive thread at nice -19; Android
+    allows it. With it on: 5 min, gaps 4-6.6 ms. **Still to do: the same time with it off** (only 27 s so
+    far, one 11 ms second); if "on" is calmer both turns, make it the default (then drop the switch).
+  - **Offered on plug-in** (USB_DEVICE_ATTACHED, res/xml/usb_ethernet.xml): his ASIX AX88179A and common
+    ASIX/Realtek adapters; "Always" opens the app, nothing more.
+  - **Link line on the main screen** (Randal's pick "A" of 8 pictures, `~/Pictures/droidhpsdr-link-indicator`):
+    "● ETH 4 ms" under the HL2's address, the TX buffer while transmitting, red on loss/dropout/no data/ran
+    dry, held 10 s; WiFi with looser limits (30/100 ms); tap: the PS drawer, whose link check now shows on
+    WiFi too. 3aa1dee + 1b86d1f, **not installed yet** (the app was in front). Remote's version ("radio" and
+    "server" dots, picture G) comes after remote section 2, with that session: needs the server to send its
+    own check of the HL2 link.
+- **Still to do (radio):** whether PS was correcting (feedback level, "Correcting"), a longer test at proper
+  power, WiFi for comparison, the switch's "off" turn, the new link line on the radio.
+- **The adapter restarts itself** (2026-12-13, phone log): three times in the first minute after plug-in
+  (link down, 6 s later gone from USB and back), and twice mid-session (17:48, 18:35). Try another cable,
+  and an RTL8153 adapter, to see whether it follows the adapter.
 **Step 1 leftovers (Randal 2026-11-25):** built: the external TX inhibit
 input switch (TX page, as deskHPSDR's radio menu), XIT (VFO panel, with
 split now enabled), PA calibration Save / Load saved (band.c's own file in
