@@ -187,6 +187,8 @@ class RadioService : Service() {
                 }
                 Radio.setPhase(Phase.CONNECTING, "Looking for the HL2 on $net${ip?.let { " at $it" } ?: ""}")
                 val s = Radio.status.value
+                // PureSignal only when the phone runs the radio over the USB Ethernet link (netcheck.c)
+                Native.setPsLink(net == "Ethernet" && engine === Native, filesDir.absolutePath)
                 val err = engine.start(
                     Radio.freq.value, s.mode, Radio.lnaDb.value, Hl2.codec.value,
                     Radio.sampleRate.value, Radio.PIXELS, Radio.FPS, ip, filesDir.absolutePath,

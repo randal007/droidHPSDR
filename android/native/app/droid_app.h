@@ -250,6 +250,18 @@ void droid_ps_generators_off(void);
 int droid_ps_apply(int field, double v);       /* 1 if it was a PS field */
 void droid_ps_get(double *out);
 int droid_ps_disp(float *out, int max);        /* AmpView, PSD_COUNT floats */
+/* PureSignal only over the USB Ethernet link (Randal, 2026-12-13, after DL1BZ's advice): netcheck.c */
+int droid_ps_link_ok(void);                    /* 1: the phone runs the radio over USB Ethernet */
+int droid_ps_link_refused(void);               /* times PS was refused because of the link (puresignal.c) */
+int droid_ps_is_on(void);                      /* transmitter->puresignal, for netcheck.c */
+struct _transmitter;
+void droid_ps_onoff(struct _transmitter *tx, int on);   /* tx_ps_onoff() for actions.c / rigctl.c: refuses "on" off Ethernet */
+void droid_netcheck_set_link(int ethernet, const char *dir);   /* before each start; the log goes to dir */
+void droid_netcheck_poll(void);                /* loop thread: the log, the summary */
+void droid_netcheck_reset(void);               /* "New check" */
+void droid_netcheck_get(double *out);          /* NC_COUNT values, Native.netCheck */
+enum { NC_LINK_OK, NC_REFUSED, NC_HAVE, NC_LEVEL, NC_RATE, NC_GAP, NC_BURST, NC_SECS, NC_TX_SECS, NC_WORST_GAP,
+       NC_WORST_BURST, NC_LOST, NC_UNDERRUNS, NC_OVERRUNS, NC_FIFO_MIN, NC_MARGINAL, NC_BAD, NC_WINDOWS, NC_COUNT };
 /* cw.c */
 void droid_cw_create(void);                    /* with the transmitter: radio.c's props entries */
 void droid_cw_save(void);

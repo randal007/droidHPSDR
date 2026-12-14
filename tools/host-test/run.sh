@@ -26,4 +26,4 @@ test1() {
   return "$(cat "$OUT/t/$1/rc")"
 }
 export -f test1; export JOBS=${JOBS:-$(nproc)}
-printf '%s\n' ${TESTS:-cat tci midi oc tx xvtr remote} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'
+printf '%s\n' ${TESTS:-cat tci midi oc tx xvtr remote ps} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'

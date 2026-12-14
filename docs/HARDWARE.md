@@ -107,3 +107,30 @@ discovery sends the radio a stop first, so starting deskHPSDR ends any other
 program's stream. And when a program dies without its stop, the HL2 stops
 streaming within 2 s by itself.
 
+
+## Is the link steady enough for PureSignal? (netcheck.c, 2026-12-13)
+
+DL1BZ found that WiFi, and even a USB-C Ethernet adapter on an iPhone, hands the radio's packets over in
+bursts instead of a steady stream, and left PureSignal out of his iOS app. So droidHPSDR allows PS only
+over the USB Ethernet link, and measures the stream (`android/native/app/netcheck.c`):
+
+- **What is timed:** every EP6 packet (1032 bytes, `EF FE 01 06`) on its way into old_protocol.c, through
+  a linker wrap of `recvfrom` and `__recvfrom_chk` (bionic's fortified call, which old_protocol.c's UDP
+  read uses on Android). Upstream unchanged.
+- **Per second:** packets/s; the biggest gap between two packets; the **burst depth** (how far packets
+  ran ahead of and behind a steady clock made from their own average spacing, by sequence number: the
+  buffer it takes to even them out); lost and late packets; while transmitting, **the HL2's own TX
+  buffer** (C3 of the address-0 reply: bit 7 under/overflow, bits 6..0 the fill in steps of 32 samples,
+  0.67 ms at 48 kHz) at its lowest, and its under/overflows (counted as old_protocol.c does: "underflow"
+  only after it first went away following RX -> TX).
+- **Verdict:** bad = a lost or late packet, a TX buffer under/overflow, or a gap or burst over 30 ms
+  (deskHPSDR gives the HL2 40 ms of TX buffer with PS on, `hl2_tx_latency_ms`); marginal = a gap or burst
+  over 10 ms, or the TX buffer under 10 ms; else good. First guesses, to be set from real logs.
+- **Restarts aren't gaps:** a stream that starts again at sequence 0 (start, PS on/off, sample rate)
+  begins a new second.
+- **Where to see it:** the PS drawer's "Link check" (summary since the start or "New check"), and
+  `netcheck.log` in the app's files: every second while transmitting or when something is off, quiet
+  receive summed up once a minute; logcat tag droidHPSDR for bad seconds.
+- deskHPSDR's simulator (host test `ps`): 381 packets/s at 48k, 1263 with PS's extra receivers; gaps
+  2.7 ms, bursts under 2 ms, nothing lost. It reports the TX buffer as 0 (no real FIFO).
+- **Real HL2 over the phone's USB Ethernet and WiFi: not measured yet** (ROADMAP M7, step 4).

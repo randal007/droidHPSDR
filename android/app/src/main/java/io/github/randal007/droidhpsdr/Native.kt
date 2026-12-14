@@ -61,6 +61,12 @@ object Native : Engine {
     external fun micRoute(device: Int, bluetooth: Boolean)
     /** M7 step 4: PureSignal's AmpView data (puresignal.c, Ps.D_* offsets); returns the floats written, 0 if none. */
     override external fun psDisp(out: FloatArray): Int
+    /** PureSignal only over USB Ethernet (netcheck.c): before each start, which link, and where netcheck.log goes. */
+    external fun setPsLink(ethernet: Boolean, dir: String)
+    /** The link check for the PureSignal drawer, [NetCheck] fields. */
+    external fun netCheck(out: DoubleArray)
+    /** "New check": the summary starts again. */
+    external fun netCheckReset()
 
     // deskHPSDR's tables, one entry per line, fields split by '|'
     override external fun filters(mode: Int): String     // title|low|high

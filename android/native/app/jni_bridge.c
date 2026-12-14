@@ -469,3 +469,18 @@ JNIEXPORT void JNICALL FN(glDraw)(JNIEnv *env, jobject self, jdouble lo, jdouble
                                  (peak_argb & 255) / 255.0f } };
   droid_gl_draw(&v);
 }
+
+/* PureSignal only over USB Ethernet, and the link check (netcheck.c). Phone-only: never on the remote engine. */
+JNIEXPORT void JNICALL FN(setPsLink)(JNIEnv *env, jobject self, jboolean ethernet, jstring dir) {
+  (void)self;
+  const char *d = dir ? (*env)->GetStringUTFChars(env, dir, NULL) : NULL;
+  droid_netcheck_set_link(ethernet, d);
+  if (d) (*env)->ReleaseStringUTFChars(env, dir, d);
+}
+JNIEXPORT void JNICALL FN(netCheckReset)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_netcheck_reset(); }
+JNIEXPORT void JNICALL FN(netCheck)(JNIEnv *env, jobject self, jdoubleArray out) {
+  (void)self;
+  double o[NC_COUNT] = {0};
+  droid_netcheck_get(o);
+  if ((*env)->GetArrayLength(env, out) >= NC_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, NC_COUNT, o);
+}

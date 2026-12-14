@@ -47,6 +47,13 @@ int main(int c, char **v) {
       for (char *q = ti; *q; q++) if (*q == '_') *q = ' '; printf("@@ xv %d\n", droid_xvtr_set(f, !strcmp(ti, "-") ? "" : ti, a, b, l, e, g, d, c)); fflush(stdout); }
     else if (!strcmp(k, "xvget")) { static char t[8192]; droid_xvtr_get(t, sizeof t); for (char *c = t; *c; c++) if (*c == '\n') *c = '~'; droid_status st; droid_get_status(&st);
       printf("@@ f=%lld band=%d fb=%lld %s\n", st.freq, st.band, st.freq_b, t); fflush(stdout); }
+    /* PureSignal only over USB Ethernet (netcheck.c): "pslink 1 0" = the phone's Ethernet start; ncget: the check */
+    else if (!strcmp(k, "pslink")) droid_netcheck_set_link(f, v[2]);
+    else if (!strcmp(k, "ncreset")) droid_netcheck_reset();
+    else if (!strcmp(k, "ncget")) { double n[NC_COUNT] = {0}; droid_netcheck_get(n); double t[TX_COUNT] = {0}; droid_tx_get(t);
+      printf("@@ link=%.0f refused=%.0f have=%.0f windows=%.0f secs=%.1f rate=%.0f gap=%.2f burst=%.2f lost=%.0f txsecs=%.1f fifo=%.1f under=%.0f over=%.0f bad=%.0f ps=%.0f onair=%.0f\n",
+             n[NC_LINK_OK], n[NC_REFUSED], n[NC_HAVE], n[NC_WINDOWS], n[NC_SECS], n[NC_RATE], n[NC_WORST_GAP], n[NC_WORST_BURST], n[NC_LOST],
+             n[NC_TX_SECS], n[NC_FIFO_MIN], n[NC_UNDERRUNS], n[NC_OVERRUNS], n[NC_BAD], t[TXP_ENABLE], t[TXS_ON_AIR]); fflush(stdout); }
     else if (!strcmp(k, "vfoop")) droid_vfo_op(f);
     else if (!strcmp(k, "ctun")) droid_ctun(f);
     else if (!strcmp(k, "mem")) droid_memory(f, (int)x);

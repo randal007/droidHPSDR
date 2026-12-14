@@ -443,6 +443,27 @@ Not run on the radio yet.
 5. Transmit enabled off: Two Tone refused with the reason; TX timeout
    ends Two Tone.
 6. Restart the app: PS comes back on (and the TX ATT 0 warning if 0 dB).
+
+**PureSignal only over USB Ethernet (Randal, 2026-12-13)**, after Heiko Amft DL1BZ's advice: WiFi
+hands packets over in bursts, not as a steady stream, and PS processed on the phone needs the steady
+stream; he left PS out of his iOS app, having seen bursts even with a USB-C Ethernet adapter on the
+iPhone ("either it works 100 % like deskHPSDR, or I leave it out"). Randal uses droidHPSDR tethered to
+the HL2 anyway (a phone mount on the radio). Built on branch `ps-ethernet-only`:
+- **The lock** (puresignal.c, netcheck.c): PS can only be switched on when RadioService started the radio
+  over Ethernet (`Native.setPsLink`); locked by default, so WiFi, a recording and remote (the server
+  never unlocks it) can't. Every way in is covered: the drawer, MIDI and CAT (actions.c and rigctl.c call
+  `droid_ps_onoff`, a rename in CMakeLists.txt). A start off Ethernet switches PS off and keeps the wish
+  (`droid_ps_held` in the props): the next Ethernet start brings it back. The drawer says why it's locked.
+- **The link check** (netcheck.c, docs/HARDWARE.md "Is the link steady enough for PureSignal?"): every
+  packet from the radio timed (biggest gap, burst depth, lost, the HL2's TX buffer while transmitting),
+  a verdict each second, the PS drawer's "Link check" and `netcheck.log` in the app's folder.
+- Host test `ps` (15 checks). **Radio check (Randal):**
+  1. On USB Ethernet, receiving 5 minutes at 48k, then 384k: the drawer's link check says Steady;
+     pull `netcheck.log` (`adb shell run-as io.github.randal007.droidhpsdr cat files/netcheck.log`).
+  2. Two Tone with PS, low drive: the TX buffer never below about 30 ms, no under/overflows.
+  3. On WiFi (HL2 on the LAN): PS can't be switched on, the drawer says why; the log shows WiFi's
+     bursts for comparison (receive only).
+  4. Thresholds (10 / 30 ms) are first guesses: adjust them from these logs.
 **Step 1 leftovers (Randal 2026-11-25):** built: the external TX inhibit
 input switch (TX page, as deskHPSDR's radio menu), XIT (VFO panel, with
 split now enabled), PA calibration Save / Load saved (band.c's own file in

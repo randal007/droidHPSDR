@@ -99,11 +99,12 @@ add_library(droidhpsdr SHARED
   app/jni_bridge.c
   app/engine_text.c              # the status and lists as text, shared with the remote server
   app/hl2.c
+  app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
   app/playback.c)
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
-  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text")
+  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text;tx_ps_onoff=droid_ps_onoff")
 set_source_files_properties(${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_DEFINITIONS "ext_mox_update=droid_cat_ext_mox")
 # The same for TCI (tci_app.c).
 set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
@@ -115,6 +116,9 @@ set_source_files_properties(${UPSTREAM}/transmitter.c PROPERTIES COMPILE_DEFINIT
 # The same for MIDI (midi_app.c): its actions go through there.
 set_source_files_properties(${UPSTREAM}/midi3.c PROPERTIES COMPILE_DEFINITIONS "schedule_action=droid_midi_action")
 set_source_files_properties(${UPSTREAM}/midi2.c ${UPSTREAM}/midi3.c ${UPSTREAM}/actions.c PROPERTIES COMPILE_OPTIONS "-Wno-everything")
+# PureSignal only over USB Ethernet (puresignal.c): MIDI's and CAT's PS switch goes through droid_ps_onoff.
+set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
+  "tx_ps_onoff=droid_ps_onoff")
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
@@ -123,5 +127,7 @@ target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a)
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
+# netcheck.c: old_protocol.c's packets are timed on their way in (the second is the fortified recvfrom)
+target_link_options(droidhpsdr PRIVATE -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.
 target_link_options(droidhpsdr PRIVATE "-Wl,-z,max-page-size=16384")

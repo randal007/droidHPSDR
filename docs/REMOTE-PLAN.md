@@ -171,9 +171,11 @@ tried before the next; **at most two review rounds per step, then talk to Randal
   `audio_render_local_output()`, which already evens out the radio's clock.
   **Sound in:** upstream's mic ring aims for only 8 ms, so the internet buffer is
   ours, in front of it.
-- **Where things run in remote:** spots, peaks and drawing on the phone; CAT,
-  TCI and PureSignal on the server; MIDI controllers on the phone, their messages
-  sent over. HL2 reboot / MAC / DHCP: not from remote.
+- **Where things run in remote:** spots, peaks and drawing on the phone; CAT
+  and TCI on the server; MIDI controllers on the phone, their messages
+  sent over. HL2 reboot / MAC / DHCP: not from remote. **PureSignal: not in
+  remote** (Randal, 2026-12-13, after DL1BZ's advice; see ROADMAP M7 step 4): the
+  server never unlocks it (netcheck.c), and the phone's drawer says so.
 - **Android:** the service says "media playback" (and microphone) instead of
   "connected device", and doesn't bind to Ethernet.
 
@@ -200,7 +202,8 @@ P1 rows: calculated, both directions added (to the radio it is always 3.2).
 Last row: an estimate, the "Light" spectrum below + Opus at 32 kbit/s +
 packet overhead. DL1BZ: lossless IQ compression saves only about 20 %.
 
-PureSignal works remotely this way: its feedback never leaves the server.
+PureSignal could work remotely this way (its feedback never leaves the server), but
+Randal decided 2026-12-13: **no PureSignal in remote**, only over the phone's USB Ethernet link.
 
 ## Packaging
 

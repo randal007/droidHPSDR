@@ -55,6 +55,22 @@ static long long gen_since_us;         /* when Two Tone / Noise was switched on 
 static int gen_keyed;                  /* it has keyed the radio since */
 static int voice_att;                  /* Auto Attenuate on voice too (Thetis); off = deskHPSDR's way */
 static int ps_off_by_user;             /* the OFF button: PS stays reset until Restart, Two Tone / Noise or Enable */
+static atomic_int link_refused;        /* times PS was refused: not on the USB Ethernet link (netcheck.c) */
+
+/* PureSignal only over the USB Ethernet link (Randal, 2026-12-13, after DL1BZ's advice: WiFi delivers
+ * packets in bursts, and PS on the phone needs a steady stream). Every way to switch it on comes here:
+ * the drawer, MIDI / actions.c and CAT (tx_ps_onoff is renamed to droid_ps_onoff in those two). */
+static int ps_may_start(void) {
+  if (droid_ps_link_ok()) return 1;
+  atomic_fetch_add(&link_refused, 1);
+  return 0;
+}
+int droid_ps_link_refused(void) { return atomic_load(&link_refused); }
+int droid_ps_is_on(void) { return transmitter != NULL && transmitter->puresignal; }
+void droid_ps_onoff(TRANSMITTER *tx, int on) {
+  if (on && !ps_may_start()) return;
+  tx_ps_onoff(tx, on);
+}
 
 static void ps_warn_if_zero_att(void) {
   if (ps_zero_att_warning && transmitter->attenuation == 0) atomic_fetch_add(&warn_count, 1);
@@ -244,7 +260,9 @@ void droid_ps_create(int pixels) {
                                                             transmitter->fps);
   GetPropI0("radio.ps_zero_att_warning", ps_zero_att_warning);
   GetPropI0("droid_ps_voice_att", voice_att);
-  ps_wanted = transmitter->puresignal;   /* transmitter.c restored it from the props file */
+  int held = 0;   /* PS was on, but the radio last ran off Ethernet: it comes back on Ethernet */
+  GetPropI0("droid_ps_held", held);
+  ps_wanted = transmitter->puresignal || held;   /* transmitter.c restored it from the props file */
   transmitter->puresignal = 0;           /* old_protocol.c: only changed with the protocol stopped */
   transmitter->twotone = 0;
   transmitter->noise = 0;
@@ -253,6 +271,8 @@ void droid_ps_create(int pixels) {
 void droid_ps_save(void) {
   SetPropI0("radio.ps_zero_att_warning", ps_zero_att_warning);
   SetPropI0("droid_ps_voice_att", voice_att);
+  int held = ps_wanted;   /* still waiting for an Ethernet start (transmitter.c saves puresignal 0) */
+  SetPropI0("droid_ps_held", held);
 }
 
 /* radio.c's radio_change_sample_rate(): the feedback receiver and PS follow the receivers' rate */
@@ -264,6 +284,14 @@ void droid_ps_sample_rate(int rate) {
 /* The loop thread, once the stream runs after a start: radio.c switches PS on again if it was on. */
 void droid_ps_started(void) {
   if (!can_transmit || transmitter == NULL) return;
+  if (!droid_ps_link_ok()) {
+    /* not on Ethernet (a restart on WiFi after the adapter went): off, and back on at the next Ethernet start */
+    if (transmitter->puresignal) {
+      tx_ps_onoff(transmitter, 0);
+      ps_wanted = 1;
+    }
+    return;
+  }
   if (ps_wanted && !transmitter->puresignal) {
     tx_ps_onoff(transmitter, 1);
     ps_warn_if_zero_att();
@@ -401,6 +429,7 @@ void droid_ps_refused(void) { atomic_fetch_add(&gen_refused, 1); }
 /* The loop thread's poll: a generator that never keyed (refused upstream) or whose
  * transmission ended (PTT release, MOX off, the timeout) is switched off. */
 void droid_ps_poll(void) {
+  droid_netcheck_poll();
   if (transmitter == NULL || !can_transmit) return;
   voice_auto_att();
   if (!transmitter->twotone && !transmitter->noise) return;
@@ -426,6 +455,8 @@ int droid_ps_apply(int field, double v) {
   int on = v != 0;
   switch (field) {
   case TXP_ENABLE:   /* enable_cb */
+    if (on && !tx->puresignal && !ps_may_start()) break;
+    if (!on) ps_wanted = 0;   /* switched off by hand: not back on at the next Ethernet start */
     ps_off_by_user = 0;
     if (on != tx->puresignal) {
       if (on) ps_warn_if_zero_att();

@@ -358,6 +358,12 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   to the radio until it's over**: old_protocol.c sees the VFOs through
   `headless/xvtr_view.h`. "The radio doesn't follow the VFO" can be that (a
   key or PTT held at the radio keeps it there).
+- **PureSignal only over USB Ethernet (Randal, 2026-12-13, DL1BZ's advice):**
+  `netcheck.c` holds the lock (locked unless RadioService started the radio on
+  Ethernet; the server never unlocks it) and times every packet from the radio
+  through `-Wl,--wrap=recvfrom,--wrap=__recvfrom_chk`. Anything new that
+  switches PS on must go through `droid_ps_onoff()` / `ps_may_start()`
+  (upstream callers are renamed in CMakeLists.txt). docs/HARDWARE.md.
 - The Gradle build is Debug: it keeps code the release build drops, so a
   missing upstream symbol may only show there (vfo.c's VFO bar did).
 - **Demo band**: `adb shell am start -n io.github.randal007.droidhpsdr/.MainActivity --ez demo true`

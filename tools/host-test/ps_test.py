@@ -1,0 +1,55 @@
+"""PureSignal only over USB Ethernet, and the link check (netcheck.c), on this PC against deskHPSDR's simulator.
+Run by tools/host-test/run.sh."""
+import subprocess,socket,time,os,shutil,sys,threading,queue,re
+S=sys.argv[1]; P=S+'/props-ps'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
+sim=subprocess.Popen([S+'/hpsdrsim','-hermeslite2'],stdin=subprocess.PIPE,stdout=open(S+'/sim-ps.log','w'),stderr=subprocess.STDOUT,cwd=S); time.sleep(1)
+app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app-ps.log','w'),text=True,cwd=S)
+Q=queue.Queue()
+def rd():
+    for l in app.stdout:
+        i=l.find('@@ ')
+        if i>=0: Q.put(l[i+3:].strip())
+threading.Thread(target=rd,daemon=True).start()
+def line(t=60):
+    try: return Q.get(timeout=t)
+    except queue.Empty: return 'TIMEOUT'
+def cmd(*s): app.stdin.write('\n'.join(s)+'\n'); app.stdin.flush()
+def nc(): cmd('ncget 0 0'); return {k:float(v) for k,v in (x.split('=') for x in line().split() if '=' in x)}
+def w(t=.5): time.sleep(t)
+def restart(): cmd('stop 0 0'); line(); cmd('start 0 0'); return line()
+res=[]
+def ck(name,ok,info=''):
+    res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ')+name+(f'   [{info}]' if info!='' else ''),flush=True)
+def cat(m):
+    k=socket.create_connection(('127.0.0.1',19090),3); k.settimeout(1); k.sendall(m.encode()); r=b''
+    try:
+        while not r.endswith(b';'): r+=k.recv(100)
+    except OSError: pass
+    k.close(); return r.decode()
+ENABLE,TWOTONE=169,172
+try:
+    l=line(); ck('radio starts',l.startswith('start 0'),l)
+    a=nc(); ck('locked by default (WiFi, remote, the server)',a['link']==0,a)
+    cmd(f'tx {ENABLE} 1'); w(1.5); a=nc(); ck('...the drawer can\'t switch PS on, and says why',a['ps']==0 and a['refused']==1,a)
+    cmd('cat 0 1'); w(.6); cat('ZZLI1;'); w(1); a=nc(); ck('...nor CAT (ZZLI1)',a['ps']==0 and a['refused']==2 and cat('ZZLI;')=='ZZLI0;',a)
+    cmd('pslink 1 0'); w(.3); cmd(f'tx {ENABLE} 1'); w(2); a=nc(); ck('USB Ethernet: PS switches on',a['link']==1 and a['ps']==1,a)
+    cmd(f'tx {ENABLE} 0'); w(1.5); cat('ZZLI1;'); w(1.5); a=nc(); ck('...and CAT may switch it on',a['ps']==1 and cat('ZZLI;')=='ZZLI1;',a)
+    # the check: the simulator's stream, timed
+    cmd('ncreset 0 0'); w(3.5); a=nc()
+    ck('the check counts the radio\'s packets',a['have']==1 and a['windows']>=2 and a['rate']>100,a)
+    ck('...no losses on this PC',a['lost']==0,a)
+    ck('...a PS on/off restart is not counted as a gap',a['gap']<100,a)
+    # transmitting: the HL2's TX buffer report (the simulator sends count 0, no under/overflow)
+    cmd('txen 0 1','freq 0 14200000','mode 1 0'); w(.5); cmd(f'tx {TWOTONE} 1'); w(2.5); a=nc(); cmd(f'tx {TWOTONE} 0'); w(1)
+    ck('Two Tone with PS: TX seconds and the radio\'s TX buffer are read',a['onair']==1 and a['txsecs']>=1 and a['fifo']==0 and a['under']==0,a)
+    # a start off Ethernet switches PS off; the next Ethernet start brings it back (also across a save)
+    cmd('pslink 0 0'); l=restart(); w(2); a=nc(); ck('restart on WiFi: PS off',l.startswith('start 0') and a['ps']==0,a)
+    cmd('save 0 0'); w(.5); f=[x for x in os.listdir(P) if x.endswith('.props')][0]; t=open(P+'/'+f).read().replace(' ','')
+    ck('...and the props file remembers it was on',re.search(r'(?m)^droid_ps_held=1$',t) is not None)
+    cmd('pslink 1 0'); l=restart(); w(2.5); a=nc(); ck('next Ethernet start: PS back on',a['ps']==1,a)
+    cmd(f'tx {ENABLE} 0'); w(1); cmd('pslink 0 0'); restart(); w(1); cmd('pslink 1 0'); restart(); w(2); a=nc(); ck('switched off by hand: stays off',a['ps']==0,a)
+    log=open(P+'/netcheck.log').read()
+    ck('netcheck.log: starts, and the transmit seconds',all(x in log for x in ('start: USB Ethernet, PureSignal allowed','start: not Ethernet (WiFi), PureSignal locked','TX+PS')),log[-600:])
+finally:
+    app.kill(); sim.kill()
+print(f'PS: {sum(res)}/{len(res)}'); sys.exit(0 if all(res) else 1)
