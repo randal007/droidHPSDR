@@ -39,6 +39,8 @@ fun main(args: Array<String>) {
         ck("the lists: bands, filters, IO board info", e.bands().isNotBlank() && e.filters(1).isNotBlank() && e.hl2Info().isNotBlank())
         val dv = DoubleArray(256)
         ck("dsp and tx values", until { e.dspGet(dv) > 0 } && e.txGet(DoubleArray(256)) > 0)
+        ck("the server's link check of its HL2 (the radio dot)", until { e.net.size == 30 && e.net[22] == 1.0 })
+        ck("status lines come steadily (the server dot)", until { e.lastStatusAt > 0 } && e.statusGapMs < 1000)
 
         e.setFrequency(7074000)
         ck("setFrequency shows at once (before the server answers)", s(1) == 7074000.0)

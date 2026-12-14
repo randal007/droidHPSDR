@@ -78,6 +78,9 @@ try:
     ck('the lists arrive: bands, filters, memories, IO board info', all(L.lists.get(k) for k in [('bands', '-'), ('filters', '1'), ('hl2info', '-')])
        and ('memories', '-') in L.lists, sorted(set(n for n, k in L.lists)))
     ck('dsp, tx, cat and tci values arrive', all(x is not None for x in (L.dsp, L.tx, L.cat, L.tci)))
+    # the "radio" dot: the server's own link check of the HL2 (NC_COUNT = 30 numbers; NC_R_HAVE = 22, NC_R_GAP = 23)
+    ck("the server's link check of its HL2 arrives (the phone's radio dot)",
+       L.wait(lambda: L.net is not None and len(L.net) == 30 and L.net[22] == 1, 8), L.net and L.net[22:30])
     n = L.seq + 1; L.call('setFrequency', 7074000)
     ck('setFrequency: the status follows, and says the command was done', L.wait(lambda: L.ack >= n and L.status[1] == 7074000), (L.ack, L.status[1]))
     # no jumping back: every status that says a command is done already carries its value (setters only queue;

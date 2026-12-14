@@ -52,7 +52,7 @@ class Link:
         self.seq, self.lock = 0, threading.Lock()
         self.status, self.ack, self.radio, self.lists, self.done = [], 0, ('', ''), {}, {}
         self.on_status = None   # tests: called with (ack, status) for every status line
-        self.dsp = self.tx = self.cat = self.tci = None
+        self.dsp = self.tx = self.cat = self.tci = self.net = None
         self.spots, self.gone, self.changed = '', None, threading.Condition()
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._pinger, daemon=True).start()
@@ -81,7 +81,7 @@ class Link:
                     elif k == 'radio': self.radio = (w[1], dec(w[2]) if len(w) > 2 else '')
                     elif k == 'list': self.lists[(w[1], w[2])] = dec(w[3]) if len(w) > 3 else ''
                     elif k == 'done': self.done[int(w[1])] = dec(w[2]) if len(w) > 2 else ''
-                    elif k in ('dsp', 'tx', 'cat', 'tci'): setattr(self, k, [float(x) for x in w[1:]])
+                    elif k in ('dsp', 'tx', 'cat', 'tci', 'net'): setattr(self, k, [float(x) for x in w[1:]])
                     elif k == 'spots': self.spots += dec(w[1])
                     self.changed.notify_all()
         except Exception as e:

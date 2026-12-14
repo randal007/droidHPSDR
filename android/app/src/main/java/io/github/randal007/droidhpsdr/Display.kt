@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -455,15 +456,25 @@ internal fun InfoGaps(st: Status, meter: Rect?, pill: Rect?, buttons: Rect?, ope
 private fun LinkLine(wired: Boolean, open: () -> Unit) {
     var nc by remember { mutableStateOf(DoubleArray(NetCheck.COUNT)) }
     LaunchedEffect(Unit) { while (true) { val b = DoubleArray(NetCheck.COUNT); Native.netCheck(b); nc = b; delay(1000) } }
+    val (c, text) = linkVerdict(nc, if (wired) "ETH" else "WiFi", wired) ?: return
+    Row(Modifier.clickable(onClick = open), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(c))
+        Text(text, color = c, fontSize = 9.5.sp, style = shadow)
+    }
+}
+
+/** The link check's last 10 s (netcheck.c NC_R_*) as a colour and a few words; null before any data.
+ *  Wired: the limits PureSignal needs (10 / 30 ms); WiFi looser (30 / 100 ms). */
+internal fun linkVerdict(nc: DoubleArray, name: String, wired: Boolean): Pair<Color, String>? {
+    if (nc.size < NetCheck.COUNT) return null
     val stall = nc[NetCheck.R_STALL] != 0.0
-    if (nc[NetCheck.R_HAVE] == 0.0 && !stall) return
-    val name = if (wired) "ETH" else "WiFi"
+    if (nc[NetCheck.R_HAVE] == 0.0 && !stall) return null
     val (warn, bad) = if (wired) 10.0 to 30.0 else 30.0 to 100.0
     val gap = nc[NetCheck.R_GAP]
     val lost = nc[NetCheck.R_LOST].toInt()
     val fifo = nc[NetCheck.R_FIFO]
     val ms = "$name %.0f ms".format(gap)
-    val (c, text) = when {
+    return when {
         stall -> Red to "$name no data"
         nc[NetCheck.R_DROP] > 0 -> Red to "$name dropout %.0f s".format(nc[NetCheck.R_DROP])
         lost > 0 -> Red to "$name lost $lost"
@@ -473,29 +484,59 @@ private fun LinkLine(wired: Boolean, open: () -> Unit) {
         gap > warn -> Amb to ms
         else -> Grn to ms
     }
-    Row(Modifier.clickable(onClick = open), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.size(7.dp).clip(CircleShape).background(c))
-        Text(text, color = c, fontSize = 9.5.sp, style = shadow)
-    }
 }
 
-/** B6: while remote, where Direct shows the HL2's address: REMOTE, the delay, and which way. Tap: Discovery. */
+/**
+ * Remote (picture G, Randal 2026-12-13): where Direct shows the HL2's address, two dots. "radio": the shack
+ * PC's own link to the HL2, by the server's link check (wired limits, as the phone's ETH line). "server": this
+ * phone's link to the PC: the ping's round trip, and status lines (10 a second) that stop or come late.
+ * Under them what's wrong, or where it goes. Tap: Discovery's Remote page.
+ */
 @Composable
 private fun RemoteLine(st: Status, open: () -> Unit) {
     val rtt by Remote.rtt.collectAsState()
     val via by Remote.via.collectAsState()
     val relink by Remote.relinking.collectAsState()
-    val (c, top, under) = when {
-        st.phase == Phase.RUNNING -> Triple(Grn, "REMOTE · $rtt ms", "shack PC · $via")
-        relink -> Triple(Amb, "REMOTE · lost", "trying again")
-        else -> Triple(Dim, "REMOTE", "not connected")
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) { while (true) { delay(500); tick++ } }
+    val now = tick.let { System.currentTimeMillis() }   // read again every half second
+    val e = Remote.engine
+    val dot: @Composable (Color) -> Unit = { c -> Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c)) }
+    if (st.phase != Phase.RUNNING || e == null) {
+        val (c, top, under) = if (relink) Triple(Amb, "REMOTE · lost", "trying again") else Triple(Dim, "REMOTE", "not connected")
+        Column(Modifier.clickable(onClick = open), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                dot(c); Text(top, color = c, fontSize = 10.5.sp, style = shadow)
+            }
+            Text(under, color = Dim, fontSize = 9.5.sp, style = shadow)
+        }
+        return
     }
+    val radio = linkVerdict(e.net, "PC ↔ HL2", true)
+    val quiet = now - e.lastStatusAt
+    val gap = e.statusGapMs
+    val (sc, sWhy) = when {
+        quiet > 1500 -> Red to "phone ↔ PC: no updates for %.0f s".format(quiet / 1000.0)
+        gap > 1000 || rtt > 300 -> Red to (if (gap > 1000) "phone ↔ PC: a %.1f s hold-up".format(gap / 1000.0) else "phone ↔ PC: $rtt ms")
+        gap > 400 || rtt > 120 -> Amb to (if (gap > 400) "phone ↔ PC: updates came late" else "phone ↔ PC: $rtt ms")
+        else -> Grn to ""
+    }
+    val rc = radio?.first ?: Dim
+    val under = when {
+        rc == Red -> radio!!.second
+        sc == Red -> sWhy
+        rc == Amb -> radio!!.second
+        sc == Amb -> sWhy
+        else -> "REMOTE · shack PC · $via"
+    }
+    val underC = when { rc == Red || sc == Red -> Red; rc == Amb || sc == Amb -> Amb; else -> Dim }
     Column(Modifier.clickable(onClick = open), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c))
-            Text(top, color = c, fontSize = 10.5.sp, style = shadow)
+            dot(rc); Text("radio", color = rc, fontSize = 10.5.sp, style = shadow)
+            Spacer(Modifier.width(3.dp))
+            dot(sc); Text("server $rtt ms", color = sc, fontSize = 10.5.sp, style = shadow)
         }
-        Text(under, color = Dim, fontSize = 9.5.sp, style = shadow)
+        Text(under, color = underC, fontSize = 9.5.sp, style = shadow)
     }
 }
 

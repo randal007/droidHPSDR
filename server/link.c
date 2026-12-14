@@ -25,6 +25,8 @@
  *   status <ack> <27 numbers>   10 times a second; ack = the last command done (engine_text.h's order)
  *   radio <state> <words%>      when it changes: stopped, starting, running, waiting, error
  *   dsp|tx|cat|tci <numbers>    when they change (Native's dspGet, txGet, catGet, tciGet)
+ *   net <numbers>               when they change (about once a second): the link check of the PC's own
+ *                               link to the HL2 (netcheck.c, droid_app.h NC_*), for the phone's "radio" dot
  *   list <name> <key> <text%>   when it changes: filters <mode>, bands -, bandstack <band>, memories -,
  *                               ch60 -, hl2info -, xvtr -, oc -, midilist -, midiactions -, ant -
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
@@ -207,8 +209,8 @@ static char phone_since[16];
 static struct {
   double status_at, lists_at;
   char radio[300];
-  double dsp[128], tx[TX_COUNT], cat[CATS_COUNT], tci[TCIS_COUNT];
-  int dsp_n, have_dsp, have_tx, have_cat, have_tci;
+  double dsp[128], tx[TX_COUNT], cat[CATS_COUNT], tci[TCIS_COUNT], net[NC_COUNT];
+  int dsp_n, have_dsp, have_tx, have_cat, have_tci, have_net;
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
 } sent;
@@ -630,6 +632,14 @@ static void send_changes(conn *c) {
     sent.have_dsp = 1;
     nums(line, sizeof line, v, n);
     put(c, "dsp%s", line);
+  }
+  double nc[NC_COUNT];
+  droid_netcheck_get(nc);
+  if (!sent.have_net || memcmp(nc, sent.net, sizeof nc)) {
+    memcpy(sent.net, nc, sizeof nc);
+    sent.have_net = 1;
+    nums(line, sizeof line, nc, NC_COUNT);
+    put(c, "net%s", line);
   }
   double tx[TX_COUNT];
   droid_tx_get(tx);

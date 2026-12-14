@@ -114,6 +114,15 @@ class RemoteEngine private constructor(
 
     // ---- the copy of the server's state ----
     @Volatile private var st = DoubleArray(27)
+    /** The server's link check of its own link to the HL2 (netcheck.c, NetCheck's order); empty until it comes. */
+    @Volatile var net = DoubleArray(0)
+        private set
+    /** When the last status line came, and the longest wait between two of them in the last 10 s (the "server" dot). */
+    @Volatile var lastStatusAt = 0L
+        private set
+    @Volatile private var bigGapMs = 0L
+    @Volatile private var bigGapAt = 0L
+    val statusGapMs: Long get() = if (System.currentTimeMillis() - bigGapAt < 10_000) bigGapMs else 0L
     @Volatile private var ack = 0L
     @Volatile var radioState = ""; private set
     @Volatile var radioWords = ""; private set
@@ -176,6 +185,10 @@ class RemoteEngine private constructor(
                 when (w[0]) {
                     "status" -> {
                         if (w.size >= 2 + 27) { ack = w[1].toLong(); st = nums(w, 2) }
+                        val now = System.currentTimeMillis()
+                        val gap = if (lastStatusAt != 0L) now - lastStatusAt else 0L
+                        if (gap >= statusGapMs) { bigGapMs = gap; bigGapAt = now }
+                        lastStatusAt = now
                         pending.entries.removeIf { it.value.second <= ack }
                     }
                     "radio" -> { radioState = w.getOrElse(1) { "" }; radioWords = dec(w.getOrElse(2) { "" }) }
@@ -188,6 +201,7 @@ class RemoteEngine private constructor(
                     "tx" -> tx = nums(w, 1)
                     "cat" -> cat = nums(w, 1)
                     "tci" -> tci = nums(w, 1)
+                    "net" -> net = nums(w, 1)
                     "midilearned" -> learned = IntArray(w.size - 1) { w[it + 1].toInt() }
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
