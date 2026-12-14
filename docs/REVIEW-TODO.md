@@ -92,3 +92,7 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
 11. **server/link.c** Only the handshake proves the key: commands after it carry no signature, so someone who can
     inject into the TCP stream on the LAN could send commands. Receive only for now; **settle it before section 7
     (transmit)** (REMOTE-PLAN.md section 7 says so).
+12. **server/link.c** The waterfall's UDP token travels in plain text over TCP: someone who reads it could send a
+    `hi` from a forged address and point about 30 rows a second at it for 10 s (and stop the phone's waterfall).
+    Goes with item 11, before section 7: bind `hi` to the session (an HMAC over a counter). Review of remote
+    section 3, 2026-12-13.

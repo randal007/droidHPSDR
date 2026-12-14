@@ -323,7 +323,13 @@ class RemoteEngine private constructor(
         while (gone == null) {
             val now = System.currentTimeMillis()
             if (now - hiAt >= 2000) { runCatching { u.send(DatagramPacket(hi, hi.size)) }; hiAt = now }
-            try { u.receive(pkt) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: Exception) { break }
+            try { u.receive(pkt) } catch (e: java.net.SocketTimeoutException) { continue } catch (e: Exception) {
+                // an ICMP "unreachable" for one hi (a WiFi roam, a network change) shows up here: carry on, the
+                // next hi gets through. Only a closed socket (the link gone) ends it.
+                if (gone != null || u.isClosed) break
+                Thread.sleep(200)
+                continue
+            }
             val n = pkt.length
             if (n < 31 || buf[0] != 'R'.code.toByte() || buf[1].toInt() != 1) continue
             rowBytes += n + 28
