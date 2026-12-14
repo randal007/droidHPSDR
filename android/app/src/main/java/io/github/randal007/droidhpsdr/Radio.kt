@@ -411,7 +411,8 @@ object Radio {
      * row, so ~4 screens of real data to drag into instead of black.
      */
     /** The sample rate the stream runs at: just after a restart the poll hasn't caught up yet. */
-    private fun rate() = if (running && !playback.value) sampleRate.value.toDouble() else status.value.sampleRate.toDouble()
+    private fun rate() = if (running && !playback.value && Remote.engine == null) sampleRate.value.toDouble()
+        else status.value.sampleRate.toDouble()   // the recording's, or in Remote the server's (its settings file)
 
     fun applyZoom() {
         if (!running) return
@@ -652,6 +653,8 @@ object Radio {
                 if (status.value.phase == Phase.DEMO) {
                     status.value = status.value.copy(meterDbm = a[6], noiseFloor = a[11], sampleRate = 192000)
                 } else if (a[0] != 0.0) {
+                    val rateNow = a[5].toInt()
+                    val rateChanged = rateNow != status.value.sampleRate
                     status.value = status.value.copy(
                         mode = a[2].toInt(), filterLow = a[3].toInt(), filterHigh = a[4].toInt(),
                         sampleRate = a[5].toInt(), meterDbm = a[6], lostPackets = a[7].toLong(),
@@ -661,6 +664,7 @@ object Radio {
                         bandstack = a[22].toInt(), filter = a[23].toInt(), agc = a[24].toInt(), rows = a[25].toLong(),
                         ritStep = if (System.currentTimeMillis() - lastRitMs > 800) a[26].toInt() else status.value.ritStep,
                     )
+                    if (rateChanged && Remote.engine != null) setSpan(span.value)   // the server's rate came: span and zoom by it
                     // The radio moves the frequency itself on band changes, A/B swaps and memory
                     // recalls: follow it, unless the user is tuning right now.
                     val nf = a[1].toLong()

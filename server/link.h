@@ -39,4 +39,5 @@ int link_phone(void);
 enum { RADIO_STOPPED, RADIO_STARTING, RADIO_RUNNING, RADIO_WAITING, RADIO_ERROR };
 void server_want(int on);                  /* the phone's start / stop (and a phone gone: stop) */
 int server_radio_state(char *text, size_t n);   /* RADIO_*, and the words for it */
+int server_starting(void);                 /* the radio is starting: its tables are being filled */
 void server_say(const char *fmt, ...);

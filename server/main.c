@@ -274,6 +274,7 @@ static int deskhpsdr_running(void) {
  * and the loop has to keep the phone's link alive meanwhile. 1 = starting, 2 = done (tick() takes it). */
 static atomic_int start_phase;
 static pthread_t starter;
+static int threaded;           /* starter is a thread to join (it couldn't be made: the start ran here) */
 static int start_rc;
 static char start_msg[256];
 
@@ -296,15 +297,22 @@ static void try_start(void) {
   droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
   start_msg[0] = 0;
   atomic_store(&start_phase, 1);
-  if (pthread_create(&starter, NULL, start_thread, NULL) != 0) start_thread(NULL);   /* no thread: here, then */
+  threaded = pthread_create(&starter, NULL, start_thread, NULL) == 0;
+  if (!threaded) start_thread(NULL);   /* no thread: here, then */
 }
 
 /* The start thread has finished (start_phase 2): its result. */
 static void start_done(void) {
   if (atomic_load(&start_phase) == 0) return;
-  pthread_join(starter, NULL);
+  if (threaded) pthread_join(starter, NULL);
+  threaded = 0;
   atomic_store(&start_phase, 0);
   const char *msg = start_msg;
+  if (start_rc != 0 && !wanted) {   /* the phone left meanwhile: no retry, and no old error for the next one */
+    say("can't start: %s", msg);
+    set_state(RADIO_STOPPED, "");
+    return;
+  }
   if (start_rc != 0) {
     say("can't start: %s; trying again in 5 s", msg);
     set_state(RADIO_ERROR, "%s", msg);
@@ -372,6 +380,8 @@ static void tick(void) {
     status_at = t + 60;
   }
 }
+
+int server_starting(void) { return atomic_load(&start_phase) != 0; }
 
 void server_want(int on) {
   if (on) {

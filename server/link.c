@@ -694,7 +694,7 @@ void link_tick(double now) {
       send_changes(c);
       sent.status_at = t + 0.1;
     }
-    if (t >= sent.lists_at) {
+    if (t >= sent.lists_at && !server_starting()) {   /* the start fills these tables: after it */
       send_lists(c);
       sent.lists_at = t + 0.5;
     }
