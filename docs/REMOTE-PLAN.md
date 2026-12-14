@@ -112,6 +112,9 @@ tried before the next; **at most two review rounds per step, then talk to Randal
 - Rows compressed on the server, into `droid_rows_push()` on the phone. The
   three quality settings. 2D, 3D and every theme as now.
 - **Done when:** the bands look right on home WiFi and dragging feels instant.
+- **State 2026-12-13: done, and it works on the real HL2 and the phone on home WiFi** (Randal: "waterfall
+  works, all three qualities look good"). Reviewed in two rounds (one fix, then a wording note). Not tried
+  yet: Tailscale away (section 5).
 
 Steps (laid out 2026-12-13, built and tested on the simulator one by one, one review of the whole section at the
 end, two rounds at most, then Randal tries it):

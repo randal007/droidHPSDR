@@ -11,8 +11,8 @@ next, what's waiting on whom. Session history lives in git and in
 - **Remote operation (M10) started at Randal's request** (2026-12-08): plan in 11 sections, `docs/REMOTE-PLAN.md`.
   **Section 1 done:** `server/` runs the HL2 from this PC, receive only; tried on the real HL2 (receives; steps aside
   without a stop when deskHPSDR takes the radio). **Section 2 done 2026-12-13, works on the real HL2 and the phone**
-  (pairing by QR code, Connect, tuning, bands, the two-dot link line; Tailscale away not tried yet). **Next: section 3,
-  the waterfall.** Start the server: `build-android/host-test/droidhpsdr-server` (after `server/build.sh`).
+  (pairing by QR code, Connect, tuning, bands, the two-dot link line; Tailscale away not tried yet). **Section 3, the waterfall,
+  done 2026-12-13 and working on the real radio** (UDP, three qualities on the Remote page). **Next: section 4, the sound.** Start the server: `build-android/host-test/droidhpsdr-server` (after `server/build.sh`).
   - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
     check that couldn't work. CLAUDE.md now has "Reviews have an end" and "try it on the radio before polishing".
   - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's props in
