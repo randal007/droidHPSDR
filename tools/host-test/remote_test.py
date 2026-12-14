@@ -188,7 +188,7 @@ try:
     s, f = raw(); nonce_s = f.readline().decode().split()[2]; nc = '1' * 32
     import hmac, hashlib
     m = hmac.new(key.replace(' ', '').encode(), f'phone {nonce_s} {nc}'.encode(), hashlib.sha256).hexdigest()
-    s.sendall(f'hello 1 {nc} {m} quiet\n'.encode()); f.readline(); s.sendall(b'1 start\n'); t0 = time.time()
+    s.sendall(f'hello {rc.PROTO} {nc} {m} quiet\n'.encode()); f.readline(); s.sendall(b'1 start\n'); t0 = time.time()
     ck('a phone that goes quiet: dropped after 10 s and the radio stopped',
        heard('went quiet for 10 s', 20) is not None and 9 < time.time() - t0 < 14 and heard('stopped, settings saved') is not None,
        f'{time.time() - t0:.1f} s')

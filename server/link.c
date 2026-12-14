@@ -32,6 +32,8 @@
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
+ * The phone also sends "here" (no answer) every 250 ms when it has sent nothing else: transmit safety (section 6),
+ * below.
  *   udp <token>                 once, after welcome: the waterfall comes by UDP (below)
  * The phone gone (or "stop"): the server stops the radio and lets go of it (REMOTE-PLAN decision 3).
  *
@@ -44,8 +46,13 @@
  * "setPhoneAudio 1" holds (put back by itself after a radio restart). "shackSpeaker <0|1>": the HL2+
  * speaker while the phone is connected (0 = silent, the default); back on when the phone goes.
  *
- * RECEIVE ONLY until section 7: "Transmit enabled" can't be switched on from here, and every way into
- * transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
+ * RECEIVE ONLY unless server.conf says receive_only = 0: "Transmit enabled" can't be switched on from here, and
+ * every way into transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
+ *
+ * Transmit safety (section 6): whatever is on the air goes back to receive when the server has heard nothing from
+ * the phone for a second (link_tick), held like after the TX timeout: a PTT still held, or a program's repeated TX,
+ * has to let go first. Also when the same phone connects again and takes over (it doesn't know it was
+ * transmitting). The server's highest drive and TX time limit (server.conf) hold in transmit.c, whatever asks.
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
@@ -242,6 +249,8 @@ static long long last_seq;     /* the last command done */
 static long long acked;        /* what status says is done: last_seq, once radio_core.c's loop thread has had
                                 * time to run it (the setters only queue; it runs the queue every 4 ms) */
 static double last_cmd_at;
+static double phone_heard_at;  /* the phone's last line (section 6: a second of nothing ends any transmission) */
+int link_receive_only = 1;
 
 static void conn_reset(conn *c) {
   if (c->fd >= 0) close(c->fd);
@@ -468,6 +477,7 @@ static void hello(conn *c, char *line) {
     /* the same phone again (its name carries an id of its own): the link dropped and it came back before
      * its old connection timed out. Take over, and keep the radio running. */
     server_say("the phone %s connected again: taking over its old connection", phone_name);
+    droid_tx_link_lost();   /* it doesn't know it was transmitting: back to receive (section 6) */
     conn_reset(old);
     old = NULL;
   }
@@ -479,6 +489,7 @@ static void hello(conn *c, char *line) {
     return;
   }
   c->authed = 1;
+  phone_heard_at = mono();
   snprintf(phone_name, sizeof phone_name, "%.63s", name);
   time_t t = time(NULL);
   strftime(phone_since, sizeof phone_since, "%H:%M", localtime(&t));
@@ -552,7 +563,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "dspSet")) { NEED(2); droid_dsp_set(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "txSet")) {
     NEED(2);
-    if (I(a, 0) == TX_ENABLED && D(a, 1) != 0) snprintf(res, rn, "receive only");   /* until section 7 */
+    if (I(a, 0) == TX_ENABLED && D(a, 1) != 0 && link_receive_only) snprintf(res, rn, "receive only");
     else droid_tx_set(I(a, 0), D(a, 1));
   }
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); }
@@ -593,6 +604,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
 
 static void command(conn *c, char *line) {
   if (!strcmp(line, "ping")) { put(c, "pong"); return; }
+  if (!strcmp(line, "here")) return;   /* only that the phone is there (line_in noted it) */
   char *a[MAX_ARGS + 2];
   int n = 0;
   for (char *t = strtok(line, " "); t && n < MAX_ARGS + 2; t = strtok(NULL, " ")) a[n++] = t;
@@ -617,6 +629,7 @@ static void line_in(conn *c, char *line) {
   c->heard = mono();
   if (c->closing) return;
   if (!c->authed) { hello(c, line); return; }
+  phone_heard_at = c->heard;
   command(c, line);
 }
 
@@ -796,6 +809,10 @@ static void send_changes(conn *c) {
 void link_tick(double now) {
   (void)now;
   double t = mono();
+  /* Section 6: anything on the air (PTT, TUNE, Two Tone, VOX, CAT, TCI, MIDI, the radio's key) needs the phone heard
+   * within the last second: it sends "here" every 250 ms. No phone at all counts the same. Checked every tick, so a
+   * transmission that starts later is caught too. */
+  if (t - phone_heard_at > 1.0) droid_tx_link_lost();
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   for (int i = 0; i < MAX_CONN; i++) {
     conn *c = &cs[i];

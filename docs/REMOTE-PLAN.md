@@ -166,6 +166,25 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 - All on the simulator: kill the app, cut the link, freeze the phone, lose the
   release, crash the server, two phones at once. Each must end in receive.
 - **Done when:** every one of those is an automatic test.
+- **State 2026-12-14: built and tested on the simulator** (Randal away from the radio, "let's start on section 6"):
+  host test `txsafe`, 30 checks, the simulator's own PTT bit as the truth. Not yet reviewed; nothing to try on the
+  real radio until section 7 (the server stays receive only).
+- **Randal, 2026-12-14:** a second without the phone = **just back to receive**, held until the PTT (or the CAT/TCI
+  program) lets go, as after the TX timeout; "Transmit enabled" stays on. **Highest drive 100 %** (no cap) unless
+  server.conf says otherwise. **TX time limit 2 minutes.**
+
+| Step | What | Check (host test `txsafe`) |
+|---|---|---|
+| 6a | The phone sends `here` every 250 ms when it has sent nothing else (RemoteEngine.kt, link protocol 2). The server: anything on the air with nothing from the phone for a second (or no phone at all) goes back to receive, `droid_tx_off_hold(TXR_LINK)`: TUNE, PTT, Two Tone, VOX, CAT, TCI, MIDI, the radio's key, one check for all (link_tick, every 20 ms). The same phone connecting again (takeover) ends it too. The phone says why (Transmit.kt, reason 8) | Quiet phone during TUNE: receive in 1.1 s, told why, TUNE doesn't come back. Two Tone: the same. CAT program keying: receive in 0.9 s, its repeated `TX;` held until `RX;`. Frozen (SIGSTOP) holding PTT: receive in 1.0 s, the repeats after SIGCONT don't key it. Link cut (a proxy that passes nothing, both ends open): 1.1 s, then let go after 10 s. App killed: 0.15 s. Lost release: 1.4 s (the screen PTT's own check). Second phone: "busy", the first transmits on. Same phone again: receive in 0.15 s |
+| 6b | server.conf: `receive_only` (1 unless set to 0), `max_drive` (%), `tx_time_limit` (s, 1-3600, default 120). Enforced in transmit.c whatever asks: the drive cap in `radio_calc_drive_level()` (TUNE drive too), the time limit over the TX page's timeout (its "off" becomes it; the phone is shown the limit) | Drive 100 and 50 go out alike with max_drive 50, 20 lower; the phone's "off" and 10 min show as the limit; TUNE ends after it |
+| 6c | The server crashing: the real HL2 unkeys by itself when its host goes away (HARDWARE.md, 2026-11-25); the simulator doesn't, so the test checks the next start: receive, Transmit enabled off, TUNE off | kill -9 during TUNE, start again |
+
+- Not tested on their own (the same one check covers them): VOX (needs a mic), TCI, MIDI, the HL2+ paddle at the
+  shack. Two Tone is (PureSignal itself is locked in remote, its Two Tone isn't).
+- **For the radio, with section 7 (dummy load):** kill -9 the server during TUNE: the HL2 unkeys. Then the same over
+  mobile data: does a second without a line ever happen on a good mobile link (the check would end a transmission)?
+- The app on the phone (d677c177) speaks link protocol 1: it needs this build before it connects again ("update
+  the app").
 
 ### 7. Voice transmit
 - Phone mic to the server; PTT inside the sound packets (below).

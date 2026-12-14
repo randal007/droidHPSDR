@@ -387,8 +387,8 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   Randal on Remote Control: send pictures with SendUserFile as JPEG.
 
 **Test without a phone or radio:** `tools/host-test/run.sh` builds the native
-side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX
-and XVTR at once (about 2 minutes; `TESTS="tx xvtr"` picks, `JOBS=1` shows
+side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX,
+XVTR, PS, the remote server (remote, sound) and its transmit safety (txsafe) at once (about 2 minutes; `TESTS="tx xvtr"` picks, `JOBS=1` shows
 everything). Run it after
 any change under `android/native/`. `tools/host-test/build.sh` does the
 compiling (its file lists: a new app or upstream .c file goes there); `run.sh`
@@ -402,6 +402,10 @@ the comment at the top of link.c), for this PC. Try it on the simulator inside
 on the LAN. `--show-key` prints the pairing key and the QR code the phone scans;
 `tools/remote-client.py` is a PC test client. Host test `remote` runs both the
 server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
+**Transmit safety (remote section 6):** the server ends anything on the air after a second without a line from
+the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
+(default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
+phone and server send bumps LINK_PROTO (link.h) and RemoteEngine.PROTO together. Host test `txsafe`.
 
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

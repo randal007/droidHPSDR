@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 /* Changes whenever the messages change; the phone and the server must agree (RemoteEngine.kt PROTO). */
-#define LINK_PROTO 1
+#define LINK_PROTO 2   /* 2: the phone's "here" every 250 ms (remote section 6) */
 #define LINK_PORT 50100
 
 /* The pairing key: made once, kept in <data>/pairing.key. new_key: make a new one (the old phone is
@@ -32,6 +32,9 @@ void link_io(const struct pollfd *p, int n);
 
 /* Often (every 50 ms or so): sends the status, the lists, pings; notices a phone that went quiet. */
 void link_tick(double now);
+
+/* Receive only (server.conf receive_only, on unless set to 0): the phone can't switch "Transmit enabled" on. */
+extern int link_receive_only;
 
 /* A phone is connected and its key checked. */
 int link_phone(void);

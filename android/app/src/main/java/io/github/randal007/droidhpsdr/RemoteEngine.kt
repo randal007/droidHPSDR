@@ -44,7 +44,9 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 1   // server/link.h LINK_PROTO
+        const val PROTO = 2   // server/link.h LINK_PROTO
+        /** At least one line this often: the server ends any transmission after a second without one (section 6). */
+        const val HERE_MS = 250L
         const val PORT = 50100
         private const val TAG = "droidHPSDR"
         /** Where it logs: logcat; the PC test (RemoteEngineTest.kt) prints instead. */
@@ -238,14 +240,17 @@ class RemoteEngine private constructor(
     private fun writeLoop() {
         try {
             var lastPing = 0L
+            var lastSent = 0L
             while (gone == null) {
-                val l = queue.poll(500, TimeUnit.MILLISECONDS)
+                val l = queue.poll(HERE_MS, TimeUnit.MILLISECONDS)
                 val now = System.currentTimeMillis()
                 val sb = StringBuilder()
                 if (l != null && l.isNotEmpty()) sb.append(l).append('\n')
                 while (true) { val m = queue.poll() ?: break; if (m.isNotEmpty()) sb.append(m).append('\n') }
                 if (now - lastPing >= 2000) { sb.append("ping\n"); lastPing = now; pingSent = now }
-                if (sb.isNotEmpty()) { out.write(sb.toString().toByteArray()); out.flush() }
+                // transmit safety (remote section 6): the server ends any transmission after a second without a line
+                if (sb.isEmpty() && now - lastSent >= HERE_MS) sb.append("here\n")
+                if (sb.isNotEmpty()) { out.write(sb.toString().toByteArray()); out.flush(); lastSent = now }
             }
         } catch (e: Exception) {
             lost(e.message ?: e.toString())

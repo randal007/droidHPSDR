@@ -365,14 +365,18 @@ int droid_cw_apply(int field, double v);       /* 1 if it was a CW field */
 void droid_cw_get(double *out);
 int droid_tx_blocked(void);                    /* transmit.c: Transmit enabled off, demo band, or no transmitter */
 /* why the last PTT / TUNE did not transmit */
-enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY, TXR_MOVED };
+enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY, TXR_MOVED, TXR_LINK };
 void droid_tx_set(int field, double value);    /* queued to the loop thread */
 void droid_tx_apply(int field, double value);  /* on the loop thread */
 void droid_tx_get(double *out);                /* TX_COUNT values */
 void droid_tx_create(int pixels);              /* radio_core.c start: upstream's transmitter */
 void droid_tx_save(void);                      /* radio_core.c save: its props */
 void droid_tx_off_now(void);                   /* back to receive, now */
-void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND, TXR_MOVED) */
+void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND, TXR_MOVED, TXR_LINK) */
+/* The remote server's limits (remote section 6; the app leaves them as they are): the highest drive in %, and the
+ * longest transmission in s (0: none; the TX page's timeout can't go over it, and its "off" becomes it). */
+extern atomic_int droid_drive_cap, droid_tx_time_cap;
+void droid_tx_link_lost(void);                 /* the server, any thread: the phone went quiet: back to receive, held */
 void droid_tx_poll(void);                      /* loop thread: PTT repeats, the timeout */
 void droid_tx_ptt_seen(void);                  /* a screen PTT repeat (any thread) */
 /* 1 while transmitting: the renderer shows the TX spectrum (M7 pick A), also in the waterfall */

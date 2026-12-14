@@ -6,10 +6,12 @@
  *
  * Section 1 of the plan: it runs the radio on its own. Section 2: the phone
  * connects over the network (link.c: the pairing key, the commands, what the
- * phone is sent) and runs it from there. RECEIVE ONLY: nothing here sets
- * "Transmit enabled" (transmit.c's safety switch, which every way into
- * transmit checks, off from the start), link.c refuses it, and no CAT, TCI or
- * MIDI server is started unless the phone asks.
+ * phone is sent) and runs it from there. RECEIVE ONLY unless server.conf
+ * says receive_only = 0: nothing here sets "Transmit enabled" (transmit.c's
+ * safety switch, which every way into transmit checks, off at every start),
+ * link.c refuses it, and no CAT, TCI or MIDI server is started unless the
+ * phone asks. Section 6: a second without the phone ends any transmission
+ * (link.c), and the highest drive and TX time limit below hold whatever asks.
  *
  * Only one program can use the HL2, and an HL2 can't be asked who it is
  * streaming to (its discovery answer says "free" even then). So the server
@@ -39,6 +41,10 @@
  *   freq, mode    where the very first start goes (later: deskHPSDR's props file)
  *   port          where phones connect (default 50100); the firewall must let it in
  *   listen        this computer's address to listen on (default: all of them)
+ *   receive_only  1: the phone can't switch "Transmit enabled" on (default); 0: it can (remote section 6)
+ *   max_drive     the highest drive in %, whatever asks (phone, TUNE, CAT, TCI, MIDI); default 100
+ *   tx_time_limit the longest transmission in seconds; the phone's TX timeout can't go over it, and its
+ *                 "off" becomes it (default 120, Randal 2026-12-14)
  *   hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
  *   hl2_split_off, hl2_region_60m, hl2_iaru_region: the app's SDR Device
  *                 settings (droid_app.h HL2_*), sent after each start when given
@@ -200,6 +206,15 @@ static int read_config(const char *path, int must_exist) {
       else port = (int)d;
     }
     else if (!strcmp(k, "freq")) opts.freq = (long long)d;
+    else if (!strcmp(k, "receive_only")) link_receive_only = d != 0;
+    else if (!strcmp(k, "max_drive")) {
+      if (d < 0 || d > 100) { say("%s:%d: max_drive: 0 to 100 (%%)", path, n); bad = 1; }
+      else atomic_store(&droid_drive_cap, (int)d);
+    }
+    else if (!strcmp(k, "tx_time_limit")) {
+      if (d < 1 || d > 3600 || d != (int)d) { say("%s:%d: tx_time_limit: 1 to 3600 (seconds)", path, n); bad = 1; }
+      else atomic_store(&droid_tx_time_cap, (int)d);
+    }
     else {
       int i;
       for (i = 0; i < HL2_KEYS && strcmp(k, hl2_keys[i].key); i++) {}
@@ -294,7 +309,7 @@ static void try_start(void) {
     return;
   }
   busy_said = 0;
-  droid_tx_set(TX_ENABLED, 0);   /* receive only (section 1); it is off already, this only makes it plain */
+  droid_tx_set(TX_ENABLED, 0);   /* every start in receive; the phone switches it on (unless receive only) */
   start_msg[0] = 0;
   /* the link check (the phone's "radio" dot) starts afresh, as RadioService does: an old last packet would
    * show "no data" and then the stop as a dropout. 0: PureSignal stays locked on the server (netcheck.c). */
@@ -441,6 +456,7 @@ static void command(char *line) {
 int main(int argc, char **argv) {
   char config[512] = "", data[512];
   int start_now = 0, config_given = 0, show_key = 0, new_key = 0;
+  atomic_store(&droid_tx_time_cap, 120);   /* the server's TX time limit unless server.conf says otherwise (Randal, 2026-12-14) */
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--start")) start_now = 1;
     else if (!strcmp(argv[i], "--show-key")) show_key = 1;
@@ -508,7 +524,10 @@ int main(int argc, char **argv) {
   if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
 
   signal(SIGPIPE, SIG_IGN);
-  say("settings: %s; files: %s; receive only", access(config, R_OK) == 0 ? config : "defaults", data);
+  say("settings: %s; files: %s", access(config, R_OK) == 0 ? config : "defaults", data);
+  if (link_receive_only) say("receive only (server.conf: receive_only = 0 lets the phone transmit)");
+  else say("the phone may transmit: highest drive %d %%, %d s at most a transmission, back to receive after 1 s without the phone",
+           atomic_load(&droid_drive_cap), atomic_load(&droid_tx_time_cap));
   say("phones connect to port %d%s%s (the key: droidhpsdr-server --show-key)", port, listen_addr[0] ? " on " : "",
       listen_addr);
   char wdir[520];

@@ -123,6 +123,15 @@ static atomic_int tx_since_s;          /* seconds on the air, for the UI */
 static atomic_int timed_out;           /* why a screen PTT was ended (TXR_TIMEOUT, TXR_BAND, TXR_MOVED): no TX until it is released */
 static atomic_int vox_refusals;        /* VOX refused out of band, for the UI */
 static atomic_int pa_file_ok;          /* last PA calibration Save (1, -1 failed) / Load (2, -2 failed) */
+/* remote section 6: the server's limits (droid_app.h); the app keeps these */
+atomic_int droid_drive_cap = 100;
+atomic_int droid_tx_time_cap = 0;
+
+/* the TX timeout that applies: the TX page's, within the server's limit */
+static int time_limit(void) {
+  int l = atomic_load(&tx_timeout_s), cap = atomic_load(&droid_tx_time_cap);
+  return cap > 0 && (l <= 0 || l > cap) ? cap : l;
+}
 
 static long long now_us(void) { return g_get_monotonic_time(); }
 
@@ -606,11 +615,10 @@ void radio_calc_drive_level(void) {
   int level;
   if (!can_transmit) { return; }
   if (droid_tx_moved()) { return; }   /* droidHPSDR: not the new band's power into the old one; xvtr.c does it once it's over */
-  if (tune && !transmitter->tune_use_drive) {
-    level = calcLevel(transmitter->tune_drive);
-  } else {
-    level = calcLevel(transmitter->drive);
-  }
+  double d = tune && !transmitter->tune_use_drive ? transmitter->tune_drive : transmitter->drive;
+  int cap = atomic_load(&droid_drive_cap);   /* droidHPSDR: the remote server's highest drive (remote section 6) */
+  if (d > cap) d = cap;
+  level = calcLevel(d);
   //
   // For most of the radios, just copy the "level" and switch off scaling
   //
@@ -1000,6 +1008,24 @@ void droid_tx_off_hold(int why) {
   }
 }
 
+/* Remote section 6: the server heard nothing from the phone for a second (link_tick, every 20 ms while that lasts).
+ * Back to receive on the loop thread, held as after the timeout: a PTT still held, or a program's repeated TX, has
+ * to let go first. Nothing to do while nothing is on the air: whatever starts later is caught the same way. */
+static atomic_int link_lost_queued;
+static gboolean link_lost_now(gpointer data) {
+  (void)data;
+  atomic_store(&link_lost_queued, 0);
+  if (!can_transmit || transmitter == NULL || !radio_is_transmitting()) return G_SOURCE_REMOVE;
+  droid_log("remote: nothing from the phone for a second: back to receive");
+  droid_tx_off_hold(TXR_LINK);
+  return G_SOURCE_REMOVE;
+}
+void droid_tx_link_lost(void) {
+  if (!droid_tx_on_air()) return;
+  if (atomic_exchange(&link_lost_queued, 1)) return;   /* one queued is enough */
+  g_idle_add(link_lost_now, NULL);
+}
+
 /* tx_menu.c's TX filter: the global values, then the transmitter's own (unless it follows RX) */
 static void apply_tx_filter(void) {
   if (transmitter == NULL) return;
@@ -1296,7 +1322,7 @@ void droid_tx_apply(int field, double v) {
 void droid_tx_get(double *o) {
   memset(o, 0, sizeof(double) * TX_COUNT);
   o[TX_ENABLED] = atomic_load(&tx_enabled);
-  o[TX_TIMEOUT] = atomic_load(&tx_timeout_s);
+  o[TX_TIMEOUT] = time_limit();   /* what applies: the remote server's limit shows on the phone */
   if (transmitter == NULL || !can_transmit) return;
   TRANSMITTER *tx = transmitter;
   o[TX_PTT] = mox;
@@ -1404,7 +1430,7 @@ void droid_tx_poll(void) {
     atomic_store(&ptt_screen, 0);
     screen_ptt_off();
   }
-  int limit = atomic_load(&tx_timeout_s);
+  int limit = time_limit();
   if (limit > 0 && t - tx_since_us > (long long)limit * 1000000) {
     droid_log("TX timeout (%d s): back to receive", limit);
     droid_cw_timeout();   /* in CW the radio's keyer may still be keying: disarm it (before the count: the UI's note) */

@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 1
+PROTO = 2
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -133,9 +133,14 @@ class Link:
             for old in [s for s in parts if s < seq - 4]: del parts[old]
 
     def _pinger(self):
+        """'ping' every 2 s, and 'here' every 250 ms as the phone does (section 6: transmit ends after a second
+        without a line); self.quiet = True stops both, as a frozen phone or a dead link would"""
+        n = 0
         while self.gone is None:
-            time.sleep(2)
-            try: self._send('ping')
+            time.sleep(0.25); n += 1
+            if getattr(self, 'quiet', False): continue
+            try:
+                with self.lock: self._send('ping' if n % 8 == 0 else 'here')
             except OSError: return
 
     def call(self, name, *args, wait=5):
