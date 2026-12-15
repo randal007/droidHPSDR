@@ -26,7 +26,7 @@ next, what's waiting on whom. Session history lives in git and in
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: d677c177 (2026-12-14)**, installed over adb on WiFi (wireless debugging; it lasts until the phone
+- **On the phone: f06b0176 (2026-12-14 17:49; the app last changed in c1e88abb, so remote sections 6, 7 and 8b are in it, LINK_PROTO 3)**, installed over adb on WiFi (wireless debugging; it lasts until the phone
   restarts or switches it off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.

@@ -163,8 +163,13 @@ int droid_hl2_reboot(char *error, int error_len) {
 
 /* What the IO board detection found (old_protocol.c), for the SDR Device sheet. */
 void droid_hl2_info(int *iob, int *pico, char *lpf, int lpf_len, int *gateware) {
-  *iob = hl2_iob_is_present();
-  *pico = hl2_pico_is_present();
+  /* Upstream's getters queue a VFO update each call, and only the radio's loop empties that queue: with the radio
+   * stopped, the server's settings page (twice a second) filled it in a minute. So the Pico's flag directly, and the
+   * IO board's (private to old_protocol.c) asked only while the radio runs, remembered otherwise. */
+  static int iob_seen;
+  if (droid_radio_running()) iob_seen = hl2_iob_is_present();
+  *iob = iob_seen;
+  *pico = hl2_pico_present;
   const char *s = *pico && hl2_iob_get_lpf_status() != 0 ? hl2_iob_get_lpf_status_str() : "";
   snprintf(lpf, lpf_len, "%s", s ? s : "");
   DISCOVERED *r = droid_real_radio();

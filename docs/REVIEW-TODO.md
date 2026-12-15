@@ -119,3 +119,19 @@ From the review of remote section 2 (cab1a70..0532e257), round 1, written down i
 16. **server/web.c** (a nit) the token is compared with strcmp (not constant time), and `/qr.svg?t=` puts it in a URL
     that a cross-origin `<img>` can probe without a preflight. 128 random bits can't be guessed that way; if it
     matters: CRYPTO_memcmp, and fetch the QR code with the X-Token header as a blob.
+
+# Remote section 8e (the tray icon), review round 3 of f06b0176 (2026-12-14, Randal asked): written down, not fixed
+
+Randal's user systemd has WAYLAND_DISPLAY, DISPLAY, XDG_CURRENT_DESKTOP, XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS
+(uwsm puts them there), and `env -i <that> systemd-run --user --scope --quiet --collect true` exits 0: none of these
+can happen in his setup.
+
+17. **server/tray.c** open_page clears the environment and keeps only the user systemd's: a desktop that doesn't
+    import its display variables there (a compositor started without uwsm, startx) gets no browser even when the
+    server's own environment had them. If it matters: start from our environment and lay the manager's over it.
+18. **server/tray.c** systemd-run can start and then fail to make the scope (the server started from an ssh login:
+    "Failed to add PIDs to scope"); the fallback runs only when exec fails, so the click does nothing. If it matters:
+    make the scope over sd-bus (StartTransientUnit with the grandchild's pid) and exec xdg-open either way.
+19. **server/tray.c** session_env() is a blocking sd-bus call inside the click's callback, on the main loop (link
+    watchdog, STOP): a hung user systemd would stall it up to sd-bus's 25 s. A click while the user manager hangs is
+    needed. If it matters: Properties.Get with sd_bus_call_method_async, or a 1 s method timeout on that bus.

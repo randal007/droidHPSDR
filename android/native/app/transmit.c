@@ -1373,7 +1373,10 @@ void droid_tx_get(double *o) {
   o[TXS_OVERRUN] = tx_fifo_overrun;
   o[TXS_OUT_OF_BAND] = tx->out_of_band;
   o[TXS_MAX_W] = pa_power_list[pa_power < 0 || pa_power > 13 ? 1 : pa_power];
-  o[TXS_PICO] = device == DEVICE_HERMES_LITE2 && hl2_pico_is_present();
+  /* the flag, not hl2_pico_is_present(): that queues a VFO update each call, and this runs on every poll (the
+   * server's settings page twice a second): with the radio stopped nothing empties the queue, and after a minute
+   * every g_idle_add was dropped */
+  o[TXS_PICO] = device == DEVICE_HERMES_LITE2 && hl2_pico_present;
   o[TX_INHIBIT_EN] = enable_tx_inhibit;
   o[TXS_INHIBITED] = (g_atomic_int_get(&tx_inhibit_sources) & TX_INHIBIT_SOURCE_HARDWARE) != 0;
   o[TXS_PA_FILE_OK] = atomic_load(&pa_file_ok);

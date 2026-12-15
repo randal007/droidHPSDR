@@ -249,6 +249,11 @@ try:
     s = state()
     ck('the phone gone: no phone, said in what happened', s['phone'] is None and any('Phone gone' in e for e in s['events']),
        s['events'][:3])
+    # the page open with the radio stopped: its polls queue nothing that only the radio's loop would run (the
+    # Pico flag's getter queued a VFO update per call: after a minute the queue was full, 2026-12-14)
+    until(lambda: not state()['running'], 10)
+    for _ in range(1100): state()   # more than the queue holds (1024)
+    ck('the page polled with the radio stopped: nothing dropped', 'source table full' not in open(S + '/server-page.log').read())
     # the server killed (kill -9) with a phone connected: the hold ends by itself (its pipe closes)
     L = rc.Link('127.0.0.1', key=state()['key'], name='SM-S948U abc123', rows=False)
     held = until(lambda: os.path.exists(HELD), 3)
