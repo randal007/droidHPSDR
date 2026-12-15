@@ -84,6 +84,7 @@ struct _DISCOVERED *droid_real_radio(void);
 int droid_radio_start(const droid_start_opts *o, char *msg, int msglen);
 void droid_radio_stop(void);
 int droid_radio_running(void);
+void droid_hl2_poll(void);   /* hl2.c: the radio's loop, each pass (the IO board's detection, once a second) */
 
 /* Requests from the UI. They queue and run on the radio's own loop thread,
  * the one that plays GTK's main loop for upstream code. */

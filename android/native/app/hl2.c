@@ -19,6 +19,7 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <errno.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -161,14 +162,20 @@ int droid_hl2_reboot(char *error, int error_len) {
   return ok ? 0 : -1;
 }
 
+/* The IO board's detection, asked by the radio's loop once a second (its queued VFO update is emptied right there):
+ * what droid_hl2_info reports, also once the radio has stopped. */
+static atomic_int iob_seen;
+void droid_hl2_poll(void) {
+  static int n;
+  if (n++ % 250 == 0) atomic_store(&iob_seen, hl2_iob_is_present());   /* the loop comes every 4 ms */
+}
+
 /* What the IO board detection found (old_protocol.c), for the SDR Device sheet. */
 void droid_hl2_info(int *iob, int *pico, char *lpf, int lpf_len, int *gateware) {
   /* Upstream's getters queue a VFO update each call, and only the radio's loop empties that queue: with the radio
    * stopped, the server's settings page (twice a second) filled it in a minute. So the Pico's flag directly, and the
-   * IO board's (private to old_protocol.c) asked only while the radio runs, remembered otherwise. */
-  static int iob_seen;
-  if (droid_radio_running()) iob_seen = hl2_iob_is_present();
-  *iob = iob_seen;
+   * IO board's (private to old_protocol.c) as the loop last saw it (droid_hl2_poll). */
+  *iob = atomic_load(&iob_seen);
   *pico = hl2_pico_present;
   const char *s = *pico && hl2_iob_get_lpf_status() != 0 ? hl2_iob_get_lpf_status_str() : "";
   snprintf(lpf, lpf_len, "%s", s ? s : "");
