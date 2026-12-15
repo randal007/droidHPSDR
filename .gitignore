@@ -69,6 +69,9 @@ wdsp-2.20/libwdsp.a
 wdsp-2.20/*.o
 wdsp-2.20/*.d
 
+/wdsp-1.29/
+/wdsp-2.00/
+/wdsp-2.10/
 # droidHPSDR: Android / NDK build artefacts
 .gradle/
 android/.gradle/
