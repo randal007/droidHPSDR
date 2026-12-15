@@ -151,13 +151,14 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
             var buttonsRect by remember { mutableStateOf<Rect?>(null) }
             // hold the meter: deskHPSDR's Meter menu
             val analog by Radio.analogMeter.collectAsState()
-            // clear of the camera hole when it's on the left (Randal 2026-12-14: it hid the TX card's MIC row)
-            val meterMod = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
-                .padding(10.dp).onGloballyPositioned { meterRect = it.boundsInParent() }
+            val meterMod = Modifier.align(Alignment.TopStart).padding(10.dp).onGloballyPositioned { meterRect = it.boundsInParent() }
             val tx by Tx.v.collectAsState()
             val onAir = tx[Tx.ON_AIR] != 0.0
             if (showMeter && onAir) {
-                TxMeterCard(meterMod)   // M7 pick A: the meter card becomes the TX meter while on the air
+                // M7 pick A: the meter card becomes the TX meter while on the air; clear of the camera hole when it's on
+                // the left (Randal 2026-12-14: it hid the MIC row; the receive cards end well above it)
+                TxMeterCard(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
+                    .padding(10.dp).onGloballyPositioned { meterRect = it.boundsInParent() })
             } else if (showMeter) {
                 if (analog) AnalogMeter(status.meterDbm, meterMod) { sheet = Sheet.METER; fromMenu = false }
                 else MeterCard(status.meterDbm, meterMod) { sheet = Sheet.METER; fromMenu = false }

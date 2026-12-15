@@ -479,18 +479,26 @@ internal fun TxMeterCard(modifier: Modifier) {
         val swr = v[Tx.SWR]
         MeterRow("SWR", "%.1f".format(swr), ((swr - 1.0) / 2.0).coerceIn(0.0, 1.0)) { p -> if (p < 0.4) Grn else if (p < 0.6) Amb else Red }
         // ALC and MIC by what they mean (Randal's pick D, 2026-12-14: bars evenly by dB over -30/-40..0 made -20 dB,
-        // 1 % of the power, look like plenty): -20..0 dB, grey = too quiet (under -10), green = right, red = full
+        // 1 % of the power, look like plenty): ALC -20..0 dB, MIC -30..+10 dB; grey = too quiet (under -10), green =
+        // right, red (the top segment) = what the word calls FULL / HOT
         val alc = v[Tx.ALC]
         val alcW = if (alc < -90) null else if (alc < -10) LvWord.LOW else if (alc < -0.5) LvWord.OK else LvWord.FULL
         MeterRow("ALC", if (alc < -90) "—" else "%.0f dB".format(alc), ((alc + 20.0) / 20.0).coerceIn(0.0, 1.0), alcW, target = true) { p -> zone(p) }
         val cw = v[Tx.CW_NOW] != 0.0 && v[Tx.TUNE] == 0.0   // M7 step 3 (C4): the paddle sends, no mic
         if (cw) { CwMeterRow(v); return@Column }
-        // a voice too quiet to send: 2 s on the air without the ALC reaching -10 dB (not TUNE: no mic in it)
+        // A voice too quiet to send: 2 s of speech (MIC above -32 dB: not a pause, the mic's floor is lower) with the
+        // ALC under -10 dB. It stays until the ALC has held -10 dB or more for 1 s (no flicker on peaks near -10).
+        // Not in TUNE or PureSignal's Two Tone / Noise: the mic isn't what goes out then.
+        val mic = v[Tx.MIC]
         val now = System.currentTimeMillis()
-        val lastLoud = remember { longArrayOf(now) }   // the card is only here while on the air: fresh each time
-        val talking = v[Tx.TUNE] == 0.0 && alc > -90
-        if (!talking || alc >= -10) lastLoud[0] = now
-        if (talking && now - lastLoud[0] > 2000) {
+        val st = remember { longArrayOf(now, 0L, 0L, 0L) }   // last, quiet speech ms, loud ms, warning (0/1); fresh each time on the air
+        val dt = (now - st[0]).coerceIn(0L, 500L)
+        st[0] = now
+        val voice = v[Tx.TUNE] == 0.0 && v[Tx.PS_TWOTONE] == 0.0 && v[Tx.PS_NOISE] == 0.0 && alc > -90
+        if (!voice) { st[1] = 0L; st[2] = 0L; st[3] = 0L }
+        else if (alc >= -10) { st[2] += dt; if (st[2] >= 1000) { st[1] = 0L; st[3] = 0L } }
+        else if (mic > -32) { st[2] = 0L; st[1] += dt; if (st[1] >= 2000) st[3] = 1L }
+        if (st[3] == 1L) {
             Box(Modifier.padding(top = 7.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x24FFB341))
                 .border(1.dp, Color(0x73FFB341), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                 Column {
@@ -500,7 +508,6 @@ internal fun TxMeterCard(modifier: Modifier) {
             }
             return@Column
         }
-        val mic = v[Tx.MIC]
         val micW = if (mic < -90) null else if (mic < -10) LvWord.LOW else if (mic <= 8) LvWord.OK else LvWord.HOT
         MeterRow("MIC", if (mic < -90) "—" else "%+.0f dB".format(mic), ((mic + 30.0) / 40.0).coerceIn(0.0, 1.0), micW) { p -> zone(p) }
     }
@@ -514,8 +521,9 @@ private enum class LvWord(val text: String, val fg: Color, val bg: Color) {
     HOT("HOT", Red, Color(0x33FF5A50)),
 }
 
-/** The level bars' zones: the lower half grey (too quiet), then green, the top segment red. */
-private fun zone(p: Double): Color = if (p < 0.5) Color(0xFF4A5468) else if (p < 0.95) Grn else Red
+/** The level bars' zones, by segment (SegBar's col(i / (n - 1))): the lower half grey (too quiet: under -10 dB on both
+ * bars), then green, only the top segment red (ALC from -0.8 dB, MIC from +8.3 dB: the words' FULL / HOT). */
+private fun zone(p: Double): Color = if (p < 0.5) Color(0xFF4A5468) else if (p < 0.999) Grn else Red
 
 @Composable
 private fun MeterRow(name: String, value: String, frac: Double, word: LvWord? = null, target: Boolean = false, col: (Double) -> Color) {
