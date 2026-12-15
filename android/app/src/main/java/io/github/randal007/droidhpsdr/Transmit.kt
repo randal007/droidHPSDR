@@ -486,19 +486,17 @@ internal fun TxMeterCard(modifier: Modifier) {
         MeterRow("ALC", if (alc < -90) "—" else "%.0f dB".format(alc), ((alc + 20.0) / 20.0).coerceIn(0.0, 1.0), alcW, target = true) { p -> zone(p) }
         val cw = v[Tx.CW_NOW] != 0.0 && v[Tx.TUNE] == 0.0   // M7 step 3 (C4): the paddle sends, no mic
         if (cw) { CwMeterRow(v); return@Column }
-        // A voice too quiet to send: 2 s of speech (MIC above -32 dB: not a pause, the mic's floor is lower) with the
-        // ALC under -10 dB. It stays until the ALC has held -10 dB or more for 1 s (no flicker on peaks near -10).
-        // Not in TUNE or PureSignal's Two Tone / Noise: the mic isn't what goes out then.
+        // A voice too quiet to send: 2 s on the air and nothing in this transmission has reached -10 dB on the ALC.
+        // The first peak that does clears it for the rest of the transmission (no flicker; pauses and the quiet between
+        // syllables can't bring it back). Not in TUNE or PureSignal's Two Tone / Noise: the mic isn't what goes out.
+        // (Simplified after two review rounds: speech detection on the MIC meter failed, that meter is after MIC GAIN.)
         val mic = v[Tx.MIC]
         val now = System.currentTimeMillis()
-        val st = remember { longArrayOf(now, 0L, 0L, 0L) }   // last, quiet speech ms, loud ms, warning (0/1); fresh each time on the air
-        val dt = (now - st[0]).coerceIn(0L, 500L)
-        st[0] = now
+        val st = remember { longArrayOf(now, 0L) }   // when this transmission began, a peak reached -10 dB (0/1)
         val voice = v[Tx.TUNE] == 0.0 && v[Tx.PS_TWOTONE] == 0.0 && v[Tx.PS_NOISE] == 0.0 && alc > -90
-        if (!voice) { st[1] = 0L; st[2] = 0L; st[3] = 0L }
-        else if (alc >= -10) { st[2] += dt; if (st[2] >= 1000) { st[1] = 0L; st[3] = 0L } }
-        else if (mic > -32) { st[2] = 0L; st[1] += dt; if (st[1] >= 2000) st[3] = 1L }
-        if (st[3] == 1L) {
+        if (!voice) st[0] = now                       // the 2 s count from when the voice goes out
+        else if (alc >= -10) st[1] = 1L
+        if (voice && st[1] == 0L && now - st[0] > 2000) {
             Box(Modifier.padding(top = 7.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x24FFB341))
                 .border(1.dp, Color(0x73FFB341), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
                 Column {
