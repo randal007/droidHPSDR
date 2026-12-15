@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>TX meter card, round 1</title>
+<style>
+/* The on-air meter card (Transmit.kt TxMeterCard), redrawn: ALC/MIC that say "too quiet" plainly, and nothing under
+   the S26 Ultra's camera hole (landscape, camera on the left: x 0-37 dp, y 181-203 dp, from dumpsys DisplayCutout).
+   ?v=A|B|C|D. 1 CSS px = 1 dp; shoot at --force-device-scale-factor=3.75. */
+:root{--bg:#05070D;--glass:rgba(10,16,30,.66);--line:rgba(255,255,255,.10);--txt:#E9EEF7;--dim:#8B97AD;--acc:#3FD0FF;
+      --amb:#FFB341;--grn:#3EE07A;--red:#FF5A50;--grey:#4A5468}
+*{box-sizing:border-box;margin:0}
+body{background:#000;font-family:Roboto,"Noto Sans",sans-serif;color:var(--txt);width:640px}
+.head{height:30px;display:flex;align-items:center;padding:0 12px;font-size:13px;color:var(--dim)}
+.head b{color:var(--txt);font-size:15px;margin-right:10px}
+.row{display:flex;gap:16px;padding:0 0 0 0}
+.panel{position:relative;width:312px;height:384px;overflow:hidden;
+  background:linear-gradient(180deg,#0b1424 0%,#081020 45%,#05070D 46%,#0a1a2e 60%,#0c2340 75%,#13305a 100%)}
+.panel .cap{position:absolute;right:8px;bottom:6px;font-size:11px;color:var(--dim);background:rgba(0,0,0,.5);padding:2px 6px;border-radius:6px}
+.spec{position:absolute;left:0;right:0;top:120px;height:56px;opacity:.55}
+.hole{position:absolute;left:10px;top:184px;width:16px;height:16px;border-radius:50%;background:#000;box-shadow:0 0 0 1.5px #222}
+.zone{position:absolute;left:0;top:181px;width:37px;height:22px;border:1px dashed rgba(255,90,80,.55);border-left:none}
+.card{position:absolute;top:10px;background:var(--glass);border:1px solid rgba(255,77,77,.5);border-radius:14px;padding:9px 11px;backdrop-filter:blur(6px)}
+.w{font-size:22px;font-weight:500}
+.sc{font-size:10.5px;color:var(--dim)}
+.flex{display:flex;justify-content:space-between;align-items:center}
+.seg{display:flex;gap:2px}
+.seg i{flex:1;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.seg i s{position:absolute;left:0;top:0;bottom:0}
+.lab{font-size:9.5px;color:var(--dim);letter-spacing:.8px}
+.val{font-size:12px;font-weight:500}
+.word{font-size:10px;font-weight:700;letter-spacing:.6px;padding:1px 6px;border-radius:5px}
+.low{background:rgba(74,84,104,.5);color:#C9D2E3}
+.ok{background:rgba(62,224,122,.18);color:var(--grn)}
+.hot{background:rgba(255,90,80,.2);color:var(--red)}
+.ticks{display:flex;justify-content:space-between;font-size:8.5px;color:var(--dim);margin-top:2px}
+.warn{margin-top:7px;border-radius:8px;background:rgba(255,179,65,.14);border:1px solid rgba(255,179,65,.45);color:var(--amb);
+  font-size:11.5px;font-weight:500;padding:5px 8px;line-height:1.25}
+.warn small{display:block;color:#E8C88E;font-weight:400;font-size:10px}
+</style></head><body>
+<div class="head" id="head"></div>
+<div class="row" id="row"></div>
+<script>
+const v = new URLSearchParams(location.search).get('v') || 'A';
+const LOW = {w:0.0, swr:1.0, alc:-20, mic:-21}, GOOD = {w:0.6, swr:1.2, alc:-1, mic:3};
+const C = {grn:'#3EE07A', amb:'#FFB341', red:'#FF5A50', acc:'#3FD0FF', grey:'#4A5468'};
+function seg(frac, n, h, colAt){ let s=`<div class="seg" style="height:${h}px">`;
+  for(let i=0;i<n;i++){const f=Math.max(0,Math.min(1,frac*n-i)); s+=`<i><s style="width:${f*100}%;background:${colAt(i/(n-1))}"></s></i>`;}
+  return s+'</div>'; }
+const fr = (x, lo, hi) => Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
+// the level's meaning: below -10 dB too quiet, -10..-1 right, 0 = the ALC holding it back hard
+const alcWord = a => a < -10 ? ['LOW','low'] : a < -0.5 ? ['OK','ok'] : ['FULL','hot'];
+const micWord = m => m < -10 ? ['LOW','low'] : m <= 8 ? ['OK','ok'] : ['HOT','hot'];
+// zones over -20..0 dB: grey to -10, green to -1, red at the top
+const zoneCol = p => p < 0.5 ? C.grey : p < 0.95 ? C.grn : C.red;
+const micZone = p => p < 0.4 ? C.grey : p < 0.85 ? C.grn : C.red;     // -30..+10 dB
+
+function pwr(d, wide){ return `<div class="flex"><span class="w">${d.w.toFixed(1)} W</span><span class="sc">HL2 out · 5 W scale</span></div>
+  <div style="height:4px"></div>${seg(d.w/5, wide?18:15, 15, p=>p<.8?C.grn:p<.92?C.amb:C.red)}
+  <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5 W</span></div>`; }
+function meterRow(name, val, word, frac, colAt){ return `<div style="height:6px"></div>
+  <div class="flex"><span class="lab">${name}</span><span style="display:flex;gap:6px;align-items:center"><span class="val">${val}</span>${word?`<span class="word ${word[1]}">${word[0]}</span>`:''}</span></div>
+  <div style="height:3px"></div>${seg(frac, 24, 7, colAt)}`; }
+const db = x => (x > 0 ? '+' : '') + x.toFixed(0) + ' dB';
+
+const V = {
+ NOW: {title:'Today · the card as it is (for comparison)',
+     note:'ALC bar -30..0 dB and MIC bar -40..0 dB, evenly by dB: -20 dB (1 % of the power) fills a third and half of them. The MIC label and the start of its bar sit at the camera hole.',
+     card(d){ return `<div class="card" style="left:10px;width:236px">${pwr(d)}
+       ${meterRow('SWR', d.swr.toFixed(1), null, fr(d.swr,1,3), p=>p<.4?C.grn:p<.6?C.amb:C.red)}
+       ${meterRow('ALC', d.alc.toFixed(0)+' dB', null, fr(d.alc,-30,0), p=>p<.9?C.acc:C.red)}
+       ${meterRow('MIC', d.mic.toFixed(0)+' dB', null, fr(d.mic,-40,0), p=>p<.85?C.acc:C.red)}</div>`; }},
+ A: {title:'A · Same card, moved clear of the camera, bars that mean something',
+     note:'The card starts right of the camera hole (it moves back when the phone is turned the other way). ALC and MIC bars run -20..0 dB: grey = too quiet, green = right, red = full. A word says it.',
+     card(d){ return `<div class="card" style="left:44px;width:236px">${pwr(d)}
+       ${meterRow('SWR', d.swr.toFixed(1), null, fr(d.swr,1,3), p=>p<.4?C.grn:p<.6?C.amb:C.red)}
+       ${meterRow('ALC', db(d.alc), alcWord(d.alc), fr(d.alc,-20,0), zoneCol)}
+       ${meterRow('MIC', db(d.mic), micWord(d.mic), fr(d.mic,-30,10), micZone)}</div>`; }},
+ B: {title:'B · Short card that ends above the camera, one VOICE row',
+     note:'Power, then one VOICE bar (the ALC, -20..0 dB, with the target band marked) and the MIC number beside it; SWR moves into the top line. The card ends at about 150 dp, above the hole.',
+     card(d){ const w = alcWord(d.alc);
+       return `<div class="card" style="left:10px;width:236px">
+       <div class="flex"><span class="w">${d.w.toFixed(1)} W</span><span class="sc">SWR <b style="color:var(--txt);font-size:12px">${d.swr.toFixed(1)}</b> · 5 W scale</span></div>
+       <div style="height:4px"></div>${seg(d.w/5, 15, 15, p=>p<.8?C.grn:p<.92?C.amb:C.red)}
+       <div style="height:8px"></div>
+       <div class="flex"><span class="lab">VOICE (ALC)</span><span style="display:flex;gap:6px;align-items:center"><span class="val">${db(d.alc)}</span><span class="word ${w[1]}">${w[0]}</span></span></div>
+       <div style="height:3px"></div>
+       <div style="position:relative">${seg(fr(d.alc,-20,0), 24, 11, zoneCol)}
+         <div style="position:absolute;left:50%;right:0;top:-3px;bottom:-3px;border:1.5px solid rgba(62,224,122,.75);border-radius:3px;pointer-events:none"></div></div>
+       <div class="ticks"><span>-20</span><span>-10</span><span style="color:var(--grn)">aim here</span><span>0 dB</span></div>
+       <div class="flex" style="margin-top:4px"><span class="lab">MIC</span><span class="val" style="color:${d.mic<-10?'#C9D2E3':'var(--txt)'}">${db(d.mic)}</span></div></div>`; }},
+ C: {title:'C · Wide and short: ALC and MIC as two upright bars',
+     note:'Power on the left, ALC and MIC as two short upright bars on the right with the target band drawn across them. Wider (300 dp) but only about 110 dp tall: well above the hole.',
+     card(d){ const up = (name, x, lo, hi, word, t0, t1) => { const f = fr(x, lo, hi), tLo = fr(t0,lo,hi), tHi = fr(t1,lo,hi);
+         return `<div style="display:flex;flex-direction:column;align-items:center;width:46px">
+           <div style="position:relative;width:16px;height:64px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden">
+             <div style="position:absolute;left:0;right:0;bottom:${tLo*100}%;height:${(tHi-tLo)*100}%;background:rgba(62,224,122,.16);border-top:1px solid rgba(62,224,122,.6);border-bottom:1px solid rgba(62,224,122,.6)"></div>
+             <div style="position:absolute;left:3px;right:3px;bottom:0;height:${f*100}%;background:${f<tLo?C.grey:f<tHi?C.grn:C.red};border-radius:2px"></div></div>
+           <span class="lab" style="margin-top:3px">${name}</span><span class="val">${db(x)}</span><span class="word ${word[1]}" style="margin-top:2px">${word[0]}</span></div>`; };
+       return `<div class="card" style="left:10px;width:300px;display:flex;gap:10px">
+         <div style="flex:1;min-width:0">${pwr(d).replace('HL2 out · 5 W scale','HL2 out')}<div class="flex" style="margin-top:8px"><span class="lab">SWR</span><span class="val">${d.swr.toFixed(1)}</span></div></div>
+         ${up('ALC', d.alc, -20, 0, alcWord(d.alc), -10, -0.5)}${up('MIC', d.mic, -30, 10, micWord(d.mic), -10, 8)}</div>`; }},
+ D: {title:'D · Today\'s card, clear of the camera, plus a "mic low" warning',
+     note:'A with a target band marked on the ALC bar; after 2 s on the air with the ALC under -10 dB a warning replaces the MIC row: "Mic low: raise MIC GAIN (TX drawer)". It goes away once the level is right.',
+     card(d){ const lowNow = d.alc < -10;
+       const alcBar = `<div style="position:relative">${seg(fr(d.alc,-20,0), 24, 7, zoneCol)}
+          <div style="position:absolute;left:50%;right:0;top:-2px;bottom:-2px;border:1px solid rgba(62,224,122,.7);border-radius:2px"></div></div>`;
+       return `<div class="card" style="left:44px;width:236px">${pwr(d)}
+       ${meterRow('SWR', d.swr.toFixed(1), null, fr(d.swr,1,3), p=>p<.4?C.grn:p<.6?C.amb:C.red)}
+       <div style="height:6px"></div><div class="flex"><span class="lab">ALC</span><span style="display:flex;gap:6px;align-items:center"><span class="val">${db(d.alc)}</span><span class="word ${alcWord(d.alc)[1]}">${alcWord(d.alc)[0]}</span></span></div>
+       <div style="height:3px"></div>${alcBar}
+       ${lowNow ? `<div class="warn">Mic low: almost no power goes out<small>Raise MIC GAIN in the TX drawer until ALC shows OK</small></div>`
+                : meterRow('MIC', db(d.mic), micWord(d.mic), fr(d.mic,-30,10), micZone)}</div>`; }},
+};
+const o = V[v];
+document.getElementById('head').innerHTML = `<b>${o.title}</b>`;
+const spec = '<svg class="spec" viewBox="0 0 312 56" preserveAspectRatio="none"><polyline fill="none" stroke="#3FD0FF" stroke-width="1.2" points="' +
+  Array.from({length:157},(_,i)=>`${i*2},${40-8*Math.abs(Math.sin(i*.7))*Math.random()-(i>60&&i<72?22:0)}`).join(' ') + '"/></svg>';
+document.getElementById('row').innerHTML = [[LOW,'too quiet (your first tries)'],[GOOD,'right (after MIC GAIN up)']].map(([d,c]) =>
+  `<div class="panel">${spec}<div class="zone"></div><div class="hole"></div>${o.card(d)}<div class="cap">${c}</div></div>`).join('');
+document.body.insertAdjacentHTML('beforeend', `<div style="padding:6px 12px 8px;font-size:11.5px;color:var(--dim);line-height:1.35">${o.note}</div>`);
+</script></body></html>

@@ -44,6 +44,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -146,7 +151,9 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
             var buttonsRect by remember { mutableStateOf<Rect?>(null) }
             // hold the meter: deskHPSDR's Meter menu
             val analog by Radio.analogMeter.collectAsState()
-            val meterMod = Modifier.align(Alignment.TopStart).padding(10.dp).onGloballyPositioned { meterRect = it.boundsInParent() }
+            // clear of the camera hole when it's on the left (Randal 2026-12-14: it hid the TX card's MIC row)
+            val meterMod = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start))
+                .padding(10.dp).onGloballyPositioned { meterRect = it.boundsInParent() }
             val tx by Tx.v.collectAsState()
             val onAir = tx[Tx.ON_AIR] != 0.0
             if (showMeter && onAir) {

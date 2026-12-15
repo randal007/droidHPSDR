@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -477,24 +478,68 @@ internal fun TxMeterCard(modifier: Modifier) {
         }
         val swr = v[Tx.SWR]
         MeterRow("SWR", "%.1f".format(swr), ((swr - 1.0) / 2.0).coerceIn(0.0, 1.0)) { p -> if (p < 0.4) Grn else if (p < 0.6) Amb else Red }
+        // ALC and MIC by what they mean (Randal's pick D, 2026-12-14: bars evenly by dB over -30/-40..0 made -20 dB,
+        // 1 % of the power, look like plenty): -20..0 dB, grey = too quiet (under -10), green = right, red = full
         val alc = v[Tx.ALC]
-        MeterRow("ALC", if (alc < -90) "—" else "%.0f dB".format(alc), ((alc + 30.0) / 30.0).coerceIn(0.0, 1.0)) { p -> if (p < 0.9) Acc else Red }
+        val alcW = if (alc < -90) null else if (alc < -10) LvWord.LOW else if (alc < -0.5) LvWord.OK else LvWord.FULL
+        MeterRow("ALC", if (alc < -90) "—" else "%.0f dB".format(alc), ((alc + 20.0) / 20.0).coerceIn(0.0, 1.0), alcW, target = true) { p -> zone(p) }
         val cw = v[Tx.CW_NOW] != 0.0 && v[Tx.TUNE] == 0.0   // M7 step 3 (C4): the paddle sends, no mic
         if (cw) { CwMeterRow(v); return@Column }
+        // a voice too quiet to send: 2 s on the air without the ALC reaching -10 dB (not TUNE: no mic in it)
+        val now = System.currentTimeMillis()
+        val lastLoud = remember { longArrayOf(now) }   // the card is only here while on the air: fresh each time
+        val talking = v[Tx.TUNE] == 0.0 && alc > -90
+        if (!talking || alc >= -10) lastLoud[0] = now
+        if (talking && now - lastLoud[0] > 2000) {
+            Box(Modifier.padding(top = 7.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0x24FFB341))
+                .border(1.dp, Color(0x73FFB341), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 5.dp)) {
+                Column {
+                    Text("Mic low: almost no power goes out", color = Amb, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Text("Raise MIC GAIN in the TX drawer until ALC shows OK", color = Color(0xFFE8C88E), fontSize = 10.sp)
+                }
+            }
+            return@Column
+        }
         val mic = v[Tx.MIC]
-        MeterRow("MIC", if (mic < -90) "—" else "%.0f dB".format(mic), ((mic + 40.0) / 40.0).coerceIn(0.0, 1.0)) { p -> if (p < 0.85) Acc else Red }
+        val micW = if (mic < -90) null else if (mic < -10) LvWord.LOW else if (mic <= 8) LvWord.OK else LvWord.HOT
+        MeterRow("MIC", if (mic < -90) "—" else "%+.0f dB".format(mic), ((mic + 30.0) / 40.0).coerceIn(0.0, 1.0), micW) { p -> zone(p) }
     }
 }
 
+/** What an ALC or MIC level means, beside its number. */
+private enum class LvWord(val text: String, val fg: Color, val bg: Color) {
+    LOW("LOW", Color(0xFFC9D2E3), Color(0x804A5468)),
+    OK("OK", Grn, Color(0x2E3EE07A)),
+    FULL("FULL", Red, Color(0x33FF5A50)),
+    HOT("HOT", Red, Color(0x33FF5A50)),
+}
+
+/** The level bars' zones: the lower half grey (too quiet), then green, the top segment red. */
+private fun zone(p: Double): Color = if (p < 0.5) Color(0xFF4A5468) else if (p < 0.95) Grn else Red
+
 @Composable
-private fun MeterRow(name: String, value: String, frac: Double, col: (Double) -> Color) {
+private fun MeterRow(name: String, value: String, frac: Double, word: LvWord? = null, target: Boolean = false, col: (Double) -> Color) {
     Spacer(Modifier.height(6.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(name, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
-        Text(value, color = Txt, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(value, color = Txt, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            if (word != null) {
+                Spacer(Modifier.width(6.dp))
+                Text(word.text, color = word.fg, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(word.bg).padding(horizontal = 6.dp, vertical = 1.dp))
+            }
+        }
     }
     Spacer(Modifier.height(3.dp))
-    SegBar(frac, 7, 24, col)
+    if (!target) SegBar(frac, 7, 24, col)
+    else Box {   // the ALC's target, -10..0 dB, outlined: "aim here"
+        SegBar(frac, 7, 24, col)
+        Row(Modifier.matchParentSize()) {
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f).fillMaxSize().border(1.dp, Color(0xB33EE07A), RoundedCornerShape(2.dp)))
+        }
+    }
 }
 
 @Composable
