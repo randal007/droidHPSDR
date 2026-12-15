@@ -64,6 +64,10 @@ rx200-sim*
 miniaudio/*.txt
 miniaudio/test*
 
+wdsp-2.20/*.orig
+wdsp-2.20/libwdsp.a
+wdsp-2.20/*.o
+wdsp-2.20/*.d
 
 # droidHPSDR: Android / NDK build artefacts
 .gradle/

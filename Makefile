@@ -127,7 +127,8 @@ else
 	endif
 endif
 
-WDSP_DIR := wdsp-2.11
+WDSP_DIR := wdsp-2.20
+WDSP_ARCHIVE := $(WDSP_DIR)/libwdsp.a
 
 # clang detection (macOS: CC may be "cc" but still clang)
 IS_CLANG := $(shell $(CC) --version 2>/dev/null | head -n 1 | grep -qi clang && echo 1 || echo 0)
@@ -224,7 +225,9 @@ endif
 endif
 
 WDSP_INCLUDE=-I./$(WDSP_DIR) $(FFTW_CFLAGS)
-WDSP_LIBS=$(WDSP_DIR)/libwdsp.a \
+# The WDSP sub-make runs in a different directory; use the same FFTW headers.
+WDSP_FFTW_CFLAGS = $(patsubst -I./%,-I$(CURRDIR)/%,$(FFTW_CFLAGS))
+WDSP_LIBS=$(WDSP_ARCHIVE) \
           wdsp-libs/lib/librnnoise.a \
 		  wdsp-libs/lib/libspecbleach.a \
 		  $(FFTW_LIBS)
@@ -952,12 +955,19 @@ endif
 #
 ##############################################################################
 
+# Always check the WDSP sub-build.  If the archive changes, relink the program.
+.PHONY: wdsp-force
+wdsp-force:
+
+$(WDSP_ARCHIVE): wdsp-force | prepare
+	+$(MAKE) -C $(WDSP_DIR) FFTWINCLUDE="$(WDSP_FFTW_CFLAGS)"
+
+# Recompile application objects when the WDSP API or build configuration changes.
+$(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS) $(TCI_OBJS) $(MIDI_OBJS) $(STEMLAB_OBJS) $(SATURN_OBJS) $(TTS_OBJS): Makefile $(WDSP_DIR)/wdsp.h | prepare
+
 $(PROGRAM):  $(OBJS) $(AUDIO_OBJS) $(USBOZY_OBJS) $(TCI_OBJS) \
-		$(MIDI_OBJS) $(STEMLAB_OBJS) $(SATURN_OBJS) $(TTS_OBJS)
+		$(MIDI_OBJS) $(STEMLAB_OBJS) $(SATURN_OBJS) $(TTS_OBJS) $(WDSP_ARCHIVE)
 	$(COMPILE) -c -o src/version.o src/version.c
-ifneq (z$(WDSP_INCLUDE), z)
-	@+make -C $(WDSP_DIR)
-endif
 ifeq ($(AUDIO), MINIAUDIO)
 	@+$(MAKE) -C $(MINIAUDIO_DIR)
 endif
@@ -1031,7 +1041,7 @@ clean:
 	rm -f src/*.o
 	rm -f src/*.orig
 	rm -f $(PROGRAM) hpsdrsim bootloader
-	@if [ -d wdsp-2.11 ]; then $(MAKE) -C wdsp-2.11 clean; fi
+	@if [ -d $(WDSP_DIR) ]; then $(MAKE) -C $(WDSP_DIR) clean; fi
 	@if [ -d miniaudio ]; then $(MAKE) -C miniaudio clean; fi
 	@if [ -d rtmidi ]; then $(MAKE) -C rtmidi clean; fi
 	@if [ -d libsolar ]; then $(MAKE) -C libsolar clean; fi
@@ -1048,7 +1058,7 @@ uninstall:
 	@echo "Cleanup source directory of deskHPSDR..."
 	rm -f src/*.o
 	rm -f $(PROGRAM) hpsdrsim bootloader
-	@if [ -d wdsp-2.11 ]; then $(MAKE) -C wdsp-2.11 clean; fi
+	@if [ -d $(WDSP_DIR) ]; then $(MAKE) -C $(WDSP_DIR) clean; fi
 	@if [ -d rtmidi ]; then $(MAKE) -C rtmidi clean; fi
 	@if [ -d libsolar ]; then $(MAKE) -C libsolar clean; fi
 	@if [ -d libtelnet ]; then $(MAKE) -C libtelnet clean; fi
