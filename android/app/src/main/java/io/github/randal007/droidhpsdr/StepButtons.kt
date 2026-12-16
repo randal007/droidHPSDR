@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -81,6 +82,7 @@ private fun Modifier.stepPress(dir: Int, inScroll: Boolean, held: (Boolean) -> U
             else while (true) {
                 val ev = awaitPointerEvent(PointerEventPass.Main)
                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (ch.isOutOfBounds(size, extendedTouchPadding)) break   // slid off the arrow: cancelled, as a button does
                 if (repeating) { ch.consume(); if (!ch.pressed) break; continue }   // a hold: the row stays put
                 if (!ch.pressed) { if (!ch.isConsumed) { ch.consume(); job.cancel(); Radio.stepBy(dir) }; break }   // a tap
                 // the Final pass of the same event: the row took it as a scroll, so no step
