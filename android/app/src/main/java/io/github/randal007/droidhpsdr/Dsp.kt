@@ -502,12 +502,17 @@ internal fun RxSheet(st: Status) {
         SmallButton("Test audio", Modifier.weight(1f)) { Radio.setDsp(Dsp.TEST_AUDIO, 1.0) }
     }
     if (!phone) Text("Test audio plays on the phone: turn PHONE on first.", color = Dim, fontSize = 10.5.sp)
-    Label("RX audio network reserve: a bigger audio buffer, against dropouts on WiFi")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Toggle("Reserve", on(d, Dsp.RESERVE_ON), Modifier.width(120.dp)) { set(Dsp.RESERVE_ON, it) }
-        Box(Modifier.weight(1f)) {
-            Setting("Audio reserve", d[Dsp.RESERVE_MS], 5f..500f, 5.0, { "%.0f ms".format(it) }, on(d, Dsp.RESERVE_ON)) {
-                Radio.setDsp(Dsp.RESERVE_MS, it)
+    if (remote) {   // not in Direct: deskHPSDR's reserve does nothing with a Protocol 1 radio (buffered_audio.c)
+        val resOn by Remote.reserveOn.collectAsState()
+        val resMs by Remote.reserveMs.collectAsState()
+        Label("Remote sound reserve: rides out stalls on mobile data; you hear everything that much later")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Toggle("Reserve", resOn, Modifier.width(120.dp), sub = if (resOn) "at least this" else "automatic") {
+                Remote.setReserve(it, resMs)
+            }
+            Box(Modifier.weight(1f)) {
+                Setting("Audio reserve", resMs.toDouble(), Remote.RESERVE_MIN.toFloat()..Remote.RESERVE_MAX.toFloat(), 10.0,
+                        { "%.0f ms".format(it) }, resOn) { Remote.setReserve(resOn, it.toInt()) }
             }
         }
     }

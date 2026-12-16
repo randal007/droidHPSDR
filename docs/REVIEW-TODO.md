@@ -140,3 +140,5 @@ can happen in his setup.
     `Native.setRemoteOnAir(true)` set after `engineChanged(false)` cleared it (round 2 of the 2026-12-15 fixes, no
     third round: Randal's rule). Only the drawing reads it, and the next Direct run's first poll clears it (50 ms).
     If it matters: do the `remoteOnAir` step under `engineLock`, only while `engine === e`.
+21. **Host test `remote`**, "phone: no jumping back while the server catches up": failed once in 9 runs on 2026-12-15
+    (all the tests at once; 4 runs alone and 2 more full ones passed). Not looked into: the PC's load is the first suspect.

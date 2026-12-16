@@ -89,6 +89,8 @@ object Native : Engine {
     external fun setRemoteOnAir(on: Boolean)
     /** Remote section 4: the server's sound played on the phone (remote_sound.c), and its packets. */
     external fun remoteSound(on: Boolean)
+    /** The least sound the phone holds back in Remote, ms (Remote.kt); 0 = automatic. */
+    external fun remoteReserve(ms: Int)
     external fun remoteSoundPacket(seq: Long, data: ByteArray, off: Int, len: Int)
     /** Remote section 7d: the phone's mic for remote voice (remote_mic.c): on (true = the mic opened; false =
      *  silence instead) or off; the next Opus packet into buf (its length, 0 = none yet, -1 = stopped). */

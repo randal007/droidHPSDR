@@ -81,7 +81,7 @@ rate, phone audio. M4 finishes these and adds the rest below.
 | Use computer audio output | = PHONE chip | done in M3 (untested) |
 | Stereo / left / right | yes | for phone and HL2+ audio |
 | Test audio | yes | plays a test tone on the phone path |
-| RX audio network reserve | yes | larger audio buffer: useful on WiFi |
+| RX audio network reserve | Protocol 2 only (buffered_audio.c): does nothing with the HL2 | hidden 2026-12-15; Remote has its own Reserve (REMOTE-PLAN 4) |
 | P2 jitter buffer | Protocol 2 | propose **not doing** |
 | CoreAudio latency correction | macOS | propose **not doing** |
 | Mouse gestures / wheel behaviour | desktop | propose **not doing: touch replaces it** |

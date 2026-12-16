@@ -65,6 +65,23 @@ object Remote {
         engine?.shackSpeaker(on)
     }
 
+    /** Sound held back on the phone against stalls (remote_sound.c): off = automatic, on = never less than reserveMs.
+     *  The phone's own, not deskHPSDR's "RX Audio Network Reserve": that one only works with Protocol 2 radios. */
+    val reserveOn = MutableStateFlow(false)
+    val reserveMs = MutableStateFlow(200)
+
+    fun setReserve(on: Boolean, ms: Int) {
+        reserveOn.value = on
+        reserveMs.value = ms.coerceIn(RESERVE_MIN, RESERVE_MAX)
+        prefs.edit().putBoolean("reserveOn", on).putInt("reserveMs", reserveMs.value).apply()
+        applyReserve()
+    }
+
+    private fun applyReserve() = Native.remoteReserve(if (reserveOn.value) reserveMs.value else 0)
+
+    const val RESERVE_MIN = 80
+    const val RESERVE_MAX = 500
+
     fun init(ctx: Context) {
         RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
         RemoteEngine.onTxRow = { db, w, f, h -> Native.txRowPush(db, w, f, h) }   // the TX spectrum, as Direct's
@@ -86,6 +103,9 @@ object Remote {
         home.value = prefs.getString("home", "") ?: ""
         quality.value = prefs.getInt("quality", 2).coerceIn(0, QUALITIES.size - 1)
         shackSpeaker.value = prefs.getBoolean("shackSpeaker", false)
+        reserveOn.value = prefs.getBoolean("reserveOn", false)
+        reserveMs.value = prefs.getInt("reserveMs", 200).coerceIn(RESERVE_MIN, RESERVE_MAX)
+        applyReserve()
         away.value = prefs.getString("away", "") ?: ""
         port.value = prefs.getInt("port", RemoteEngine.PORT)
         key.value = prefs.getString("key", "") ?: ""

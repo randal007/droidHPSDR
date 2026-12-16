@@ -174,11 +174,12 @@ try:
     R.wait(lambda: len(R.rows) > 3, 10)
     R.call('txSet', TX_TUNE, 1); until(on, 3)
     got = R.wait(lambda: len(R.tx_rows) >= 5, 4)
+    R.wait(lambda: R.tx_rows and max(R.tx_rows[-1][3]) > -5, 3)   # TUNE's carrier takes about half a second to come up
     tr = R.tx_rows[-1] if R.tx_rows else None
     f = 14200000   # phone_ready's
     ck("TUNE in Remote: the TX spectrum comes to the phone ('T' rows)", got, len(R.tx_rows))
     ck('...centred where it transmits, its carrier near full drive (0 dB)', tr is not None and
-       tr[1] < f < tr[1] + tr[2] * len(tr[3]) and -30 < max(tr[3]) < 15, tr and (tr[1], f, tr[1] + tr[2] * len(tr[3]), max(tr[3])))
+       tr[1] < f < tr[1] + tr[2] * len(tr[3]) and -5 < max(tr[3]) < 15, tr and (tr[1], f, tr[1] + tr[2] * len(tr[3]), max(tr[3])))
     R.call('txSet', TX_TUNE, 0); until(off, 3); time.sleep(0.5)
     n_tx, n_rx = len(R.tx_rows), len(R.rows)
     time.sleep(1.0)

@@ -470,6 +470,11 @@ JNIEXPORT void JNICALL FN(remoteSound)(JNIEnv *env, jobject self, jboolean on) {
   droid_remote_sound(on);
 }
 
+JNIEXPORT void JNICALL FN(remoteReserve)(JNIEnv *env, jobject self, jint ms) {
+  (void)env; (void)self;
+  rs_set_reserve(ms);
+}
+
 JNIEXPORT void JNICALL FN(remoteSoundPacket)(JNIEnv *env, jobject self, jlong seq, jbyteArray data, jint off, jint len) {
   (void)self;
   uint8_t b[1500];

@@ -12,6 +12,8 @@
  *  - Playback waits until the ring holds the target (80 ms to start). An empty ring is a gap: the
  *    target grows 20 ms (up to 300 ms) and playback waits again. 30 s in which the ring never got
  *    below 40 ms: 10 ms less (not under 60 ms). A link that stalls every so often keeps its margin.
+ *  - The phone's Reserve setting (rs_set_reserve, ms; 0 = off, all as above): the target starts there and never
+ *    goes under it; it still grows. A change while playing holds the sound until the ring has the new target.
  *  - The PC's and the phone's 48 kHz clocks differ a little: when the ring holds 60 ms more than the
  *    target, playback runs 1 % fast (linear interpolation, as buffered_audio.c's catch-up) until it's
  *    back near the target; under half the target, 1 % slow.
@@ -45,11 +47,26 @@ static int have_seq;
 static atomic_int reset_asked;      /* the consumer's state, reset by the consumer itself */
 static atomic_int draining;         /* rs_drain: play what's there even under the target (the server's mic, released) */
 /* the consumer's state (the playback thread only) */
+static atomic_int reserve;          /* samples, 0 = automatic (rs_set_reserve) */
+static int reserve_used;            /* the one the consumer's target was made with */
 static int primed, target = TARGET_START, speed;   /* speed: 0, +1 fast, -1 slow */
 static double frac;
 static long quiet_frames;
 static int lowest;                  /* the least the ring held while playing, in these 30 s */
 static atomic_uint st_under, st_fec, st_plc, st_late, st_over, st_packets, st_target, st_fill;
+
+/* the consumer's: the target afresh, from the Reserve setting or the automatic start */
+static void target_start(void) {
+  reserve_used = atomic_load(&reserve);
+  target = reserve_used ? reserve_used : TARGET_START;
+  speed = 0;
+  quiet_frames = 0;
+  lowest = RING;
+}
+
+void rs_set_reserve(int ms) {
+  atomic_store(&reserve, ms <= 0 ? 0 : (ms < 60 ? 60 : ms > 500 ? 500 : ms) * MS);
+}
 
 static void push(const float *v, int n) {
   unsigned in = atomic_load_explicit(&in_pt, memory_order_relaxed);
@@ -82,7 +99,7 @@ void rs_reset_now(void) {
   atomic_store(&draining, 0);
   atomic_store(&in_pt, 0);
   atomic_store(&out_pt, 0);
-  primed = 0; target = TARGET_START; speed = 0; frac = 0; quiet_frames = 0; lowest = RING;
+  primed = 0; frac = 0; target_start();
 }
 
 void rs_drain(int on) { atomic_store(&draining, on); }
@@ -128,9 +145,13 @@ void rs_pull(float *out, int frames, int channels) {
   unsigned in = atomic_load_explicit(&in_pt, memory_order_acquire);
   if (atomic_exchange(&reset_asked, 0)) {   /* drop what's there: start from the next packet */
     o = in;
-    primed = 0; target = TARGET_START; speed = 0; frac = 0; quiet_frames = 0; lowest = RING;
+    primed = 0; frac = 0; target_start();
   }
   int fill = (int)(in - o);
+  if (atomic_load(&reserve) != reserve_used) {   /* the setting changed while playing */
+    target_start();
+    if (fill < target) primed = 0;   /* hold until there is that much; more than that plays out 1 % fast, below */
+  }
   atomic_store(&st_fill, (unsigned)fill);
   atomic_store(&st_target, (unsigned)target);
   if (!primed && (fill >= target || (atomic_load(&draining) && fill >= 2))) primed = 1;
@@ -151,7 +172,8 @@ void rs_pull(float *out, int frames, int channels) {
         quiet_frames = 0;
         lowest = RING;
         if (!atomic_load(&draining)) {   /* played out after a release: that's the end, not a gap */
-          target = target + 20 * MS > TARGET_MAX ? TARGET_MAX : target + 20 * MS;
+          int most = reserve_used > TARGET_MAX ? reserve_used : TARGET_MAX;
+          target = target + 20 * MS > most ? most : target + 20 * MS;
           atomic_fetch_add(&st_under, 1);
         }
       } else {
@@ -165,7 +187,7 @@ void rs_pull(float *out, int frames, int channels) {
   }
   atomic_store_explicit(&out_pt, o, memory_order_release);
   if (primed && (quiet_frames += frames) > 30L * 48000) {   /* 30 s, never near empty: a little less delay */
-    if (lowest > 40 * MS && target - 10 * MS >= TARGET_MIN) target -= 10 * MS;
+    if (lowest > 40 * MS && target - 10 * MS >= (reserve_used ? reserve_used : TARGET_MIN)) target -= 10 * MS;
     quiet_frames = 0;
     lowest = RING;
   }

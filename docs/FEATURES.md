@@ -126,8 +126,8 @@ Which milestone each section belongs to: docs/ROADMAP.md.
 - [ ] P2 Network Jitter Buffer
 - [ ] Buffer depth
 - [ ] ms
-- [ ] RX Audio Network Reserve
-- [ ] Audio reserve
+- [ ] RX Audio Network Reserve (not doing: upstream uses it only with Protocol 2 radios, buffered_audio.c; Remote has its own, REMOTE-PLAN 4)
+- [ ] Audio reserve (not doing: upstream uses it only with Protocol 2 radios, buffered_audio.c; Remote has its own, REMOTE-PLAN 4)
 - [ ] CoreAudio RX Latency Correction
 - [ ] RX Latency Correction
 - [ ] Change Mouse Gestures/Wheel behaviour

@@ -132,6 +132,27 @@ static void event(int renumber, int lose, int *fill_end, unsigned *late) {
   opus_encoder_destroy(enc);
 }
 
+/* the Reserve setting changed while playing, on a clean link: on (250 ms) at 10 s, off at 40 s */
+static void change(int *before, int *on, int *off, unsigned *gaps) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  float pcm[960] = { 0 }, out[240 * 2];
+  unsigned char d[400];
+  unsigned seq = 0;
+  rs_stat st;
+  rs_reset();
+  for (int t = 0; t < 70000; t += 5) {
+    if (t == 10000) { rs_stats(&st); *before = st.fill_ms; rs_set_reserve(250); }
+    if (t == 40000) { rs_stats(&st); *on = st.fill_ms; rs_set_reserve(0); }
+    if (t % 20 == 0) rs_packet(++seq, d, opus_encode_float(enc, pcm, 960, d, sizeof d));
+    rs_pull(out, 240, 2);
+  }
+  rs_stats(&st);
+  *off = st.fill_ms;
+  *gaps = st.underruns;
+  opus_encoder_destroy(enc);
+}
+
 int main(void) {
   {
     char b[120];
@@ -167,6 +188,25 @@ int main(void) {
   ck("...the buffer grows to ride the stalls: at most a gap a minute, delay bounded", r.gaps <= 60 && r.target_last <= 300 && r.maxfill < 700, b);
   snprintf(b, sizeof b, "minute 2 %d ms, minute 60 %d ms", r.fill_first, r.fill_last);
   ck("...and the delay doesn't keep growing", r.fill_last <= r.fill_first + 150, b);
+  /* the phone's Reserve setting */
+  run(600, 50, 20, 0, 1, &r);
+  unsigned auto_gaps = r.gaps;
+  rs_set_reserve(300);
+  run(600, 50, 20, 0, 1, &r);
+  snprintf(b, sizeof b, "%u gaps in 10 minutes (automatic: %u), target %d ms", r.gaps, auto_gaps, r.target_last);
+  ck("Reserve 300 ms: rides 250 ms stalls from the start", r.gaps == 0 && auto_gaps > 0 && r.target_last == 300, b);
+  rs_set_reserve(200);
+  run(1200, 50, 20, 0, 0, &r);
+  snprintf(b, sizeof b, "target %d ms after 20 quiet minutes, %d ms held", r.target_last, r.fill_last);
+  ck("Reserve 200 ms: never shrinks under it, the delay doesn't grow", r.target_last == 200 && r.fill_last > 150 && r.fill_last < 280, b);
+  run(600, 50, 20, 0, 1, &r);
+  snprintf(b, sizeof b, "target %d ms, %u gaps", r.target_last, r.gaps);
+  ck("...and still grows when that isn't enough", r.target_last > 200 && r.gaps < 8, b);
+  rs_set_reserve(0);
+  int before, on, off;
+  change(&before, &on, &off, &r.gaps);
+  snprintf(b, sizeof b, "%d ms, on: %d ms, off again: %d ms; %u gaps", before, on, off, r.gaps);
+  ck("Reserve on and off while playing: takes hold, and lets go", before < 120 && on > 220 && on < 320 && off < 150 && r.gaps == 0, b);
   printf("SOUND: %d/%d\n", pass, pass + fail);
   return fail != 0;
 }
