@@ -6,28 +6,36 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-14.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
+*Offload 2026-12-15.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
-- **Remote operation (M10) started at Randal's request** (2026-12-08): plan in 11 sections, `docs/REMOTE-PLAN.md`.
-  **Section 1 done:** `server/` runs the HL2 from this PC, receive only; tried on the real HL2 (receives; steps aside
-  without a stop when deskHPSDR takes the radio). **Section 2 done 2026-12-13, works on the real HL2 and the phone**
-  (pairing by QR code, Connect, tuning, bands, the two-dot link line; Tailscale away not tried yet). **Section 3, the waterfall,
-  done 2026-12-13 and working on the real radio** (UDP, three qualities on the Remote page). **Section 4, the sound,
-  done 2026-12-14 and working on the real radio** (Opus over UDP, the phone's jitter buffer, the shack speaker switch;
-  Randal: "audio seems to work great", a few short gaps far from the WiFi router). **Next: section 5, away from home
-  (Tailscale): start fresh there**, REMOTE-PLAN "5. Away from home" (first thing: direct or relayed on mobile data, and the
-  delay). Start the server: `server/build.sh`, then `build-android/host-test/droidhpsdr-server` (not running now).
-  - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
-    check that couldn't work. CLAUDE.md now has "Reviews have an end" and "try it on the radio before polishing".
+- **Remote operation (M10)**, `docs/REMOTE-PLAN.md` (11 sections; started 2026-12-08 at Randal's request):
+  - **1-4 work on the real radio** (server, link and pairing, waterfall, sound over home WiFi).
+  - **5, away from home:** receive over Tailscale "worked great" (Randal, 2026-12-14). Still to do: direct or relayed
+    and the delay on mobile data, WiFi to mobile and back, screen off, the drive.
+  - **6 transmit safety and 7 voice transmit: built, simulator tests pass; voice works into the dummy load**
+    (2026-12-14 19:05, 0.3-0.7 W at drive 42, after MIC GAIN was raised: **the server keeps its own radio settings,
+    separate from Direct's**: MIC GAIN, drive and TUNE drive are set once in Remote). The phone's TX meters had looked
+    full at -20 dB, so the meter card was redrawn (**Randal's pick D**, A a close second; installed 2026-12-15, not seen on
+    the air yet). Still to do (REMOTE-PLAN 7f): look at the new meter card, BT mic, re-press, WiFi pull, kill -9 the
+    server during TUNE, then mobile data and on the air.
+  - **8, the server's settings page: built.** 127.0.0.1:50101, the icon in the app launcher, the tray icon (pinned on
+    Randal's bar in `~/.config/omarchy/shell.json`). Installed on this PC with `server/install.sh` as a systemd user
+    service, running now; "start by itself" is off (the page's switch). **8d waits on Randal at the PC:** each setting,
+    New key and pair again, STOP during TUNE, a tray click opening Brave with no chooser.
+  - **9 CW, 10 Digital (needs the Apps box first), 11 the Pi:** not started.
+  - Fixed 2026-12-14: the settings page filled the callback queue while the radio was stopped (upstream's
+    `hl2_pico_is_present()` / `hl2_iob_is_present()` queue a VFO update on every call: call them only from the radio's loop).
   - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's props in
     `~/.local/share/droidhpsdr-server`. The HL2 is wired to the USB Ethernet adapter, NetworkManager profile
     `hermes-lite-2` (link-local; it is tied to the adapter's USB port: in another port it doesn't come up).
+  - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
+    check that couldn't work. CLAUDE.md has "Reviews have an end" and "try it on the radio before polishing".
 - **Waiting, from before (unchanged since 2026-12-07):**
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: 859ca503 (2026-12-14 19:02; remote sections 6, 7, 8b and the IO board / callback queue fixes, LINK_PROTO 3)**, installed over adb on WiFi (wireless debugging; it lasts until the phone
-  restarts or switches it off). Everything below is in it.
+- **On the phone: ef10f105 (installed 2026-12-15; remote sections 6-8, the new TX meter card, LINK_PROTO 3)**,
+  over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
   - **MIDI** (midi_app.c, Midi.kt; Q3, Q4), Bluetooth and USB. Randal has no controller: **a tester is wanted**.
@@ -37,11 +45,12 @@ next, what's waiting on whom. Session history lives in git and in
   - Transmit safety: a key or PTT held at the radio while the app isn't transmitting keeps the PA off until it lets go.
   - **Spots** (☰ → Spots, deskHPSDR's Extras; built 2026-12-07, the M8 section has its check list).
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
-- **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator): nine at once, a few minutes. At d677c177:
-  OC 28, PS 23 (its "no data" check fails now and then: REVIEW-TODO 13), REMOTE 43, CAT 54, SOUND 10, MIDI 105, TCI 58,
-  TX 38, XVTR 76, all passing; the phone's RemoteEngine on the PC JVM 29.
-- **Code review: next one starts after `d677c177`** (remote section 4, the sound, 2026-12-14: round 1 three fixes; round 2 found one: the phone's retry to open its audio output ran on the UDP thread and could stall the waterfall while the output stayed unavailable. Randal: fix it, no further review; d677c177 gives the retry its own thread). Fixes get reviewed too (CLAUDE.md). Five rare
-  XVTR findings are left in `docs/REVIEW-TODO.md`, for whoever tests with a transverter.
+- **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator), a few minutes. At 859ca503:
+  TRAY 17, PAGE 44, VOICE 19, OC 28, PS 23 (its "no data" check fails now and then: REVIEW-TODO 13), REMOTE 48, TXSAFE 32,
+  CAT 54, SOUND 10, MIDI 105, TCI 58, TX 38, XVTR 76, all passing (the meter card commits after it touch only the app).
+- **Code review: next one starts after `ef10f105`** (the TX meter card: round 1 five fixes, round 2 two findings, the
+  "Mic low" rule simplified; Randal: no third round, install). Findings that can't happen in Randal's setup are in
+  `docs/REVIEW-TODO.md` (1-19).
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
   band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
@@ -602,7 +611,7 @@ phone (Randal, 2026-12-06). Plan: `docs/APPS-PLAN.md`; pictures A1-A7 in
 `~/Pictures/droidhpsdr-mockups/apps-round1`. **Randal picked A2 for the box;**
 the app screens still need a pick before their code.
 
-### M10 — Remote operation *(in progress: section 1 of 11 done)*
+### M10 — Remote operation *(in progress: 1-4 work on the radio, 5-8 built and partly checked, 9-11 not started)*
 
 The radio engine on a PC (later a Pi) beside the HL2; the phone gets audio,
 spectrum rows and control over the internet. The waterfall stays. Randal

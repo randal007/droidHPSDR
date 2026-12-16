@@ -418,6 +418,7 @@ the page (X-Token), and the Host header must be 127.0.0.1 or localhost. "What ha
 `server/install.sh` installs the program, a systemd user service and the launcher icon for this user (`--remove`).
 The tray icon (8e): `server/tray.c`, sd-bus from libsystemd (the server's one extra library, Randal agreed
 2026-12-14; a Pi needs libsystemd-dev to build); no session bus = no icon. Host test `tray` (its own dbus-daemon).
+**Two traps found 2026-12-14:** (1) the server has its **own radio settings** (`~/.local/share/droidhpsdr-server/<MAC>.props`), not the phone's Direct ones: "keys but no RF" was its MIC GAIN 0 dB and TUNE drive 2 %; look there before suspecting the TX path. (2) Upstream's `hl2_pico_is_present()` and `hl2_iob_is_present()` queue a VFO update (`g_idle_add`) on **every call**, and glib_compat's source table (1024) is emptied only by radio_core.c's loop, so it fills while the radio is stopped ("source table full, callback dropped"): call them from the loop only (hl2.c `droid_hl2_poll`), read `hl2_pico_present` / the cached flag elsewhere. The page test checks for it.
 
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

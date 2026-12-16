@@ -23,7 +23,7 @@ Transmit (milestone 7) is being built step by step and checked on the air at low
 
 Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Spots: DX cluster and Reverse Beacon Network calls on the spectrum, tap one to tune. Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Remote operation is started (plan: [docs/REMOTE-PLAN.md](docs/REMOTE-PLAN.md)): `server/` is a program for a Linux PC beside the radio that runs the HL2 with the same engine as the app (receive only so far; built with `server/build.sh`). The phone connects to it on the Remote page (QR code pairing) and gets the controls, the waterfall and the sound over home WiFi; away from home (Tailscale) comes next.
+Remote operation is in progress (plan: [docs/REMOTE-PLAN.md](docs/REMOTE-PLAN.md)): `server/` is a program for a Linux PC beside the radio that runs the HL2 with the same engine as the app (`server/build.sh`; `server/install.sh` puts it in place as a systemd user service, with a settings page on 127.0.0.1:50101, a launcher icon and a tray icon). The phone connects to it on the Remote page (QR code pairing) and gets the controls, the waterfall and the sound, at home or over Tailscale. Voice transmit through it works into a dummy load; receive only stays the default until switched off on the settings page. CW, digital modes and a Raspberry Pi come later.
 
 ---
 
