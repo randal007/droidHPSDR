@@ -5,8 +5,10 @@ import android.Manifest
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -228,6 +230,31 @@ object Tx {
         Native.setRemoteOnAir(on)
     }
 
+    private var monNoted = false
+    /** Remote: MON comes in the receive sound, which is silent while the phone's mic is open (remote_sound.c). It
+     *  plays only into headphones: from the speaker the mic would send it, and the band, out again (code review). */
+    private fun remoteMon(on: Boolean) {
+        val play = on && onHeadphones()
+        Native.remoteMonitor(play)
+        val blocked = on && !play && synchronized(pttLock) { pttHeld }
+        if (blocked && !monNoted) note.value = "MON needs headphones in Remote" to System.currentTimeMillis()
+        monNoted = blocked
+    }
+
+    /** Where Android plays our sound now is a headset. A Bluetooth speaker looks like Bluetooth headphones. */
+    private fun onHeadphones(): Boolean {
+        val am = appCtx.getSystemService(AudioManager::class.java)
+        val out = if (Build.VERSION.SDK_INT >= 33)
+            am.getAudioDevicesForAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+        else am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.type in HEADPHONES }
+        return out.isNotEmpty() && out.all { it.type in HEADPHONES }
+    }
+
+    private val HEADPHONES = setOf(
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+        AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_HEARING_AID)
+
     /** The radio stopped (service): no Bluetooth call mode left behind, no on-air state on the screen. */
     fun stopped() {
         remoteOnAir(false)
@@ -328,7 +355,7 @@ object Tx {
         val e = engine   // one engine for the whole poll (code review: Remote.disconnect() switches it on its own thread)
         if (e.txGet(buf) != COUNT) return
         remoteOnAir(e !== Native && buf[ON_AIR] != 0.0)
-        if (e !== Native) Native.remoteMonitor(buf[MON] != 0.0)   // MON is heard through the sound the open mic silences
+        if (e !== Native) remoteMon(buf[MON] != 0.0)
         val fresh = System.currentTimeMillis() - lastSetMs > 800
         // Remote: show the switch that decides; under the lock engineChanged() takes, and only if still connected
         if (fresh && e !== Native) synchronized(engineLock) { if (engine === e) enabled.value = buf[ENABLED] != 0.0 }

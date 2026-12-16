@@ -19,8 +19,8 @@ next, what's waiting on whom. Session history lives in git and in
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
   - **Reserve for Remote's sound (REMOTE-PLAN 4e; Randal, 2026-12-15): built, not installed.** The speaker is
-    silent while the phone's mic is open, unless MON is on. Three review rounds (Randal agreed to the third; it saw
-    e6b2e947: **next review starts after that**, the MON fix on top has had none). To try: Reserve on 5G, MON in Remote.
+    silent while the phone's mic is open, unless MON is on with headphones. Reviewed after
+    each step (Randal agreed to every round past the second). To try: Reserve on 5G, MON in Remote.
   - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
     Randal hasn't said yet how the screens looked):** the TX page in Remote shows the server's
     "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:
