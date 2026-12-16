@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Push and run the M1 headless receive test on the phone.
 #   android/native/run-m1.sh [m1-rx options...]     e.g.  -f 7074000 -t 60
-# Uses $ADB_SERIAL if set (e.g. 192.168.88.110:5555 for adb over WiFi).
+# Uses $ADB_SERIAL if set (e.g. 192.168.1.110:5555 for adb over WiFi).
 # Looks up the Ethernet network's handle so unicast to the radio goes out
 # eth0 instead of WiFi (see CLAUDE.md, "Verified on the S26 Ultra").
 set -euo pipefail

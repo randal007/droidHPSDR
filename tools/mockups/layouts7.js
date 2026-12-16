@@ -15,7 +15,7 @@ const bg = () => ({
 });
 const items = (adc = 'ok') => `<span>UTC 18:42</span><span class="dim">SFI 142 · A 6 · K 2</span>${adc === 'ok'
   ? '<span style="color:var(--grn)">ADC OK</span>'
-  : '<span style="color:#fff;background:rgba(220,40,40,.9);border-radius:8px;padding:0 7px;font-weight:600">ADC OVERLOAD</span>'}<span class="dim">HL2+ 192.168.88.30</span>`;
+  : '<span style="color:#fff;background:rgba(220,40,40,.9);border-radius:8px;padding:0 7px;font-weight:600">ADC OVERLOAD</span>'}<span class="dim">HL2+ 192.168.1.30</span>`;
 const note = (x, y, w, t) => `<div class="tip" style="left:${x}px;top:${y}px;width:${w}px;white-space:normal;line-height:1.35">${t}</div>`;
 
 Object.assign(LAYOUTS, {
@@ -35,7 +35,7 @@ Object.assign(LAYOUTS, {
   E8: () => ({
     html: cv('c', 0, 0, 832, 384) + meterCard(10) + tBtns(12) + vPill(8) + chipRow() +
       abs(180, 14, 84, 54, `<div class="col" style="gap:2px;align-items:center;font-size:10.5px;${sh}"><span style="font-size:15px;font-weight:500">18:42</span><span class="dim">UTC</span></div>`) +
-      abs(570, 14, 148, 54, `<div class="col" style="gap:3px;align-items:center;font-size:10.5px;${sh}"><span class="dim">SFI 142 · A 6 · K 2</span><span style="color:var(--grn)">ADC OK</span><span class="dim" style="font-size:9.5px">HL2+ 192.168.88.30</span></div>`) +
+      abs(570, 14, 148, 54, `<div class="col" style="gap:3px;align-items:center;font-size:10.5px;${sh}"><span class="dim">SFI 142 · A 6 · K 2</span><span style="color:var(--grn)">ADC OK</span><span class="dim" style="font-size:9.5px">HL2+ 192.168.1.30</span></div>`) +
       note(540, 110, 230, '<b>B: in the gaps</b><br><span class="dim">clock left of the VFO, solar / ADC / radio right of it. No new row, nothing moves.</span>'),
     canvases: [['#c', bg()]],
   }),

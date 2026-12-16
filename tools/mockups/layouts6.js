@@ -75,7 +75,7 @@ Object.assign(LAYOUTS, {
   // D — info bar, way 1: a thin strip along the top edge (clock, solar, ADC alarm)
   E4: () => ({
     html: cv('c', 0, 18, 832, 366) + abs(0, 0, 832, 18, `<div class="row" style="gap:16px;justify-content:center;height:100%;font-size:10.5px">
-        <span>UTC 18:42</span><span class="dim">SFI 142 · A 6 · K 2</span><span style="color:var(--grn)">ADC OK</span><span class="dim">HL2+ 192.168.88.30</span></div>`, '', 'background:rgba(2,5,12,.85);border-bottom:1px solid var(--line)') +
+        <span>UTC 18:42</span><span class="dim">SFI 142 · A 6 · K 2</span><span style="color:var(--grn)">ADC OK</span><span class="dim">HL2+ 192.168.1.30</span></div>`, '', 'background:rgba(2,5,12,.85);border-bottom:1px solid var(--line)') +
       abs(10, 28, 168, null, `<div class="row" style="justify-content:space-between;margin-bottom:6px"><span style="font-size:20px;font-weight:500">S7</span><span class="dim" style="font-size:11px">−87 dBm</span></div>${meter(146, 9, 7.4, true)}`, 'glass', 'padding:9px 11px') +
       abs(720, 28, 100, 44, `<div class="row" style="gap:8px;justify-content:flex-end"><div class="ico glass" style="font-weight:600;font-size:13px">2D</div><div class="ico glass">${icon('menu')}</div></div>`) +
       abs(266, 26, 300, 62, `<div class="row" style="gap:10px;justify-content:center;height:100%"><span class="tag vfoA">A</span>${fq(VFO, 34)}<div class="col" style="gap:3px"><span class="tag acc">USB</span><span class="tag">2.8k</span></div></div>`, 'glass') + chipRow(),

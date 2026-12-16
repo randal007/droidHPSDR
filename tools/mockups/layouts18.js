@@ -31,7 +31,7 @@ const b1 = () => H.panel('Discovery', 'where the radio is', `
     <div style="flex:1">
       ${lbl('THE SERVER', '6px 0 0')}
       ${fld('Home address', '192.168.1.20 : 50100')}
-      ${fld('Away (Tailscale)', '100.104.107.5 : 50100')}
+      ${fld('Away (Tailscale)', '100.64.0.5 : 50100')}
       ${fld('Pairing key', '•••• •••• •••• 7Q2K')}
       ${small('The phone tries the home address first, then Tailscale.')}
     </div>
@@ -63,7 +63,7 @@ const place = (icon, name, sub, state, on) => `<div class="row" style="gap:12px;
   <span style="font-size:22px;width:28px;text-align:center">${icon}</span>
   <div style="flex:1"><div style="font-size:14px;font-weight:600">${name}</div><div class="dim" style="font-size:10.5px;margin-top:2px">${sub}</div></div>${state}</div>`;
 const b3 = () => H.panel('Discovery', 'tap a radio to start it', `
-  ${place('🏠', 'Shack PC (remote)', 'home 192.168.1.20 · away 100.104.107.5 (Tailscale) · paired', dot(GRN, 'connected · 48 ms'), true)}
+  ${place('🏠', 'Shack PC (remote)', 'home 192.168.1.20 · away 100.64.0.5 (Tailscale) · paired', dot(GRN, 'connected · 48 ms'), true)}
   ${place('🔌', 'HL2 on the Ethernet adapter', 'direct · 169.254.19.221', `<span class="dim" style="font-size:11px">no adapter</span>`, false)}
   ${place('📶', 'HL2 on WiFi', 'direct · type its address once', `<span class="dim" style="font-size:11px">›</span>`, false)}
   ${place('🎧', 'Demo band', 'the test recording, sound on the phone', `<span class="dim" style="font-size:11px">›</span>`, false)}

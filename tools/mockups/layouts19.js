@@ -21,7 +21,7 @@ const back = () => cv('c', 0, 0, 832, 384);
 const linkOk = () => `<div style="margin-top:7px;padding:7px 10px;border-radius:10px;background:rgba(62,224,122,.07);border:1px solid rgba(62,224,122,.25)">
   <div class="row" style="justify-content:space-between">${dot(GRN, 'Connected · 38 ms · home WiFi')}</div>
   <div class="dim" style="margin-top:4px;font-size:10.5px">HL2 with IO board · receive only</div></div>`;
-const serverCol = () => `${lbl('THE SERVER', '6px 0 0')}${fld('Home address', '192.168.1.20')}${fld('Away (Tailscale)', '100.104.107.5')}${fld('Pairing key', '•••• •••• •••• 7Q2K')}`;
+const serverCol = () => `${lbl('THE SERVER', '6px 0 0')}${fld('Home address', '192.168.1.20')}${fld('Away (Tailscale)', '100.64.0.5')}${fld('Pairing key', '•••• •••• •••• 7Q2K')}`;
 
 // J1: on the Remote page, under the connection
 const j1 = () => H.panel('Discovery', 'where the radio is', `

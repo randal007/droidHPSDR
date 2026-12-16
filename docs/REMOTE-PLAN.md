@@ -167,10 +167,8 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
   away from the PC; drive turned down on purpose, he won't run full power where he can't see the amp: longest over
   48 s, every mic packet played, 0 rebuilt or concealed). **Relayed, never direct**: Tailscale's New York relay first
   (pings 2-4.5 s settling to 175-285 ms; the phone gives up after 3 s without a word from the server, so it hung up
-  and reconnected several times: the churn in the log), then Seattle (about 70 ms, "much faster"). The router
-  offers no UPnP / NAT-PMP.
-- **Direct over mobile data since 2026-12-15 20:10:** Randal forwarded Tailscale's UDP port on
-  the router to the PC and opened it in the PC's firewall. On 5G the phone starts on
+  and reconnected several times: the churn in the log), then Seattle (about 70 ms, "much faster").
+- **Direct over mobile data since 2026-12-15 20:10:** on 5G the phone starts on
   the Seattle relay and goes direct within a few pings: mostly 37-74 ms, some spikes of 240-370 ms;
   Seattle was mostly 45-85 ms, so the gain is not depending on the relay it gets, more than speed. Check with
   `tailscale ping <the phone>` (WiFi must be off on the phone: at home it is always direct over the LAN).

@@ -51,8 +51,8 @@ Object.assign(LAYOUTS, {
           ${lbl('WHO CAN CONNECT', '10px 0 4px')}${seg2('This phone only', 'My network too', 1)}
           <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)">
             <div class="dim" style="font-size:10px">In the other program: Kenwood TS-2000, network</div>
-            <div style="font-size:18px;font-weight:600;margin-top:3px">192.168.88.151 : 19090</div></div>
-          <div style="margin-top:9px">${dot(GRN, '1 program connected · 192.168.88.5')}</div>
+            <div style="font-size:18px;font-weight:600;margin-top:3px">192.168.1.151 : 19090</div></div>
+          <div style="margin-top:9px">${dot(GRN, '1 program connected · 192.168.1.5')}</div>
         </div>
         <div style="flex:1">
           ${tog('CAT may transmit', false, 'Transmit enabled and the TX timeout still apply')}
@@ -72,7 +72,7 @@ Object.assign(LAYOUTS, {
           ${lbl('WHO CAN CONNECT', '10px 0 4px')}${segN(['This phone only', 'My network too'], 1)}
           <div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05)">
             <div class="dim" style="font-size:10px">In the other program: TCI server address</div>
-            <div style="font-size:18px;font-weight:600;margin-top:3px">192.168.88.151 : 40001</div></div>
+            <div style="font-size:18px;font-weight:600;margin-top:3px">192.168.1.151 : 40001</div></div>
           <div style="margin-top:9px">${dot(GRN, '1 program connected')}</div>
           ${tog('TCI may transmit', false, 'and change the drive. Separate from CAT\'s switch')}
         </div>
