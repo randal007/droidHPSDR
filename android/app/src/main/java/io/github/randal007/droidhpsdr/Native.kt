@@ -83,6 +83,10 @@ object Native : Engine {
     /** The made-up 20 m band (demo.c), for the display without a radio. */
     /** Remote: a waterfall row from the server, drawn like the radio's own (display_bridge.c). */
     external fun rowsPush(db: FloatArray, width: Int, fmin: Double, hzpp: Double)
+    /** Remote: a TX spectrum row from the server (relative dB, 0 = full drive), drawn like Direct's own */
+    external fun txRowPush(db: FloatArray, width: Int, fmin: Double, hzpp: Double)
+    /** Remote: the server is on the air (Tx.poll): the GPU view shows the TX spectrum, as in Direct */
+    external fun setRemoteOnAir(on: Boolean)
     /** Remote section 4: the server's sound played on the phone (remote_sound.c), and its packets. */
     external fun remoteSound(on: Boolean)
     external fun remoteSoundPacket(seq: Long, data: ByteArray, off: Int, len: Int)

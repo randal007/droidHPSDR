@@ -193,7 +193,8 @@ object Tx {
 
     fun setEnabled(on: Boolean) {
         enabled.value = on
-        prefs.edit().putBoolean("enabled", on).apply()
+        // Remote: the switch is the server's (off at every connection), not the phone's saved Direct one
+        if (engine === Native) prefs.edit().putBoolean("enabled", on).apply() else lastSetMs = System.currentTimeMillis()
         // also while stopped: the native side takes it at once, so the CW keyer's gate has it at the next start (code review)
         engine.txSet(ENABLED, if (on) 1.0 else 0.0)
     }
@@ -211,8 +212,24 @@ object Tx {
         applyMic()
     }
 
+    /** Remote connected / gone back to Direct (Remote.kt): the switch shown is the server's (off at every
+     *  connection, until its first values come) or the phone's own again. */
+    fun engineChanged(remote: Boolean) {
+        enabled.value = if (remote) false else prefs.getBoolean("enabled", false)
+        if (!remote) remoteOnAir(false)
+    }
+
+    private var remoteOnAirWas = false
+    /** Remote: the server is on the air, so the GPU view draws the TX spectrum the server sends (gl_render.c) */
+    private fun remoteOnAir(on: Boolean) {
+        if (on == remoteOnAirWas) return
+        remoteOnAirWas = on
+        Native.setRemoteOnAir(on)
+    }
+
     /** The radio stopped (service): no Bluetooth call mode left behind, no on-air state on the screen. */
     fun stopped() {
+        remoteOnAir(false)
         runCatching { appCtx.getSystemService(AudioManager::class.java).clearCommunicationDevice() }
         clearLive()
     }
@@ -306,9 +323,11 @@ object Tx {
 
     /** Radio's poll loop (every 50 ms while running). */
     fun poll(buf: DoubleArray) {
-        if (!running) { clearLive(); return }
+        if (!running) { clearLive(); remoteOnAir(false); return }
         if (engine.txGet(buf) != COUNT) return
+        remoteOnAir(engine !== Native && buf[ON_AIR] != 0.0)
         val fresh = System.currentTimeMillis() - lastSetMs > 800
+        if (fresh && engine !== Native) enabled.value = buf[ENABLED] != 0.0   // Remote: show the switch that decides
         val a = if (fresh) buf.copyOf() else v.value.copyOf().also {
             for (i in LIVE until LIVE_END) it[i] = buf[i]
             it[PTT] = buf[PTT]; it[TUNE] = buf[TUNE]

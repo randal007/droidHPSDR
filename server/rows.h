@@ -16,8 +16,9 @@ int rows_cut(const float *db, int width, double fmin, double hzpp, int screen, i
              float *out, double *ofmin, double *ohzpp);
 
 /* Packs a row (dBm per point) into packets and hands each to send(). Returns the bytes sent, -1 on a
- * zlib error. */
-int rows_pack(uint32_t seq, const float *v, int n, double fmin, double hzpp,
+ * zlib error. kind: 'R' a waterfall row, 'T' a TX spectrum row (relative dB, 0 = full drive; only while
+ * transmitting, numbered on its own). */
+int rows_pack(char kind, uint32_t seq, const float *v, int n, double fmin, double hzpp,
               void (*send)(const uint8_t *pkt, size_t len, void *ctx), void *ctx);
 
 #endif

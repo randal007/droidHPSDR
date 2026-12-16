@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 3   // server/link.h LINK_PROTO
+        const val PROTO = 4   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -59,6 +59,8 @@ class RemoteEngine private constructor(
         /** Where a finished waterfall row goes (dBm per point, points, Hz at point 0's left edge, Hz per point):
          *  the phone's own droid_rows_push() (Remote.kt), so it's drawn like a row in Direct. */
         @Volatile var onRow: ((FloatArray, Int, Double, Double) -> Unit)? = null
+        /** The same for the TX spectrum while transmitting ('T': relative dB, 0 = full drive): Native.txRowPush. */
+        @Volatile var onTxRow: ((FloatArray, Int, Double, Double) -> Unit)? = null
         /** The sound (section 4): each Opus packet as it comes (number, bytes, where in them, how many), and
          *  playing on or off (the PHONE chip, the link gone): the phone's remote_sound.c (Remote.kt). */
         @Volatile var onSound: ((Long, ByteArray, Int, Int) -> Unit)? = null
@@ -349,20 +351,8 @@ class RemoteEngine private constructor(
         val pkt = DatagramPacket(buf, buf.size)
         val inf = java.util.zip.Inflater()
         val raw = ByteArray(4096)
-        var seq = -1L; var parts = 0; var got = 0
-        var row = FloatArray(0); var width = 0; var fmin = 0.0; var hzpp = 0.0
-        var last = FloatArray(0)   // the row before: fills a lost packet's piece when the row is the same shape
-        fun finish() {
-            if (got == 0) return
-            if (got < parts) {
-                val same = last.size == width
-                for (i in 0 until width) if (row[i].isNaN()) row[i] = if (same) last[i] else -140f
-            }
-            onRow?.invoke(row, width, fmin, hzpp)
-            rowsGot++
-            last = row.copyOf(width)
-            got = 0
-        }
+        val rows = Assembler(-140f) { r, w, f, h -> onRow?.invoke(r, w, f, h); rowsGot++ }
+        val txRows = Assembler(-200f) { r, w, f, h -> onTxRow?.invoke(r, w, f, h) }   // below the TX view: nothing drawn
         while (gone == null) {
             val now = nowMs()
             if (now - hiAt >= 2000) {
@@ -383,8 +373,34 @@ class RemoteEngine private constructor(
                 onSound?.invoke(s, buf, 6, n - 6)
                 continue
             }
-            if (n < 31 || buf[0] != 'R'.code.toByte() || buf[1].toInt() != 1) continue
+            if (n < 31 || buf[1].toInt() != 1) continue
+            val a = when (buf[0]) { 'R'.code.toByte() -> rows; 'T'.code.toByte() -> txRows; else -> continue }
             rowBytes += n + 28
+            a.take(buf, n, inf, raw)
+        }
+        inf.end()
+        u.close()
+    }
+
+    /** One kind of row ('R' waterfall, 'T' TX spectrum: server/rows.c) put together from its packets. A lost
+     *  packet's piece comes from the row before when it has the same shape, else [fill]. */
+    private class Assembler(val fill: Float, val out: (FloatArray, Int, Double, Double) -> Unit) {
+        var seq = -1L; var parts = 0; var got = 0
+        var row = FloatArray(0); var width = 0; var fmin = 0.0; var hzpp = 0.0
+        var last = FloatArray(0)
+
+        fun finish() {
+            if (got == 0) return
+            if (got < parts) {
+                val same = last.size == width
+                for (i in 0 until width) if (row[i].isNaN()) row[i] = if (same) last[i] else fill
+            }
+            out(row, width, fmin, hzpp)
+            last = row.copyOf(width)
+            got = 0
+        }
+
+        fun take(buf: ByteArray, n: Int, inf: java.util.zip.Inflater, raw: ByteArray) {
             val b = ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN)
             val s = b.getInt(2).toLong() and 0xffffffffL
             val part = buf[6].toInt() and 0xff
@@ -392,8 +408,8 @@ class RemoteEngine private constructor(
             val first = b.getShort(8).toInt() and 0xffff
             val k = b.getShort(10).toInt() and 0xffff
             val w = b.getShort(12).toInt() and 0xffff
-            if (k > raw.size || first + k > w || part >= np) continue
-            if (s < seq) continue                     // an old row's straggler
+            if (k > raw.size || first + k > w || part >= np) return
+            if (s < seq) return                       // an old row's straggler
             if (s > seq) {                            // a new row: hand on what came of the last one
                 finish()
                 seq = s; parts = np; got = 0; width = w
@@ -403,8 +419,8 @@ class RemoteEngine private constructor(
             }
             inf.reset()
             inf.setInput(buf, 30, n - 30)
-            val m = try { inf.inflate(raw, 0, k) } catch (e: Exception) { continue }
-            if (m != k || !row[first].isNaN()) continue
+            val m = try { inf.inflate(raw, 0, k) } catch (e: Exception) { return }
+            if (m != k || !row[first].isNaN()) return
             var v = 0
             for (i in 0 until k) {
                 v = if (i == 0) raw[0].toInt() and 0xff else (v + (raw[i].toInt() and 0xff)) and 0xff
@@ -412,8 +428,6 @@ class RemoteEngine private constructor(
             }
             if (++got == parts) finish()
         }
-        inf.end()
-        u.close()
     }
 
     // ---- Engine ----

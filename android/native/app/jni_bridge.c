@@ -448,6 +448,23 @@ JNIEXPORT void JNICALL FN(rowsPush)(JNIEnv *env, jobject self, jfloatArray db, j
   droid_rows_push(b, 0.0f, width, fmin, hzpp);
 }
 
+/* Remote: a TX spectrum row from the server (RemoteEngine.kt): drawn as in Direct (gl_render.c) */
+JNIEXPORT void JNICALL FN(txRowPush)(JNIEnv *env, jobject self, jfloatArray db, jint width, jdouble fmin, jdouble hzpp) {
+  (void)self;
+  static float b[DROID_ROW_MAX];   /* only RemoteEngine's row thread calls */
+  jsize n = (*env)->GetArrayLength(env, db);
+  if (width > n) width = n;
+  if (width > DROID_ROW_MAX) width = DROID_ROW_MAX;
+  if (width <= 0) return;
+  (*env)->GetFloatArrayRegion(env, db, 0, width, b);
+  droid_tx_row_push(b, width, fmin, hzpp);
+}
+
+JNIEXPORT void JNICALL FN(setRemoteOnAir)(JNIEnv *env, jobject self, jboolean on) {
+  (void)env; (void)self;
+  droid_tx_set_remote_on_air(on);
+}
+
 JNIEXPORT void JNICALL FN(remoteSound)(JNIEnv *env, jobject self, jboolean on) {
   (void)env; (void)self;
   droid_remote_sound(on);

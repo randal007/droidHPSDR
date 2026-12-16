@@ -22,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -592,9 +596,12 @@ private fun SpotField(label: String, value: String, number: Boolean = false, cap
     // what wasn't taken (a port that isn't one) goes back to what it was; a change comes back as a new value
     val apply by rememberUpdatedState { if (text != value) { set(text); text = value } }
     DisposableEffect(Unit) { onDispose { apply() } }
+    // a tap anywhere on the row types (Randal, 2026-12-15: only the text line took taps, a thin strip when empty)
+    val fr = remember { FocusRequester() }
+    val kb = LocalSoftwareKeyboardController.current
     Row(
-        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F1624))
-            .border(1.dp, Line, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F1624))
+            .border(1.dp, Line, RoundedCornerShape(10.dp)).clickable { fr.requestFocus(); kb?.show() }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(label, color = Dim, fontSize = 11.sp, maxLines = 1)
@@ -607,7 +614,13 @@ private fun SpotField(label: String, value: String, number: Boolean = false, cap
                 keyboardType = if (number) KeyboardType.Number else if (caps) KeyboardType.Text else KeyboardType.Uri, imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(onDone = { apply(); focus.clearFocus() }),
-            modifier = Modifier.weight(1f).onFocusChanged { if (!it.isFocused) apply() },
+            modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(fr).onFocusChanged { if (!it.isFocused) apply() },
+            decorationBox = { field ->
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                    if (text.isEmpty()) Text("tap to type", color = Dim.copy(alpha = 0.5f), fontSize = 13.sp)
+                    field()
+                }
+            },
         )
     }
 }

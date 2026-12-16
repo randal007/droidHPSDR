@@ -657,7 +657,7 @@ static void take_tx_row(const droid_view *v) {
 void droid_gl_draw(const droid_view *v) {
   droid_rows_pull(&seq, take_row, NULL);
   static int was_on_air;
-  const int on_air = droid_tx_on_air();
+  const int on_air = droid_tx_on_air() || droid_tx_remote_on_air();   /* Remote: the server's TX rows */
   if (on_air && !was_on_air) {   /* not a row left over from the last transmission */
     tx_seq = droid_tx_rows_count();
     tx_w = 0;

@@ -46,8 +46,8 @@
  * The waterfall (section 3): UDP on the same port number. The phone sends "hi <n> <sig>" by UDP every 2 s (n
  * counting up, sig as above over "hi <n>"; an old n is a replay and dropped)
  * from its own socket (so it gets through home routers and Tailscale: the phone opens the way); the rows
- * go to wherever the last good "hi" came from, packed as rows.c says. Nothing without a "hi" in the last
- * 10 s. The phone picks the quality with the command "rowsQuality <points per screen> <rows a second>".
+ * go to wherever the last good "hi" came from, packed as rows.c says (while transmitting the TX spectrum
+ * too, 'T'). Nothing without a "hi" in the last 10 s. The phone picks the quality with the command "rowsQuality <points per screen> <rows a second>".
  *
  * The sound (section 4): the same way, Opus packets from audio_net.c ('A' first) while the phone's
  * "setPhoneAudio 1" holds (put back by itself after a radio restart). "shackSpeaker <0|1>": the HL2+
@@ -514,8 +514,27 @@ static void row_out(const droid_row *row, void *ctx) {
   double fmin, hzpp;
   int n = rows_cut(row->db, row->width, row->fmin, row->hzpp, server_pixels(), q_points, v, &fmin, &hzpp);
   if (n <= 0) return;
-  rows_pack(++rows_out, v, n, fmin, hzpp, row_send, NULL);
+  rows_pack('R', ++rows_out, v, n, fmin, hzpp, row_send, NULL);
   rows_credit -= 1;
+}
+
+/* while on the air: the transmitter's newest spectrum row, so the phone shows the TX spectrum as in Direct
+ * (each one new; the transmitter's display rate, at most one per tick) */
+static void tx_row_out(double t) {
+  static float raw[ROWS_MAX], v[ROWS_MAX];
+  static uint64_t seen;
+  static uint32_t tx_rows_out;
+  double fmin, hzpp;
+  int w = droid_tx_row(raw, ROWS_MAX, &fmin, &hzpp, &seen);
+  if (w <= 0 || !udp_heard || t - udp_heard > 10) return;
+  int group = (w + q_points - 1) / q_points, n = 0;   /* the highest of each group: no peak lost */
+  if (group < 1) group = 1;
+  for (int i = 0; i + group <= w; i += group) {
+    float m = raw[i];
+    for (int k = 1; k < group; k++) if (raw[i + k] > m) m = raw[i + k];
+    v[n++] = m;
+  }
+  rows_pack('T', ++tx_rows_out, v, n, fmin, hzpp * group, row_send, NULL);
 }
 
 static void accept_one(void) {
@@ -943,6 +962,7 @@ void link_tick(double now) {
   if (!droid_tx_on_air()) link_lost_said = 0;
   mic_net_tick();                             /* 7c: the mic's release, or 0.5 s without its packets */
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
+  if (droid_tx_on_air()) tx_row_out(t);
   for (int i = 0; i < MAX_CONN; i++) {
     conn *c = &cs[i];
     if (c->fd < 0) continue;

@@ -887,14 +887,27 @@ void tx_panadapter_update(TRANSMITTER *tx) {
   long long f = vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency;
   if (vfo[v].xit_enabled) f += vfo[v].xit;   /* old_protocol.c: where it really transmits */
   double span = tx_display_span_hz(tx);
+  droid_tx_row_push(tx->pixel_samples, w, (double)f - span / 2, span / tx->pixels);
+}
+
+/* also Remote: the server's TX spectrum (RemoteEngine.kt, jni_bridge.c), kept as if this phone made it */
+void droid_tx_row_push(const float *db, int w, double fmin, double hzpp) {
+  if (w > DROID_ROW_MAX) w = DROID_ROW_MAX;
+  if (w <= 0) return;
   pthread_mutex_lock(&txrow_lock);
-  memcpy(txrow, tx->pixel_samples, (size_t)w * sizeof(float));
+  memcpy(txrow, db, (size_t)w * sizeof(float));
   txrow_w = w;
-  txrow_hzpp = span / tx->pixels;
-  txrow_fmin = (double)f - span / 2;
+  txrow_hzpp = hzpp;
+  txrow_fmin = fmin;
   txrow_seq++;
   pthread_mutex_unlock(&txrow_lock);
 }
+
+/* Remote: the server is on the air (Tx.poll). Only the drawing reads it: the phone's own transmit safety
+ * (droid_tx_on_air) never sees it. */
+static atomic_int remote_on_air;
+void droid_tx_set_remote_on_air(int on) { atomic_store(&remote_on_air, on != 0); }
+int droid_tx_remote_on_air(void) { return atomic_load(&remote_on_air); }
 
 unsigned long long droid_tx_rows_count(void) {
   pthread_mutex_lock(&txrow_lock);

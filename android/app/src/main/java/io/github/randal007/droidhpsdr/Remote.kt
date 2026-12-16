@@ -67,6 +67,7 @@ object Remote {
 
     fun init(ctx: Context) {
         RemoteEngine.onRow = { db, w, f, h -> Native.rowsPush(db, w, f, h) }   // rows drawn like Direct's
+        RemoteEngine.onTxRow = { db, w, f, h -> Native.txRowPush(db, w, f, h) }   // the TX spectrum, as Direct's
         RemoteEngine.onSound = { s, d, o, n -> Native.remoteSoundPacket(s, d, o, n) }
         RemoteEngine.onSoundOn = { Native.remoteSound(it) }
         RemoteEngine.mic = object : RemoteEngine.Companion.MicSource {   // remote voice (7d): remote_mic.c
@@ -137,6 +138,7 @@ object Remote {
                 applyQuality(e)
                 if (shackSpeaker.value) e.shackSpeaker(true)
                 Engines.current = e
+                Tx.engineChanged(true)
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")
                 Log.i("droidHPSDR", "remote: connected to $addr ($name)")
@@ -185,6 +187,7 @@ object Remote {
         relinking.value = false
         engine?.stop()
         Engines.current = Native
+        Tx.engineChanged(false)
         via.value = ""
         msg.value = Msg(Tone.GREY, "Not connected")
     }

@@ -13,7 +13,8 @@
  *     piece of the row, and every packet stays under Tailscale's 1280 bytes.
  *
  * A packet, little-endian:
- *   0     'R'
+ *   0     'R' (a waterfall row) or 'T' (a TX spectrum row while transmitting: relative dB, 0 = full drive, the
+ *         whole row thinned to the quality's points; numbered on its own)
  *   1     version (1)
  *   2-5   row number (counts up)
  *   6     this packet's number, 7  packets in the row
@@ -59,7 +60,7 @@ int rows_cut(const float *db, int width, double fmin, double hzpp, int screen, i
   return n;
 }
 
-int rows_pack(uint32_t seq, const float *v, int n, double fmin, double hzpp,
+int rows_pack(char kind, uint32_t seq, const float *v, int n, double fmin, double hzpp,
               void (*send)(const uint8_t *pkt, size_t len, void *ctx), void *ctx) {
   if (n <= 0) return 0;
   int parts = (n + ROWS_PER_PACKET - 1) / ROWS_PER_PACKET;
@@ -76,7 +77,7 @@ int rows_pack(uint32_t seq, const float *v, int n, double fmin, double hzpp,
       raw[i] = (uint8_t)(i ? b - prev : b);
       prev = b;
     }
-    pkt[0] = 'R';
+    pkt[0] = (uint8_t)kind;
     pkt[1] = 1;
     put32(pkt + 2, seq);
     pkt[6] = (uint8_t)p;

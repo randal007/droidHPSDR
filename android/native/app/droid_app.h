@@ -394,6 +394,9 @@ float droid_mic_peak(void);        /* its loudest sample since the last call (0.
 unsigned long long droid_tx_rows_count(void);   /* TX spectrum rows so far: data flows while transmitting too */
 /* the newest TX spectrum row (transmit.c); -1 when there is none newer than *seq */
 int droid_tx_row(float *db, int max, double *fmin, double *hzpp, uint64_t *seq);
+void droid_tx_row_push(const float *db, int w, double fmin, double hzpp);   /* a TX row (also the server's, Remote) */
+void droid_tx_set_remote_on_air(int on);   /* Remote: the server transmits; the drawing only */
+int droid_tx_remote_on_air(void);
 
 /* HL2 ADC auto gain (autogain.c, from rigctl.c): start/stop the thread */
 void droid_autogain_run(int run);

@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 3
+PROTO = 4
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -38,6 +38,7 @@ class Link:
         self.key = key.replace(' ', '').upper().encode()
         self.host, self.port, self.want_rows = host, port, rows
         self.rows, self.row_bytes, self.udp, self.token, self.max_pkt = [], 0, None, None, 0   # rows: (seq, fmin, hzpp, [dBm]), newest last
+        self.tx_rows = []      # the TX spectrum while transmitting ('T'): (seq, fmin, hzpp, [relative dB]), newest last
         self.sound = []        # (seq, opus bytes) of the sound packets (server/audio_net.c), newest last
         self.sound_bytes = 0
         self.s = socket.create_connection((host, port), timeout)
@@ -125,7 +126,7 @@ class Link:
 
     def _rows(self):
         """the waterfall by UDP (server/rows.c): signed 'hi <n> <sig>' every 2 s, rows put back together"""
-        parts, hi_at = {}, 0
+        parts, hi_at = {b'R': {}, b'T': {}}, 0
         while self.gone is None:
             if time.time() - hi_at >= 2:
                 try: self.udp.send(self.hi())
@@ -138,7 +139,8 @@ class Link:
                     self.sound.append((struct.unpack_from('<I', p, 2)[0], p[6:])); self.sound = self.sound[-500:]
                     self.sound_bytes += len(p) + 28
                 continue
-            if len(p) < 30 or p[0:1] != b'R' or p[1] != 1: continue
+            if len(p) < 30 or p[0:1] not in parts or p[1] != 1: continue
+            kind = p[0:1]
             seq, part, nparts, first, n, width = struct.unpack_from('<IBBHHH', p, 2)
             fmin, hzpp = struct.unpack_from('<dd', p, 14)
             raw = zlib.decompress(p[30:])
@@ -148,14 +150,17 @@ class Link:
                 vals.append(b - 200.0)
             self.row_bytes += len(p) + 28
             self.max_pkt = max(self.max_pkt, len(p))
-            got = parts.setdefault(seq, {})
+            kp = parts[kind]
+            got = kp.setdefault(seq, {})
             got[first] = vals
             if len(got) == nparts:
                 row = [v for k in sorted(got) for v in got[k]]
-                del parts[seq]
+                del kp[seq]
                 with self.changed:
-                    self.rows.append((seq, fmin, hzpp, row)); self.rows = self.rows[-50:]; self.changed.notify_all()
-            for old in [s for s in parts if s < seq - 4]: del parts[old]
+                    if kind == b'R': self.rows.append((seq, fmin, hzpp, row)); self.rows = self.rows[-50:]
+                    else: self.tx_rows.append((seq, fmin, hzpp, row)); self.tx_rows = self.tx_rows[-50:]
+                    self.changed.notify_all()
+            for old in [s for s in kp if s < seq - 4]: del kp[old]
 
     def _pinger(self):
         """'ping' every 2 s, and 'here' every 250 ms as the phone does (section 6: transmit ends after a second
