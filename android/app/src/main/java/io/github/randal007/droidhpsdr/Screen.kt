@@ -167,6 +167,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 VfoPill(freq, status, onAir, { sheet = Sheet.MODE }, { sheet = Sheet.FILTER }, { sheet = Sheet.FREQ }, { sheet = Sheet.VFO },
                     Modifier.align(Alignment.TopCenter).padding(top = 8.dp).onGloballyPositioned { pillRect = it.boundsInParent() })
                 SegmentTag(freq, Modifier.align(Alignment.TopCenter).padding(top = 76.dp))
+                val stepArrows by Disp.showStepArrows.collectAsState()
+                pillRect?.let { if (stepArrows) StepTabs(it) }   // O14 (StepButtons.kt)
                 InfoGaps(status, meterRect, pillRect, buttonsRect, openLink = { sheet = Sheet.PS }) { sheet = Sheet.DISCOVERY }
             }
             Flash(flash, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp))

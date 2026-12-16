@@ -86,6 +86,7 @@ internal object Disp {
     val preserve = MutableStateFlow(false)
     val showMeter = MutableStateFlow(true)
     val showVfo = MutableStateFlow(true)
+    val showStepArrows = MutableStateFlow(true)   // O14: the step capsules under the VFO box
     val showChips = MutableStateFlow(true)
     val showBandBar = MutableStateFlow(true)
     val showInfo = MutableStateFlow(true)
@@ -102,7 +103,7 @@ internal object Disp {
     )
     private val bools = listOf(
         "panAuto" to panAuto, "wfAuto" to wfAuto, "saveZoom" to saveZoom, "preserve" to preserve,
-        "showMeter" to showMeter, "showVfo" to showVfo, "showChips" to showChips, "showBandBar" to showBandBar,
+        "showMeter" to showMeter, "showVfo" to showVfo, "showStepArrows" to showStepArrows, "showChips" to showChips, "showBandBar" to showBandBar,
         "showInfo" to showInfo, "showAxis" to showAxis, "infoClock" to infoClock, "infoAdc" to infoAdc,
         "infoRadio" to infoRadio,
     )
@@ -339,7 +340,7 @@ internal fun ScreenSheet() {
     val keep by Disp.preserve.collectAsState()
     val rate by Radio.sampleRate.collectAsState()
     val flags = listOf(
-        "Meter" to Disp.showMeter, "VFO pill" to Disp.showVfo, "Bottom row" to Disp.showChips,
+        "Meter" to Disp.showMeter, "VFO pill" to Disp.showVfo, "Step arrows under the VFO" to Disp.showStepArrows, "Bottom row" to Disp.showChips,
         "Band plan bar" to Disp.showBandBar, "Info bar" to Disp.showInfo, "Frequency axis" to Disp.showAxis,
     )
     SheetTitle("Screen")
@@ -371,7 +372,7 @@ internal fun ScreenSheet() {
                 val on by f.collectAsState()
                 Toggle(t, on, Modifier.fillMaxWidth()) { Disp.set(f, it) }
             }
-            Text("Full screen: always.", color = Dim, fontSize = 10.5.sp)
+            Text("The arrows on the STEP chip are always there. Full screen: always.", color = Dim, fontSize = 10.5.sp)
         }
     }
 }

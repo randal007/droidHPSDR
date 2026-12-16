@@ -326,6 +326,15 @@ object Radio {
         if (!playback.value) prefs.edit().putLong("freq", f).apply()   // tuning inside a recording isn't the radio's frequency
     }
 
+    /** The step buttons (StepButtons.kt): one step down or up, onto a round number of steps (at 1 kHz,
+     *  14.1453 goes up to 14.146 and down to 14.145). */
+    fun stepBy(dir: Int) {
+        val st = step.value.coerceAtLeast(1).toLong()
+        val f = freq.value
+        val to = if (dir > 0) (Math.floorDiv(f, st) + 1) * st else (Math.floorDiv(f + st - 1, st) - 1) * st
+        tune(to.toDouble())
+    }
+
     /** deskHPSDR's first transverter band number (band.h BANDS). */
     const val XVTR0 = 24
     /** The transverter bands in use (xvtr.c), while the radio runs. */

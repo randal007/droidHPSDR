@@ -578,13 +578,7 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
         }
         "FILTER" -> Chip("FILTER", widthLabel(st.filterHigh - st.filterLow), modifier = modifier) { open(Sheet.FILTER) }
         "AGC" -> Chip("AGC", AGC_NAMES.getOrElse(st.agc) { "?" }, modifier = modifier) { open(Sheet.AGC) }
-        "STEP" -> {
-            val step by Radio.step.collectAsState()
-            Chip("STEP", if (step >= 1000) "${step / 1000} kHz" else "$step Hz", modifier = modifier) {
-                val steps = listOf(1, 10, 50, 100, 500, 1000)
-                Radio.setStep(steps[(steps.indexOf(step) + 1) % steps.size])
-            }
-        }
+        "STEP" -> StepChip(modifier)   // O4: arrows at its ends (StepButtons.kt)
         "SPAN" -> {
             val span by Radio.span.collectAsState()
             Chip("SPAN", "${(span / 1000).roundToInt()} kHz", modifier = modifier) {
