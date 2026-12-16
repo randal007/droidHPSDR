@@ -54,25 +54,26 @@ import kotlin.math.roundToInt
 /** Hz shown as the STEP chip shows it. */
 internal fun stepLabel(step: Int) = if (step >= 1000) "${step / 1000} kHz" else "$step Hz"
 
-/** One press, and while held: again after 0.4 s, every 120 ms, every 50 ms after about 2 s. [held] lights it. */
+/** A tap: one step when the finger lifts. Held: steps from 0.4 s, every 120 ms, every 50 ms after about 2 s.
+ *  A swipe (the chip row scrolls sideways) steps nothing (code review). [held] lights it. */
 @Composable
 private fun Modifier.stepPress(dir: Int, held: (Boolean) -> Unit): Modifier {
     val scope = rememberCoroutineScope()
     return pointerInput(dir) {
         awaitEachGesture {
-            awaitFirstDown().consume()
+            awaitFirstDown()
             held(true)
-            Radio.stepBy(dir)
+            var repeated = 0
             val job: Job = scope.launch {
                 delay(400)
-                var n = 0
                 while (true) {
                     Radio.stepBy(dir)
-                    delay(if (++n < 15) 120 else 50)
+                    delay(if (++repeated < 15) 120 else 50)
                 }
             }
-            waitForUpOrCancellation()?.consume()
+            val up = waitForUpOrCancellation()   // null: the scroll took the gesture
             job.cancel()
+            if (up != null) { up.consume(); if (repeated == 0) Radio.stepBy(dir) }
             held(false)
         }
     }
