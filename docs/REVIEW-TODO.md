@@ -135,3 +135,8 @@ can happen in his setup.
 19. **server/tray.c** session_env() is a blocking sd-bus call inside the click's callback, on the main loop (link
     watchdog, STOP): a hung user systemd would stall it up to sd-bus's 25 s. A click while the user manager hangs is
     needed. If it matters: Properties.Get with sd_bus_call_method_async, or a 1 s method timeout on that bus.
+20. **Transmit.kt** `Tx.poll` calls `remoteOnAir()` outside `engineLock` with the poll's engine: switching Remote to
+    Direct during a remote transmission, at the instant a poll has read the server's ON_AIR, can leave
+    `Native.setRemoteOnAir(true)` set after `engineChanged(false)` cleared it (round 2 of the 2026-12-15 fixes, no
+    third round: Randal's rule). Only the drawing reads it, and the next Direct run's first poll clears it (50 ms).
+    If it matters: do the `remoteOnAir` step under `engineLock`, only while `engine === e`.
