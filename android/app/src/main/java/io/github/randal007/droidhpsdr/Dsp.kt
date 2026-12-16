@@ -507,7 +507,7 @@ internal fun RxSheet(st: Status) {
         val resMs by Remote.reserveMs.collectAsState()
         Label("Remote sound reserve: rides out stalls on mobile data; you hear everything that much later")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Toggle("Reserve", resOn, Modifier.width(120.dp), sub = if (resOn) "at least this" else "automatic") {
+            Toggle("Reserve", resOn, Modifier.width(170.dp), sub = if (resOn) "minimum" else "automatic") {
                 Remote.setReserve(it, resMs)
             }
             Box(Modifier.weight(1f)) {

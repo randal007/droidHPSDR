@@ -486,6 +486,8 @@ every step, then report. Nothing may live only in this conversation.
 
 ## Guardrails
 
+- **This repository is public.** No addresses of Randal's network, phone or Tailscale, and nothing about his router in
+  the docs, code or commit messages (found by review 2026-12-15); those go into Claude's memory on his PC.
 - Don't refactor beyond the task at hand.
 - Don't add dependencies without asking. Every one has to cross-compile.
 - Don't reformat upstream files (see git strategy).

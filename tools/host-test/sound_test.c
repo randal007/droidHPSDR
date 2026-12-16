@@ -31,7 +31,7 @@ static unsigned rnd = 12345;
 static double urand(void) { rnd = rnd * 1103515245u + 12345u; return ((rnd >> 8) & 0xffffff) / 16777216.0; }
 
 /* one run: `secs` of simulated time; returns through *res what was measured */
-typedef struct { unsigned gaps, fec, plc, late; int fill_first, fill_last, target_last, maxfill; double hz, clicks_per_min; } result;
+typedef struct { unsigned gaps, fec, plc, late; int fill_first, fill_last, fill_least, target_last, maxfill; double hz, clicks_per_min; } result;
 
 static void run(double secs, double ppm, double jitter_ms, double loss, int stalls, result *res) {
   int err;
@@ -50,6 +50,7 @@ static void run(double secs, double ppm, double jitter_ms, double loss, int stal
   int last_sign = 0, fill_sum = 0, fill_n = 0;
   memset(res, 0, sizeof *res);
   res->fill_first = -1;
+  res->fill_least = 1 << 20;
   for (long t = 0; t < (long)(secs * 1000); t++) {
     while (t >= next_send) {   /* the server: a packet every 20 ms of its clock */
       float pcm[960];
@@ -86,6 +87,7 @@ static void run(double secs, double ppm, double jitter_ms, double loss, int stal
         int avg = fill_n ? fill_sum / fill_n : 0;
         if (minutes == 2) res->fill_first = avg;
         res->fill_last = avg;
+        if (minutes >= 2 && avg < res->fill_least) res->fill_least = avg;
         fill_sum = fill_n = 0;
       }
       fill_sum += st.fill_ms; fill_n++;
@@ -153,6 +155,57 @@ static void change(int *before, int *on, int *off, unsigned *gaps) {
   opus_encoder_destroy(enc);
 }
 
+/* the Reserve switched on (200 ms) after the automatic target has grown past it: the target then */
+static int grown(void) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  float pcm[960] = { 0 }, out[240 * 2];
+  unsigned char d[400];
+  unsigned seq = 0;
+  rs_stat st;
+  rs_reset();
+  for (int t = 0; t < 20000; t += 5) {
+    if (t % 20 == 0) ++seq;
+    /* every second a 600 ms hole until 15 s: a gap each time */
+    if (t % 20 == 0 && (t > 15000 || t % 1000 < 400)) rs_packet(seq, d, opus_encode_float(enc, pcm, 960, d, sizeof d));
+    if (t == 16000) rs_set_reserve(200);
+    rs_pull(out, 240, 2);
+  }
+  rs_stats(&st);
+  rs_set_reserve(0);
+  opus_encoder_destroy(enc);
+  return st.target_ms;
+}
+
+/* the PTT: a tone until 100 ms after the press (the way there and back), then silence; the loudest the speaker
+ * plays from the press on, and whether the tone is heard again 2 s later */
+static void press(float *after, float *later) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  float pcm[960], out[240 * 2];
+  unsigned char d[400];
+  unsigned seq = 0;
+  double phase = 0;
+  *after = *later = 0;
+  rs_set_reserve(500);
+  rs_reset();
+  for (int t = 0; t < 9000; t += 5) {
+    if (t % 20 == 0) {
+      float a = t < 5100 || t > 7000 ? 0.5f : 0;
+      for (int i = 0; i < 960; i++) { pcm[i] = a * (float)sin(phase); phase += 2 * M_PI * 1000 / 48000; }
+      rs_packet(++seq, d, opus_encode_float(enc, pcm, 960, d, sizeof d));
+    }
+    if (t == 5000) rs_mute_held();
+    rs_pull(out, 240, 2);
+    for (int i = 0; i < 480; i++) {
+      if (t >= 5000 && t < 7000 && fabsf(out[i]) > *after) *after = fabsf(out[i]);
+      if (t >= 8000 && fabsf(out[i]) > *later) *later = fabsf(out[i]);
+    }
+  }
+  rs_set_reserve(0);
+  opus_encoder_destroy(enc);
+}
+
 int main(void) {
   {
     char b[120];
@@ -207,6 +260,18 @@ int main(void) {
   change(&before, &on, &off, &r.gaps);
   snprintf(b, sizeof b, "%d ms, on: %d ms, off again: %d ms; %u gaps", before, on, off, r.gaps);
   ck("Reserve on and off while playing: takes hold, and lets go", before < 120 && on > 220 && on < 320 && off < 150 && r.gaps == 0, b);
+  rs_set_reserve(300);
+  run(3600, 50, 20, 0, 0, &r);
+  snprintf(b, sizeof b, "the least in any minute %d ms, %u gaps", r.fill_least, r.gaps);
+  ck("Reserve 300 ms, an hour, the PC's clock 50 ppm slow: the drift doesn't eat it", r.fill_least > 240 && r.gaps == 0, b);
+  rs_set_reserve(0);
+  int g = grown();
+  snprintf(b, sizeof b, "target %d ms", g);
+  ck("Reserve 200 ms switched on when the automatic has grown past it: keeps the larger", g > 250, b);
+  float after, later;
+  press(&after, &later);
+  snprintf(b, sizeof b, "loudest %.3f, 2 s later %.2f", after, later);
+  ck("PTT with 500 ms held back: the speaker is silent at once, and plays again later", after < 0.01f && later > 0.4f, b);
   printf("SOUND: %d/%d\n", pass, pass + fail);
   return fail != 0;
 }

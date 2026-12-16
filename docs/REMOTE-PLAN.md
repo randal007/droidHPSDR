@@ -150,7 +150,7 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 | 4a | Server: `server/audio_net.c` is upstream's audio backend for the server: a thread pulls 20 ms from buffered_audio.c's ring every 20 ms (the ring evens out the radio's clock against the PC's), mono, Opus 32 kbit/s with in-band FEC, packet `'A', 1, seq u32, Opus` by UDP to where the rows go. `setPhoneAudio` (the PHONE chip) turns it on, put back by itself after a radio restart. About 15 MB an hour | Built. Simulator: 50 packets a second, no gaps; the 14.1 MHz carrier decodes as 1000 Hz in USB |
 | 4b | Phone: `android/native/app/remote_sound.c`: each packet decoded as it comes; one lost rebuilt from the next one's FEC, more concealed; a ring that starts playing at 80 ms, grows 20 ms after a gap (300 ms at most), shrinks 10 ms after 30 s that never got below 40 ms (60 ms at least); 1 % faster or slower (interpolated) when it drifts 60 ms over or under half the target: the two clocks. AAudio, reopened on a new output (Bluetooth). PHONE in Remote is its own setting, on unless turned off | Built |
 | 4c | Shack speaker: `droid_speaker_mute` in playback.c's wrap of `old_protocol_audio_samples` (zeros, still sent: they pace the packets to the radio). Silent while a phone is connected unless the Remote page's switch is on; back on when the phone goes | Built |
-| 4e | **Reserve (Randal, 2026-12-15, for 5G's stalls):** ☰ RX → Audio, shown in Remote only, kept on the phone (Remote.kt `reserveOn`, `reserveMs`; off at first, 200 ms). On: 4b's buffer starts at that many ms (80-500) and never goes under it, still grows 20 ms a gap (to 300 ms, or the number if higher); a change while playing pauses the sound until it holds that much. Off: automatic, as 4b. deskHPSDR's own "RX Audio Network Reserve" is for Protocol 2 only: it did nothing with the HL2, so Direct shows none. Measured on his 5G that evening: stalls to 417 ms now and then, 42 ms otherwise | **Built**, host test `sound` (4 checks); not tried yet |
+| 4e | **Reserve (Randal, 2026-12-15, for 5G's stalls):** ☰ RX → Audio, shown in Remote only, kept on the phone (Remote.kt `reserveOn`, `reserveMs`; off at first, 200 ms). On: 4b's buffer starts at that many ms (80-500) and never goes under it, still grows 20 ms a gap (to 300 ms, or the number if higher); a change while playing pauses the sound until it holds that much; 1 % slow from 40 ms under it, so the clocks' drift doesn't eat it. The phone's PTT silences what's held back, or the open mic would hear it (`rs_mute_held`). Off: automatic, as 4b. deskHPSDR's own "RX Audio Network Reserve" is for Protocol 2 only: it did nothing with the HL2, so Direct shows none. Measured on his 5G that evening: stalls to 417 ms now and then, 42 ms otherwise | **Built**, host test `sound` (7 checks); not tried yet |
 | 4d | The test proxy, in simulated time: host test `sound` runs remote_sound.c on a made-up network for an hour, three times. Home WiFi (20 ms jitter, clocks 50 ppm apart either way): no gaps, no clicks, the delay settles at 60-100 ms. A bad link (60 ms jitter, 3 % lost, a 250 ms stall every 20 s, 200 ppm): 5208 packets rebuilt by FEC and 171 concealed, 33 short gaps an hour, the buffer at about 250 ms | Passes. Real radio over home WiFi: works (2026-12-14) |
 
 ### 5. Away from home
@@ -160,20 +160,20 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
 - WiFi to mobile and back without a restart; screen off; a bad link drops
   waterfall rows before sound.
 - **Done when:** Randal drives around with it.
-- **Randal, 2026-12-14: receive over Tailscale "worked great"** (the waterfall went to his phone's Tailscale address,
-  100.120.199.51; the server logged no lost packets). Still to do: direct or relayed and the delay, WiFi to mobile and
+- **Randal, 2026-12-14: receive over Tailscale "worked great"** (the waterfall went to his phone's Tailscale
+  address). Still to do: direct or relayed and the delay, WiFi to mobile and
   back, screen off, the drive.
 - **2026-12-15: transmit over Tailscale through the amp "worked GREAT"** (40 m LSB, 18:23-18:25, Randal walking
   away from the PC; drive turned down on purpose, he won't run full power where he can't see the amp: longest over
   48 s, every mic packet played, 0 rebuilt or concealed). **Relayed, never direct**: Tailscale's New York relay first
   (pings 2-4.5 s settling to 175-285 ms; the phone gives up after 3 s without a word from the server, so it hung up
   and reconnected several times: the churn in the log), then Seattle (about 70 ms, "much faster"). The router
-  (192.168.88.1, MikroTik) offers no UPnP / NAT-PMP.
-- **Direct over mobile data since 2026-12-15 20:10:** Randal forwarded UDP 41641 on the router to the PC
-  (192.168.88.5; rule comment "Tailscale direct to desktop") and opened it in the PC's ufw. On 5G the phone starts on
-  the Seattle relay and goes direct within a few pings (72.143.221.116): mostly 37-74 ms, some spikes of 240-370 ms;
+  offers no UPnP / NAT-PMP.
+- **Direct over mobile data since 2026-12-15 20:10:** Randal forwarded Tailscale's UDP port on
+  the router to the PC and opened it in the PC's firewall. On 5G the phone starts on
+  the Seattle relay and goes direct within a few pings: mostly 37-74 ms, some spikes of 240-370 ms;
   Seattle was mostly 45-85 ms, so the gain is not depending on the relay it gets, more than speed. Check with
-  `tailscale ping 100.120.199.51` (WiFi must be off on the phone: at home it is always direct over the LAN).
+  `tailscale ping <the phone>` (WiFi must be off on the phone: at home it is always direct over the LAN).
   **First Remote session on it:** 20:14:53-20:15:30, receive only, direct, hung up by the phone; no reconnects.
   Still to do: a longer one, and a short over.
 - **Suggested, not decided:** let the phone wait longer than 3 s while

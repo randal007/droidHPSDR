@@ -13,7 +13,7 @@ next, what's waiting on whom. Session history lives in git and in
   - **On the air remotely, 2026-12-15 (REMOTE-PLAN 7g):** voice through the amp at full power over home WiFi "looks to
     work great", no relay chatter; then over Tailscale walking away from the PC "worked GREAT" (drive down on purpose:
     Randal won't run full power where he can't see the amp). Tailscale was relayed then (New York, then Seattle ~70 ms).
-    **Since 20:10 it goes direct on 5G**: Randal forwarded UDP 41641 on the router (REMOTE-PLAN 5). A first 37 s
+    **Since 20:10 it goes direct on 5G**: Randal forwarded Tailscale's UDP port on the router (REMOTE-PLAN 5). A first 37 s
     of Remote on that link (receive only) had no reconnects. **Next: a longer one** (a few minutes, a short low-drive
     over), then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
@@ -43,7 +43,7 @@ next, what's waiting on whom. Session history lives in git and in
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
 - **On the phone: e5303f3e (installed 2026-12-15 19:32: the Remote fixes, LINK_PROTO 4, the step buttons, the Spots
-  fields)**, over adb on WiFi (wireless debugging, 192.168.88.182; it lasts until the phone restarts or switches it
+  fields)**, over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
   off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
