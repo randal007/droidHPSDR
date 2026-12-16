@@ -15,7 +15,7 @@
  *  - The phone's Reserve setting (rs_set_reserve, ms; 0 = off, all as above): the target starts there and never
  *    goes under it; it still grows. A change while playing holds the sound until the ring has the new target.
  *    1 % slow from 40 ms under the target already, not half of it: the clocks' drift must not eat the reserve.
- *  - The phone's PTT (rs_mute_held): what the ring holds then plays as silence, or the open mic would hear it.
+ *  - While the phone's mic is open (rs_mute) it all plays as silence, or the mic would hear the band.
  *  - The PC's and the phone's 48 kHz clocks differ a little: when the ring holds 60 ms more than the
  *    target, playback runs 1 % fast (linear interpolation, as buffered_audio.c's catch-up) until it's
  *    back near the target; under half the target, 1 % slow.
@@ -51,8 +51,7 @@ static atomic_int draining;         /* rs_drain: play what's there even under th
 /* the consumer's state (the playback thread only) */
 static atomic_int reserve;          /* samples, 0 = automatic (rs_set_reserve) */
 static int reserve_used;            /* the one the consumer's target was made with */
-static atomic_int mute_asked;       /* rs_mute_held */
-static int mute_left;               /* the consumer's: samples still to play as silence */
+static atomic_int muted;            /* rs_mute */
 static int primed, target = TARGET_START, speed;   /* speed: 0, +1 fast, -1 slow */
 static double frac;
 static long quiet_frames;
@@ -72,8 +71,7 @@ void rs_set_reserve(int ms) {
   atomic_store(&reserve, ms <= 0 ? 0 : (ms < 60 ? 60 : ms > 500 ? 500 : ms) * MS);
 }
 
-/* The server's sound from before it heard of the PTT is still on its way too: 200 ms more. */
-void rs_mute_held(void) { atomic_store(&mute_asked, 1); }
+void rs_mute(int on) { atomic_store(&muted, on); }
 
 static void push(const float *v, int n) {
   unsigned in = atomic_load_explicit(&in_pt, memory_order_relaxed);
@@ -161,7 +159,6 @@ void rs_pull(float *out, int frames, int channels) {
     if (reserve_used > was && had > target) target = had;   /* turned on or up: keep what it had grown to */
     if (fill < target) primed = 0;   /* hold until there is that much; more than that plays out 1 % fast, below */
   }
-  if (atomic_exchange(&mute_asked, 0)) mute_left = fill + 200 * MS;
   atomic_store(&st_fill, (unsigned)fill);
   atomic_store(&st_target, (unsigned)target);
   if (!primed && (fill >= target || (atomic_load(&draining) && fill >= 2))) primed = 1;
@@ -171,6 +168,7 @@ void rs_pull(float *out, int frames, int channels) {
     else if (fill < (reserve_used ? target - 40 * MS : target / 2)) speed = -1;
     else if ((speed == 1 && fill <= target + 10 * MS) || (speed == -1 && fill >= target)) speed = 0;
   }
+  int quiet = atomic_load(&muted);
   double step = speed > 0 ? 1.01 : speed < 0 ? 0.99 : 1.0;
   for (int i = 0; i < frames; i++) {
     float v = 0;
@@ -193,8 +191,7 @@ void rs_pull(float *out, int frames, int channels) {
         while (frac >= 1.0) { frac -= 1.0; o++; }
       }
     }
-    if (mute_left > 0) { mute_left--; v = 0; }
-    for (int c = 0; c < channels; c++) *out++ = v;
+    for (int c = 0; c < channels; c++) *out++ = quiet ? 0 : v;
   }
   atomic_store_explicit(&out_pt, o, memory_order_release);
   if (primed && (quiet_frames += frames) > 30L * 48000) {   /* 30 s, never near empty: a little less delay */

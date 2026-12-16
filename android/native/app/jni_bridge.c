@@ -486,8 +486,10 @@ JNIEXPORT void JNICALL FN(remoteSoundPacket)(JNIEnv *env, jobject self, jlong se
 /* remote voice (7d): the mic on or off; the next Opus packet into buf (its length, 0 none yet, -1 stopped) */
 JNIEXPORT jboolean JNICALL FN(remoteMic)(JNIEnv *env, jobject self, jboolean on) {
   (void)env; (void)self;
-  if (on) rs_mute_held();   /* the speaker must not play the last half second into the open mic */
-  return droid_remote_mic(on) ? JNI_TRUE : JNI_FALSE;
+  if (on) rs_mute(1);   /* the speaker must not play the band into the open mic: silent before it opens */
+  int ok = droid_remote_mic(on);
+  if (!on) rs_mute(0);
+  return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT jint JNICALL FN(remoteMicNext)(JNIEnv *env, jobject self, jbyteArray buf, jint timeoutMs) {

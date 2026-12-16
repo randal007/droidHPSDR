@@ -15,7 +15,7 @@ void rs_packet(uint32_t seq, const uint8_t *data, int n);   /* one Opus packet f
 void rs_pull(float *out, int frames, int channels);         /* the player's callback: the next frames */
 void rs_stats(rs_stat *s);
 void rs_set_reserve(int ms);                                /* the least it holds back, 60-500 ms; 0 = automatic (any thread) */
-void rs_mute_held(void);                                    /* the phone's PTT: what's held back plays as silence (any thread) */
+void rs_mute(int on);                                       /* the phone's mic is open: play silence (any thread) */
 /* the server's mic (server/mic_net.c): afresh now, only while nothing pulls; and play out what's left (the release) */
 void rs_reset_now(void);
 void rs_drain(int on);

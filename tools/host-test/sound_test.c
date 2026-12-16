@@ -177,28 +177,32 @@ static int grown(void) {
   return st.target_ms;
 }
 
-/* the PTT: a tone until 100 ms after the press (the way there and back), then silence; the loudest the speaker
- * plays from the press on, and whether the tone is heard again 2 s later */
-static void press(float *after, float *later) {
+/* the mic open from 5 s to 7 s, 500 ms held back: a tone until 400 ms after the press (a slow link's way there and
+ * back), then silence (the server transmits), the tone again from 7 s. `hole`: nothing came for 0.8 s just before
+ * the press, so the ring refills during it. The loudest the speaker plays while the mic is open, and after 8 s */
+static void press(int hole, float *during, float *later) {
   int err;
   OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
   float pcm[960], out[240 * 2];
   unsigned char d[400];
   unsigned seq = 0;
   double phase = 0;
-  *after = *later = 0;
+  *during = *later = 0;
   rs_set_reserve(500);
   rs_reset();
   for (int t = 0; t < 9000; t += 5) {
     if (t % 20 == 0) {
-      float a = t < 5100 || t > 7000 ? 0.5f : 0;
+      float a = t < 5400 || t > 7000 ? 0.5f : 0;
       for (int i = 0; i < 960; i++) { pcm[i] = a * (float)sin(phase); phase += 2 * M_PI * 1000 / 48000; }
-      rs_packet(++seq, d, opus_encode_float(enc, pcm, 960, d, sizeof d));
+      int n = opus_encode_float(enc, pcm, 960, d, sizeof d);
+      ++seq;
+      if (!hole || t < 4100 || t >= 4900) rs_packet(seq, d, n);
     }
-    if (t == 5000) rs_mute_held();
+    if (t == 5000) rs_mute(1);
+    if (t == 7000) rs_mute(0);
     rs_pull(out, 240, 2);
     for (int i = 0; i < 480; i++) {
-      if (t >= 5000 && t < 7000 && fabsf(out[i]) > *after) *after = fabsf(out[i]);
+      if (t >= 5000 && t < 7000 && fabsf(out[i]) > *during) *during = fabsf(out[i]);
       if (t >= 8000 && fabsf(out[i]) > *later) *later = fabsf(out[i]);
     }
   }
@@ -268,10 +272,13 @@ int main(void) {
   int g = grown();
   snprintf(b, sizeof b, "target %d ms", g);
   ck("Reserve 200 ms switched on when the automatic has grown past it: keeps the larger", g > 250, b);
-  float after, later;
-  press(&after, &later);
-  snprintf(b, sizeof b, "loudest %.3f, 2 s later %.2f", after, later);
-  ck("PTT with 500 ms held back: the speaker is silent at once, and plays again later", after < 0.01f && later > 0.4f, b);
+  for (int hole = 0; hole < 2; hole++) {
+    float during, later;
+    press(hole, &during, &later);
+    snprintf(b, sizeof b, "loudest %.3f, 1 s after it %.2f", during, later);
+    ck(hole ? "...also pressed just after a dropout" : "the phone's mic open, 500 ms held back: the speaker is silent, and plays again after",
+       during == 0 && later > 0.4f, b);
+  }
   printf("SOUND: %d/%d\n", pass, pass + fail);
   return fail != 0;
 }

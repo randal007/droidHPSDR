@@ -18,10 +18,8 @@ next, what's waiting on whom. Session history lives in git and in
     over), then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
-  - **Reserve for Remote's sound (REMOTE-PLAN 4e; Randal, 2026-12-15): built, not installed.** Two review rounds done
-    (the second saw ee37b978); it found the PTT can still leave a little old receive sound in the open mic
-    (`rs_mute_held` in remote_sound.c counts down while the buffer refills, and 200 ms is short on a slow link).
-    **Waits on Randal:** keep the speaker silent the whole time the phone's mic is open instead, then a third review.
+  - **Reserve for Remote's sound (REMOTE-PLAN 4e; Randal, 2026-12-15): built, not installed.** The speaker is
+    silent while the phone's mic is open. Reviewed in three rounds (Randal agreed to the third).
   - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
     Randal hasn't said yet how the screens looked):** the TX page in Remote shows the server's
     "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:
