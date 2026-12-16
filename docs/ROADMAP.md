@@ -6,21 +6,29 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-15 (evening).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
+*Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
 - **Remote operation (M10)**, `docs/REMOTE-PLAN.md` (11 sections; started 2026-12-08 at Randal's request):
   - **1-4 work on the real radio** (server, link and pairing, waterfall, sound over home WiFi).
   - **On the air remotely, 2026-12-15 (REMOTE-PLAN 7g):** voice through the amp at full power over home WiFi "looks to
     work great", no relay chatter; then over Tailscale walking away from the PC "worked GREAT" (drive down on purpose:
     Randal won't run full power where he can't see the amp). Tailscale was relayed then (New York, then Seattle ~70 ms).
-    **Since 20:10 it goes direct on 5G** (REMOTE-PLAN 5). A first 37 s
-    of Remote on that link (receive only) had no reconnects. **Next: a longer one** (a few minutes, a short low-drive
-    over), then read the server log. The poor New York
+    **Since 20:10 it goes direct on 5G** (REMOTE-PLAN 5). One Remote
+    session ran 20:40-22:38, receive only, without a reconnect (direct 5G whenever it was looked at). **Next: a short low-drive over on 5G**, then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
-  - **Reserve for Remote's sound (REMOTE-PLAN 4e; Randal, 2026-12-15): built, not installed.** The speaker is
-    silent while the phone's mic is open, unless MON is on with headphones. Reviewed after
-    each step (Randal agreed to every round past the second). To try: Reserve on 5G, MON in Remote.
+  - **Built after the 19:32 install, up to d6274a2d, NOT on the phone yet** (the phone wasn't on home WiFi with Wireless
+    debugging): `ADB_SERIAL=<ip:port> android/build-app.sh install`. The server needs no update. In it:
+    - **Reserve** for Remote's sound (REMOTE-PLAN 4e): ☰ RX → Audio, Remote only, off at first, 200 ms. To try on 5G.
+    - **The speaker is silent while the phone's mic is open** in Remote: the band's last 60-300 ms went into the mic at
+      every press. To try: PTT with the speaker up.
+    - **MON in Remote** plays only into headphones, else "MON needs headphones in Remote". Four review findings left as
+      they are (REVIEW-TODO 22): whether to use MON there is Randal's to judge (2026-12-15). To try at low drive.
+    - An old frequency no longer shows for a moment while tuning in Remote (REVIEW-TODO 21).
+    - **The next review starts after d6274a2d.**
+  - **5G, measured 20:42-20:47:** direct, 42 ms typical; 4 stalls in 5 minutes, up to 417 ms, all on the cell side.
+    Separately 2-5 % of the packets coming in to the PC get lost beyond the home line; Randal asks for a rerun in the
+    morning. The phone's own sound counts ("remote sound: off ..." in its log) not read yet.
   - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
     Randal hasn't said yet how the screens looked):** the TX page in Remote shows the server's
     "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:

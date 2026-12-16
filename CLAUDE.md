@@ -422,6 +422,10 @@ that only counts up (link.c's header); a test that sends raw lines must sign the
 **Remote voice (7b-7d):** in Remote, `txSet(PTT)` doesn't go over TCP: RemoteEngine sends the phone's mic
 (remote_mic.c) as signed UDP packets carrying the PTT, and server/mic_net.c keys from them (its jitter buffer is
 remote_sound.c's core, linked into the server). Host test `voice`.
+**Remote's sound and the open mic (2026-12-15):** the phone plays silence while its mic is open (`rs_mute`, set in
+jni_bridge.c `remoteMic`), except MON into headphones (`rs_monitor`). Keep it: the buffer holds up to 500 ms of band
+sound (the Reserve setting), and a speaker next to an open mic puts that on the air. deskHPSDR's own "RX Audio Network
+Reserve" only acts with Protocol 2 radios, so never with the HL2.
 **The settings page (section 8):** `server/web.c` serves `server/page.html` (built into the program with .incbin)
 on 127.0.0.1:<port+1> (50101) only, inside the main loop; every request but the page carries the token written into
 the page (X-Token), and the Host header must be 127.0.0.1 or localhost. "What happened" is `web_event()`. Host test

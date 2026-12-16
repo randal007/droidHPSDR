@@ -172,8 +172,7 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
   the Seattle relay and goes direct within a few pings: mostly 37-74 ms, some spikes of 240-370 ms;
   Seattle was mostly 45-85 ms, so the gain is not depending on the relay it gets, more than speed. Check with
   `tailscale ping <the phone>` (WiFi must be off on the phone: at home it is always direct over the LAN).
-  **First Remote session on it:** 20:14:53-20:15:30, receive only, direct, hung up by the phone; no reconnects.
-  Still to do: a longer one, and a short over.
+  One Remote session ran 20:40-22:38, receive only, without a reconnect (direct 5G whenever it was looked at). Still to do: a short over.
 - **Suggested, not decided:** let the phone wait longer than 3 s while
   receiving (say 8 s) with a "link stalled" note; transmit safety stays at the server's 1 s. Still to do: WiFi to
   mobile and back, screen off, the drive.

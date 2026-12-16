@@ -143,3 +143,10 @@ can happen in his setup.
 21. **Fixed 2026-12-15:** host test `remote`, "no jumping back while the server catches up", failed now and then under
     load. A real race in RemoteEngine.kt: the status reader set `ack` before the new values, and status() read them
     in the wrong order, so an old frequency could show for one poll.
+22. **MON in Remote** (Transmit.kt `remoteMon`, `onHeadphones`), the review of d6274a2d; Randal 2026-12-15: install as it
+    is, the user can tell when to leave MON off. What they mean on the air: the phone's speaker feeding its open mic.
+    - The check asks where media goes, not where our stream plays (Samsung's "Separate app sound" could differ; not
+      tried). If it matters: AAudioStream_getDeviceId in remote_sound.c, an unknown device counts as the speaker.
+    - Android 12 / 12L: any connected headset counts, also when the speaker plays. The same fix.
+    - A USB speaker counts as headphones (TYPE_USB_DEVICE), as a Bluetooth one does.
+    - The MON note can replace "The phone's mic couldn't open" (both are Tx.note).
