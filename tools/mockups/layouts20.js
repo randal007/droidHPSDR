@@ -44,7 +44,38 @@ const capsule = () => at(316, 78, `<div class="row" style="height:100%">
 // the edges of the waterfall as tap zones: no button, a faint chevron (O9)
 const edge = (x, dir) => at(x, 200, `<div style="opacity:.55">${chev(dir, 26)}</div>`, `width:58px;height:122px;display:flex;align-items:center;justify-content:center;background:linear-gradient(${dir < 0 ? '90deg' : '270deg'},rgba(255,255,255,.10),transparent)`);
 
+// ---- round 2 (Randal, 2026-12-15: O4 yes; plus a pair under the VFO box, split, each lined up with one of its
+// edges, with its own switch in Screen -> SHOW ON SCREEN). Every round-2 picture has O4's chip row too.
+const PL = 266, PR = 566, PB = 70;                         // the VFO box: left and right edges, bottom
+const r2 = (body, id, t) => ({ html: cv('c', 0, 0, W, 384) + H.meterCard() + H.tBtns() + H.pill() + chipArrows() + body + hole() + cap(id, t), canvases: [['#c', SPEC()]] });
+const box = (x, y, w, h, dir, r, inner = chev(dir, 20), st = '') => at(x, y, inner, `width:${w}px;height:${h}px;border-radius:${r};${GL};${st}`);
+const stepTxt = (dir, t) => `<span class="row" style="gap:4px;font-size:12px;font-weight:600;color:#e9eef7">${dir < 0 ? chev(-1, 16) + t : t + chev(1, 16)}</span>`;
+const sheet = () => H.panel('Screen', 'what the main screen shows', `
+  <div class="row" style="gap:14px;margin-top:6px;align-items:flex-start">
+    <div style="flex:1">${H.lbl('FFT SIZE (finer = narrower bins, slower)')}${H.seg(['Auto', '1k', '2k'], 'Auto', 30)}<div style="height:4px"></div>${H.seg(['4k', '8k', '16k'], '', 30)}
+      ${H.lbl('ZOOM', '10px 0 4px')}<div class="col" style="gap:5px">${H.tog('Save zoom level', true, 'start at the last span')}${H.tog('Preserve narrow peaks', true)}</div></div>
+    <div style="flex:1">${H.lbl('SHOW ON SCREEN')}<div class="col" style="gap:5px">
+      ${H.tog('Meter', true)}${H.tog('VFO pill', true)}
+      ${H.tog('Step arrows under the VFO', true, '', 'box-shadow:inset 0 0 0 1.5px rgba(63,208,255,.8)')}
+      ${H.tog('Bottom row', true)}${H.tog('Band plan bar', true)}${H.tog('Info bar', false)}${H.tog('Frequency axis', true)}</div>
+      <div class="dim" style="font-size:10.5px;margin-top:6px">The arrows on the STEP chip are always there. Full screen: always.</div></div></div>`);
+
 Object.assign(LAYOUTS, {
+  // round 2: the split pair under the VFO box
+  O13: () => r2(round(PL, PB + 8, -1, 40) + round(PR - 40, PB + 8, 1, 40), 'O13', 'round, 40 dp, each under a corner of the VFO box'),
+  O14: () => r2(box(PL, PB + 6, 64, 34, -1, '17px') + box(PR - 64, PB + 6, 64, 34, 1, '17px'), 'O14', 'short capsules, lined up with the box edges'),
+  O15: () => r2(box(PL + 1, PB, 86, 30, -1, '0 0 8px 16px', chev(-1, 20), 'border-top:none') + box(PR - 87, PB, 86, 30, 1, '0 0 16px 8px', chev(1, 20), 'border-top:none'),
+    'O15', 'tabs hanging from the box\'s bottom corners, as part of it'),
+  O16: () => r2(box(PL, PB + 6, 100, 36, -1, '12px') + box(PR - 100, PB + 6, 100, 36, 1, '12px'), 'O16', 'wide: each a third of the box, the VFO line runs through the gap'),
+  O17: () => r2(box(PL, PB + 6, 74, 32, -1, '16px', stepTxt(-1, '1k')) + box(PR - 74, PB + 6, 74, 32, 1, '16px', stepTxt(1, '1k')), 'O17', 'with the step on them: what a tap does'),
+  O18: () => r2(round(PL + 3, PB + 8, -1, 34, 'background:rgba(10,16,30,.22);border-color:rgba(255,255,255,.14)') +
+    round(PR - 37, PB + 8, 1, 34, 'background:rgba(10,16,30,.22);border-color:rgba(255,255,255,.14)'), 'O18', 'small and fainter (about 22 %)'),
+  O19: () => r2(box(PL, PB + 6, 300, 32, 0, '16px', `<div class="row" style="width:100%;justify-content:space-between;padding:0 14px">${chev(-1, 20)}<span class="dim" style="font-size:10.5px">step 1 kHz</span>${chev(1, 20)}</div>`, 'background:rgba(10,16,30,.18)'),
+    'O19', 'one strip as wide as the box, arrows at its ends (the middle shows the step)'),
+  O20: () => r2(round(PL - 52, 13, -1, 44) + round(PR + 8, 13, 1, 44), 'O20', 'for comparison: beside the box, not under it (O1, a bit smaller)'),
+  O21: () => r2(round(PL, PB + 8, -1, 40, 'background:rgba(63,208,255,.35);border-color:rgba(63,208,255,.9);box-shadow:0 0 14px rgba(63,208,255,.5)') + round(PR - 40, PB + 8, 1, 40) +
+    at(PL + 48, PB + 16, '<span style="font-size:12px;font-weight:600;color:#3fd0ff;text-shadow:0 0 3px #000,0 0 3px #000">−1 kHz</span>'), 'O21', 'O13 while the left one is held: it lights up, the step shows'),
+  O22: () => ({ html: cv('c', 0, 0, W, 384) + H.meterCard() + H.tBtns() + H.pill() + chipArrows() + sheet(), canvases: [['#c', SPEC()]] }),
   O1: () => scr(round(200, 13, -1) + round(580, 13, 1), 'O1', 'either side of the frequency'),
   O2: () => ({ html: cv('c', 0, 0, W, 384) + H.meterCard() + H.tBtns() + pillArrows() + H.chipRow('locked', CH) + hole() + cap('O2', 'built into the ends of the frequency box'), canvases: [['#c', SPEC()]] }),
   O3: () => scr(tab(0, 214, -1, 40, 96, '0 14px 14px 0') + tab(792, 214, 1, 40, 96, '14px 0 0 14px'), 'O3', 'tabs on the screen edges, under the camera hole'),
