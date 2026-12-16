@@ -13,8 +13,9 @@ next, what's waiting on whom. Session history lives in git and in
   - **On the air remotely, 2026-12-15 (REMOTE-PLAN 7g):** voice through the amp at full power over home WiFi "looks to
     work great", no relay chatter; then over Tailscale walking away from the PC "worked GREAT" (drive down on purpose:
     Randal won't run full power where he can't see the amp). Tailscale was relayed then (New York, then Seattle ~70 ms).
-    **Since 20:10 it goes direct on 5G**: Randal forwarded UDP 41641 on the router (REMOTE-PLAN 5). **Next: Remote over
-    5G on that link** (listen a few minutes, a short low-drive over), then read the server log. The poor New York
+    **Since 20:10 it goes direct on 5G**: Randal forwarded UDP 41641 on the router (REMOTE-PLAN 5). A first 37 s
+    of Remote on that link (receive only) had no reconnects. **Next: a longer one** (a few minutes, a short low-drive
+    over), then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
   - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
