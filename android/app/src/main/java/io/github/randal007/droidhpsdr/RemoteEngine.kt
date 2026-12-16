@@ -231,7 +231,7 @@ class RemoteEngine private constructor(
                 val w = l.split(" ")
                 when (w[0]) {
                     "status" -> {
-                        if (w.size >= 2 + 27) { ack = w[1].toLong(); st = nums(w, 2) }
+                        if (w.size >= 2 + 27) { st = nums(w, 2); ack = w[1].toLong() }   // in this order: status() reads them the other way round
                         val now = nowMs()
                         val gap = if (lastStatusAt != 0L) now - lastStatusAt else 0L
                         if (gap > 200) synchronized(gaps) { val i = gapN++ % 16; gaps[2 * i] = now; gaps[2 * i + 1] = gap }
@@ -474,9 +474,12 @@ class RemoteEngine private constructor(
     override fun setRowDelayMs(ms: Int) { send("setRowDelayMs", ms) }
 
     override fun status(out: DoubleArray) {
+        // what's still pending first, the server's values after: one done meanwhile is then in st already
+        // (the other way round, an old value showed for a moment while tuning: host test "no jumping back")
+        val set = pending.entries.filter { it.value.second > ack }.map { it.key to it.value.first }
         val s = st.copyOf()
         if (gone != null) s[0] = 0.0
-        for ((i, v) in pending) if (v.second > ack && i < s.size) s[i] = v.first
+        for ((i, v) in set) if (i < s.size) s[i] = v
         s[12] = if (phoneAudio) 1.0 else 0.0
         System.arraycopy(s, 0, out, 0, minOf(s.size, out.size))
     }
