@@ -214,8 +214,9 @@ object Tx {
 
     /** Remote connected / gone back to Direct (Remote.kt): the switch shown is the server's (off at every
      *  connection, until its first values come) or the phone's own again. */
+    private val engineLock = Any()
     fun engineChanged(remote: Boolean) {
-        enabled.value = if (remote) false else prefs.getBoolean("enabled", false)
+        synchronized(engineLock) { enabled.value = if (remote) false else prefs.getBoolean("enabled", false) }
         if (!remote) remoteOnAir(false)
     }
 
@@ -324,10 +325,12 @@ object Tx {
     /** Radio's poll loop (every 50 ms while running). */
     fun poll(buf: DoubleArray) {
         if (!running) { clearLive(); remoteOnAir(false); return }
-        if (engine.txGet(buf) != COUNT) return
-        remoteOnAir(engine !== Native && buf[ON_AIR] != 0.0)
+        val e = engine   // one engine for the whole poll (code review: Remote.disconnect() switches it on its own thread)
+        if (e.txGet(buf) != COUNT) return
+        remoteOnAir(e !== Native && buf[ON_AIR] != 0.0)
         val fresh = System.currentTimeMillis() - lastSetMs > 800
-        if (fresh && engine !== Native) enabled.value = buf[ENABLED] != 0.0   // Remote: show the switch that decides
+        // Remote: show the switch that decides; under the lock engineChanged() takes, and only if still connected
+        if (fresh && e !== Native) synchronized(engineLock) { if (engine === e) enabled.value = buf[ENABLED] != 0.0 }
         val a = if (fresh) buf.copyOf() else v.value.copyOf().also {
             for (i in LIVE until LIVE_END) it[i] = buf[i]
             it[PTT] = buf[PTT]; it[TUNE] = buf[TUNE]
