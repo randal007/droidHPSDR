@@ -17,8 +17,7 @@ next, what's waiting on whom. Session history lives in git and in
     session ran 20:40-22:38, receive only, without a reconnect (direct 5G whenever it was looked at). **Next: a short low-drive over on 5G**, then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
-  - **Built after the 19:32 install, up to d6274a2d, NOT on the phone yet** (the phone wasn't on home WiFi with Wireless
-    debugging): `ADB_SERIAL=<ip:port> android/build-app.sh install`. The server needs no update. In it:
+  - **Installed 2026-12-15 22:45 (d6274a2d), none of it tried yet.** The server needed no update. New in it:
     - **Reserve** for Remote's sound (REMOTE-PLAN 4e): ☰ RX → Audio, Remote only, off at first, 200 ms. To try on 5G.
     - **The speaker is silent while the phone's mic is open** in Remote: the band's last 60-300 ms went into the mic at
       every press. To try: PTT with the speaker up.
@@ -28,7 +27,9 @@ next, what's waiting on whom. Session history lives in git and in
     - **The next review starts after d6274a2d.**
   - **5G, measured 20:42-20:47:** direct, 42 ms typical; 4 stalls in 5 minutes, up to 417 ms, all on the cell side.
     Separately 2-5 % of the packets coming in to the PC get lost beyond the home line; Randal asks for a rerun in the
-    morning. The phone's own sound counts ("remote sound: off ..." in its log) not read yet.
+    morning. The phone's sound counts for 20:40-22:38
+    (before Reserve): 353585 packets, 35 lost (27 rebuilt, 8 concealed), **69 gaps**, the automatic buffer back down at
+    its least, 60 ms: the stalls, not loss, made the gaps. Compare with Reserve on.
   - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
     Randal hasn't said yet how the screens looked):** the TX page in Remote shows the server's
     "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:
@@ -53,8 +54,7 @@ next, what's waiting on whom. Session history lives in git and in
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: e5303f3e (installed 2026-12-15 19:32: the Remote fixes, LINK_PROTO 4, the step buttons, the Spots
-  fields)**, over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
+- **On the phone: d6274a2d (installed 2026-12-15 22:45; LINK_PROTO 4)**, over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
   off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
