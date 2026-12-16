@@ -12,11 +12,13 @@ next, what's waiting on whom. Session history lives in git and in
   - **1-4 work on the real radio** (server, link and pairing, waterfall, sound over home WiFi).
   - **On the air remotely, 2026-12-15 (REMOTE-PLAN 7g):** voice through the amp at full power over home WiFi "looks to
     work great", no relay chatter; then over Tailscale walking away from the PC "worked GREAT" (drive down on purpose:
-    Randal won't run full power where he can't see the amp). Tailscale was **relayed** (New York, then Seattle ~70 ms),
-    never direct: the router has no UPnP; forwarding UDP 41641 to the PC is suggested (his call). The poor New York
+    Randal won't run full power where he can't see the amp). Tailscale was relayed then (New York, then Seattle ~70 ms).
+    **Since 20:10 it goes direct on 5G**: Randal forwarded UDP 41641 on the router (REMOTE-PLAN 5). **Next: Remote over
+    5G on that link** (listen a few minutes, a short low-drive over), then read the server log. The poor New York
     stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
     receiving, with a "link stalled" note.
-  - **Fixed from that test (installed 19:32, not seen on the air yet):** the TX page in Remote shows the server's
+  - **Fixed from that test (installed 19:32; a WiFi session 19:33-19:37 with two short overs had no lost mic packets;
+    Randal hasn't said yet how the screens looked):** the TX page in Remote shows the server's
     "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:
     phone and server go together; the server on this PC is updated).
   - Still to do in 5 and 7: WiFi to mobile and back, screen off, the drive; the new TX meter card on the air; BT mic,

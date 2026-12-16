@@ -167,8 +167,13 @@ Steps (built 2026-12-13/14, tested on the simulator; then one review, then Randa
   48 s, every mic packet played, 0 rebuilt or concealed). **Relayed, never direct**: Tailscale's New York relay first
   (pings 2-4.5 s settling to 175-285 ms; the phone gives up after 3 s without a word from the server, so it hung up
   and reconnected several times: the churn in the log), then Seattle (about 70 ms, "much faster"). The router
-  (192.168.88.1, MikroTik) offers no UPnP / NAT-PMP; forwarding UDP 41641 to the PC would likely give a direct link
-  (suggested, Randal's call, not done). **Suggested, not decided:** let the phone wait longer than 3 s while
+  (192.168.88.1, MikroTik) offers no UPnP / NAT-PMP.
+- **Direct over mobile data since 2026-12-15 20:10:** Randal forwarded UDP 41641 on the router to the PC
+  (192.168.88.5; rule comment "Tailscale direct to desktop") and opened it in the PC's ufw. On 5G the phone starts on
+  the Seattle relay and goes direct within a few pings (72.143.221.116): mostly 37-74 ms, some spikes of 240-370 ms;
+  Seattle was mostly 45-85 ms, so the gain is not depending on the relay it gets, more than speed. Check with
+  `tailscale ping 100.120.199.51` (WiFi must be off on the phone: at home it is always direct over the LAN).
+  **Remote itself has not been used over the direct 5G link yet.** **Suggested, not decided:** let the phone wait longer than 3 s while
   receiving (say 8 s) with a "link stalled" note; transmit safety stays at the server's 1 s. Still to do: WiFi to
   mobile and back, screen off, the drive.
 
