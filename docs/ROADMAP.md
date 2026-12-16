@@ -6,36 +6,42 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-15.* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
+*Offload 2026-12-15 (evening).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
 - **Remote operation (M10)**, `docs/REMOTE-PLAN.md` (11 sections; started 2026-12-08 at Randal's request):
   - **1-4 work on the real radio** (server, link and pairing, waterfall, sound over home WiFi).
-  - **5, away from home:** receive over Tailscale "worked great" (Randal, 2026-12-14). Still to do: direct or relayed
-    and the delay on mobile data, WiFi to mobile and back, screen off, the drive.
-  - **6 transmit safety and 7 voice transmit: built, simulator tests pass; voice works into the dummy load**
-    (2026-12-14 19:05, 0.3-0.7 W at drive 42, after MIC GAIN was raised: **the server keeps its own radio settings,
-    separate from Direct's**: MIC GAIN, drive and TUNE drive are set once in Remote). The phone's TX meters had looked
-    full at -20 dB, so the meter card was redrawn (**Randal's pick D**, A a close second; installed 2026-12-15, not seen on
-    the air yet). Still to do (REMOTE-PLAN 7f): look at the new meter card, BT mic, re-press, WiFi pull, kill -9 the
-    server during TUNE, then mobile data and on the air.
-  - **8, the server's settings page: built.** 127.0.0.1:50101, the icon in the app launcher, the tray icon (pinned on
-    Randal's bar in `~/.config/omarchy/shell.json`). Installed on this PC with `server/install.sh` as a systemd user
-    service, running now; "start by itself" is off (the page's switch). **8d waits on Randal at the PC:** each setting,
-    New key and pair again, STOP during TUNE, a tray click opening Brave with no chooser.
+  - **On the air remotely, 2026-12-15 (REMOTE-PLAN 7g):** voice through the amp at full power over home WiFi "looks to
+    work great", no relay chatter; then over Tailscale walking away from the PC "worked GREAT" (drive down on purpose:
+    Randal won't run full power where he can't see the amp). Tailscale was **relayed** (New York, then Seattle ~70 ms),
+    never direct: the router has no UPnP; forwarding UDP 41641 to the PC is suggested (his call). The poor New York
+    stretch made the phone hang up and reconnect (its 3 s watchdog): **suggested, not decided:** wait longer while
+    receiving, with a "link stalled" note.
+  - **Fixed from that test (installed 19:32, not seen on the air yet):** the TX page in Remote shows the server's
+    "Transmit enabled" (off at every connection: Randal's pick), and the TX spectrum shows in Remote (LINK_PROTO 4:
+    phone and server go together; the server on this PC is updated).
+  - Still to do in 5 and 7: WiFi to mobile and back, screen off, the drive; the new TX meter card on the air; BT mic,
+    re-press, WiFi pull, kill -9 the server during TUNE; mobile data.
+  - **8, the server's settings page: built.** 127.0.0.1:50101, launcher icon, tray icon (pinned on Randal's bar in
+    `~/.config/omarchy/shell.json`). Installed on this PC with `server/install.sh` (systemd user service, running;
+    "start by itself" off). **8d waits on Randal at the PC:** each setting, New key and pair again, STOP during TUNE,
+    a tray click opening Brave.
   - **9 CW, 10 Digital (needs the Apps box first), 11 the Pi:** not started.
-  - Fixed 2026-12-14: the settings page filled the callback queue while the radio was stopped (upstream's
-    `hl2_pico_is_present()` / `hl2_iob_is_present()` queue a VFO update on every call: call them only from the radio's loop).
-  - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's props in
-    `~/.local/share/droidhpsdr-server`. The HL2 is wired to the USB Ethernet adapter, NetworkManager profile
-    `hermes-lite-2` (link-local; it is tied to the adapter's USB port: in another port it doesn't come up).
-  - The HL2 never answers "busy" to discovery (docs/HARDWARE.md): learnt the hard way, after seven review rounds on a
-    check that couldn't work. CLAUDE.md has "Reviews have an end" and "try it on the radio before polishing".
+  - On this PC: `~/.config/droidhpsdr-server/server.conf` (radio_ip = 169.254.19.221), the server's own radio settings
+    in `~/.local/share/droidhpsdr-server` (MIC GAIN, drive, TUNE drive set there, separate from Direct's). The HL2 is
+    wired to the USB Ethernet adapter, NetworkManager profile `hermes-lite-2` (tied to the adapter's USB port).
+- **Step buttons (M4, 2026-12-15):** O4 on the STEP chip + O14 capsules under the VFO box, built and installed, not
+  tried yet (ROADMAP M4).
+- **Spots:** the callsign and address fields take a tap on the whole 48 dp row now (Randal tapped "two minutes").
+- **Randal's call next (my advice 2026-12-15):** a test day before section 9: the list below plus the remote ones above;
+  then perhaps a tagged beta APK on GitHub to find MIDI and transverter testers. Also: something that shows the amp's
+  real output and SWR, so full power remotely is comfortable.
 - **Waiting, from before (unchanged since 2026-12-07):**
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: ef10f105 (installed 2026-12-15; remote sections 6-8, the new TX meter card, LINK_PROTO 3)**,
-  over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it off). Everything below is in it.
+- **On the phone: e5303f3e (installed 2026-12-15 19:32: the Remote fixes, LINK_PROTO 4, the step buttons, the Spots
+  fields)**, over adb on WiFi (wireless debugging, 192.168.88.182; it lasts until the phone restarts or switches it
+  off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
   - **MIDI** (midi_app.c, Midi.kt; Q3, Q4), Bluetooth and USB. Randal has no controller: **a tester is wanted**.
@@ -47,10 +53,11 @@ next, what's waiting on whom. Session history lives in git and in
   - The drive kept per band follows the TX VFO only (deskHPSDR's changes it for VFO B too).
 - **Host tests** (`tools/host-test/run.sh`, this PC, deskHPSDR's radio simulator), a few minutes. At 859ca503:
   TRAY 17, PAGE 44, VOICE 19, OC 28, PS 23 (its "no data" check fails now and then: REVIEW-TODO 13), REMOTE 48, TXSAFE 32,
-  CAT 54, SOUND 10, MIDI 105, TCI 58, TX 38, XVTR 76, all passing (the meter card commits after it touch only the app).
-- **Code review: next one starts after `ef10f105`** (the TX meter card: round 1 five fixes, round 2 two findings, the
-  "Mic low" rule simplified; Randal: no third round, install). Findings that can't happen in Randal's setup are in
-  `docs/REVIEW-TODO.md` (1-19).
+  CAT 54, SOUND 10, MIDI 105, TCI 58, TX 38, XVTR 76, all passing. At cf1c8988 (2026-12-15): the same, TXSAFE 35 (3 new:
+  the TX spectrum rows in Remote), PS 22/23 (the known "no data" one); the commits after it touch only the app.
+- **Code review: next one starts after `e5303f3e`** (2026-12-15: the Remote fixes, two rounds, round 2's finding written
+  down as REVIEW-TODO 20; the step buttons, three rounds with Randal's OK, the third's one-line fix unreviewed).
+  Findings that can't happen in Randal's setup, or parked by the two-round rule, are in `docs/REVIEW-TODO.md` (1-20).
 - **Radio checks waiting on Randal:** receive as before; the transmit lock (Transmit enabled off, PA on: the paddle must make
   no power); a held key after the TX timeout (no power until let go); PureSignal Auto att. "Also on voice"; the drive per
   band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
@@ -258,6 +265,13 @@ silent stream, tap the frequency to type one.
 - Settings persistence: deskHPSDR's props file format, so a desktop
   profile can be copied over.
 - FEATURES.md: VFO, Band, Bandstack, Mode, Filter, AGC, Meter, Store, RX.
+- **Step buttons (Randal, 2026-12-15; pictures `~/Pictures/droidhpsdr-mockups/stepbtn-round1..2`, O1-O22):**
+  picked **O4** (arrows on the STEP chip, always there) and **O14** (two short see-through capsules under the VFO box,
+  each lined up with one of its edges; their own switch, ☰ → Screen → "Step arrows under the VFO", on by default).
+  A step goes onto a round number of steps; held, it repeats (0.4 s, 120 ms, 50 ms after ~2 s). On the STEP chip
+  (in the scrolling chip row) a tap steps on release, a swipe or sliding off steps nothing, a stepping hold stops the
+  row scrolling; the capsules step on touch. StepButtons.kt. Reviews: three rounds (the third with Randal's OK), the
+  third's one-line fix (sliding off cancels) unreviewed. Installed 2026-12-15, not tried yet. FEATURES "VFO Step -/+".
 
 ### M5 — Receive DSP *(done 2026-11-25, tag m5-done)*
 

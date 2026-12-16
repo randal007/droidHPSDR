@@ -373,6 +373,10 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   cat files/netcheck.log`). The HL2's packet counter wraps at 2^20: not a restart.
 - The Gradle build is Debug: it keeps code the release build drops, so a
   missing upstream symbol may only show there (vfo.c's VFO bar did).
+- **A button inside the bottom chip row must not act on touch-down**: the row scrolls sideways, so a swipe that
+  starts on it would act (found 2026-12-15 on the STEP chip's arrows). StepButtons.kt `stepPress(inScroll = true)`:
+  act on release, nothing on a swipe or a slide off, a hold that is already repeating keeps the row still. Outside
+  the row (the capsules under the VFO box) act on touch, so a tap that drifts off a small button still counts.
 - **Demo band**: `adb shell am start -n io.github.randal007.droidhpsdr/.MainActivity --ez demo true`
   (or ☰ → Discovery → Demo band). With a .wav in the app's folder
   (`tools/push-demo-iq.sh` puts the test one there) it plays that IQ
@@ -405,7 +409,14 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 **Transmit safety (remote section 6):** the server ends anything on the air after a second without a line from
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
-phone and server send bumps LINK_PROTO (link.h) and RemoteEngine.PROTO together. Host test `txsafe`.
+phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
+(4 since 2026-12-15). Host test `txsafe`.
+**Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
+and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
+value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
+the air the server sends the transmitter's spectrum rows as 'T' packets (rows.c), the phone stores them with
+`droid_tx_row_push()` and draws them while `droid_tx_remote_on_air()` (set from Tx.poll) says so: **drawing only, never
+use it for transmit safety** (that is `droid_tx_on_air()`, the phone's own).
 **Signed link (7a):** every phone line and UDP packet is signed with a per-connection session key over a number
 that only counts up (link.c's header); a test that sends raw lines must sign them (remote-client.py does).
 **Remote voice (7b-7d):** in Remote, `txSet(PTT)` doesn't go over TCP: RemoteEngine sends the phone's mic

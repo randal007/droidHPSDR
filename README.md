@@ -11,7 +11,7 @@ Forked from [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) by DL1BZ, which wa
 **Pre-alpha; transmit in progress.** There is an app (no release APK yet): on a Galaxy S26 Ultra it runs a Hermes Lite 2 with the HL2+ and the IO board over USB Ethernet at up to 384 kHz, using deskHPSDR's own protocol, receiver, VFO and settings code with WDSP on the phone.
 
 - A GPU 3D spectrum (four looks: X6100, AetherSDR-style curtains, lit terrain, neon wire) or a 2D spectrum, over a waterfall; a colour band-plan bar with a segment alert; peak labels in S-units.
-- Tuning by touch: drag, fling, pinch to zoom, tap a signal, drag the filter edges, hold the frequency and slide, or tap it and type one.
+- Tuning by touch: drag, fling, pinch to zoom, tap a signal, drag the filter edges, hold the frequency and slide, or tap it and type one; step buttons on the STEP chip and (optionally) under the frequency.
 - Audio on the HL2+ speaker, and optionally on the phone (or Bluetooth headphones) as well; it keeps playing with the screen off.
 - VFO A/B, band stacks, memories, filters, RIT, CTUN, lock and AGC, saved in deskHPSDR's own props file.
 - deskHPSDR's receive DSP: NR/NR2/NR4/NNR, NB, ANF, SNB, a notch you place on the spectrum, squelch and AGC lines you drag, the RX equalizer as a graph.
@@ -23,7 +23,7 @@ Transmit (milestone 7) is being built step by step and checked on the air at low
 
 Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Spots: DX cluster and Reverse Beacon Network calls on the spectrum, tap one to tune. Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-Remote operation is in progress (plan: [docs/REMOTE-PLAN.md](docs/REMOTE-PLAN.md)): `server/` is a program for a Linux PC beside the radio that runs the HL2 with the same engine as the app (`server/build.sh`; `server/install.sh` puts it in place as a systemd user service, with a settings page on 127.0.0.1:50101, a launcher icon and a tray icon). The phone connects to it on the Remote page (QR code pairing) and gets the controls, the waterfall and the sound, at home or over Tailscale. Voice transmit through it works into a dummy load; receive only stays the default until switched off on the settings page. CW, digital modes and a Raspberry Pi come later.
+Remote operation is in progress (plan: [docs/REMOTE-PLAN.md](docs/REMOTE-PLAN.md)): `server/` is a program for a Linux PC beside the radio that runs the HL2 with the same engine as the app (`server/build.sh`; `server/install.sh` puts it in place as a systemd user service, with a settings page on 127.0.0.1:50101, a launcher icon and a tray icon). The phone connects to it on the Remote page (QR code pairing) and gets the controls, the waterfall and the sound, at home or over Tailscale. Voice transmit through it has been on the air, over home WiFi and over Tailscale, with the TX spectrum shown on the phone as in direct use; receive only stays the default until switched off on the settings page, and transmit starts switched off on every connection. CW, digital modes and a Raspberry Pi come later.
 
 ---
 
