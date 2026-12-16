@@ -328,6 +328,7 @@ object Tx {
         val e = engine   // one engine for the whole poll (code review: Remote.disconnect() switches it on its own thread)
         if (e.txGet(buf) != COUNT) return
         remoteOnAir(e !== Native && buf[ON_AIR] != 0.0)
+        if (e !== Native) Native.remoteMonitor(buf[MON] != 0.0)   // MON is heard through the sound the open mic silences
         val fresh = System.currentTimeMillis() - lastSetMs > 800
         // Remote: show the switch that decides; under the lock engineChanged() takes, and only if still connected
         if (fresh && e !== Native) synchronized(engineLock) { if (engine === e) enabled.value = buf[ENABLED] != 0.0 }

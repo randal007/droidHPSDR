@@ -15,7 +15,8 @@
  *  - The phone's Reserve setting (rs_set_reserve, ms; 0 = off, all as above): the target starts there and never
  *    goes under it; it still grows. A change while playing holds the sound until the ring has the new target.
  *    1 % slow from 40 ms under the target already, not half of it: the clocks' drift must not eat the reserve.
- *  - While the phone's mic is open (rs_mute) it all plays as silence, or the mic would hear the band.
+ *  - While the phone's mic is open (rs_mute) it all plays as silence, or the mic would hear the band; not while
+ *    MON is on (rs_monitor): the server's TX monitor comes in this same sound.
  *  - The PC's and the phone's 48 kHz clocks differ a little: when the ring holds 60 ms more than the
  *    target, playback runs 1 % fast (linear interpolation, as buffered_audio.c's catch-up) until it's
  *    back near the target; under half the target, 1 % slow.
@@ -51,7 +52,7 @@ static atomic_int draining;         /* rs_drain: play what's there even under th
 /* the consumer's state (the playback thread only) */
 static atomic_int reserve;          /* samples, 0 = automatic (rs_set_reserve) */
 static int reserve_used;            /* the one the consumer's target was made with */
-static atomic_int muted;            /* rs_mute */
+static atomic_int muted, monitor;   /* rs_mute, rs_monitor */
 static int primed, target = TARGET_START, speed;   /* speed: 0, +1 fast, -1 slow */
 static double frac;
 static long quiet_frames;
@@ -72,6 +73,7 @@ void rs_set_reserve(int ms) {
 }
 
 void rs_mute(int on) { atomic_store(&muted, on); }
+void rs_monitor(int on) { atomic_store(&monitor, on); }
 
 static void push(const float *v, int n) {
   unsigned in = atomic_load_explicit(&in_pt, memory_order_relaxed);
@@ -168,7 +170,7 @@ void rs_pull(float *out, int frames, int channels) {
     else if (fill < (reserve_used ? target - 40 * MS : target / 2)) speed = -1;
     else if ((speed == 1 && fill <= target + 10 * MS) || (speed == -1 && fill >= target)) speed = 0;
   }
-  int quiet = atomic_load(&muted);
+  int quiet = atomic_load(&muted) && !atomic_load(&monitor);
   double step = speed > 0 ? 1.01 : speed < 0 ? 0.99 : 1.0;
   for (int i = 0; i < frames; i++) {
     float v = 0;

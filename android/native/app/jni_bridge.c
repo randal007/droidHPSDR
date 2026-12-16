@@ -475,6 +475,11 @@ JNIEXPORT void JNICALL FN(remoteReserve)(JNIEnv *env, jobject self, jint ms) {
   rs_set_reserve(ms);
 }
 
+JNIEXPORT void JNICALL FN(remoteMonitor)(JNIEnv *env, jobject self, jboolean on) {
+  (void)env; (void)self;
+  rs_monitor(on);
+}
+
 JNIEXPORT void JNICALL FN(remoteSoundPacket)(JNIEnv *env, jobject self, jlong seq, jbyteArray data, jint off, jint len) {
   (void)self;
   uint8_t b[1500];

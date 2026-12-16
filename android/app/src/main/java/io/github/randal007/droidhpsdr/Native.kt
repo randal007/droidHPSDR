@@ -91,6 +91,8 @@ object Native : Engine {
     external fun remoteSound(on: Boolean)
     /** The least sound the phone holds back in Remote, ms (Remote.kt); 0 = automatic. */
     external fun remoteReserve(ms: Int)
+    /** Remote: MON is on, so the phone keeps playing while its mic is open (Tx.poll). */
+    external fun remoteMonitor(on: Boolean)
     external fun remoteSoundPacket(seq: Long, data: ByteArray, off: Int, len: Int)
     /** Remote section 7d: the phone's mic for remote voice (remote_mic.c): on (true = the mic opened; false =
      *  silence instead) or off; the next Opus packet into buf (its length, 0 = none yet, -1 = stopped). */

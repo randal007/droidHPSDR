@@ -210,6 +210,34 @@ static void press(int hole, float *during, float *later) {
   opus_encoder_destroy(enc);
 }
 
+/* MON on: the phone keeps playing with its mic open, and stops when MON goes off during the over */
+static void mon(float *on, float *off) {
+  int err;
+  OpusEncoder *enc = opus_encoder_create(48000, 1, OPUS_APPLICATION_AUDIO, &err);
+  float pcm[960], out[240 * 2];
+  unsigned char d[400];
+  unsigned seq = 0;
+  double phase = 0;
+  *on = *off = 0;
+  rs_reset();
+  rs_monitor(1);
+  rs_mute(1);
+  for (int t = 0; t < 4000; t += 5) {
+    if (t % 20 == 0) {
+      for (int i = 0; i < 960; i++) { pcm[i] = 0.5f * (float)sin(phase); phase += 2 * M_PI * 1000 / 48000; }
+      rs_packet(++seq, d, opus_encode_float(enc, pcm, 960, d, sizeof d));
+    }
+    if (t == 2000) rs_monitor(0);
+    rs_pull(out, 240, 2);
+    for (int i = 0; i < 480; i++) {
+      float *m = t < 2000 ? on : off;
+      if (fabsf(out[i]) > *m) *m = fabsf(out[i]);
+    }
+  }
+  rs_mute(0);
+  opus_encoder_destroy(enc);
+}
+
 int main(void) {
   {
     char b[120];
@@ -279,6 +307,10 @@ int main(void) {
     ck(hole ? "...also pressed just after a dropout" : "the phone's mic open, 500 ms held back: the speaker is silent, and plays again after",
        during == 0 && later > 0.4f, b);
   }
+  float mon_on, mon_off;
+  mon(&mon_on, &mon_off);
+  snprintf(b, sizeof b, "on %.2f, off %.3f", mon_on, mon_off);
+  ck("MON on: heard with the mic open; off: silent again", mon_on > 0.4f && mon_off == 0, b);
   printf("SOUND: %d/%d\n", pass, pass + fail);
   return fail != 0;
 }
