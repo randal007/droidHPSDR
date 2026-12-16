@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -54,26 +55,38 @@ import kotlin.math.roundToInt
 /** Hz shown as the STEP chip shows it. */
 internal fun stepLabel(step: Int) = if (step >= 1000) "${step / 1000} kHz" else "$step Hz"
 
-/** A tap: one step when the finger lifts. Held: steps from 0.4 s, every 120 ms, every 50 ms after about 2 s.
- *  A swipe (the chip row scrolls sideways) steps nothing (code review). [held] lights it. */
+/** A press: one step, and while held more from 0.4 s, every 120 ms, every 50 ms after about 2 s. [held] lights it.
+ *  [inScroll] (the STEP chip, in the chip row that scrolls sideways; code review): the tap's step comes when the
+ *  finger lifts, a swipe steps nothing, and once a hold is stepping the row doesn't scroll. Elsewhere (the capsules)
+ *  the step comes on touch, so a tap that drifts off the small capsule still counts. */
 @Composable
-private fun Modifier.stepPress(dir: Int, held: (Boolean) -> Unit): Modifier {
+private fun Modifier.stepPress(dir: Int, inScroll: Boolean, held: (Boolean) -> Unit): Modifier {
     val scope = rememberCoroutineScope()
-    return pointerInput(dir) {
+    return pointerInput(dir, inScroll) {
         awaitEachGesture {
-            awaitFirstDown()
+            val down = awaitFirstDown()
             held(true)
-            var repeated = 0
+            if (!inScroll) { down.consume(); Radio.stepBy(dir) }
+            var repeating = false
             val job: Job = scope.launch {
                 delay(400)
+                repeating = true
+                var n = 0
                 while (true) {
                     Radio.stepBy(dir)
-                    delay(if (++repeated < 15) 120 else 50)
+                    delay(if (++n < 15) 120 else 50)
                 }
             }
-            val up = waitForUpOrCancellation()   // null: the scroll took the gesture
+            if (!inScroll) waitForUpOrCancellation()?.consume()
+            else while (true) {
+                val ev = awaitPointerEvent(PointerEventPass.Main)
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (repeating) { ch.consume(); if (!ch.pressed) break; continue }   // a hold: the row stays put
+                if (!ch.pressed) { if (!ch.isConsumed) { ch.consume(); job.cancel(); Radio.stepBy(dir) }; break }   // a tap
+                // the Final pass of the same event: the row took it as a scroll, so no step
+                if (awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id }?.isConsumed == true) break
+            }
             job.cancel()
-            if (up != null) { up.consume(); if (repeated == 0) Radio.stepBy(dir) }
             held(false)
         }
     }
@@ -100,7 +113,7 @@ internal fun StepChip(modifier: Modifier = Modifier) {
     var heldR by remember { mutableStateOf(false) }
     Row(modifier.height(46.dp).glass(13), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(44.dp).fillMaxHeight().background(if (heldL) Acc.copy(alpha = 0.3f) else Color.Transparent)
-            .stepPress(-1) { heldL = it }, contentAlignment = Alignment.Center) { Chevron(-1, if (heldL) Acc else Txt) }
+            .stepPress(-1, inScroll = true) { heldL = it }, contentAlignment = Alignment.Center) { Chevron(-1, if (heldL) Acc else Txt) }
         Box(Modifier.width(1.dp).height(30.dp).background(Line))
         Column(
             Modifier.widthIn(min = 66.dp).fillMaxHeight().clickable {
@@ -114,7 +127,7 @@ internal fun StepChip(modifier: Modifier = Modifier) {
         }
         Box(Modifier.width(1.dp).height(30.dp).background(Line))
         Box(Modifier.width(44.dp).fillMaxHeight().background(if (heldR) Acc.copy(alpha = 0.3f) else Color.Transparent)
-            .stepPress(1) { heldR = it }, contentAlignment = Alignment.Center) { Chevron(1, if (heldR) Acc else Txt) }
+            .stepPress(1, inScroll = true) { heldR = it }, contentAlignment = Alignment.Center) { Chevron(1, if (heldR) Acc else Txt) }
     }
 }
 
@@ -133,7 +146,7 @@ internal fun StepTabs(pill: Rect) {
                 // see-through dark glass (about 36 %), lit while held
                 .background(if (held) Acc.copy(alpha = 0.35f) else Color(0x5C0A101E))
                 .border(1.dp, if (held) Acc.copy(alpha = 0.9f) else Color(0x33FFFFFF), shape)
-                .stepPress(dir) { held = it },
+                .stepPress(dir, inScroll = false) { held = it },
             contentAlignment = Alignment.Center,
         ) { Chevron(dir, if (held) Acc else Color(0xE6FFFFFF)) }
     }
