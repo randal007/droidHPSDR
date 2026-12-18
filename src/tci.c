@@ -133,6 +133,7 @@ typedef struct _client {
   int last_ma;                  // last VFO-A  mode reported
   int last_mb;                  // last VFO-B  mode reported
   int last_split;               // last split state reported
+  gint last_rx_channel_b;       // last additional RX channel state reported
   int last_mox;                 // last mox   state reported
   int count;                    // ping counter
   int rxsensor;                 // enable transmit of S meter data
@@ -210,6 +211,7 @@ typedef enum {
   TCI_SET_LOCK_XIT,
   TCI_SET_LOCK_LOCK,
   TCI_SET_LOCK_SPLIT,
+  TCI_SET_LOCK_RX_CHANNEL,
   TCI_SET_LOCK_MUTE,
   TCI_SET_LOCK_RX_MUTE,
   TCI_SET_LOCK_RX_DSP,
@@ -1597,6 +1599,39 @@ static void tci_send_split(CLIENT *client) {
     tci_send_text(client, "split_enable:0,true;");
     client->last_split = 1;
   }
+}
+
+// The one TCI transceiver has VFO A and B even on single-RX hardware.
+// Enabling the additional receive channel requires an actual second RX.
+static int tci_rx_channel_b_enabled(void) {
+  return receivers > 1;
+}
+
+static int tci_rx_channel_b_available(void) {
+  return radio != NULL && radio->supported_receivers > 1 &&
+         RECEIVERS > 1 && receiver[1] != NULL;
+}
+
+static void tci_send_rx_channel_enable(CLIENT *client, int channel) {
+  char msg[MAXMSGSIZE];
+  int state = channel == 0 || tci_rx_channel_b_enabled();
+  snprintf(msg, MAXMSGSIZE, "rx_channel_enable:0,%d,%s;",
+           channel, state ? "true" : "false");
+  tci_send_text(client, msg);
+  if (channel == 1) {
+    g_atomic_int_set(&client->last_rx_channel_b, state);
+  }
+}
+
+static void tci_broadcast_rx_channel_b(void) {
+  GList *clients = tci_clients_snapshot();
+  for (GList *l = clients; l != NULL; l = l->next) {
+    CLIENT *client = (CLIENT *) l->data;
+    if (client != NULL && g_atomic_int_get(&client->running)) {
+      tci_send_rx_channel_enable(client, 1);
+    }
+  }
+  g_list_free(clients);
 }
 
 static void tci_send_tx_enable(CLIENT *client) {
@@ -3533,15 +3568,14 @@ static long long tci_ll(const char *s, long long def) {
 }
 
 
-static int tci_apply_split_update(void *data) {
-  int state = GPOINTER_TO_INT(data) ? 1 : 0;
-  tci_begin_apply();
-  radio_set_split(state);
-  update_slider_split_btn();
-  tci_end_apply();
-  tci_broadcast_split();
-  tci_broadcast_txfreq();
-  return G_SOURCE_REMOVE;
+// Both routing setters execute on the GTK thread. Radio reconfiguration
+// is unsafe during TX (see receivers_cb), and changing the TX VFO must
+// not redirect an active or already queued CW/RTTY transmission.
+static int tci_routing_busy(void) {
+  return radio_is_transmitting() || radio_ptt || tune ||
+         cw_engine_buffer_used() > 0 || rtty_engine_is_active() ||
+         atomic_load(&CAT_cw_is_active) || atomic_load(&CAT_rtty_is_active) ||
+         atomic_load(&MIDI_cw_is_active);
 }
 
 static int tci_apply_rit_enable_update(void *data) {
@@ -3827,25 +3861,69 @@ static void tci_cmd_vfo_lock(CLIENT *client, const TCI_CMD *cmd) {
 }
 
 static void tci_cmd_split_enable(CLIENT *client, const TCI_CMD *cmd) {
-  int trx;
-  if (cmd->argc < 1) {
+  if (g_strcmp0(cmd->argv[0], "0") != 0) { return; }
+  if (cmd->argc == 1) {
     tci_send_split(client);
     return;
   }
-  trx = tci_int(cmd->argv[0], -1);
-  if (trx != 0) {
+  // Retain the existing numeric boolean shorthand as well as TCI booleans.
+  if (!tci_is_bool_arg(cmd->argv[1]) &&
+      g_strcmp0(cmd->argv[1], "0") != 0 &&
+      g_strcmp0(cmd->argv[1], "1") != 0) { return; }
+
+  // TCI's A/B selection is absolute; deskHPSDR split is relative to
+  // active_receiver. Make the setter the inverse of tci_send_split().
+  int tx_vfo = tci_bool(cmd->argv[1]) ? VFO_B : VFO_A;
+  if (tx_vfo == vfo_get_tx_vfo() || !can_transmit || tci_routing_busy() ||
+      !tci_set_lock_allowed(client, TCI_SET_LOCK_SPLIT)) {
+    tci_send_split(client);
+    tci_send_txfreq(client);
     return;
   }
-  if (cmd->argc >= 2) {
-    if (!tci_set_lock_allowed(client, TCI_SET_LOCK_SPLIT)) {
-      tci_send_split(client);
-      return;
-    }
-    int state = tci_bool(cmd->argv[1]) ? 1 : 0;
-    g_idle_add(tci_apply_split_update, GINT_TO_POINTER(state));
+  tci_begin_apply();
+  radio_set_split(tx_vfo != active_receiver->id);
+  tci_end_apply();
+  tci_broadcast_split();
+  tci_broadcast_txfreq();
+}
+
+static void tci_cmd_rx_channel_enable(CLIENT *client, const TCI_CMD *cmd) {
+  if (g_strcmp0(cmd->argv[0], "0") != 0) { return; }
+  int channel;
+  if (g_strcmp0(cmd->argv[1], "0") == 0) {
+    channel = 0;
+  } else if (g_strcmp0(cmd->argv[1], "1") == 0) {
+    channel = 1;
   } else {
-    tci_send_split(client);
+    return;
   }
+  if (cmd->argc == 2) {
+    tci_send_rx_channel_enable(client, channel);
+    return;
+  }
+  if (!tci_is_bool_arg(cmd->argv[2])) { return; }
+  int state = tci_bool(cmd->argv[2]);
+  // Channel A is always enabled. A rejected or redundant write returns
+  // the actual state, never the requested state as an optimistic ACK.
+  if (channel == 0 || state == tci_rx_channel_b_enabled() ||
+      (state && !tci_rx_channel_b_available()) || tci_routing_busy() ||
+      !tci_set_lock_allowed(client, TCI_SET_LOCK_RX_CHANNEL)) {
+    tci_send_rx_channel_enable(client, channel);
+    return;
+  }
+
+  // Use the same hardware/protocol/UI reconfiguration as the radio menu.
+  // It selects receiver A; keep the TCI TX VFO independent of that change.
+  int tx_vfo = vfo_get_tx_vfo();
+  tci_begin_apply();
+  radio_change_receivers(state ? 2 : 1);
+  if (can_transmit && tx_vfo != vfo_get_tx_vfo()) {
+    radio_set_split(tx_vfo != active_receiver->id);
+  }
+  tci_end_apply();
+  tci_broadcast_rx_channel_b();
+  tci_broadcast_split();
+  tci_broadcast_txfreq();
 }
 
 static void tci_cmd_trx_count(CLIENT *client, const TCI_CMD *cmd) {
@@ -5519,6 +5597,7 @@ static const TCI_DISPATCH tci_dispatch[] = {
   { "trx",               0, -1, tci_cmd_trx },
   { "tune",              0, -1, tci_cmd_tune },
   { "split_enable",      1,  2, tci_cmd_split_enable },
+  { "rx_channel_enable", 2,  3, tci_cmd_rx_channel_enable },
   { "lock",              1,  2, tci_cmd_lock },
   { "vfo_lock",          1,  3, tci_cmd_vfo_lock },
   { "sql_enable",        1,  2, tci_cmd_sql_enable },
@@ -5634,8 +5713,11 @@ static void tci_handle_text(CLIENT *client, char *msg) {
     }
     // These setters access GTK (including the band-change path), the
     // shared apply state (lock setters), or the panadapter's label array.
-    // Keep read-only queries and the audio/IQ transport on the LWS thread.
-    if ((d->handler == tci_cmd_vfo && cmd.argc >= 3) ||
+    // Routing queries are also serialized with their GTK-thread setters.
+    // Keep other read-only queries and audio/IQ transport on the LWS thread.
+    if (d->handler == tci_cmd_split_enable ||
+        d->handler == tci_cmd_rx_channel_enable ||
+        (d->handler == tci_cmd_vfo && cmd.argc >= 3) ||
         (d->handler == tci_cmd_drive && cmd.argc >= 2) ||
         (d->handler == tci_cmd_tune_drive && cmd.argc >= 2) ||
         (d->handler == tci_cmd_lock && cmd.argc >= 2) ||
@@ -5737,6 +5819,9 @@ static gboolean tci_reporter(gpointer data) {
   if (sp != client->last_split) {
     tci_send_split(client);
   }
+  if (tci_rx_channel_b_enabled() != g_atomic_int_get(&client->last_rx_channel_b)) {
+    tci_send_rx_channel_enable(client, 1);
+  }
   if (!tci_is_tune_transition() && mx != client->last_mox) {
     tci_send_mox(client);
   }
@@ -5809,6 +5894,7 @@ static void tci_init_client(CLIENT *client, int fd, int seq) {
   client->last_ma         = -1;
   client->last_mb         = -1;
   client->last_split      = -1;
+  g_atomic_int_set(&client->last_rx_channel_b, -1);
   client->last_mox        = -1;
   client->count           =  0;
   client->rxsensor        =  0;
@@ -5985,8 +6071,11 @@ static void tci_send_initial_state(CLIENT *client) {
   if (receivers > 1) {
     tci_send_rx_enable(client, 1);
   }
+  tci_send_rx_channel_enable(client, 0);
+  tci_send_rx_channel_enable(client, 1);
   tci_send_tx_enable(client);
   tci_send_split(client);
+  tci_send_txfreq(client);
   tci_send_lock(client, VFO_A);
   tci_send_vfo_locks(client, VFO_A);
   tci_send_sql_enable(client, VFO_A);
