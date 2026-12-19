@@ -1,0 +1,17 @@
+# The app's ☰ menu → "Request a feature" opens this form (Report.kt).
+name: Feature request
+description: Something you'd like DroidHPSDR to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you'd like
+      description: What it should do, and what you'd use it for.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: "Filled in by the app: app version, phone, Direct or Remote."

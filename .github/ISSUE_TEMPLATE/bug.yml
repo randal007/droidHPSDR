@@ -1,0 +1,29 @@
+# The app's ☰ menu → "Report a bug" opens this form with the fields filled in (their ids are the URL's
+# query parameters: Report.kt). Everything here is public: the app takes addresses out of the logs first.
+name: Bug report
+description: Something in DroidHPSDR or its PC server doesn't work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The steps, if you know them. "It happened once" is fine too.
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: "Filled in by the app: app version, phone, Android, Direct or Remote, link."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log (the end of it)
+      description: Filled in by the app. Please also attach the full log file it saved (tap the paperclip, or drop the file here).
+      render: text

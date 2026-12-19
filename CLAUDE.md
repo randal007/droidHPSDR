@@ -261,6 +261,10 @@ Decided; don't widen these without a reason.
 
 ## Status, plan and features
 
+- **Bug reports and feature requests come in as GitHub issues** (Randal, 2026-12-19): at the start of every
+  session, after ROADMAP "Now", run `gh issue list -R randal007/droidHPSDR` and tell Randal what's new. The app's
+  ☰ menu opens the forms in `.github/ISSUE_TEMPLATE/` with the setup and the log's end filled in; issues are
+  public, so the app takes addresses out of the log first.
 - **`docs/ROADMAP.md` is the status list and the plan** (sections M3-M9,
   the steps every section follows, the phone UI principles). Read its
   "Now" first.
