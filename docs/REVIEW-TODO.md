@@ -150,3 +150,16 @@ can happen in his setup.
     - Android 12 / 12L: any connected headset counts, also when the speaker plays. The same fix.
     - A USB speaker counts as headphones (TYPE_USB_DEVICE), as a Bluetooth one does.
     - The MON note can replace "The phone's mic couldn't open" (both are Tx.note).
+23. **Review of 40140ef0..65df3d96 (2026-12-19, the round Randal asked for):** three findings, none possible in
+    Randal's setup, written down instead of fixed:
+    - **server/main.c** an `hl2_codec = ...` line in server.conf now stops the server ("unknown setting"): only the
+      40140ef0 build wrote it, and that build never ran outside the host tests (the installed server is from
+      2026-12-15; Randal's server.conf has no such line). If an outside user ever ran that build: read `hl2_codec`
+      as an old name for `codec`.
+    - **setRowDelayMs** now carries a trim, not the age, under the same name and LINK_PROTO 5: an old server with
+      the new phone (or the reverse) would get the wrong meaning. LINK_PROTO 5 was never installed before the trim
+      change, so every proto-5 phone and server already have it; a proto-4 server refuses the new phone.
+    - **The WDSP library's freshness** goes by file times only (tools/host-test/build.sh; CMake never checks which
+      WDSP built build-deps.sh's libwdsp.a): a 2.11 library built after the 2.20 files arrived would be kept. Checked
+      2026-12-19: both libraries (host and arm64) hold 2.20's objects and no 2.11-only one. If it bites: a stamp file
+      with the WDSP folder's name next to libwdsp.a, rebuilt when it differs.

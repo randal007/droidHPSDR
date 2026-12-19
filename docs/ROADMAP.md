@@ -27,7 +27,13 @@ the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old bu
     tree as upstream keeps it. compat/glib.h got `g_strcmp0` (the TCI fix). **Needs a receive and transmit check on
     the radio:** NR/NR2/NR3/NR4/NNR, the TX chain, PureSignal (a WDSP version change touches all of it).
   - Menu: **"Minimize"** instead of deskHPSDR's "Iconify" (Randal).
-- **Code review: next one starts after `e8d1fd6e`.** Round 1 (d6274a2d..ca02d445): 3 fixed (HL2 settings never saved
+  - **No smear while tuning, by itself** (Randal: the smear was really annoying): a row's age is worked out from the
+    analyzer's real FFT size (display_bridge.c `row_age_us`, SetAnalyzer wrapped), not a fixed 90 ms; the frequency
+    history holds 1024 changes. The SDR Device test slider is a trim around it (0 = auto), sent at every Remote
+    connect. **To check on the phone:** drag-tune at zoom 1 and zoomed in, 48 and 192 kHz, FFT size Auto and 64k;
+    a signal should stay a straight line. If it leans, the trim says by how much (then fix the 10 ms guess).
+- **Code review: next one starts after `65df3d96`** (Randal asked for a round over everything since the round-1
+  fixes, 2026-12-19: 3 findings, none possible in his setup: REVIEW-TODO 23). Before that: next one started after `e8d1fd6e`. Round 1 (d6274a2d..ca02d445): 3 fixed (HL2 settings never saved
   on the server; a Direct switch mid-poll; the wall clock). Round 2 (..40140ef0): 2 fixed in 15e311ce (server.conf
   written every slider step; a second codec key), **not reviewed: no third round without Randal**, who asked only that
   they be fixed. Not reviewed either: the WDSP 2.20 build switch and Minimize (52d07f71, e8d1fd6e).
