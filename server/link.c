@@ -569,7 +569,7 @@ static void hello(conn *c, char *line) {
   char nonce_c[40] = "", mac_c[80] = "", name[200] = "";
   if (sscanf(line, "hello %d %39s %79s %199s", &proto, nonce_c, mac_c, name) < 4 || strlen(nonce_c) != 32 ||
       strlen(mac_c) != 64) {
-    refuse(c, "bad", "not a droidHPSDR phone");
+    refuse(c, "bad", "not a DroidHPSDR phone");
     return;
   }
   if (proto != LINK_PROTO) {

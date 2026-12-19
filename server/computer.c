@@ -75,7 +75,7 @@ static void hold(void) {
     dup2(p[0], 0);
     int null = open("/dev/null", O_WRONLY);
     if (null >= 0) { dup2(null, 1); dup2(null, 2); }
-    execlp("systemd-inhibit", "systemd-inhibit", "--what=sleep:idle", "--who=droidHPSDR server",
+    execlp("systemd-inhibit", "systemd-inhibit", "--what=sleep:idle", "--who=DroidHPSDR server",
            "--why=A phone is connected (remote operation)", "--mode=block", "cat", (char *)NULL);
     _exit(127);
   }

@@ -103,7 +103,7 @@ static int prop_str(sd_bus *b, const char *path, const char *iface, const char *
   const char *v = "";
   if (!strcmp(prop, "Category")) v = "ApplicationStatus";
   else if (!strcmp(prop, "Id")) v = "droidhpsdr-server";
-  else if (!strcmp(prop, "Title")) v = "droidHPSDR server";
+  else if (!strcmp(prop, "Title")) v = "DroidHPSDR server";
   else if (!strcmp(prop, "Status")) v = "Active";
   else if (!strcmp(prop, "IconName")) v = "droidhpsdr-server";
   else if (!strcmp(prop, "IconThemePath")) v = icon_dir;
@@ -124,7 +124,7 @@ static int prop_pixmap(sd_bus *b, const char *path, const char *iface, const cha
 static int prop_tooltip(sd_bus *b, const char *path, const char *iface, const char *prop, sd_bus_message *r, void *u,
                         sd_bus_error *e) {
   int k = sd_bus_message_open_container(r, 'r', "sa(iiay)ss");
-  if (k >= 0) k = sd_bus_message_append(r, "sa(iiay)ss", "", 0, "droidHPSDR server", "Click: the settings page");
+  if (k >= 0) k = sd_bus_message_append(r, "sa(iiay)ss", "", 0, "DroidHPSDR server", "Click: the settings page");
   if (k >= 0) k = sd_bus_message_close_container(r);
   return k;
 }

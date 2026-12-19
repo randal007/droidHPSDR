@@ -96,12 +96,12 @@ try:
     until(lambda: 'FFT plans' in open(S + '/server-tray.log').read(), 10); time.sleep(0.5)   # its loop running
     ITEM = ('/StatusNotifierItem', 'org.kde.StatusNotifierItem')
     p = {k: prop(name, *ITEM, k) for k in ('Id', 'Title', 'IconName', 'Status', 'Category', 'Menu', 'ItemIsMenu')}
-    ck('who it is: droidHPSDR server, its icon by name, a menu', p['Id'] == 'droidhpsdr-server' and p['Title'] == 'droidHPSDR server'
+    ck('who it is: DroidHPSDR server, its icon by name, a menu', p['Id'] == 'droidhpsdr-server' and p['Title'] == 'DroidHPSDR server'
        and p['IconName'] == 'droidhpsdr-server' and p['Status'] == 'Active' and p['Menu'] == '/MenuBar' and not p['ItemIsMenu'], p)
     ck('...it looks for the icon where install.sh puts it',
        prop(name, *ITEM, 'IconThemePath') == data + '/icons/hicolor/scalable/apps')
     tip = prop(name, *ITEM, 'ToolTip')
-    ck('...a tooltip', tip[2] == 'droidHPSDR server', tip)
+    ck('...a tooltip', tip[2] == 'DroidHPSDR server', tip)
 
     rev, lay = call(name, '/MenuBar', 'com.canonical.dbusmenu', 'GetLayout', GLib.Variant('(iias)', (0, -1, [])), '(u(ia{sv}av))')
     kids = lay[2]

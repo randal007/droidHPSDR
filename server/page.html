@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>droidHPSDR server</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>DroidHPSDR server</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- The server's settings page (remote section 8, Randal's pick D 2026-12-14; picture tools/mockups/server2.html?v=D).
      Served by server/web.c on 127.0.0.1 only; it writes this start's token into T below. -->
@@ -37,7 +37,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 </style></head><body>
 <div class="wrap">
  <div class="left">
-  <h1>droidHPSDR server</h1><span class="dim" style="margin-top:-8px">only this computer can open this page</span>
+  <h1>DroidHPSDR server</h1><span class="dim" style="margin-top:-8px">only this computer can open this page</span>
   <div class="card" id="state" style="padding:16px 18px"><div class="dim">RADIO</div><div style="font-size:28px;font-weight:700" id="radio">…</div><div class="dim" id="freq"></div></div>
   <button class="stop" id="stop" title="Back to receive now, and Transmit enabled off (the phone switches it on again)">STOP TRANSMIT</button>
   <div class="box"><span class="dot off" id="pdot"></span><span id="phone">No phone connected</span><small class="dim" style="display:block;margin-top:3px;margin-left:18px" id="phone2"></small></div>
@@ -53,7 +53,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
    <div class="err" id="err"></div>
    <small class="dim" style="display:block;margin-top:10px;line-height:17px">Always on: 1 s without the phone, or 0.5 s without its mic, and the radio goes back to receive.</small>
   </div>
-  <div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;align-items:center"><div id="qr"></div><div class="dim" style="line-height:19px">In droidHPSDR:<br>☰ → Discovery → Remote<br>→ Scan a new key</div></div>
+  <div class="card"><h2>CONNECT A PHONE</h2><div style="display:flex;gap:14px;align-items:center"><div id="qr"></div><div class="dim" style="line-height:19px">In DroidHPSDR:<br>☰ → Discovery → Remote<br>→ Scan a new key</div></div>
    <div class="row" style="margin-top:12px"><span>Key</span><span class="v key" id="key"></span></div>
    <button class="btn" id="newkey">New key (locks out the paired phone)</button></div>
   <div class="card"><h2>ADDRESSES</h2>

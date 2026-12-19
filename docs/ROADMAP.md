@@ -13,7 +13,8 @@ the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old bu
   `android/build-app.sh install`, then `server/build.sh` + `server/install.sh` and restart the user service
   `droidhpsdr-server`. Ask Randal first (the phone needs wireless debugging on; adb wasn't connected today).
   - **DroidHPSDR with a capital D** on the launcher and everywhere the app shows its name (Randal). The package id,
-    logs, docs and the PC server's own name ("droidHPSDR server") unchanged; the server's name: asked, not answered.
+    logs and docs unchanged. **The PC server too** ("DroidHPSDR server": page, tray, launcher; Randal 2026-12-19); the
+    launcher entry changes when `server/install.sh` runs again.
   - **Remote: what can't work there is greyed, with an amber line saying why** (Randal's list, picture I1 of
     `~/Pictures/droidhpsdr-mockups/remote-greyed-round1`, `tools/mockups/layouts21.js`): HL2+ jack and Mic Boost,
     VOX (chip shows —, a tap says why), Mute RX when TX, Stereo/Left/Right, the CW keyer but Pitch and the zero beat
@@ -35,10 +36,12 @@ the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old bu
     feedback never crosses the phone's link). Reverses 2026-12-13's "no PS in remote". Next after the install; needs
     the server to unlock PS on a wired link, the PS status and AmpView over the link, and a radio test first.
   - **In Remote every setting tied to the server shows the server's value; what can't work there is greyed.** No
-    "copy my settings to the server" button. **Found not coupled yet (to talk over with Randal):** the CAT and TCI
-    sheets and MIDI's two switches (they show and save the phone's own; the server's start sends none of them, so
-    the server's CAT/TCI are off whatever the sheet says), and the Tuning delay test setting. Tuning, mode, filter,
-    volume, LNA and step done in Remote are saved as Direct's starting values too.
+    "copy my settings to the server" button. **Found not coupled yet:** the CAT and TCI sheets (they show and save the
+    phone's own; the server's start sends none of them, so the server's CAT/TCI are off whatever the sheet says):
+    **Randal hasn't decided** (phone apps might reach the server's CAT/TCI over the VPN directly). **MIDI: leave as it
+    is** (the controllers are on the phone, Bluetooth MIDI). The Tuning delay test setting: explained to Randal,
+    waiting on him. Tuning, mode, filter, volume, LNA and step done in Remote are saved as Direct's starting values
+    too (not asked about yet).
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
   - Next order: install and check today's work, the waiting test list (Randal knows it), then PS in Remote.
 

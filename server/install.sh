@@ -27,7 +27,7 @@ install -m 755 server/droidhpsdr-server-open "$bin/droidhpsdr-server-open"
 install -m 644 server/icon.svg "$icons/droidhpsdr-server.svg"
 cat > "$units/droidhpsdr-server.service" <<UNIT
 [Unit]
-Description=droidHPSDR server (the HL2 from the phone, docs/REMOTE-PLAN.md)
+Description=DroidHPSDR server (the HL2 from the phone, docs/REMOTE-PLAN.md)
 After=network-online.target
 
 [Service]
@@ -43,7 +43,7 @@ UNIT
 cat > "$apps/droidhpsdr-server.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=droidHPSDR server
+Name=DroidHPSDR server
 Comment=The HL2 from the phone: the server's settings page
 Exec=$bin/droidhpsdr-server-open
 Icon=droidhpsdr-server
@@ -54,4 +54,4 @@ systemctl --user daemon-reload 2>/dev/null || true
 if systemctl --user -q is-active droidhpsdr-server.service 2>/dev/null; then
   systemctl --user restart droidhpsdr-server.service && echo "restarted the running server"
 fi
-echo "installed: open \"droidHPSDR server\" from the app launcher (it starts the server); \"Start by itself\" is on its page"
+echo "installed: open \"DroidHPSDR server\" from the app launcher (it starts the server); \"Start by itself\" is on its page"
