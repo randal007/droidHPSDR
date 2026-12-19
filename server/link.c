@@ -694,7 +694,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
     else if (I(a, 0) == TX_MIC_LOCAL && D(a, 1) == 0) snprintf(res, rn, "remote: the phone's mic");   /* 7b */
     else droid_tx_set(I(a, 0), D(a, 1));
   }
-  else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); server_hl2_keep(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "catSet")) { NEED(2); droid_cat_set(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "tciSet")) { NEED(2); droid_tci_set(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "xvtrSet")) {

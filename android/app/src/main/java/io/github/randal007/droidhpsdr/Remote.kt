@@ -210,7 +210,6 @@ object Remote {
         Engines.current = Native
         Tx.engineChanged(false)
         Hl2.engineChanged(false)
-        Radio.directRegion()
         via.value = ""
         msg.value = Msg(Tone.GREY, "Not connected")
     }

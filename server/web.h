@@ -24,5 +24,6 @@ void web_event(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 /* ---- what the page asks of server/main.c ---- */
 int web_server_port(void);                  /* where phones connect */
 void server_radio_ip(char *out, size_t n);  /* the HL2's address: server.conf's, or the one found; "" none yet */
-int server_setting(const char *key, int value, char *err, size_t n);   /* applied and saved; 0 = done */
+int server_setting(const char *key, int value, char *err, size_t n);
+void server_hl2_keep(int field, double v);   /* main.c: an HL2 setting from the phone, into server.conf */   /* applied and saved; 0 = done */
 int server_new_key(char *err, size_t n);                               /* the old phone let go; 0 = done */

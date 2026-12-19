@@ -50,9 +50,10 @@
  *                 "off" becomes it (default 120, Randal 2026-12-14)
  *   stay_awake    1: no sleep or idle lock while a phone is connected (systemd-inhibit; default), 0: off
  * The settings page writes receive_only, max_drive, tx_time_limit and stay_awake back into this file.
- *   hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
+ *   hl2_codec, hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
  *   hl2_split_off, hl2_region_60m, hl2_iaru_region: the app's SDR Device
- *                 settings (droid_app.h HL2_*), sent after each start when given
+ *                 settings (droid_app.h HL2_*), sent after each start when given; the phone's
+ *                 sheet writes them back here when it changes one in Remote (server_hl2_keep)
  * deskHPSDR's props file, the PA calibration and WDSP's FFT plans live in
  * ~/.local/share/droidhpsdr-server.
  *
@@ -153,7 +154,7 @@ static int mode_by_name(const char *s) {
 /* ---- the settings file ---- */
 
 static const struct { const char *key; int field; } hl2_keys[] = {
-  { "hl2_filter_board", HL2_FILTER_BOARD }, { "hl2_hpf", HL2_HPF }, { "hl2_ppm", HL2_PPM },
+  { "hl2_codec", HL2_CODEC }, { "hl2_filter_board", HL2_FILTER_BOARD }, { "hl2_hpf", HL2_HPF }, { "hl2_ppm", HL2_PPM },
   { "hl2_adc_cal", HL2_ADC_CAL }, { "hl2_force_iob", HL2_FORCE_IOB }, { "hl2_split_off", HL2_SPLIT_OFF_BAND },
   { "hl2_region_60m", HL2_REGION_60M }, { "hl2_iaru_region", HL2_IARU_REGION },
 };
@@ -301,6 +302,21 @@ static int conf_write(const char *k, const char *v) {
   if (fflush(out) != 0 || fsync(fileno(out)) != 0 || fclose(out) != 0) { unlink(tmp); return -1; }
   if (rename(tmp, config) != 0) { unlink(tmp); return -1; }
   return 0;
+}
+
+/* The phone changed one of the SDR Device sheet's HL2 settings (link.c's hl2Set, applied there): kept in the
+ * settings file, so the next start (each connect) and a restarted server have it too (code review 2026-12-19). */
+void server_hl2_keep(int field, double v) {
+  for (int i = 0; i < HL2_KEYS; i++) {
+    if (hl2_keys[i].field != field) continue;
+    if (hl2_given[i] && hl2_value[i] == v) return;
+    hl2_given[i] = 1;
+    hl2_value[i] = v;
+    char val[32];
+    snprintf(val, sizeof val, "%.10g", v);
+    if (conf_write(hl2_keys[i].key, val) != 0) say("can't save %s = %s in %s: %s", hl2_keys[i].key, val, config, strerror(errno));
+    return;
+  }
 }
 
 /* The settings page changes one setting (web.c): applied now, then saved. 0 = done, else err says why. */

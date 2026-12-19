@@ -118,7 +118,7 @@ internal object Hl2 {
 
     fun sendIaru() { send(F_IARU, Radio.region.value.toDouble()) }
 
-    private fun send(f: Int, v: Double) { if (Radio.running) engine.hl2Set(f, v); remoteSetMs = System.currentTimeMillis() }
+    private fun send(f: Int, v: Double) { if (Radio.running) engine.hl2Set(f, v); remoteSetMs = RemoteEngine.nowMs() }
     /** Kept on the phone in Direct only: in Remote these are the server's (read back by [pollRemote]). */
     private fun keep(edit: SharedPreferences.Editor.() -> Unit) { if (engine === Native) prefs.edit().apply(edit).apply() }
     fun setCodec(on: Boolean) { codec.value = on; keep { putBoolean("hl2.codec", on) }; send(F_CODEC, if (on) 1.0 else 0.0) }
@@ -130,7 +130,7 @@ internal object Hl2 {
     fun setRegion60(r: Int) {
         region60.value = r
         keep { putInt("hl2.region60", r) }
-        remoteSetMs = System.currentTimeMillis()
+        remoteSetMs = RemoteEngine.nowMs()
         if (Radio.running) engine.hl2Set(F_REGION60, r.toDouble())   // the poll picks up the new table
         else channels60.value = emptyList()   // the next start sends it and reads the new table
     }
@@ -139,14 +139,21 @@ internal object Hl2 {
     fun setForceIob(on: Boolean) { forceIob.value = on; keep { putBoolean("hl2.forceIob", on) }; send(F_FORCE, if (on) 1.0 else 0.0) }
 
     // ---- Remote (2026-12-19, Randal): the sheet shows the server's values, which it keeps in its own settings ----
-    @Volatile private var remoteSetMs = 0L
+    @Volatile private var remoteSetMs = 0L   // RemoteEngine's clock: the phone's time sync may set the wall clock back
+    private val engineLock = Any()
 
-    /** Remote connected / back to Direct (Remote.kt): the server's values come with the next poll; Direct's own again. */
-    fun engineChanged(remote: Boolean) { if (!remote) load() }
+    /** Remote connected / back to Direct (Remote.kt): the server's values come with the next poll; Direct's own again
+     *  (under the lock the poll takes: a poll already under way can't put the server's back after this, code review). */
+    fun engineChanged(remote: Boolean) {
+        synchronized(engineLock) { if (!remote) { load(); Radio.directRegion() } }
+    }
 
     /** Remote: the server's values (its "hl2set" list), unless the sheet has just set one (its answer is on the way). */
-    fun pollRemote(e: RemoteEngine) {
-        if (System.currentTimeMillis() - remoteSetMs < 1500) return
+    fun pollRemote(e: RemoteEngine) { synchronized(engineLock) { pollLocked(e) } }
+
+    private fun pollLocked(e: RemoteEngine) {
+        if (Engines.current !== e) return
+        if (RemoteEngine.nowMs() - remoteSetMs < 1500) return
         val v = e.hl2Settings().split("|").map { it.toDoubleOrNull() }
         if (v.size != 9 || v.any { it == null }) return
         codec.value = v[F_CODEC] != 0.0

@@ -85,6 +85,8 @@ try:
     L.call('hl2Set', 3, 2.5); L.call('hl2Set', 4, -3); L.call('hl2Set', 1, 2)
     ck('hl2Set: the read-back follows (ppm, ADC gain, filter board none)',
        L.wait(lambda: h()[3] == '2.5' and h()[4] == '-3' and h()[1] == '2', 5), h())
+    conf = open(cfg + '/droidhpsdr-server/server.conf').read()
+    ck('and kept in server.conf (the next start has them)', 'hl2_ppm = 2.5' in conf and 'hl2_adc_cal = -3' in conf, conf)
     L.call('hl2Set', 3, float(was[3])); L.call('hl2Set', 4, float(was[4])); L.call('hl2Set', 1, float(was[1]))
     ck('and back', L.wait(lambda: h()[1:5] == was[1:5], 5), (was, h()))
     # the "radio" dot: the server's own link check of the HL2 (NC_COUNT = 30 numbers; NC_R_HAVE = 22, NC_R_GAP = 23)
