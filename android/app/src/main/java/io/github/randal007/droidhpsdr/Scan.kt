@@ -19,7 +19,7 @@ object Scan {
                 Remote.msg.value = if (Remote.setFromCode(b.rawValue ?: "")) {
                     Remote.Msg(Remote.Tone.GREEN, "Paired with the shack PC", "tap Connect")
                 } else {
-                    Remote.Msg(Remote.Tone.RED, "That isn't a droidHPSDR server's code", "on the PC: droidhpsdr-server --show-key")
+                    Remote.Msg(Remote.Tone.RED, "That isn't a DroidHPSDR server's code", "on the PC: droidhpsdr-server --show-key")
                 }
             }
             .addOnFailureListener {

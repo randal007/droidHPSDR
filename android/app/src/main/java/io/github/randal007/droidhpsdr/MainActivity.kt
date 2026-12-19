@@ -19,7 +19,7 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
             RadioService.start(this)
         } else {
-            Radio.setPhase(Phase.ERROR, "droidHPSDR needs the Local network permission to reach the HL2")
+            Radio.setPhase(Phase.ERROR, "DroidHPSDR needs the Local network permission to reach the HL2")
         }
     }
 

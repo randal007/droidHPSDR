@@ -170,7 +170,7 @@ object Remote {
                     "version" -> Msg(Tone.RED, "Versions don't match", r.words)
                     "busy" -> Msg(Tone.AMBER, "Another phone is using it", r.words)
                     "fake" -> Msg(Tone.RED, "Not your server", r.words)
-                    else -> Msg(Tone.RED, "Not a droidHPSDR server", r.words)
+                    else -> Msg(Tone.RED, "Not a DroidHPSDR server", r.words)
                 })
             } catch (e: Exception) {
                 Log.i("droidHPSDR", "remote: $addr: $e")

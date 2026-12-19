@@ -1315,7 +1315,7 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween) {
-                    SheetTitle("droidHPSDR - Menu")
+                    SheetTitle("DroidHPSDR - Menu")
                     Text(
                         when (st.phase) {
                             Phase.RUNNING -> "${st.network} · ${st.sampleRate / 1000} kHz · lost ${st.lostPackets} · ADC overloads ${st.adcOverloads}"
@@ -1422,7 +1422,7 @@ private fun DiscoverySheet(st: Status, onStart: () -> Unit, onStop: () -> Unit, 
 private fun AboutSheet() {
     val ctx = LocalContext.current
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
-    SheetTitle("About droidHPSDR")
+    SheetTitle("About DroidHPSDR")
     Text("Version $version", color = Txt, fontSize = 13.sp)
     Text(
         "An Android front end for the Hermes Lite 2, built on deskHPSDR by Heiko Amft DL1BZ, " +

@@ -343,7 +343,7 @@ class RadioService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("droidHPSDR")
+            .setContentTitle("DroidHPSDR")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

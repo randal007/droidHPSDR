@@ -128,7 +128,7 @@ class RemoteEngine private constructor(
                 val r = BufferedReader(InputStreamReader(s.getInputStream(), Charsets.UTF_8), 1 shl 16)
                 val o = s.getOutputStream()
                 val hi = (r.readLine() ?: throw Refused("bad", "the server hung up")).split(" ")
-                if (hi.size != 3 || hi[0] != "droidhpsdr") throw Refused("bad", "that address isn't a droidHPSDR server")
+                if (hi.size != 3 || hi[0] != "droidhpsdr") throw Refused("bad", "that address isn't a DroidHPSDR server")
                 val nonceS = hi[2]
                 val nonceC = hex(ByteArray(16).also { SecureRandom().nextBytes(it) })
                 o.write("hello $PROTO $nonceC ${mac(k, "phone", nonceS, nonceC)} ${enc(name)}\n".toByteArray())
