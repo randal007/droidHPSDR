@@ -129,6 +129,8 @@ target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
+# display_bridge.c: the analyzer's real FFT size, for how old a spectrum row is (no smear while tuning)
+target_link_options(droidhpsdr PRIVATE -Wl,--wrap=SetAnalyzer)
 # netcheck.c: old_protocol.c's packets are timed on their way in (the second is the fortified recvfrom)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.

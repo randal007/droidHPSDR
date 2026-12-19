@@ -8,6 +8,7 @@
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <time.h>
 #include <pthread.h>
@@ -32,11 +33,37 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static droid_row queue[DROID_ROW_QUEUE];
 static uint64_t newest;   /* seq of the newest row, 0 = none yet */
 
-/* About half the analyzer's FFT window (16384 points at 192 kHz = 85 ms)
- * plus the trip through the HL2 and WDSP's input buffer. Set from the UI
- * while testing; the right value makes a signal stay a straight line while
- * tuning. */
-int droid_row_delay_us = 90000;
+/* How old a row is when it's drawn (Randal, 2026-12-19: the smear while tuning must go by itself). It was a fixed
+ * 90 ms, but the analyzer's FFT window changes with zoom, sample rate and the FFT size setting (16384 points at
+ * 192 kHz = 85 ms, 65536 at 48 kHz = 1.4 s), and a row stands for the middle of its window. So: half the window +
+ * WDSP's input block (the analyzer sees it once full) + half a display frame (the newest FFT waits for the display
+ * timer) + the trip to the HL2 and back. droid_row_delay_us is a trim on top, from the SDR Device sheet (0 = as
+ * computed). The FFT size and block are what receiver.c's rx_set_analyzer() really gave WDSP: SetAnalyzer is
+ * wrapped (-Wl,--wrap=SetAnalyzer in CMakeLists.txt and the host build), so upstream's files stay unchanged. */
+int droid_row_delay_us = 0;
+#define AN_IDS 16
+static atomic_int an_fft[AN_IDS], an_block[AN_IDS];   /* by WDSP display id */
+int __real_SetAnalyzer(int disp, int n_pixout, int n_fft, int typ, int *flp, int sz, int bf_sz, int win_type, double pi,
+                       int ovrlp, int clp, double fscLin, double fscHin, int n_pix, int n_stch, int calset, double fmin,
+                       double fmax, int max_w);
+int __wrap_SetAnalyzer(int disp, int n_pixout, int n_fft, int typ, int *flp, int sz, int bf_sz, int win_type, double pi,
+                       int ovrlp, int clp, double fscLin, double fscHin, int n_pix, int n_stch, int calset, double fmin,
+                       double fmax, int max_w) {
+  if (disp >= 0 && disp < AN_IDS) { atomic_store(&an_fft[disp], sz); atomic_store(&an_block[disp], bf_sz); }
+  return __real_SetAnalyzer(disp, n_pixout, n_fft, typ, flp, sz, bf_sz, win_type, pi, ovrlp, clp, fscLin, fscHin, n_pix,
+                            n_stch, calset, fmin, fmax, max_w);
+}
+
+static int64_t row_age_us(const RECEIVER *rx) {
+  int id = rx->id >= 0 && rx->id < AN_IDS ? rx->id : 0;
+  double sz = atomic_load(&an_fft[id]), block = atomic_load(&an_block[id]);
+  double rate = rx->sample_rate > 0 ? rx->sample_rate : 192000.0, fps = rx->fps > 0 ? rx->fps : 30.0;
+  if (sz <= 0) sz = 16384;
+  if (block <= 0) block = rx->buffer_size > 0 ? rx->buffer_size : 1024;
+  double s = 0.5 * sz / rate + block / rate + 0.5 / fps + 0.010;
+  int64_t us = (int64_t)(s * 1e6) + droid_row_delay_us;
+  return us < 0 ? 0 : us;
+}
 static double meter_dbm = -140.0;
 static double noise_floor = -125.0;   /* 20th percentile of the newest row, dBm */
 
@@ -108,7 +135,7 @@ void rx_panadapter_update(RECEIVER *rx) {
   double soffset = (double)(rx_gain_calibration - band->gain) + (double)adc[rx->adc].attenuation - adc[rx->adc].gain;
   double hzpp = (double)rx->sample_rate / (double)rx->pixels;
   /* the frequency of the row's data, not of now: see droid_freq_ago() */
-  double fmin = (double)droid_freq_ago(droid_row_delay_us) - (double)rx->sample_rate * 0.5 + (double)start * hzpp;
+  double fmin = (double)droid_freq_ago(row_age_us(rx)) - (double)rx->sample_rate * 0.5 + (double)start * hzpp;
   fmin -= droid_cw_shift();   /* rx_panadapter.c: in CW the axis is shifted by the pitch */
 
   droid_rows_push(rx->pixel_samples + start, (float)soffset, width, fmin, hzpp);

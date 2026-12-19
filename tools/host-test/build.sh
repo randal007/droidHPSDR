@@ -38,5 +38,5 @@ python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
 { printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; echo "$OUT/stub.c"; echo sim; } |
   xargs -P"$(nproc)" -I{} bash -c 'if [ {} = sim ]; then gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm; else one {}; fi'
 { printf 'CF=%q\n' "$CF"
-  printf 'LIBS=(%q %q %q %q -lssl -lcrypto -lcap -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -lfftw3 -lfftw3f -lm -pthread)\n' \
+  printf 'LIBS=(%q %q %q %q -lssl -lcrypto -lcap -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=SetAnalyzer -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -lfftw3 -lfftw3f -lm -pthread)\n' \
     "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$WLIBS/lib/libspecbleach.a" "$LWS/lib/libwebsockets.a"; } > "$OUT/flags.sh"

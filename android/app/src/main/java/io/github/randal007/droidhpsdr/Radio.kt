@@ -245,7 +245,7 @@ object Radio {
         lnaDb.value = prefs.getFloat("lna", 20f).toDouble()
         step.value = prefs.getInt("step", 10)
         region.value = prefs.getInt("region", 2)
-        rowDelayMs.value = prefs.getInt("rowDelay", 90)
+        rowDelayMs.value = prefs.getInt("rowTrim", 0)   // "rowDelay" (a fixed 90 ms) is no longer read: the age is computed
         phoneAudio.value = prefs.getBoolean("phoneAudio", false)
         flat.value = prefs.getBoolean("flat", false)
         wfTheme.value = prefs.getInt("wfTheme", 0)
@@ -384,13 +384,15 @@ object Radio {
         prefs.edit().putString("filter.$m", "$lo,$hi").apply()
     }
 
-    /** Test setting: how old a spectrum row's data is (ms), so tuning doesn't smear. */
-    val rowDelayMs = MutableStateFlow(90)
+    /** Test setting: a trim (ms) on how old the native side works out a spectrum row to be (display_bridge.c
+     *  row_age_us: from the analyzer's FFT size), so tuning doesn't smear. 0 = as computed. The phone's in Remote too:
+     *  sent at every connect, like the display settings. */
+    val rowDelayMs = MutableStateFlow(0)
 
     fun setRowDelay(ms: Int) {
-        rowDelayMs.value = ms.coerceIn(0, 400)
+        rowDelayMs.value = ms.coerceIn(-100, 200)
         if (running) engine.setRowDelayMs(rowDelayMs.value)
-        prefs.edit().putInt("rowDelay", rowDelayMs.value).apply()
+        prefs.edit().putInt("rowTrim", rowDelayMs.value).apply()
     }
 
     private var lastGainMs = 0L   // the operator's own AF / LNA change, before the poll follows the radio again

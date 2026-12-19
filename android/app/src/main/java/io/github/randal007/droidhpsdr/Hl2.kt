@@ -208,8 +208,8 @@ internal fun SdrDeviceSheet(st: Status, openSetup: () -> Unit) {
             Label("HL2+ AUDIO CODEC")
             Seg(listOf("HL2+ (AK4951)", "None"), if (codec) 0 else 1, h = 30) { Hl2.setCodec(it == 0) }
             val delayMs by Radio.rowDelayMs.collectAsState()
-            Setting("Tuning delay (test): spectrum rows are this old", delayMs.toDouble(), 0f..400f, 5.0,
-                { "%.0f ms".format(it) }) { Radio.setRowDelay(it.toInt()) }
+            Setting("Tuning delay trim (test): 0 = automatic", delayMs.toDouble(), -100f..200f, 5.0,
+                { if (it == 0.0) "auto" else "%+.0f ms".format(it) }) { Radio.setRowDelay(it.toInt()) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Label("FILTER BOARD")

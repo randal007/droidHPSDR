@@ -281,6 +281,7 @@ class RadioService : Service() {
             Radio.setPhoneAudio(Radio.savedPhoneAudio())   // the sound on the phone (remote section 4)
             Radio.fitSpan()
             Radio.setDisplay()
+            engine.setRowDelayMs(Radio.rowDelayMs.value)   // the tuning delay trim: the phone's, as the display settings
             lastNote = "Receiving through the shack PC (${Remote.via.value})"
             getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
         } else {

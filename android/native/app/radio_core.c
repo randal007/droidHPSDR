@@ -195,7 +195,7 @@ void droid_tx_set(int field, double value) {
  * radio's round trip plus the analyzer's FFT window), so display_bridge.c
  * labels each row with the frequency of that moment, not of now. Without
  * this, rows drawn while tuning land in the wrong place and smear. */
-#define FHIST 64
+#define FHIST 1024   /* a row can be over a second old (a big FFT), and a drag changes the frequency often */
 static struct { int64_t t_us; long long f; } fhist[FHIST];
 static int fhist_n;
 static pthread_mutex_t fhist_lock = PTHREAD_MUTEX_INITIALIZER;
