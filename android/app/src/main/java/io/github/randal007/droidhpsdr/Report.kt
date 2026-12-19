@@ -182,11 +182,21 @@ object Report {
         var u = build(title, what, steps, lines.joinToString("\n"))
         while (u.length > URL_MAX && lines.isNotEmpty()) { lines = lines.drop(maxOf(1, lines.size / 4)); u = build(title, what, steps, lines.joinToString("\n")) }
         if (u.length <= URL_MAX) return u to false
+        // the person's own text is too long: cut it (the title too, past 200), then give the log's end back what room is left
         val cut = " … (cut: too long for the link, the whole text is pasted below)"
-        var t = title.take(200); var w = what; var s = steps
+        val t = title.take(200); var w = what; var s = steps
+        fun at(tail: String) = build(t, if (w.length < what.length) w + cut else w,
+            if (s.isEmpty()) "" else if (s.length < steps.length) s + cut else s, tail)
+        u = at("")
         while (u.length > URL_MAX && (w.length > 40 || s.isNotEmpty())) {
             if (s.length > w.length || w.length <= 40) s = if (s.length > 40) s.take(s.length * 3 / 4) else "" else w = w.take(w.length * 3 / 4)
-            u = build(t, w + cut, if (s.isEmpty()) "" else s + cut, "")
+            u = at("")
+        }
+        var back = logTail.lines().takeLast(60)
+        while (back.isNotEmpty()) {
+            val v = at(back.joinToString("\n"))
+            if (v.length <= URL_MAX) { u = v; break }
+            back = back.drop(maxOf(1, back.size / 4))
         }
         return u to true
     }
@@ -258,7 +268,10 @@ internal fun ReportSheet(close: () -> Unit) {
 
     saved?.let { name ->   // RP6
         SheetTitle("Almost there")
-        Text("GitHub opens with your report filled in, and the end of the log.", color = Txt, fontSize = 13.sp)
+        val hasLog = url.contains("&logs=")
+        Text(if (name == "-") "GitHub opens with your request filled in."
+             else if (hasLog) "GitHub opens with your report filled in, and the end of the log."
+             else "GitHub opens with your report filled in (no room in the link for the log's end).", color = Txt, fontSize = 13.sp)
         if (cut) Text("Your text was too long for the link, so it's cut there. The whole text is copied: paste it into the box on GitHub.",
             color = Amb, fontSize = 12.sp)
         if (name == "-") Text("On GitHub, tap Submit.", color = Txt, fontSize = 13.sp)
@@ -267,7 +280,9 @@ internal fun ReportSheet(close: () -> Unit) {
             Text(name, color = Acc, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
             Text("On GitHub, tap \"attach files\" (the paperclip) under the log box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
         } else {
-            Text("The log file couldn't be saved: the end of it is in the report anyway.", color = Amb, fontSize = 12.sp)
+            Text(if (hasLog) "The log file couldn't be saved: the end of it is in the report anyway."
+                 else "The log file couldn't be saved, and there was no room for it in the link: no log goes with this one.",
+                color = Amb, fontSize = 12.sp)
             Text("On GitHub, tap Submit.", color = Txt, fontSize = 13.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -284,7 +299,7 @@ internal fun ReportSheet(close: () -> Unit) {
     Seg(listOf("Bug report", "Feature request"), if (bug) 0 else 1, h = 32) { bug = it == 0 }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field("TITLE", title, if (bug) "e.g. Waterfall leans while I drag" else "e.g. A button to swap VFO A and B", 30) { title = it.replace('\n', ' ') }
+            Field("TITLE", title, if (bug) "e.g. Waterfall leans while I drag" else "e.g. A button to swap VFO A and B", 30) { title = it.replace('\n', ' ').take(200) }
             Field(if (bug) "WHAT HAPPENED" else "WHAT IT SHOULD DO, AND WHAT YOU'D USE IT FOR",
                 what, if (bug) "What you saw, and what you expected" else "", 60) { what = it }
             if (bug) Field("HOW TO MAKE IT HAPPEN (IF YOU KNOW)", steps, "The steps; \"it happened once\" is fine", 30) { steps = it }

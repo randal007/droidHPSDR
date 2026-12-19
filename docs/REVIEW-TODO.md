@@ -163,8 +163,8 @@ can happen in his setup.
       WDSP built build-deps.sh's libwdsp.a): a 2.11 library built after the 2.20 files arrived would be kept. Checked
       2026-12-19: both libraries (host and arm64) hold 2.20's objects and no 2.11-only one. If it bites: a stamp file
       with the WDSP folder's name next to libwdsp.a, rebuilt when it differs.
-24. **Report.kt `url()`, the review of daf6e28e (round 2 of the report feature, 2026-12-19):** written down, not fixed
-    (findings in a review of fixes; both need text far beyond a normal report):
+24. **Fixed 2026-12-19 (Randal: round 2's findings get fixed straight away).** Report.kt `url()`, the review of
+    daf6e28e (round 2 of the report feature):
     - A title of thousands of characters (pasted) still makes a link GitHub refuses: the cutting loop only runs on
       `what`/`steps`, and `title.take(200)` only applies inside it. If it bites: limit the title field to 200 in the UI.
     - When the person's text is cut, the link carries no log lines at all (the loop rebuilds with an empty tail), while

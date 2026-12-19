@@ -42,8 +42,9 @@ the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old bu
     Every session now starts with `gh issue list -R randal007/droidHPSDR` (CLAUDE.md).
   - **WDSP library check:** build-deps.sh stamps which WDSP built libwdsp.a, CMake refuses another (REVIEW-TODO 23's third, Randal).
 - **Code review: the report feature (99443278..0258beeb) had round 1 (3 fixed in daf6e28e: logcap's thread and
-  signals, an over-long GitHub link, crash traces); round 2 of daf6e28e: 2 findings needing absurdly long text, written down (REVIEW-TODO 24), no round 3.
-  Next review starts after `daf6e28e`.** Before that:
+  signals, an over-long GitHub link, crash traces); round 2 of daf6e28e: 2 findings (an absurdly long title; the log's end lost when the text is cut), fixed in the
+  commit after 7bff4ebc (Randal: round 2's findings get fixed at once). Round 3 not started: Randal decides. Next
+  review starts after `daf6e28e`.** Before that:
   next one started after `65df3d96` (Randal asked for a round over everything since the round-1
   fixes, 2026-12-19: 3 findings, none possible in his setup: REVIEW-TODO 23). Before that: next one started after `e8d1fd6e`. Round 1 (d6274a2d..ca02d445): 3 fixed (HL2 settings never saved
   on the server; a Direct switch mid-poll; the wall clock). Round 2 (..40140ef0): 2 fixed in 15e311ce (server.conf

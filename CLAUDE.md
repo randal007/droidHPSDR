@@ -290,8 +290,11 @@ Decided; don't widen these without a reason.
     a line on why, not into the code.
   - A fix commit gets one review, of what the fix changed. **Two rounds at
     most (Randal, 2026-12-13): a third is never started without talking to
-    him first**; say what the second round found and let him decide. Never
-    fix nits from a review of fixes: write them down.
+    him first.** **Round 2's important findings are fixed straight away
+    (Randal, 2026-12-19: "after the second review automatically do the fix"),
+    without asking**; then stop, tell him what round 2 found and fixed, and
+    leave round 3 (a review of those fixes) for him to decide. Nits from a
+    review of fixes are still only written down.
   - When a feature needs fix after fix, stop and simplify it.
   - **Try it on the real hardware before polishing it.** The server's "is
     the radio busy?" check went through seven review rounds on the
