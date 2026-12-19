@@ -182,7 +182,7 @@ only, minSdk 31.
 Also JDK 21 and the Android SDK (platform 37.2, build-tools 37.0.0, CMake 4.1.2).
 
 ```
-android/deps/build-deps.sh             # once: FFTW 3.3.11, rnnoise, libspecbleach, WDSP 2.11
+android/deps/build-deps.sh             # once: FFTW 3.3.11, rnnoise, libspecbleach, WDSP 2.20
 android/build-app.sh                   # the app: android/app/build/outputs/apk/debug/app-debug.apk
 ADB_SERIAL=<ip:port> android/build-app.sh install
 ```

@@ -289,7 +289,8 @@ with "What happened" under them; Safety, Connect a phone, Addresses, Radio and c
   and TCI on the server; MIDI controllers on the phone, their messages
   sent over. HL2 reboot / MAC / DHCP: not from remote. **PureSignal: not in
   remote** (Randal, 2026-12-13, after DL1BZ's advice; see ROADMAP M7 step 4): the
-  server never unlocks it (netcheck.c), and the phone's drawer says so.
+  server never unlocks it (netcheck.c), and the phone's drawer says so. **Changed 2026-12-19:** in Remote when the
+  server's own link to the HL2 is Ethernet (below, "The idea"); not built yet.
 - **Android:** the service says "media playback" (and microphone) instead of
   "connected device", and doesn't bind to Ethernet.
 
@@ -316,8 +317,11 @@ P1 rows: calculated, both directions added (to the radio it is always 3.2).
 Last row: an estimate, the "Light" spectrum below + Opus at 32 kbit/s +
 packet overhead. DL1BZ: lossless IQ compression saves only about 20 %.
 
-PureSignal could work remotely this way (its feedback never leaves the server), but
-Randal decided 2026-12-13: **no PureSignal in remote**, only over the phone's USB Ethernet link.
+PureSignal could work remotely this way (its feedback never leaves the server). Randal decided 2026-12-13:
+**no PureSignal in remote**, only over the phone's USB Ethernet link; **changed 2026-12-19: PureSignal in Remote
+when the server's own link to the HL2 is Ethernet** (the phone's link carries no IQ). Not built yet: the server
+unlocks PS on a wired link, sends the PS status and AmpView to the phone, the drawer shows the server's link check;
+a radio test first. Until then the drawer is greyed in Remote but for Two Tone and Noise.
 
 ## Packaging
 

@@ -6,6 +6,42 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Nothing installed this session:**
+the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old build.
+
+- **Built today, host tests all pass, not on the phone yet. App and server go in together (LINK_PROTO 5):**
+  `android/build-app.sh install`, then `server/build.sh` + `server/install.sh` and restart the user service
+  `droidhpsdr-server`. Ask Randal first (the phone needs wireless debugging on; adb wasn't connected today).
+  - **DroidHPSDR with a capital D** on the launcher and everywhere the app shows its name (Randal). The package id,
+    logs, docs and the PC server's own name ("droidHPSDR server") unchanged; the server's name: asked, not answered.
+  - **Remote: what can't work there is greyed, with an amber line saying why** (Randal's list, picture I1 of
+    `~/Pictures/droidhpsdr-mockups/remote-greyed-round1`, `tools/mockups/layouts21.js`): HL2+ jack and Mic Boost,
+    VOX (chip shows —, a tap says why), Mute RX when TX, Stereo/Left/Right, the CW keyer but Pitch and the zero beat
+    (CW chip shows —), PureSignal but Two Tone and Noise, HL2 setup. `inRemote()` / `NotInRemote()` in Dsp.kt.
+  - **Remote: the SDR Device sheet shows the server's HL2 settings** (read back: the `hl2set` list, hl2.c
+    `droid_hl2_settings`) and saves nothing over the phone's Direct ones; the server keeps the sheet's changes in
+    server.conf (`hl2_*`, the codec in `codec`), written a second after the last change.
+  - **deskHPSDR taken to 70ad1f52 (2026-12-18), and WDSP 2.20**, as deskHPSDR builds since 2026-12-15 (Randal: always
+    the latest). Our build uses `wdsp-2.20/` (build-deps.sh, CMakeLists.txt, host tests); `wdsp-2.11/` stays in the
+    tree as upstream keeps it. compat/glib.h got `g_strcmp0` (the TCI fix). **Needs a receive and transmit check on
+    the radio:** NR/NR2/NR3/NR4/NNR, the TX chain, PureSignal (a WDSP version change touches all of it).
+  - Menu: **"Minimize"** instead of deskHPSDR's "Iconify" (Randal).
+- **Code review: next one starts after `e8d1fd6e`.** Round 1 (d6274a2d..ca02d445): 3 fixed (HL2 settings never saved
+  on the server; a Direct switch mid-poll; the wall clock). Round 2 (..40140ef0): 2 fixed in 15e311ce (server.conf
+  written every slider step; a second codec key), **not reviewed: no third round without Randal**, who asked only that
+  they be fixed. Not reviewed either: the WDSP 2.20 build switch and Minimize (52d07f71, e8d1fd6e).
+- **Randal's decisions today:**
+  - **PureSignal in Remote: yes, when the server's own link to the HL2 is Ethernet** (WDSP runs on the PC, so the
+    feedback never crosses the phone's link). Reverses 2026-12-13's "no PS in remote". Next after the install; needs
+    the server to unlock PS on a wired link, the PS status and AmpView over the link, and a radio test first.
+  - **In Remote every setting tied to the server shows the server's value; what can't work there is greyed.** No
+    "copy my settings to the server" button. **Found not coupled yet (to talk over with Randal):** the CAT and TCI
+    sheets and MIDI's two switches (they show and save the phone's own; the server's start sends none of them, so
+    the server's CAT/TCI are off whatever the sheet says), and the Tuning delay test setting. Tuning, mode, filter,
+    volume, LNA and step done in Remote are saved as Direct's starting values too.
+  - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
+  - Next order: install and check today's work, the waiting test list (Randal knows it), then PS in Remote.
+
 *Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
 - **Remote operation (M10)**, `docs/REMOTE-PLAN.md` (11 sections; started 2026-12-08 at Randal's request):
@@ -77,7 +113,7 @@ next, what's waiting on whom. Session history lives in git and in
   band; CAT/TCI from a program with both transmit switches off (that "My network too" answers over WiFi while the app is
   bound to Ethernet, and TCI on 127.0.0.1); the Ant page (it showed no bands until 310eed0). Plus the M7 lists below.
 - **Waiting on Randal:** which digital program to use with it (standard WSJT-X likely has no TCI); a CW drive limit, yes or no.
-- **Upstream:** src/ and wdsp-2.11/ match deskHPSDR 9dc01f6 (2026-12-13: double-click fix + RTTY sidetone taken, host tests pass, reviewed `0f90534..9acc7d0`: clean). deskHPSDR moved to git.bzsax.de (CLAUDE.md, git strategy). NR2 has the ring-buffer bug CFC had
+- **Upstream (as of 2026-12-15; since 2026-12-19: 70ad1f52 and WDSP 2.20, above):** src/ and wdsp-2.11/ match deskHPSDR 9dc01f6 (2026-12-13: double-click fix + RTTY sidetone taken, host tests pass, reviewed `0f90534..9acc7d0`: clean). deskHPSDR moved to git.bzsax.de (CLAUDE.md, git strategy). NR2 has the ring-buffer bug CFC had
   (emnr.c): left for DL1BZ, Randal's call. For DL1BZ too: vfo.c keeps the old band's drive level when a frequency is typed
   onto another band, and sets a band's drive for either VFO; worked around here (xvtr.c).
 - **PureSignal works on the air.** The HL2+ paddle keys past the keyer bit; CW from it can't go below about 1 W (the radio

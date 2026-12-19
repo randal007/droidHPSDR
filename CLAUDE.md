@@ -68,12 +68,14 @@ Randal, 2026-12-06: droidHPSDR is "just a UI" for deskHPSDR's protocol code and
 WDSP. **When deskHPSDR updates, we update to match**: take every upstream
 commit in order, not only the interesting ones, so that
 
-    git fetch upstream && git diff --stat HEAD upstream/master -- src wdsp-2.11
+    git fetch upstream && git diff --stat HEAD upstream/master -- src wdsp-2.11 wdsp-2.20
 
-prints nothing. Don't patch `src/` or `wdsp-2.11/` ourselves unless we really
+prints nothing. Don't patch `src/` or `wdsp-2.*/` ourselves unless we really
 need to, and ask Randal first. A bug found in upstream code is reported to
 Randal (they can pass it to DL1BZ) and reaches us when upstream fixes it.
 
+**WDSP: the version deskHPSDR's Makefile builds** (`WDSP_DIR`; 2.20 since 2026-12-15, ours since 2026-12-19:
+build-deps.sh `WDSP_DIR`, CMakeLists.txt's include, tools/host-test/build.sh). Randal wants the latest.
 After taking updates: a WDSP change needs `android/deps/build-deps.sh wdsp`
 (the app build only links the prebuilt library), and a new upstream UI call
 that fails to link gets a stand-in in `android/native/headless/stubs.c`.
@@ -211,7 +213,7 @@ DL1BZ's ongoing HL2 fixes.
 
 ```
 src/              upstream deskHPSDR, never edited (cherry-pick fixes in)
-wdsp-2.11/        upstream WDSP, never edited
+wdsp-2.20/        upstream WDSP, never edited (the one we build; wdsp-2.11/ kept as upstream keeps it)
 android/
   deps/           build-deps.sh (FFTW, rnnoise, libspecbleach, WDSP), wdsp-smoke.c
   native/         CMakeLists.txt; compat/ (stand-in glib/gtk/gdk/cairo headers);
@@ -410,7 +412,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(4 since 2026-12-15). Host test `txsafe`.
+(5 since 2026-12-19: the `hl2set` list). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -435,6 +437,12 @@ The tray icon (8e): `server/tray.c`, sd-bus from libsystemd (the server's one ex
 2026-12-14; a Pi needs libsystemd-dev to build); no session bus = no icon. Host test `tray` (its own dbus-daemon).
 **Two traps found 2026-12-14:** (1) the server has its **own radio settings** (`~/.local/share/droidhpsdr-server/<MAC>.props`), not the phone's Direct ones: "keys but no RF" was its MIC GAIN 0 dB and TUNE drive 2 %; look there before suspecting the TX path. (2) Upstream's `hl2_pico_is_present()` and `hl2_iob_is_present()` queue a VFO update (`g_idle_add`) on **every call**, and glib_compat's source table (1024) is emptied only by radio_core.c's loop, so it fills while the radio is stopped ("source table full, callback dropped"): call them from the loop only (hl2.c `droid_hl2_poll`), read `hl2_pico_present` / the cached flag elsewhere. The page test checks for it.
 
+**What Remote shows (Randal, 2026-12-19):** every setting tied to the server shows the server's value (read back,
+never saved over the phone's Direct ones: `Tx.enabled`, the SDR Device sheet via `Hl2.pollRemote`, the IARU region);
+what can't work in Remote is greyed with an amber line under it saying why (picture I1: `inRemote()` and
+`NotInRemote()` in Dsp.kt; `Seg(off = ...)` greys single choices). The server keeps the SDR Device sheet's changes in
+server.conf (`server_hl2_keep`, a second after the last change). Not coupled yet: CAT, TCI, MIDI's switches, the
+tuning delay (ROADMAP "Now").
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:
 `Native` is Direct, `RemoteEngine` is the server. Only phone-only calls stay
