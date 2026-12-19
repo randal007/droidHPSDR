@@ -19,6 +19,10 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.3.0-m3"
+        // the commit, for bug reports (Report.kt)
+        val git = providers.exec { commandLine("git", "rev-parse", "--short=8", "HEAD"); isIgnoreExitValue = true }
+            .standardOutput.asText.get().trim().ifEmpty { "?" }
+        buildConfigField("String", "GIT", "\"$git\"")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
@@ -43,7 +47,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 
 dependencies {

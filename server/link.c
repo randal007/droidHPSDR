@@ -26,7 +26,8 @@
  * Then the phone sends commands, each with its own number counting up:
  *   <seq> <name> <args...>      the Engine's calls by name (Engine.kt), e.g. "17 setFrequency 14074000"
  * and the server answers every one, in order:
- *   done <seq> [result%]        start's reason, xvtrSet's / midiAssign's 1 or 0
+ *   done <seq> [result%]        start's reason, xvtrSet's / midiAssign's 1 or 0, serverLog's last 48 KB of the
+ *                               server's output (logcap.c; the phone's bug report)
  * The server sends by itself:
  *   status <ack> <27 numbers>   10 times a second; ack = the last command done (engine_text.h's order)
  *   radio <state> <words%>      when it changes: stopped, starting, running, waiting, error
@@ -103,6 +104,7 @@
 #include "web.h"
 #include "mic_net.h"
 #include "rows.h"
+#include "logcap.h"
 
 /* ---- small helpers ---- */
 
@@ -654,6 +656,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   res[0] = 0;
   if (!strcmp(name, "start")) { NEED(0); server_want(1); }
   else if (!strcmp(name, "stop")) { NEED(0); server_want(0); }
+  else if (!strcmp(name, "serverLog")) { NEED(0); logcap_get(res, rn); }
   else if (!strcmp(name, "setFrequency")) { NEED(1); droid_set_frequency(L(a, 0)); }
   else if (!strcmp(name, "setMode")) { NEED(1); droid_set_mode(I(a, 0)); }
   else if (!strcmp(name, "setFilter")) { NEED(2); droid_set_filter(I(a, 0), I(a, 1)); }
@@ -740,7 +743,7 @@ static void command(conn *c, char *line) {
   char *end;
   long long seq = strtoll(a[0], &end, 10);
   if (*end || seq <= last_seq) { server_say("a command out of order from the phone: \"%s\"", a[1]); return; }
-  char res[300];
+  static char res[64 * 1024];   /* serverLog's 48 KB; the main loop is the only caller */
   if (n - 2 > MAX_ARGS || run(a[1], a + 2, n - 2, res, sizeof res) != 0) {
     server_say("the phone sent a call this server doesn't know: %s (%d numbers)", a[1], n - 2);
     snprintf(res, sizeof res, "unknown");

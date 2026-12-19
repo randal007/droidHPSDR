@@ -83,6 +83,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -117,7 +118,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -1064,6 +1065,7 @@ private fun SheetHost(
                 Sheet.HL2SETUP -> Hl2SetupSheet(st, onStart, onStop)
                 Sheet.DISCOVERY -> DiscoverySheet(st, onStart, onStop, close)
                 Sheet.ABOUT -> AboutSheet()
+                Sheet.REPORT -> ReportSheet(close)
                 Sheet.DSP -> DspSheet(st)
                 Sheet.RX -> RxSheet(st)
                 Sheet.METER -> MeterSheet()
@@ -1358,7 +1360,11 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(note, color = Amb, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    MenuButton("About", Modifier.weight(1f)) { open(Sheet.ABOUT) }
+                    // About, and next to it the bug report / feature request (Randal, 2026-12-19: picture RP2)
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MenuButton("About", Modifier.weight(1f)) { open(Sheet.ABOUT) }
+                        MenuButton("Report bug / idea", Modifier.weight(1.4f), color = Amb) { open(Sheet.REPORT) }
+                    }
                     Text("Transmit: M7 step 1 (voice, drive, TUNE)", color = Dim, fontSize = 10.sp,
                         modifier = Modifier.weight(1f), textAlign = TextAlign.End)
                 }
@@ -1368,20 +1374,21 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
 }
 
 @Composable
-private fun MenuButton(label: String, modifier: Modifier, later: String? = null, onClick: () -> Unit) {
+private fun MenuButton(label: String, modifier: Modifier, later: String? = null, color: Color? = null, onClick: () -> Unit) {
     Row(
-        modifier.height(32.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0F1624))
-            .border(1.dp, Line, RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        modifier.height(32.dp).clip(RoundedCornerShape(10.dp))
+            .background(color?.copy(alpha = 0.08f)?.compositeOver(Color(0xFF0F1624)) ?: Color(0xFF0F1624))
+            .border(1.dp, color?.copy(alpha = 0.55f) ?: Line, RoundedCornerShape(10.dp)).clickable(onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = if (later == null) Txt else Dim.copy(alpha = 0.7f), fontSize = 13.sp,
+        Text(label, color = color ?: if (later == null) Txt else Dim.copy(alpha = 0.7f), fontSize = 13.sp,
             fontWeight = FontWeight.Medium, maxLines = 1)
         if (later != null) Text(later, color = Dim.copy(alpha = 0.5f), fontSize = 9.sp)
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISCOVERY, Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS)
+private val WIDE_SHEETS = setOf(Sheet.DISCOVERY, Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS, Sheet.REPORT)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable

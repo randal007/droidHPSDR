@@ -87,6 +87,7 @@
 #include "droid_app.h"
 #include "link.h"
 #include "web.h"
+#include "logcap.h"
 #include "computer.h"
 #include "tray.h"
 extern DISCOVERED *radio;   /* src/radio.h: the radio found */
@@ -682,6 +683,7 @@ int main(int argc, char **argv) {
            key + 8, key + 12);
     return 0;
   }
+  logcap_start();   /* its own output for the phone's bug report (link.c serverLog); the key isn't printed from here on */
   if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
   /* the settings page: this computer only (web.c); without it the server still runs */
   if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);

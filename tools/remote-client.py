@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 5
+PROTO = 6
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 

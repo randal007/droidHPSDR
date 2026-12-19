@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 5   // server/link.h LINK_PROTO
+        const val PROTO = 6   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -643,4 +643,6 @@ class RemoteEngine private constructor(
     /** Not in Engine: Direct's are the phone's own. The SDR Device sheet's HL2 settings as the server has them
      *  (codec|board|hpf|ppm|adc|force|splitOff|region60|iaru), "" until they come. */
     fun hl2Settings(): String = lists["hl2set/-"] ?: ""
+    /** The server's own last output (48 KB) for a bug report (Report.kt); null when it didn't come. Waits: not on the UI thread. */
+    fun serverLog(): String? = answer(send("serverLog"), 4000)
 }

@@ -90,6 +90,10 @@ try:
        L.wait(lambda: 'hl2_ppm = 2.5' in cf() and 'hl2_adc_cal = -3' in cf(), 4), cf())
     L.call('hl2Set', 3, float(was[3])); L.call('hl2Set', 4, float(was[4])); L.call('hl2Set', 1, float(was[1]))
     ck('and back', L.wait(lambda: h()[1:5] == was[1:5], 5), (was, h()))
+    # the phone's bug report brings the server's own last output (logcap.c, 2026-12-19)
+    lg = L.call('serverLog') or ''
+    ck("serverLog: the server's own last output, whole lines", 'phones connect to port' in lg and 'FFT plans' in lg
+       and len(lg) <= 48 * 1024 and not lg.startswith('\n'), lg[-300:])
     # the "radio" dot: the server's own link check of the HL2 (NC_COUNT = 30 numbers; NC_R_HAVE = 22, NC_R_GAP = 23)
     ck("the server's link check of its HL2 arrives (the phone's radio dot)",
        L.wait(lambda: L.net is not None and len(L.net) == 30 and L.net[22] == 1, 8), L.net and L.net[22:30])
