@@ -665,14 +665,18 @@ internal fun TxPanel(close: () -> Unit) {
             Setting("DRIVE", v[Tx.DRIVE], 0f..100f, 1.0, { Tx.driveLabel(it, v[Tx.CW_NOW] != 0.0) }) { Tx.set(Tx.DRIVE, it) }
             Toggle("Per band", v[Tx.DRIVE_PER_BAND] != 0.0, Modifier.fillMaxWidth()) { Tx.set(Tx.DRIVE_PER_BAND, if (it) 1.0 else 0.0) }
             Label("MICROPHONE")
-            Seg(Tx.MIC_SOURCES, src, h = 30) { s ->
+            val remote = inRemote()
+            Seg(Tx.MIC_SOURCES, src, h = 30, off = if (remote) setOf(0) else emptySet()) { s ->
                 if (s != 0 && !Tx.hasMicPermission(ctx)) { Tx.micSource.value = s; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
                 else Tx.setMicSource(s)
             }
+            if (remote) NotInRemote("HL2+ jack: not in Remote, the shack PC always uses this phone's mic" +
+                if (src == 0) " (the built-in one)" else "")
             Setting("MIC GAIN", v[Tx.MIC_GAIN], -12f..50f, 1.0, { "%+.0f dB".format(it) }) { Tx.set(Tx.MIC_GAIN, it) }
-            Toggle("Mic Boost", v[Tx.MIC_BOOST] != 0.0, Modifier.fillMaxWidth(), enabled = src == 0, sub = "+20 dB, HL2+ jack") {
+            Toggle("Mic Boost", v[Tx.MIC_BOOST] != 0.0, Modifier.fillMaxWidth(), enabled = src == 0 && !remote, sub = "+20 dB, HL2+ jack") {
                 Tx.set(Tx.MIC_BOOST, if (it) 1.0 else 0.0)
             }
+            if (remote) NotInRemote("Not in Remote: HL2+ jack only")
             Spacer(Modifier.height(4.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x99FFD27A), RoundedCornerShape(12.dp))
                 .padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -725,7 +729,9 @@ internal fun TxSheet() {
             Toggle("SWR protection", v[Tx.SWR_PROT] != 0.0, Modifier.fillMaxWidth(), sub = "drive → 0") { Tx.set(Tx.SWR_PROT, if (it) 1.0 else 0.0) }
             Setting("SWR ALARM AT", v[Tx.SWR_ALARM], 1.5f..5f, 0.1, { "%.1f".format(it) }) { Tx.set(Tx.SWR_ALARM, it) }
             Toggle("Transmit out of band", v[Tx.OUT_OF_BAND] != 0.0, Modifier.fillMaxWidth()) { Tx.set(Tx.OUT_OF_BAND, if (it) 1.0 else 0.0) }
-            Toggle("Mute RX when TX", v[Tx.MUTE_RX] != 0.0, Modifier.fillMaxWidth()) { Tx.set(Tx.MUTE_RX, if (it) 1.0 else 0.0) }
+            val remote = inRemote()
+            Toggle("Mute RX when TX", v[Tx.MUTE_RX] != 0.0, Modifier.fillMaxWidth(), enabled = !remote) { Tx.set(Tx.MUTE_RX, if (it) 1.0 else 0.0) }
+            if (remote) NotInRemote("Not in Remote: the phone is always silent while its mic is open")
             // radio_menu.c "Enable external TxInhibit Input": the HL2's IO1 input, active low (grounded = no TX)
             Toggle("External TX inhibit input", v[Tx.INHIBIT_EN] != 0.0, Modifier.fillMaxWidth(), sub = "IO1, grounded = no TX") {
                 Tx.set(Tx.INHIBIT_EN, if (it) 1.0 else 0.0)

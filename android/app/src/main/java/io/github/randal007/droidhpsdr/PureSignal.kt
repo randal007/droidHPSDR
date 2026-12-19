@@ -146,6 +146,8 @@ internal fun PsDrawer(close: () -> Unit) {
             "SET" -> { PsSettingsPage(v) { page = null }; return@Box }
         }
         val en = live
+        val remote = inRemote()
+        val k = en && !remote   // PureSignal itself: not in Remote yet (Two Tone and Noise are)
         val st by Radio.status.collectAsState()
         val ps = on(v, Tx.PS_ENABLE)
         val fb = v[Tx.PS_FEEDBACK].toInt()
@@ -163,15 +165,16 @@ internal fun PsDrawer(close: () -> Unit) {
             if (!en) Text("Start the radio to use PureSignal.", color = Amb, fontSize = 10.5.sp)
             val nc = rememberNetCheck(en)
             val wired = nc[NetCheck.LINK_OK] != 0.0
-            if (en && !wired) Text(
+            if (en && remote) NotInRemote("Not in Remote yet: PureSignal through the shack PC comes next. Two Tone and Noise still work.")
+            else if (en && !wired) Text(
                 "PureSignal works only over the USB Ethernet link to the radio. On WiFi and in remote it stays " +
                     "off: WiFi hands the packets over in bursts, and PureSignal needs a steady stream.",
                 color = Amb, fontSize = 10.5.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Toggle("PureSignal", ps, Modifier.weight(1f), enabled = en && (wired || ps)) { setOn(Tx.PS_ENABLE, it) }
-                SmallButton("OFF") { if (en && ps) Tx.set(Tx.PS_RESET, 1.0) }
-                SmallButton("Restart") { if (en && ps) Tx.set(Tx.PS_RESUME, 1.0) }
+                SmallButton("OFF", enabled = k) { if (en && ps) Tx.set(Tx.PS_RESET, 1.0) }
+                SmallButton("Restart", enabled = k) { if (en && ps) Tx.set(Tx.PS_RESUME, 1.0) }
             }
             Label(if (ps && fb > 0) "FEEDBACK LEVEL · $fb" else "FEEDBACK LEVEL · aim 140-165")
             FeedbackBar(if (ps) fb else 0)
@@ -185,15 +188,15 @@ internal fun PsDrawer(close: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 GeneratorButton("Two Tone", v, Tx.PS_TWOTONE, Modifier.weight(1f))
                 GeneratorButton("Noise", v, Tx.PS_NOISE, Modifier.weight(1f))
-                Toggle("Auto att.", on(v, Tx.PS_AUTO), Modifier.weight(1.2f), enabled = en) { setOn(Tx.PS_AUTO, it) }
+                Toggle("Auto att.", on(v, Tx.PS_AUTO), Modifier.weight(1.2f), enabled = k) { setOn(Tx.PS_AUTO, it) }
             }
             val auto = on(v, Tx.PS_AUTO)
             Setting(if (auto) "TX ATT · per band · set by Auto att." else "TX ATT · per band", v[Tx.PS_ATT], -29f..31f, 1.0,
-                { "%.0f dB".format(it) }, en && ps && !auto) { Tx.set(Tx.PS_ATT, it) }
+                { "%.0f dB".format(it) }, k && ps && !auto) { Tx.set(Tx.PS_ATT, it) }
             // Randal, 2026-12-06: the user picks deskHPSDR's way or Thetis's
             val voice = on(v, Tx.PS_VOICE_ATT)
             Label("AUTO ATT. ADJUSTS")
-            Seg(listOf("Calibrating only", "Also on voice"), if (voice) 1 else 0, en && auto) { setOn(Tx.PS_VOICE_ATT, it == 1) }
+            Seg(listOf("Calibrating only", "Also on voice"), if (voice) 1 else 0, k && auto) { setOn(Tx.PS_VOICE_ATT, it == 1) }
             Text(
                 if (!auto) "Turn Auto att. on to use this."
                 else if (voice) "As Thetis: also adjusts TX ATT while you talk, when the feedback leaves 128-181 or the ADC " +
@@ -202,12 +205,12 @@ internal fun PsDrawer(close: () -> Unit) {
                 color = Dim, fontSize = 10.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Toggle("MON", on(v, Tx.PS_MON), Modifier.weight(1f), enabled = en, sub = "feedback") { setOn(Tx.PS_MON, it) }
-                Toggle("OneShot", on(v, Tx.PS_ONESHOT), Modifier.weight(1f), enabled = en) { setOn(Tx.PS_ONESHOT, it) }
+                Toggle("MON", on(v, Tx.PS_MON), Modifier.weight(1f), enabled = k, sub = "feedback") { setOn(Tx.PS_MON, it) }
+                Toggle("OneShot", on(v, Tx.PS_ONESHOT), Modifier.weight(1f), enabled = k) { setOn(Tx.PS_ONESHOT, it) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SmallButton("AmpView ›", Modifier.weight(1f)) { page = "AMP" }
-                SmallButton("Settings ›", Modifier.weight(1f)) { page = "SET" }
+                SmallButton("AmpView ›", Modifier.weight(1f), enabled = !remote) { page = "AMP" }
+                SmallButton("Settings ›", Modifier.weight(1f), enabled = !remote) { page = "SET" }
             }
             Text("MON shows the feedback on the TX spectrum while transmitting. Two Tone and Noise follow " +
                 "Transmit enabled, the band edges and the TX timeout; they stop when you go back to receive.",

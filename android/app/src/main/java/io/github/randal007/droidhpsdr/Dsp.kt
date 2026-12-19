@@ -72,7 +72,8 @@ import kotlin.math.roundToInt
 
 /** One row of choices, the selected one lit. */
 @Composable
-internal fun Seg(items: List<String>, selected: Int, enabled: Boolean = true, h: Int = 34, onPick: (Int) -> Unit) {
+internal fun Seg(items: List<String>, selected: Int, enabled: Boolean = true, h: Int = 34, off: Set<Int> = emptySet(),
+                 onPick: (Int) -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(h.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -82,11 +83,12 @@ internal fun Seg(items: List<String>, selected: Int, enabled: Boolean = true, h:
             Box(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
                     .background(if (on) Color(0x333FD0FF) else Color.Transparent)
-                    .clickable(enabled = enabled) { onPick(i) },
+                    .clickable(enabled = enabled && i !in off) { onPick(i) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(t, color = if (!enabled) Dim.copy(alpha = 0.4f) else if (on) Acc else Dim, fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(t, color = if (!enabled || i in off) Dim.copy(alpha = 0.4f) else if (on) Acc else Dim, fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium, maxLines = 1,
+                    textDecoration = if (i in off) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
             }
         }
     }
@@ -134,15 +136,26 @@ internal fun Setting(label: String, value: Double, range: ClosedFloatingPointRan
 }
 
 @Composable
-internal fun SmallButton(t: String, modifier: Modifier = Modifier, on: Boolean = false, onClick: () -> Unit) {
+internal fun SmallButton(t: String, modifier: Modifier = Modifier, on: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
         modifier.height(32.dp).clip(RoundedCornerShape(10.dp))
             .background(if (on) Color(0x293FD0FF) else Color(0xFF0F1624))
             .border(1.dp, if (on) Acc.copy(alpha = 0.5f) else Line, RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(t, color = if (on) Acc else Txt, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
+    ) { Text(t, color = if (!enabled) Dim.copy(alpha = 0.4f) else if (on) Acc else Txt, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1) }
 }
+
+// ---------------------------------------------------------------- "not in Remote" (Randal's pick I1, 2026-12-19)
+
+/** Remote is picked (Discovery): what needs the phone at the radio is greyed, with [NotInRemote] under it. */
+@Composable
+internal fun inRemote(): Boolean = Remote.selected.collectAsState().value
+
+/** The amber line under a control greyed in Remote (picture I1): why it can't work there. */
+@Composable
+internal fun NotInRemote(why: String) =
+    Text(why, color = Amb.copy(alpha = 0.85f), fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
 
 private fun on(d: DoubleArray, f: Int) = d[f] != 0.0
 private fun set(f: Int, v: Boolean) = Radio.setDsp(f, if (v) 1.0 else 0.0)
@@ -496,7 +509,8 @@ internal fun RxSheet(st: Status) {
         SmallButton("Offset off") { Radio.setDsp(Dsp.DIGU_OFFSET, 0.0); Radio.setDsp(Dsp.DIGL_OFFSET, 0.0) }
     }
     Label("Audio")
-    Seg(listOf("Stereo", "Left only", "Right only"), i(d, Dsp.AUDIO_CHANNEL)) { Radio.setDsp(Dsp.AUDIO_CHANNEL, it.toDouble()) }
+    Seg(listOf("Stereo", "Left only", "Right only"), i(d, Dsp.AUDIO_CHANNEL), enabled = !remote) { Radio.setDsp(Dsp.AUDIO_CHANNEL, it.toDouble()) }
+    if (remote) NotInRemote("Not in Remote: the sound from the shack PC is mono")
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Toggle("Mute audio", on(d, Dsp.MUTE_RADIO), Modifier.weight(1f), sub = "HL2+ and phone") { set(Dsp.MUTE_RADIO, it) }
         SmallButton("Test audio", Modifier.weight(1f)) { Radio.setDsp(Dsp.TEST_AUDIO, 1.0) }
@@ -621,12 +635,14 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
             val pb by Radio.playback.collectAsState()
             val run = st.phase == Phase.RUNNING && !pb
             val wpm = "${tx[Tx.CW_SPEED].roundToInt()} wpm"
-            Chip("CW", if (!run) "—" else if (tx[Tx.CW_ARMED] != 0.0) wpm else "🔒 $wpm", run && tx[Tx.CW_ARMED] != 0.0, modifier,
+            val remote = inRemote()   // the paddle is at the shack: the drawer says so
+            Chip("CW", if (!run || remote) "—" else if (tx[Tx.CW_ARMED] != 0.0) wpm else "🔒 $wpm", run && !remote && tx[Tx.CW_ARMED] != 0.0, modifier,
                 { open(Sheet.CW) }) { open(Sheet.CW) }
         }
         "VOX" -> {
             val tx by Tx.v.collectAsState()
-            Chip("VOX", if (tx[Tx.VOX] != 0.0) "On" else "Off", tx[Tx.VOX] != 0.0, modifier, { open(Sheet.TXVOX) }) { voxToggle() }
+            val remote = inRemote() && tx[Tx.VOX] == 0.0   // Remote: no VOX (the tap says why)
+            Chip("VOX", if (remote) "—" else if (tx[Tx.VOX] != 0.0) "On" else "Off", tx[Tx.VOX] != 0.0, modifier, { open(Sheet.TXVOX) }) { voxToggle() }
         }
         "MON" -> {
             val tx by Tx.v.collectAsState()

@@ -49,6 +49,9 @@ private val CwRed = Color(0xFFFF4D4D)
 private val live get() = Radio.running && !Radio.playback.value
 private fun setOn(f: Int, b: Boolean) = Tx.set(f, if (b) 1.0 else 0.0)
 
+/** Remote (Randal's list, 2026-12-19): the paddle and the sidetone are at the shack; CW from Remote is section 9. */
+private const val REMOTE_CW = "Not in Remote: the paddle and sidetone are at the shack. Pitch and Zero beat still work."
+
 internal val CW_MODES = listOf("Straight", "Iambic A", "Iambic B")
 
 internal fun isCwMode(mode: Int) = mode == Modes.CWU || mode == Modes.CWL
@@ -98,6 +101,7 @@ private fun BigButton(t: String, enabled: Boolean, onClick: () -> Unit) {
 private fun CwStatus(v: DoubleArray) {
     when {
         !live -> Text("Start the radio to use CW.", color = Amb, fontSize = 10.5.sp)
+        inRemote() -> CwDot(false, "Not in Remote")
         v[Tx.CW_NOW] == 0.0 -> CwDot(false, "Not a CW mode")
         v[Tx.CW_ARMED] != 0.0 -> CwDot(true, "Paddle ready")
         else -> CwDot(false, "Paddle off")
@@ -113,6 +117,8 @@ internal fun CwDrawer(close: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0x55000000)).clickable(onClick = close)) {
         if (page) { CwSettingsPage(v) { page = false }; return@Box }
         val en = live
+        val remote = inRemote()
+        val k = en && !remote   // the keyer: its paddle is at the shack (Pitch and Zero beat act on receive)
         val lock = v[Tx.CW_LOCK].toInt()
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(340.dp)
@@ -125,9 +131,10 @@ internal fun CwDrawer(close: () -> Unit) {
                 SheetTitle("CW keyer")
                 CwStatus(v)
             }
-            if (en && v[Tx.CW_NOW] == 0.0) Text("The radio's keyer works only in CWU / CWL.", color = Dim, fontSize = 10.5.sp)
+            if (en && remote) NotInRemote(REMOTE_CW)
+            else if (en && v[Tx.CW_NOW] == 0.0) Text("The radio's keyer works only in CWU / CWL.", color = Dim, fontSize = 10.5.sp)
             else if (en && v[Tx.CW_ARMED] == 0.0 && lock != 0) Text(cwLockText(lock), color = Amb, fontSize = 10.5.sp)
-            if (en && lock == 5) {
+            if (k && lock == 5) {
                 Box(
                     Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF0F1624))
                         .border(1.dp, CwRed.copy(alpha = 0.7f), RoundedCornerShape(11.dp)).clickable { Tx.set(Tx.CW_REARM, 1.0) },
@@ -135,16 +142,16 @@ internal fun CwDrawer(close: () -> Unit) {
                 ) { Text("Arm the keyer again", color = Txt, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
             }
             Label("SPEED")
-            Stepper("${v[Tx.CW_SPEED].roundToInt()}", "WPM", en) { d ->
+            Stepper("${v[Tx.CW_SPEED].roundToInt()}", "WPM", k) { d ->
                 Tx.set(Tx.CW_SPEED, (v[Tx.CW_SPEED].roundToInt() + d).coerceIn(1, 60).toDouble())
             }
             Label("PADDLE")
-            Seg(CW_MODES, v[Tx.CW_MODE].roundToInt(), en) { Tx.set(Tx.CW_MODE, it.toDouble()) }
+            Seg(CW_MODES, v[Tx.CW_MODE].roundToInt(), k) { Tx.set(Tx.CW_MODE, it.toDouble()) }
             Setting("Pitch · sidetone and receive offset", v[Tx.CW_PITCH], 100f..1000f, 10.0, { "%.0f Hz".format(it) }, en) {
                 Tx.set(Tx.CW_PITCH, it)
             }
-            Setting("Sidetone level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, en) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
-            Setting("Hang time · back to receive after", v[Tx.CW_HANG], 0f..1000f, 10.0, { "%.0f ms".format(it) }, en) {
+            Setting("Sidetone level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, k) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
+            Setting("Hang time · back to receive after", v[Tx.CW_HANG], 0f..1000f, 10.0, { "%.0f ms".format(it) }, k) {
                 Tx.set(Tx.CW_HANG, it)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -177,6 +184,8 @@ private fun ZeroBeatButton(v: DoubleArray, modifier: Modifier = Modifier) {
 @Composable
 private fun CwSettingsPage(v: DoubleArray, back: () -> Unit) {
     val en = live
+    val remote = inRemote()
+    val k = en && !remote   // the keyer: its paddle is at the shack (Pitch and the zero beat act on receive)
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(18.dp))
@@ -191,30 +200,31 @@ private fun CwSettingsPage(v: DoubleArray, back: () -> Unit) {
                 CwStatus(v)
             }
             if (!en) Text("Start the radio to use these.", color = Amb, fontSize = 10.5.sp)
+            else if (remote) NotInRemote(REMOTE_CW)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Label("KEYER")
-                    Seg(CW_MODES, v[Tx.CW_MODE].roundToInt(), en) { Tx.set(Tx.CW_MODE, it.toDouble()) }
-                    Setting("Speed", v[Tx.CW_SPEED], 1f..60f, 1.0, { "%.0f WPM".format(it) }, en) { Tx.set(Tx.CW_SPEED, it) }
-                    Setting("Weight", v[Tx.CW_WEIGHT], 0f..100f, 1.0, { "%.0f".format(it) }, en) { Tx.set(Tx.CW_WEIGHT, it) }
+                    Seg(CW_MODES, v[Tx.CW_MODE].roundToInt(), k) { Tx.set(Tx.CW_MODE, it.toDouble()) }
+                    Setting("Speed", v[Tx.CW_SPEED], 1f..60f, 1.0, { "%.0f WPM".format(it) }, k) { Tx.set(Tx.CW_SPEED, it) }
+                    Setting("Weight", v[Tx.CW_WEIGHT], 0f..100f, 1.0, { "%.0f".format(it) }, k) { Tx.set(Tx.CW_WEIGHT, it) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Toggle("Letter spacing", v[Tx.CW_SPACING] != 0.0, Modifier.weight(1f), enabled = en) { setOn(Tx.CW_SPACING, it) }
-                        Toggle("Keys reversed", v[Tx.CW_REVERSED] != 0.0, Modifier.weight(1f), enabled = en) { setOn(Tx.CW_REVERSED, it) }
+                        Toggle("Letter spacing", v[Tx.CW_SPACING] != 0.0, Modifier.weight(1f), enabled = k) { setOn(Tx.CW_SPACING, it) }
+                        Toggle("Keys reversed", v[Tx.CW_REVERSED] != 0.0, Modifier.weight(1f), enabled = k) { setOn(Tx.CW_REVERSED, it) }
                     }
                     Label("SIDETONE")
                     Setting("Pitch · also the receive offset", v[Tx.CW_PITCH], 100f..1000f, 10.0, { "%.0f Hz".format(it) }, en) {
                         Tx.set(Tx.CW_PITCH, it)
                     }
-                    Setting("Level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, en) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
+                    Setting("Level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, k) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Label("TIMING")
-                    Setting("PTT delay · RF after the amplifier's PTT", v[Tx.CW_PTT_DELAY], 0f..255f, 1.0, { "%.0f ms".format(it) }, en) {
+                    Setting("PTT delay · RF after the amplifier's PTT", v[Tx.CW_PTT_DELAY], 0f..255f, 1.0, { "%.0f ms".format(it) }, k) {
                         Tx.set(Tx.CW_PTT_DELAY, it)
                     }
                     val cap = 900 / v[Tx.CW_SPEED].roundToInt().coerceAtLeast(1)
                     Text("deskHPSDR caps it at 900 / speed: $cap ms at ${v[Tx.CW_SPEED].roundToInt()} WPM", color = Dim, fontSize = 9.5.sp)
-                    Setting("Hang time · break-in delay", v[Tx.CW_HANG], 0f..1000f, 10.0, { "%.0f ms".format(it) }, en) {
+                    Setting("Hang time · break-in delay", v[Tx.CW_HANG], 0f..1000f, 10.0, { "%.0f ms".format(it) }, k) {
                         Tx.set(Tx.CW_HANG, it)
                     }
                     Label("ZERO BEAT")

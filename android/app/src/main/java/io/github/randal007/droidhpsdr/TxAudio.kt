@@ -101,6 +101,9 @@ internal fun voxToggle() {
     val v = Tx.v.value
     if (!live) { Tx.note.value = "Start the radio to use VOX" to System.currentTimeMillis(); return }
     val turnOn = !on(v, Tx.VOX)
+    if (turnOn && Remote.selected.value) {   // the mic goes to the shack only while PTT is held (REMOTE-PLAN 7)
+        Tx.note.value = "VOX: not in Remote, the mic only goes to the shack while PTT is held" to System.currentTimeMillis(); return
+    }
     setOn(Tx.VOX, turnOn)
     if (turnOn && !Tx.enabled.value) Tx.note.value = "VOX is on, but Transmit is off: turn it on in ☰ → TX" to System.currentTimeMillis()
 }
@@ -420,9 +423,11 @@ private fun VoxGatePage(v: DoubleArray, back: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Label("VOX")
-                Toggle("VOX", on(v, Tx.VOX), Modifier.fillMaxWidth(), enabled = en, sub = "keys the radio from the mic") { voxToggle() }
-                if (on(v, Tx.VOX) && !enabled) Text("Transmit is off (☰ → TX): VOX can't key the radio", color = Amb, fontSize = 10.sp)
-                Setting("HANG", v[Tx.VOX_HANG], 0f..1000f, 50.0, { "%.0f ms".format(it) }, en) { Tx.set(Tx.VOX_HANG, it) }
+                val remote = inRemote()
+                Toggle("VOX", on(v, Tx.VOX), Modifier.fillMaxWidth(), enabled = en && (!remote || on(v, Tx.VOX)), sub = "keys the radio from the mic") { voxToggle() }
+                if (remote) NotInRemote("Not in Remote: the mic only goes to the shack while PTT is held")
+                else if (on(v, Tx.VOX) && !enabled) Text("Transmit is off (☰ → TX): VOX can't key the radio", color = Amb, fontSize = 10.sp)
+                Setting("HANG", v[Tx.VOX_HANG], 0f..1000f, 50.0, { "%.0f ms".format(it) }, en && !remote) { Tx.set(Tx.VOX_HANG, it) }
                 Label("MONITOR (hear what you send)")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Toggle("Monitor", on(v, Tx.MON), Modifier.weight(1f), enabled = en) { setOn(Tx.MON, it) }

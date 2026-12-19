@@ -213,13 +213,15 @@ internal fun SdrDeviceSheet(st: Status, openSetup: () -> Unit) {
             Setting("ADC GAIN (S-meter and spectrum)", adc.toDouble(), -20f..20f, 1.0, { "%+.0f dB".format(it) }) {
                 Hl2.setAdcCal(it.toInt())
             }
+            val remote = inRemote()
             Box(
                 Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, Amb.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                    .clickable(onClick = openSetup).padding(vertical = 8.dp),
+                    .border(1.dp, Amb.copy(alpha = if (remote) 0.2f else 0.5f), RoundedCornerShape(10.dp))
+                    .clickable(enabled = !remote, onClick = openSetup).padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("HL2 setup: reboot, network  ›", color = Amb, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
-            Text("Ethernet only · behind a warning", color = Dim, fontSize = 10.sp)
+            ) { Text("HL2 setup: reboot, network  ›", color = if (remote) Dim.copy(alpha = 0.4f) else Amb, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
+            if (remote) NotInRemote("Not in Remote: only from the phone, on the USB Ethernet link to the radio")
+            else Text("Ethernet only · behind a warning", color = Dim, fontSize = 10.sp)
         }
     }
 }
