@@ -192,6 +192,7 @@ build_wdsp() {
     'log="$OBJ/$(basename {} .c).log"; $CC $WDSP_CFLAGS -c -o "$OBJ/$(basename {} .c).o" "$WDSP_DIR/{}" 2>"$log"; rc=$?; cat "$log" >>"$OBJ/../warnings.log"; [ $rc -eq 0 ] || { echo "FAILED: {}"; tail -n 30 "$log"; exit 255; }; rm -f "$log"'
   "$AR" rcs "$OUT/wdsp/libwdsp.a" "$obj"/*.o
   "$RANLIB" "$OUT/wdsp/libwdsp.a"
+  basename "$WDSP_DIR" > "$OUT/wdsp/WDSP_DIR"   # CMakeLists.txt refuses a library from another WDSP
   echo "$(ls "$obj" | wc -l) objects, warnings in $OUT/wdsp/warnings.log"
 }
 

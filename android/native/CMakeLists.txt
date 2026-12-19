@@ -19,6 +19,7 @@ set(CMAKE_C_EXTENSIONS ON)   # upstream uses GNU C (e.g. `linux` macro in WDSP h
 get_filename_component(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(DEPS ${REPO}/build-android/${ANDROID_ABI})
 set(UPSTREAM ${REPO}/src)
+set(WDSP_DIR wdsp-2.20)   # the WDSP deskHPSDR builds (its Makefile's WDSP_DIR); build-deps.sh and tools/host-test/build.sh too
 
 # deskHPSDR files compiled unchanged (see docs/PORTING-NOTES.md).
 set(UPSTREAM_SOURCES
@@ -45,13 +46,23 @@ target_include_directories(droidcore PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/compat
   ${CMAKE_CURRENT_SOURCE_DIR}/headless
   ${UPSTREAM}
-  ${REPO}/wdsp-2.20
+  ${REPO}/${WDSP_DIR}
   ${DEPS}/fftw-double/include)
 # Same audio defines as upstream's Linux build, so struct layouts match its headers.
 target_compile_definitions(droidcore PUBLIC __linux__ AUDIO_RINGBUFFER MINIAUDIO)
 target_compile_options(droidcore PRIVATE -Wno-unused-parameter)
 set_target_properties(droidcore PROPERTIES POSITION_INDEPENDENT_CODE ON)   # linked into libdroidhpsdr.so
 
+# build-deps.sh writes which WDSP built libwdsp.a; a library from another one would link without a word against
+# these headers (2.11's SetAnalyzer returns nothing, 2.20's an int: review 2026-12-19)
+set(WDSP_STAMP ${DEPS}/wdsp/WDSP_DIR)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${WDSP_STAMP})
+if(EXISTS ${WDSP_STAMP})
+  file(STRINGS ${WDSP_STAMP} WDSP_BUILT LIMIT_COUNT 1)
+endif()
+if(NOT "${WDSP_BUILT}" STREQUAL "${WDSP_DIR}")
+  message(FATAL_ERROR "libwdsp.a is from '${WDSP_BUILT}', the build uses ${WDSP_DIR}: run android/deps/build-deps.sh wdsp")
+endif()
 add_library(wdsp STATIC IMPORTED)
 set_target_properties(wdsp PROPERTIES IMPORTED_LOCATION ${DEPS}/wdsp/libwdsp.a)
 target_link_libraries(droidcore PUBLIC
