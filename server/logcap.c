@@ -8,7 +8,9 @@
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
+#include <errno.h>
 #include <pthread.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,9 +29,12 @@ static void *pass_on(void *arg) {
   (void)arg;
   char b[4096];
   ssize_t n;
-  while ((n = read(pipe_r, b, sizeof b)) > 0) {
+  /* EINTR: a signal can still land here (review 2026-12-19); ending would leave the pipe unread */
+  while ((n = read(pipe_r, b, sizeof b)) > 0 || (n < 0 && errno == EINTR)) {
+    if (n < 0) continue;
     for (ssize_t o = 0; o < n;) {   /* first where it always went */
       ssize_t w = write(out_fd, b + o, (size_t)(n - o));
+      if (w < 0 && errno == EINTR) continue;
       if (w <= 0) break;
       o += w;
     }
@@ -58,7 +63,13 @@ void logcap_start(void) {
   out_fd = dup(STDOUT_FILENO);
   if (out_fd < 0) { close(p[0]); close(p[1]); return; }
   pipe_r = p[0];
-  if (pthread_create(&th, NULL, pass_on, NULL) != 0) { close(p[0]); close(p[1]); close(out_fd); out_fd = -1; return; }
+  /* the thread takes no signals: main.c's SIGINT/SIGTERM/SIGHUP go to the main loop, which blocks them later */
+  sigset_t all, was;
+  sigfillset(&all);
+  pthread_sigmask(SIG_SETMASK, &all, &was);
+  int bad = pthread_create(&th, NULL, pass_on, NULL);
+  pthread_sigmask(SIG_SETMASK, &was, NULL);
+  if (bad) { close(p[0]); close(p[1]); close(out_fd); out_fd = -1; return; }
   dup2(p[1], STDOUT_FILENO);
   dup2(p[1], STDERR_FILENO);
   close(p[1]);

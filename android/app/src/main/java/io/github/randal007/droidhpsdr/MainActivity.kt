@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Report.keepCrashes(applicationContext)   // a crash's stack trace, for the next bug report
         Radio.init(this)
 
         // full screen: the waterfall is the screen

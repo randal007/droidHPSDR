@@ -8,7 +8,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.os.Process
 import android.provider.MediaStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,10 +86,26 @@ object Report {
         return key.replace(t, "[key]")
     }
 
-    /** This run's log (logcat: an app may read its own), the link check, the last crash, the server's (Remote). */
+    /** Android keeps no stack trace of a Kotlin crash (ApplicationExitInfo only has a line): written here instead. */
+    fun keepCrashes(ctx: Context) {
+        val f = java.io.File(ctx.filesDir, "last-crash.txt")
+        val was = Thread.getDefaultUncaughtExceptionHandler()
+        if (was is CrashKeeper) return
+        Thread.setDefaultUncaughtExceptionHandler(CrashKeeper(f, was))
+    }
+
+    private class CrashKeeper(val f: java.io.File, val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(t: Thread, e: Throwable) {
+            runCatching { f.writeText("thread ${t.name}\n${e.stackTraceToString()}".take(40_000)) }
+            next?.uncaughtException(t, e)
+        }
+    }
+
+    /** The app's recent log (logcat shows an app only its own lines: this run and, if still kept, the one before, so a
+     *  crash's last lines are there), the link check, the last crash, the server's (Remote). */
     fun collect(ctx: Context): Logs {
         val app = runCatching {
-            val p = ProcessBuilder("logcat", "-d", "-v", "time", "--pid=${Process.myPid()}", "-t", "4000")
+            val p = ProcessBuilder("logcat", "-d", "-v", "time", "-t", "4000")
                 .redirectErrorStream(true).start()
             p.inputStream.bufferedReader().readText().also { p.waitFor() }
         }.getOrDefault("(the log couldn't be read)")
@@ -109,7 +124,14 @@ object Report {
                     ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
                     else -> "not responding (ANR)"
                 }
-                val trace = runCatching { e.traceInputStream?.bufferedReader()?.readText()?.take(40_000) }.getOrNull() ?: ""
+                val trace = when (e.reason) {
+                    // Kotlin: our own file, if written within a minute of it
+                    ApplicationExitInfo.REASON_CRASH -> java.io.File(ctx.filesDir, "last-crash.txt").takeIf {
+                        it.exists() && kotlin.math.abs(it.lastModified() - e.timestamp) < 60_000 }?.readText() ?: ""
+                    // native: Android 12+ gives a tombstone in protobuf, not text; its last log lines are in the app log
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "(the backtrace: the app's log above has the crash's last lines)"
+                    else -> runCatching { e.traceInputStream?.bufferedReader()?.readText()?.take(40_000) }.getOrNull() ?: ""
+                }
                 crash = "$crashWhen $kind: ${e.description ?: ""}\n$trace"
             }
         }
@@ -128,7 +150,7 @@ object Report {
     fun file(setup: String, l: Logs, app: Boolean, net: Boolean, crash: Boolean, server: Boolean): String = buildString {
         append("DroidHPSDR bug report log, ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date())}\n$setup\n")
         append("Addresses, MACs and keys were taken out by the app.\n")
-        if (app) append("\n== This app's log (this run) ==\n${l.app}\n")
+        if (app) append("\n== This app's log (recent) ==\n${l.app}\n")
         if (net && l.netcheck.isNotEmpty()) append("\n== Link check log ==\n${l.netcheck}\n")
         if (crash && l.crash.isNotEmpty()) append("\n== Last crash ==\n${l.crash}\n")
         if (server && l.server != null) append("\n== The server's log ==\n${l.server}\n")
@@ -145,20 +167,28 @@ object Report {
         true
     }.getOrDefault(false)
 
-    /** GitHub's new-issue form, filled in; the log's end as much as fits. */
-    fun url(bug: Boolean, title: String, what: String, steps: String, setup: String, logTail: String): String {
-        fun build(tail: String): String = Uri.parse("$REPO/issues/new").buildUpon().apply {
+    /** GitHub's new-issue form, filled in; the log's end as much as fits. If the person's own text is too long for
+     *  a link (review 2026-12-19), it's cut and the second value is true: the whole text is then on the clipboard. */
+    fun url(bug: Boolean, title: String, what: String, steps: String, setup: String, logTail: String): Pair<String, Boolean> {
+        fun build(t: String, w: String, s: String, tail: String): String = Uri.parse("$REPO/issues/new").buildUpon().apply {
             appendQueryParameter("template", if (bug) "bug.yml" else "feature.yml")
-            appendQueryParameter("title", title)
-            appendQueryParameter("what", what)
-            if (bug && steps.isNotBlank()) appendQueryParameter("steps", steps)
+            appendQueryParameter("title", t)
+            appendQueryParameter("what", w)
+            if (bug && s.isNotBlank()) appendQueryParameter("steps", s)
             appendQueryParameter("setup", setup)
             if (bug && tail.isNotEmpty()) appendQueryParameter("logs", tail)
         }.build().toString()
         var lines = logTail.lines().takeLast(60)
-        var u = build(lines.joinToString("\n"))
-        while (u.length > URL_MAX && lines.isNotEmpty()) { lines = lines.drop(maxOf(1, lines.size / 4)); u = build(lines.joinToString("\n")) }
-        return u
+        var u = build(title, what, steps, lines.joinToString("\n"))
+        while (u.length > URL_MAX && lines.isNotEmpty()) { lines = lines.drop(maxOf(1, lines.size / 4)); u = build(title, what, steps, lines.joinToString("\n")) }
+        if (u.length <= URL_MAX) return u to false
+        val cut = " … (cut: too long for the link, the whole text is pasted below)"
+        var t = title.take(200); var w = what; var s = steps
+        while (u.length > URL_MAX && (w.length > 40 || s.isNotEmpty())) {
+            if (s.length > w.length || w.length <= 40) s = if (s.length > 40) s.take(s.length * 3 / 4) else "" else w = w.take(w.length * 3 / 4)
+            u = build(t, w + cut, if (s.isEmpty()) "" else s + cut, "")
+        }
+        return u to true
     }
 }
 
@@ -215,8 +245,13 @@ internal fun ReportSheet(close: () -> Unit) {
     var useNet by remember { mutableStateOf(true) }
     var useCrash by remember { mutableStateOf(true) }
     var useServer by remember { mutableStateOf(true) }
-    var saved by remember { mutableStateOf<String?>(null) }   // RP6: the file's name (or "" when it couldn't be saved)
+    var saved by remember { mutableStateOf<String?>(null) }   // RP6: the file's name ("" couldn't be saved, "-" none)
     var url by remember { mutableStateOf("") }
+    var cut by remember { mutableStateOf(false) }   // the person's text was too long for the link: whole on the clipboard
+    fun clip(text: String) {
+        val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        cm?.setPrimaryClip(android.content.ClipData.newPlainText("DroidHPSDR report", text))
+    }
     LaunchedEffect(Unit) { logs = withContext(Dispatchers.IO) { Report.collect(ctx) } }
     val setup = Report.setup(ctx, st)
     val open = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }; close() }
@@ -224,7 +259,10 @@ internal fun ReportSheet(close: () -> Unit) {
     saved?.let { name ->   // RP6
         SheetTitle("Almost there")
         Text("GitHub opens with your report filled in, and the end of the log.", color = Txt, fontSize = 13.sp)
-        if (name.isNotEmpty()) {
+        if (cut) Text("Your text was too long for the link, so it's cut there. The whole text is copied: paste it into the box on GitHub.",
+            color = Amb, fontSize = 12.sp)
+        if (name == "-") Text("On GitHub, tap Submit.", color = Txt, fontSize = 13.sp)
+        else if (name.isNotEmpty()) {
             Text("The whole log is saved in Downloads as", color = Txt, fontSize = 13.sp)
             Text(name, color = Acc, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
             Text("On GitHub, tap \"attach files\" (the paperclip) under the log box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
@@ -256,7 +294,7 @@ internal fun ReportSheet(close: () -> Unit) {
             val l = logs
             if (l == null) Text("Reading the logs…", color = Dim, fontSize = 12.sp)
             else {
-                Check(useApp, "This app's log", "%,d lines, this run".format(l.appLines)) { useApp = it }
+                Check(useApp, "This app's log", "%,d lines, recent".format(l.appLines)) { useApp = it }
                 Check(useNet && l.netcheck.isNotEmpty(), "Link check log", if (l.netcheck.isEmpty()) "none yet" else "", l.netcheck.isNotEmpty()) { useNet = it }
                 Check(useCrash && l.crash.isNotEmpty(), "Last crash", if (l.crash.isEmpty()) "none" else l.crashWhen, l.crash.isNotEmpty()) { useCrash = it }
                 if (remote) Check(useServer && l.server != null, "The server's log",
@@ -277,8 +315,9 @@ internal fun ReportSheet(close: () -> Unit) {
         Modifier.fillMaxWidth(), on = ready, enabled = ready) {
         val l = logs
         if (!bug || l == null) {
-            url = Report.url(false, title, what, "", setup, "")
-            open()
+            val (u, c) = Report.url(false, title, what, "", setup, "")
+            url = u
+            if (c) { cut = true; clip(what); saved = "-" } else open()   // "-": a feature request has no file
         } else scope.launch {
             val text = Report.file(setup, l, useApp, useNet, useCrash, useServer && remote)
             val name = "DroidHPSDR-log-${SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())}.txt"
@@ -287,7 +326,9 @@ internal fun ReportSheet(close: () -> Unit) {
                 if (useCrash && l.crash.isNotEmpty()) append("Last crash: ${l.crash.lineSequence().first()}\n")
                 if (useApp) append(l.app.lines().filter { it.isNotBlank() }.takeLast(60).joinToString("\n"))
             }
-            url = Report.url(true, title, what, steps, setup, tail)
+            val (u, c) = Report.url(true, title, what, steps, setup, tail)
+            url = u
+            if (c) { cut = true; clip(what + if (steps.isNotBlank()) "\n\nHow to make it happen:\n$steps" else "") }
             saved = if (ok) name else ""
         }
     }
