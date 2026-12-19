@@ -77,6 +77,14 @@ void droid_text_channels60m(char *out, size_t n) {
   }
 }
 
+void droid_text_hl2settings(char *out, size_t n) {
+  double v[HL2_IARU_REGION + 1];
+  droid_hl2_settings(v);
+  size_t l = 0;
+  out[0] = 0;
+  for (int i = 0; i <= HL2_IARU_REGION && l < n; i++) l += (size_t)snprintf(out + l, n - l, "%s%.10g", i ? "|" : "", v[i]);
+}
+
 void droid_text_hl2info(char *out, size_t n) {
   int iob, pico, gw;
   char lpf[32];

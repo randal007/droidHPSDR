@@ -30,6 +30,7 @@
 
 #include "discovered.h"
 #include "old_protocol.h"
+#include "main.h"
 #include "radio.h"
 
 #include "droid_app.h"
@@ -168,6 +169,21 @@ static atomic_int iob_seen;
 void droid_hl2_poll(void) {
   static int n;
   if (n++ % 250 == 0) atomic_store(&iob_seen, hl2_iob_is_present());   /* the loop comes every 4 ms */
+}
+
+/* The SDR Device sheet's HL2 settings as the radio core has them now, in droid_hl2_set's field order (Remote reads
+ * them back: the server keeps its own, 2026-12-19). The filter board as the sheet numbers it: 0 N2ADR, 1 TX only,
+ * 2 none. */
+void droid_hl2_settings(double *v) {
+  v[HL2_CODEC] = hl2_audio_codec != HL2_CODEC_OFF;
+  v[HL2_FILTER_BOARD] = filter_board == NO_FILTER_BOARD ? 2 : filter_board == N2ADR_TX ? 1 : 0;
+  v[HL2_HPF] = n2adr_hpf_enable != 0;
+  v[HL2_PPM] = ppm_factor;
+  v[HL2_ADC_CAL] = rx_gain_calibration;
+  v[HL2_FORCE_IOB] = force_iob != 0;
+  v[HL2_SPLIT_OFF_BAND] = disable_split_on_band_change != 0;
+  v[HL2_REGION_60M] = region;
+  v[HL2_IARU_REGION] = iaru_region;
 }
 
 /* What the IO board detection found (old_protocol.c), for the SDR Device sheet. */

@@ -547,9 +547,12 @@ object Radio {
 
     fun setRegion(r: Int) {
         region.value = r
-        prefs.edit().putInt("region", r).apply()
+        if (engine === Native) prefs.edit().putInt("region", r).apply()   // in Remote the server's (Hl2.pollRemote)
         Hl2.sendIaru()   // deskHPSDR's band stacks (80 m, 40 m) follow the IARU region
     }
+    /** Remote: the server's IARU region (Hl2.pollRemote), not saved; back to Direct, the phone's own ([directRegion]). */
+    fun remoteRegion(r: Int) { if (r in 1..3 && r != region.value) region.value = r }
+    fun directRegion() { region.value = prefs.getInt("region", 2) }
 
     fun setPhase(p: Phase, msg: String = "", network: String? = null) {
         if (p != Phase.DEMO && status.value.phase == Phase.DEMO) Native.demoStop()
@@ -734,6 +737,7 @@ object Radio {
                 if (remote != null && tick % 10 == 0) {   // the Remote page's line, the main screen's delay
                     Remote.msg.value = Remote.radioMsg(remote)
                     Remote.rtt.value = remote.rttMs
+                    Hl2.pollRemote(remote)   // the SDR Device sheet: the server's HL2 settings
                 }
                 if (tick % 20 == 0 && running && !playback.value) {   // about once a second
                     Hl2.readChannels()   // the 60 m markers

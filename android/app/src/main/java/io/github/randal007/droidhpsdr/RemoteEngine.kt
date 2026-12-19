@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 4   // server/link.h LINK_PROTO
+        const val PROTO = 5   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -640,4 +640,7 @@ class RemoteEngine private constructor(
     override fun ritStep(hz: Int) = sendSet(intArrayOf(26), doubleArrayOf(hz.toDouble()), "ritStep", hz)
     override fun channels60m(): String = lists["ch60/-"] ?: ""
     override fun hl2Info(): String = lists["hl2info/-"] ?: "0|0||0"
+    /** Not in Engine: Direct's are the phone's own. The SDR Device sheet's HL2 settings as the server has them
+     *  (codec|board|hpf|ppm|adc|force|splitOff|region60|iaru), "" until they come. */
+    fun hl2Settings(): String = lists["hl2set/-"] ?: ""
 }

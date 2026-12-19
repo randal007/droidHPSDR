@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 /* Changes whenever the messages change; the phone and the server must agree (RemoteEngine.kt PROTO). */
-#define LINK_PROTO 4   /* 2: the phone's "here" (section 6); 3: signed lines and hi (7a); 4: TX spectrum rows */
+#define LINK_PROTO 5   /* 2: the phone's "here" (section 6); 3: signed lines and hi (7a); 4: TX spectrum rows; 5: hl2set */
 #define LINK_PORT 50100
 
 /* The pairing key: made once, kept in <data>/pairing.key. new_key: make a new one (the old phone is

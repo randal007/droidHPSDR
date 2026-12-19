@@ -103,6 +103,7 @@ void droid_set_pan_fft(int size);
 enum { HL2_CODEC, HL2_FILTER_BOARD, HL2_HPF, HL2_PPM, HL2_ADC_CAL, HL2_FORCE_IOB,
        HL2_SPLIT_OFF_BAND, HL2_REGION_60M, HL2_IARU_REGION };
 void droid_hl2_set(int field, double v);
+void droid_hl2_settings(double *v);   /* hl2.c: the values now, HL2_IARU_REGION + 1 of them, in that order */
 /* ANT menu: a band's RX antenna (0 ANT1, 1 ANT2, 2 ANT3, 3 EXT1, 4 EXT2, 5 XVTR) */
 int droid_band_rx_ant(int band);
 void droid_set_band_rx_ant(int band, int ant);

@@ -19,4 +19,5 @@ void droid_text_bands(char *out, size_t n);               /* title|fmin|fmax */
 void droid_text_bandstack(int band, char *out, size_t n); /* first line current; freq|mode|filter */
 void droid_text_memories(char *out, size_t n);            /* freq|mode */
 void droid_text_channels60m(char *out, size_t n);         /* "freq:width;..." */
+void droid_text_hl2settings(char *out, size_t n);         /* codec|board|hpf|ppm|adc|force|splitOff|region60|iaru */
 void droid_text_hl2info(char *out, size_t n);             /* iob|pico|lpf|gateware */

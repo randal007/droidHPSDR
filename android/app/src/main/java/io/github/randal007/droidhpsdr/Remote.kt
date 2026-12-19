@@ -159,6 +159,7 @@ object Remote {
                 if (shackSpeaker.value) e.shackSpeaker(true)
                 Engines.current = e
                 Tx.engineChanged(true)
+                Hl2.engineChanged(true)
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")
                 Log.i("droidHPSDR", "remote: connected to $addr ($name)")
@@ -208,6 +209,8 @@ object Remote {
         engine?.stop()
         Engines.current = Native
         Tx.engineChanged(false)
+        Hl2.engineChanged(false)
+        Radio.directRegion()
         via.value = ""
         msg.value = Msg(Tone.GREY, "Not connected")
     }

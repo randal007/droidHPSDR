@@ -78,6 +78,15 @@ try:
     ck('the lists arrive: bands, filters, memories, IO board info', all(L.lists.get(k) for k in [('bands', '-'), ('filters', '1'), ('hl2info', '-')])
        and ('memories', '-') in L.lists, sorted(set(n for n, k in L.lists)))
     ck('dsp, tx, cat and tci values arrive', all(x is not None for x in (L.dsp, L.tx, L.cat, L.tci)))
+    # the SDR Device sheet's HL2 settings read back (2026-12-19): codec|board|hpf|ppm|adc|force|splitOff|region60|iaru
+    h = lambda: (L.lists.get(('hl2set', '-')) or '').split('|')
+    ck('the HL2 settings arrive (9 of them)', L.wait(lambda: len(h()) == 9, 5), h())
+    was = h()
+    L.call('hl2Set', 3, 2.5); L.call('hl2Set', 4, -3); L.call('hl2Set', 1, 2)
+    ck('hl2Set: the read-back follows (ppm, ADC gain, filter board none)',
+       L.wait(lambda: h()[3] == '2.5' and h()[4] == '-3' and h()[1] == '2', 5), h())
+    L.call('hl2Set', 3, float(was[3])); L.call('hl2Set', 4, float(was[4])); L.call('hl2Set', 1, float(was[1]))
+    ck('and back', L.wait(lambda: h()[1:5] == was[1:5], 5), (was, h()))
     # the "radio" dot: the server's own link check of the HL2 (NC_COUNT = 30 numbers; NC_R_HAVE = 22, NC_R_GAP = 23)
     ck("the server's link check of its HL2 arrives (the phone's radio dot)",
        L.wait(lambda: L.net is not None and len(L.net) == 30 and L.net[22] == 1, 8), L.net and L.net[22:30])

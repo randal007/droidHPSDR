@@ -77,6 +77,11 @@ internal object Hl2 {
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("radio", Context.MODE_PRIVATE)
+        load()
+    }
+
+    /** The phone's own (Direct) values. */
+    private fun load() {
         codec.value = prefs.getBoolean("hl2.codec", true)
         board.value = prefs.getInt("hl2.board", if (prefs.getBoolean("hl2.txOnly", false)) 1 else 0)
         hpf.value = prefs.getBoolean("hl2.hpf", true)
@@ -113,22 +118,47 @@ internal object Hl2 {
 
     fun sendIaru() { send(F_IARU, Radio.region.value.toDouble()) }
 
-    private fun send(f: Int, v: Double) { if (Radio.running) engine.hl2Set(f, v) }
-    fun setCodec(on: Boolean) { codec.value = on; prefs.edit().putBoolean("hl2.codec", on).apply(); send(F_CODEC, if (on) 1.0 else 0.0) }
-    fun setBoard(b: Int) { board.value = b; prefs.edit().putInt("hl2.board", b).apply(); if (!Radio.playback.value) send(F_FILTER, b.toDouble()); Radio.save() }   // not from the demo: the next start sends it
-    fun setHpf(on: Boolean) { hpf.value = on; prefs.edit().putBoolean("hl2.hpf", on).apply(); send(F_HPF, if (on) 1.0 else 0.0) }
-    fun setPpm(v: Double) { ppm.value = v; prefs.edit().putFloat("hl2.ppm", v.toFloat()).apply(); send(F_PPM, v) }
-    fun setAdcCal(v: Int) { adcCal.value = v; prefs.edit().putInt("hl2.adcCal", v).apply(); send(F_ADC, v.toDouble()) }
-    fun setSplitOff(on: Boolean) { splitOff.value = on; prefs.edit().putBoolean("hl2.splitOff", on).apply(); send(F_SPLIT_OFF, if (on) 1.0 else 0.0) }
+    private fun send(f: Int, v: Double) { if (Radio.running) engine.hl2Set(f, v); remoteSetMs = System.currentTimeMillis() }
+    /** Kept on the phone in Direct only: in Remote these are the server's (read back by [pollRemote]). */
+    private fun keep(edit: SharedPreferences.Editor.() -> Unit) { if (engine === Native) prefs.edit().apply(edit).apply() }
+    fun setCodec(on: Boolean) { codec.value = on; keep { putBoolean("hl2.codec", on) }; send(F_CODEC, if (on) 1.0 else 0.0) }
+    fun setBoard(b: Int) { board.value = b; keep { putInt("hl2.board", b) }; if (!Radio.playback.value) send(F_FILTER, b.toDouble()); Radio.save() }   // not from the demo: the next start sends it
+    fun setHpf(on: Boolean) { hpf.value = on; keep { putBoolean("hl2.hpf", on) }; send(F_HPF, if (on) 1.0 else 0.0) }
+    fun setPpm(v: Double) { ppm.value = v; keep { putFloat("hl2.ppm", v.toFloat()) }; send(F_PPM, v) }
+    fun setAdcCal(v: Int) { adcCal.value = v; keep { putInt("hl2.adcCal", v) }; send(F_ADC, v.toDouble()) }
+    fun setSplitOff(on: Boolean) { splitOff.value = on; keep { putBoolean("hl2.splitOff", on) }; send(F_SPLIT_OFF, if (on) 1.0 else 0.0) }
     fun setRegion60(r: Int) {
         region60.value = r
-        prefs.edit().putInt("hl2.region60", r).apply()
+        keep { putInt("hl2.region60", r) }
+        remoteSetMs = System.currentTimeMillis()
         if (Radio.running) engine.hl2Set(F_REGION60, r.toDouble())   // the poll picks up the new table
         else channels60.value = emptyList()   // the next start sends it and reads the new table
     }
-    fun setBeacons(on: Boolean) { beacons.value = on; prefs.edit().putBoolean("hl2.beacons", on).apply() }
+    fun setBeacons(on: Boolean) { beacons.value = on; prefs.edit().putBoolean("hl2.beacons", on).apply() }   // the phone's drawing only
     fun setContestFree(on: Boolean) { contestFree.value = on; prefs.edit().putBoolean("hl2.contestFree", on).apply() }
-    fun setForceIob(on: Boolean) { forceIob.value = on; prefs.edit().putBoolean("hl2.forceIob", on).apply(); send(F_FORCE, if (on) 1.0 else 0.0) }
+    fun setForceIob(on: Boolean) { forceIob.value = on; keep { putBoolean("hl2.forceIob", on) }; send(F_FORCE, if (on) 1.0 else 0.0) }
+
+    // ---- Remote (2026-12-19, Randal): the sheet shows the server's values, which it keeps in its own settings ----
+    @Volatile private var remoteSetMs = 0L
+
+    /** Remote connected / back to Direct (Remote.kt): the server's values come with the next poll; Direct's own again. */
+    fun engineChanged(remote: Boolean) { if (!remote) load() }
+
+    /** Remote: the server's values (its "hl2set" list), unless the sheet has just set one (its answer is on the way). */
+    fun pollRemote(e: RemoteEngine) {
+        if (System.currentTimeMillis() - remoteSetMs < 1500) return
+        val v = e.hl2Settings().split("|").map { it.toDoubleOrNull() }
+        if (v.size != 9 || v.any { it == null }) return
+        codec.value = v[F_CODEC] != 0.0
+        board.value = v[F_FILTER]!!.toInt()
+        hpf.value = v[F_HPF] != 0.0
+        ppm.value = v[F_PPM]!!
+        adcCal.value = v[F_ADC]!!.toInt()
+        forceIob.value = v[F_FORCE] != 0.0
+        splitOff.value = v[F_SPLIT_OFF] != 0.0
+        region60.value = v[F_REGION60]!!.toInt()
+        Radio.remoteRegion(v[F_IARU]!!.toInt())
+    }
 }
 
 /** What old_protocol.c's IO board detection found. */

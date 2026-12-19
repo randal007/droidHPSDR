@@ -34,7 +34,7 @@
  *   net <numbers>               when they change (about once a second): the link check of the PC's own
  *                               link to the HL2 (netcheck.c, droid_app.h NC_*), for the phone's "radio" dot
  *   list <name> <key> <text%>   when it changes: filters <mode>, bands -, bandstack <band>, memories -,
- *                               ch60 -, hl2info -, xvtr -, oc -, midilist -, midiactions -, ant -
+ *                               ch60 -, hl2info -, hl2set -, xvtr -, oc -, midilist -, midiactions -, ant -
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
@@ -858,6 +858,8 @@ static void send_lists(conn *c) {
   list(c, slot++, "ch60", "-", t);
   droid_text_hl2info(t, sizeof t);
   list(c, slot++, "hl2info", "-", t);
+  droid_text_hl2settings(t, sizeof t);
+  list(c, slot++, "hl2set", "-", t);
   droid_xvtr_get(big, sizeof big);
   list(c, slot++, "xvtr", "-", big);
   droid_oc_get(big, sizeof big);
