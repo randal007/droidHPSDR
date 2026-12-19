@@ -1325,7 +1325,7 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                         color = Dim, fontSize = 11.sp,
                     )
                 }
-                // first row: Close / Restart Protocol / Iconify
+                // first row: Close / Restart Protocol / Minimize (deskHPSDR's Iconify; Randal: "Minimize" says what it does)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MenuButton("Close", Modifier.weight(1f), onClick = close)
                     if (st.phase == Phase.RUNNING && Remote.selected.value && !Radio.playback.value) {
@@ -1336,7 +1336,7 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                         MenuButton("Start radio", Modifier.weight(1f)) { onStart(); close() }
                     }
                     // the radio keeps running in the background (foreground service)
-                    MenuButton("Iconify", Modifier.weight(1f)) { (ctx as? Activity)?.moveTaskToBack(true); close() }
+                    MenuButton("Minimize", Modifier.weight(1f)) { (ctx as? Activity)?.moveTaskToBack(true); close() }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                 val press: (MenuItem) -> Unit = { item ->
