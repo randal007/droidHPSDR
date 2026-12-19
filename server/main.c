@@ -50,10 +50,11 @@
  *                 "off" becomes it (default 120, Randal 2026-12-14)
  *   stay_awake    1: no sleep or idle lock while a phone is connected (systemd-inhibit; default), 0: off
  * The settings page writes receive_only, max_drive, tx_time_limit and stay_awake back into this file.
- *   hl2_codec, hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
+ *   hl2_filter_board, hl2_hpf, hl2_ppm, hl2_adc_cal, hl2_force_iob,
  *   hl2_split_off, hl2_region_60m, hl2_iaru_region: the app's SDR Device
  *                 settings (droid_app.h HL2_*), sent after each start when given; the phone's
- *                 sheet writes them back here when it changes one in Remote (server_hl2_keep)
+ *                 sheet writes them back here when it changes one in Remote (server_hl2_keep; the codec
+ *                 switch goes into "codec" above)
  * deskHPSDR's props file, the PA calibration and WDSP's FFT plans live in
  * ~/.local/share/droidhpsdr-server.
  *
@@ -154,13 +155,15 @@ static int mode_by_name(const char *s) {
 /* ---- the settings file ---- */
 
 static const struct { const char *key; int field; } hl2_keys[] = {
-  { "hl2_codec", HL2_CODEC }, { "hl2_filter_board", HL2_FILTER_BOARD }, { "hl2_hpf", HL2_HPF }, { "hl2_ppm", HL2_PPM },
+  { "hl2_filter_board", HL2_FILTER_BOARD }, { "hl2_hpf", HL2_HPF }, { "hl2_ppm", HL2_PPM },
   { "hl2_adc_cal", HL2_ADC_CAL }, { "hl2_force_iob", HL2_FORCE_IOB }, { "hl2_split_off", HL2_SPLIT_OFF_BAND },
   { "hl2_region_60m", HL2_REGION_60M }, { "hl2_iaru_region", HL2_IARU_REGION },
 };
 #define HL2_KEYS (int)(sizeof hl2_keys / sizeof hl2_keys[0])
 static int hl2_given[HL2_KEYS];
 static double hl2_value[HL2_KEYS];
+static int hl2_dirty[HL2_KEYS], codec_dirty;   /* changed by the phone, not yet in the file (server_hl2_keep) */
+static double hl2_dirty_at;
 
 static droid_start_opts opts;
 static int port = LINK_PORT;
@@ -305,17 +308,38 @@ static int conf_write(const char *k, const char *v) {
 }
 
 /* The phone changed one of the SDR Device sheet's HL2 settings (link.c's hl2Set, applied there): kept in the
- * settings file, so the next start (each connect) and a restarted server have it too (code review 2026-12-19). */
+ * settings file, so the next start (each connect) and a restarted server have it too (code review 2026-12-19).
+ * Written a second after the last change (hl2_save): a slider sends every step of a drag. */
 void server_hl2_keep(int field, double v) {
+  if (field == HL2_CODEC) {   /* the "codec" setting, used at the start */
+    if (opts.codec == (v != 0)) return;
+    opts.codec = v != 0;
+    codec_dirty = 1;
+    hl2_dirty_at = now_s();
+    return;
+  }
   for (int i = 0; i < HL2_KEYS; i++) {
     if (hl2_keys[i].field != field) continue;
     if (hl2_given[i] && hl2_value[i] == v) return;
     hl2_given[i] = 1;
     hl2_value[i] = v;
-    char val[32];
-    snprintf(val, sizeof val, "%.10g", v);
-    if (conf_write(hl2_keys[i].key, val) != 0) say("can't save %s = %s in %s: %s", hl2_keys[i].key, val, config, strerror(errno));
+    hl2_dirty[i] = 1;
+    hl2_dirty_at = now_s();
     return;
+  }
+}
+
+static void hl2_save(double t) {
+  if (hl2_dirty_at == 0 || t - hl2_dirty_at < 1.0) return;
+  hl2_dirty_at = 0;
+  char val[32];
+  if (codec_dirty && conf_write("codec", opts.codec ? "1" : "0") != 0) say("can't save codec in %s: %s", config, strerror(errno));
+  codec_dirty = 0;
+  for (int i = 0; i < HL2_KEYS; i++) {
+    if (!hl2_dirty[i]) continue;
+    hl2_dirty[i] = 0;
+    snprintf(val, sizeof val, "%.10g", hl2_value[i]);
+    if (conf_write(hl2_keys[i].key, val) != 0) say("can't save %s = %s in %s: %s", hl2_keys[i].key, val, config, strerror(errno));
   }
 }
 
@@ -493,6 +517,7 @@ static void tick(void) {
   int sp = atomic_load(&start_phase);
   if (sp == 1) return;          /* starting: discovery can take a while */
   if (sp == 2) start_done();
+  hl2_save(t);
   if (computer_tick(link_phone()) < 0) {
     say("couldn't keep the computer awake (systemd-inhibit)");
     web_event("Couldn't keep the computer awake (systemd-inhibit)");
@@ -740,6 +765,7 @@ int main(int argc, char **argv) {
   }
   if (quit_signal > 0) say("signal %d", (int)quit_signal);
   stop_radio();
+  hl2_save(now_s() + 1);   /* a change from the last second still goes into the file */
   computer_quit();
   tray_quit();
   say("bye");
