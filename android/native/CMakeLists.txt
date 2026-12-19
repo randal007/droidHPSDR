@@ -45,7 +45,7 @@ target_include_directories(droidcore PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/compat
   ${CMAKE_CURRENT_SOURCE_DIR}/headless
   ${UPSTREAM}
-  ${REPO}/wdsp-2.11
+  ${REPO}/wdsp-2.20
   ${DEPS}/fftw-double/include)
 # Same audio defines as upstream's Linux build, so struct layouts match its headers.
 target_compile_definitions(droidcore PUBLIC __linux__ AUDIO_RINGBUFFER MINIAUDIO)

@@ -99,6 +99,8 @@ static inline gpointer g_malloc0_n(gsize n, gsize size) { return calloc(n, size)
 #define g_new(type, n) ((type *)g_malloc_n((n), sizeof(type)))
 #define g_new0(type, n) ((type *)g_malloc0_n((n), sizeof(type)))
 static inline gchar *g_strdup(const gchar *s) { return s ? strdup(s) : NULL; }
+/* GLib's NULL-safe strcmp (NULL sorts first); tci.c since deskHPSDR 70ad1f52 */
+static inline int g_strcmp0(const char *a, const char *b) { return a == b ? 0 : !a ? -1 : !b ? 1 : strcmp(a, b); }
 /* property.c: the backup file name */
 __attribute__((format(printf, 1, 2))) static inline gchar *g_strdup_printf(const gchar *fmt, ...) {
   va_list ap;

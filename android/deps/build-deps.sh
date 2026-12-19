@@ -7,7 +7,7 @@
 #   libspecbleach (DL1BZ's fork)  ->  libspecbleach.a  (WDSP sbnr.c, NR4)
 #   libwebsockets (TCI)                        ->  libwebsockets.a
 #   libopus 1.6.1 (remote sound, REMOTE-PLAN section 4) ->  libopus.a
-#   WDSP (wdsp-2.11 from upstream deskHPSDR)  ->  libwdsp.a
+#   WDSP (wdsp-2.20 from upstream deskHPSDR, as its Makefile builds since 2026-12-15)  ->  libwdsp.a
 #
 # Same libraries and versions upstream's build-fftw.sh and update_libs.sh use,
 # built with the NDK instead of the host compiler. Nothing in wdsp-*/ is
@@ -25,7 +25,7 @@ NDK="${ANDROID_NDK_HOME:-$HOME/Android/Sdk/ndk/27.3.13750724}"
 API=31
 ABI=arm64-v8a
 TRIPLE=aarch64-linux-android
-WDSP_DIR="$REPO/wdsp-2.11"
+WDSP_DIR="$REPO/wdsp-2.20"
 FFTW_VERSION=3.3.11
 FFTW_MD5=40ec8d0447d03b8f01f8c90aa77bd16f   # fftw.org/fftw-3.3.11.tar.gz.md5sum
 # TCI (tci.c). deskHPSDR clones the newest; pinned here so a build doesn't change by itself. MIT licence.
@@ -182,9 +182,9 @@ build_wdsp() {
     make -s --no-print-directory -C "$WDSP_DIR" -f Makefile -f - print-sources 2>/dev/null |
     tail -1)"
   [[ -n "$sources" ]] || { echo "could not read SOURCES from $WDSP_DIR/Makefile" >&2; exit 1; }
-  # Same flags as wdsp-2.11/Makefile, minus -mcpu=native (that is the build host).
+  # Same flags as wdsp-2.20/Makefile, minus -mcpu=native (that is the build host).
   export CC OBJ="$obj" WDSP_DIR
-  export WDSP_CFLAGS="-O2 -fPIC -fno-strict-aliasing -pthread -D_GNU_SOURCE \
+  export WDSP_CFLAGS="-O2 -std=gnu11 -fPIC -fno-strict-aliasing -pthread -D_GNU_SOURCE \
 -Wno-parentheses -Wcast-align -I$WDSP_DIR -I$OUT/wdsp-libs/include \
 -I$OUT/fftw-double/include"
   # shellcheck disable=SC2016

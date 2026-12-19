@@ -11,12 +11,13 @@ LWS=${LWS:-$HOME/Work/deskhpsdr/libwebsockets-5/build}
 export WLIBS=${WLIBS:-$HOME/Work/deskhpsdr/wdsp-libs} OUT=${OUT:-$PWD/build-android/host-test}
 mkdir -p "$OUT/o" "$OUT/w"
 rm -f "$OUT/o/main.o"   # each program brings its own main (it was here before)
-if [ ! -f "$OUT/libwdsp.a" ] || [ -n "$(find wdsp-2.11 -name '*.[ch]' -newer "$OUT/libwdsp.a" -print -quit)" ]; then
-  srcs=$(printf 'print-sources:\n\t@echo $(SOURCES)\n' | make -s --no-print-directory -C wdsp-2.11 -f Makefile -f - print-sources 2>/dev/null | tail -1)
-  printf '%s\n' $srcs | xargs -P"$(nproc)" -I{} sh -c 'gcc -O2 -w -fno-strict-aliasing -pthread -D_GNU_SOURCE -Iwdsp-2.11 -I"$WLIBS/include" -c wdsp-2.11/{} -o "$OUT/w/$(basename {} .c).o"'
+if [ ! -f "$OUT/libwdsp.a" ] || [ -n "$(find wdsp-2.20 -name '*.[ch]' -newer "$OUT/libwdsp.a" -print -quit)" ]; then
+  rm -f "$OUT"/w/*.o   # only this WDSP's files (2.11 had some 2.20 dropped)
+  srcs=$(printf 'print-sources:\n\t@echo $(SOURCES)\n' | make -s --no-print-directory -C wdsp-2.20 -f Makefile -f - print-sources 2>/dev/null | tail -1)
+  printf '%s\n' $srcs | xargs -P"$(nproc)" -I{} sh -c 'gcc -O2 -std=gnu11 -w -fno-strict-aliasing -pthread -D_GNU_SOURCE -Iwdsp-2.20 -I"$WLIBS/include" -c wdsp-2.20/{} -o "$OUT/w/$(basename {} .c).o"'
   rm -f "$OUT/libwdsp.a"; ar rcs "$OUT/libwdsp.a" "$OUT"/w/*.o
 fi
-CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Isrc -Iwdsp-2.11 -I$LWS/include -pthread"
+CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Isrc -Iwdsp-2.20 -I$LWS/include -pthread"
 renames() { grep -A2 "set_source_files_properties(\${UPSTREAM}/$1 PROPERTIES COMPILE_DEFINITIONS" android/native/CMakeLists.txt | grep -oE '[a-z_]+=droid_[a-z_]+' | sort -u | sed 's/^/-D/'; }
 # all files at once, on every core
 one() {
