@@ -9,7 +9,7 @@ next, what's waiting on whom. Session history lives in git and in
 *Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Nothing installed this session:**
 the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old build.
 
-- **Built today, host tests all pass, not on the phone yet. App and server go in together (LINK_PROTO 5):**
+- **Built today, host tests all pass, not on the phone yet. App and server go in together (LINK_PROTO 6):**
   `android/build-app.sh install`, then `server/build.sh` + `server/install.sh` and restart the user service
   `droidhpsdr-server`. Ask Randal first (the phone needs wireless debugging on; adb wasn't connected today).
   - **DroidHPSDR with a capital D** on the launcher and everywhere the app shows its name (Randal). The package id,
@@ -32,7 +32,19 @@ the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old bu
     history holds 1024 changes. The SDR Device test slider is a trim around it (0 = auto), sent at every Remote
     connect. **To check on the phone:** drag-tune at zoom 1 and zoomed in, 48 and 192 kHz, FFT size Auto and 64k;
     a signal should stay a straight line. If it leans, the trim says by how much (then fix the 10 ms guess).
-- **Code review: next one starts after `65df3d96`** (Randal asked for a round over everything since the round-1
+  - **Report bug / idea** (Randal 2026-12-19, way A, pictures RP2 + RP3 in `~/Pictures/droidhpsdr-mockups/report-round1`,
+    `tools/mockups/layouts22.js`): ☰ menu, bottom row next to About. Report.kt fills in GitHub's new-issue form
+    (`.github/ISSUE_TEMPLATE/bug.yml`, `feature.yml`; Issues switched on 2026-12-19); a bug report saves the whole log
+    in Downloads (attach with the paperclip) and puts its end into the form. Logs: the app's (logcat, own lines only),
+    netcheck.log, the last crash (our own handler for Kotlin traces), in Remote the server's (logcap.c, link call
+    `serverLog`). Addresses, MACs, Tailscale names, the key taken out (`Report.clean`). **To check on the phone:** send
+    one test bug report from the phone (then close the issue), with and without Remote; read the file for leftovers.
+    Every session now starts with `gh issue list -R randal007/droidHPSDR` (CLAUDE.md).
+  - **WDSP library check:** build-deps.sh stamps which WDSP built libwdsp.a, CMake refuses another (REVIEW-TODO 23's third, Randal).
+- **Code review: the report feature (99443278..0258beeb) had round 1 (3 fixed in daf6e28e: logcap's thread and
+  signals, an over-long GitHub link, crash traces); round 2 of daf6e28e: 2 findings needing absurdly long text, written down (REVIEW-TODO 24), no round 3.
+  Next review starts after `daf6e28e`.** Before that:
+  next one started after `65df3d96` (Randal asked for a round over everything since the round-1
   fixes, 2026-12-19: 3 findings, none possible in his setup: REVIEW-TODO 23). Before that: next one started after `e8d1fd6e`. Round 1 (d6274a2d..ca02d445): 3 fixed (HL2 settings never saved
   on the server; a Direct switch mid-poll; the wall clock). Round 2 (..40140ef0): 2 fixed in 15e311ce (server.conf
   written every slider step; a second codec key), **not reviewed: no third round without Randal**, who asked only that
