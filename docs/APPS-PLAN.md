@@ -2,8 +2,10 @@
 
 **Randal, 2026-12-06:** an Apps box in the menu for built-in apps: the ones
 from the OpenX6100 project, with improved looks and made to handle nicely on
-the phone. **State: Randal picked A2 for the box (2026-12-06). The app screens
-(A5 FT8, A6 JS8, A7 SSTV) aren't picked yet. No code yet.** When it starts is Randal's call (it fits after M8 and before M10).
+the phone. **State: the box is built (e92797fb + e27e488e, installed 2026-12-19 23:55): ☰ → Apps (A1), A2's
+groups with a SOON badge on every app not built yet (AP4, Randal 2026-12-19; pictures apps-round2), My station
+(callsign shared with Spots, grid), the web page card (name + address, opens in the app). The app screens
+(A5 FT8, A6 JS8, A7 SSTV) aren't picked yet. Next: FT8 on the qmx port.** When it starts is Randal's call (it fits after M8 and before M10).
 
 ## Next
 

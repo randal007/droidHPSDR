@@ -123,7 +123,7 @@ now, waiting for his checks.
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: 3c99967a (installed 2026-12-19 23:01; LINK_PROTO 7, the server too)** (was d6274a2d, 2026-12-15), over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
+- **On the phone: e27e488e (app installed 2026-12-19 23:55: the Apps box; the server is still 3c99967a from 23:01, LINK_PROTO 7)** (was d6274a2d, 2026-12-15), over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
   off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
