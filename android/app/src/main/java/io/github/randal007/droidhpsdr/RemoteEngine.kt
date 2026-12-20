@@ -322,6 +322,7 @@ class RemoteEngine private constructor(
                 }
             }
         } finally { waited.remove(n); done.remove(n) }
+        @Suppress("UNREACHABLE_CODE") return null   // the loop only leaves by return (Kotlin can't see it through try)
     }
 
     fun close() {
