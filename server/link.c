@@ -59,7 +59,9 @@
  * UDP, 'M', 1, flags (bit 0: PTT), seq (u32, little-endian), Opus, then 16 bytes of HMAC(session key, all before
  * them). A wrong signature, or a number not newer than the last one taken, is dropped. PTT rides in them, not
  * beside them: mic_net.c keys on the first, unkeys after the release once the buffer has gone out, or 0.5 s after
- * they stop. In remote the server's mic is always this one (TX_MIC_LOCAL; the phone can't pick the HL2+ jack).
+ * they stop. In remote the server's mic is this one (TX_MIC_LOCAL 1)
+ * unless the phone picks the HL2+ jack (TX_MIC_LOCAL 0, link 8, Randal 2026-12-19: a hand mic at the radio with the
+ * phone as a cordless control head): then its packets carry only the PTT, and the radio's own mic samples go out.
  *
  * RECEIVE ONLY unless server.conf says receive_only = 0: "Transmit enabled" can't be switched on from here, and
  * every way into transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
@@ -653,7 +655,7 @@ static void hello(conn *c, char *line) {
   c->in_n = 0;
   mic_any = 0;
   mic_net_reset("a phone connected");
-  droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: in remote the mic is always the phone's, by the network (audio_net.c) */
+  droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: the phone's mic by the network (audio_net.c), until the phone picks the HL2+ jack */
   put(c, "udp");
   sound_wanted = 0;
   atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
@@ -718,7 +720,6 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "txSet")) {
     NEED(2);
     if (I(a, 0) == TX_ENABLED && D(a, 1) != 0 && link_receive_only) snprintf(res, rn, "receive only");
-    else if (I(a, 0) == TX_MIC_LOCAL && D(a, 1) == 0) snprintf(res, rn, "remote: the phone's mic");   /* 7b */
     else droid_tx_set(I(a, 0), D(a, 1));
   }
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); server_hl2_keep(I(a, 0), D(a, 1)); }

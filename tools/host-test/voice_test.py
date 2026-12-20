@@ -101,8 +101,23 @@ try:
     ck('the radio runs', L.wait(lambda: L.radio[0] == 'running' and L.tx is not None, 30), L.radio)
     L.call('txSet', TX_ENABLED, 1); L.call('setFrequency', 14200000); L.call('setMode', USB)
     ck("the server's mic is the phone's (by the network)", L.wait(lambda: L.tx[TX_MIC_LOCAL] == 1, 5), L.tx[TX_MIC_LOCAL])
-    r = L.call('txSet', TX_MIC_LOCAL, 0)
-    ck("...and the phone can't switch it to the HL2+ jack", r == "remote: the phone's mic" and L.tx[TX_MIC_LOCAL] == 1, r)
+    # --- link 8: the HL2+ jack (Randal, 2026-12-19): packets with only the PTT key the radio, the radio's mic goes out
+    L.call('txSet', TX_MIC_LOCAL, 0)
+    ck("the phone can pick the HL2+ jack (link 8)", L.wait(lambda: L.tx[TX_MIC_LOCAL] == 0, 5), L.tx[TX_MIC_LOCAL])
+    time.sleep(0.3)
+    t0 = time.time(); kat = None
+    while time.time() - t0 < 1.5:
+        L.send_mic(L.mic_packet(True, b''))
+        if kat is None and ptt() == 1: kat = time.time() - t0
+        time.sleep(0.04)
+    ck('...PTT-only packets key the radio', kat is not None and kat < 0.3, kat)
+    ck('...the server says the HL2+ mic is the one on the air', heard('HL2+', 3) is not None)
+    for i in range(3): L.send_mic(L.mic_packet(False, b'')); time.sleep(0.02)
+    t_off = until(off, 2)
+    ck('...and the release goes back to receive at once', t_off is not None and t_off < 0.4, t_off)
+    server_counts()
+    L.call('txSet', TX_MIC_LOCAL, 1)
+    ck("...and back to the phone's mic", L.wait(lambda: L.tx[TX_MIC_LOCAL] == 1, 5), L.tx[TX_MIC_LOCAL])
     time.sleep(0.5)
 
     # --- a clean over: keyed at once, the tone on the mic meter, the release after the buffer

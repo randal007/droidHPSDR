@@ -673,17 +673,16 @@ internal fun TxPanel(close: () -> Unit) {
             Toggle("Per band", v[Tx.DRIVE_PER_BAND] != 0.0, Modifier.fillMaxWidth()) { Tx.set(Tx.DRIVE_PER_BAND, if (it) 1.0 else 0.0) }
             Label("MICROPHONE")
             val remote = inRemote()
-            Seg(Tx.MIC_SOURCES, src, h = 30, off = if (remote) setOf(0) else emptySet()) { s ->
+            Seg(Tx.MIC_SOURCES, src, h = 30) { s ->
                 if (s != 0 && !Tx.hasMicPermission(ctx)) { Tx.micSource.value = s; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
                 else Tx.setMicSource(s)
             }
-            if (remote) NotInRemote("HL2+ jack: not in Remote, the shack PC always uses this phone's mic" +
-                if (src == 0) " (the built-in one)" else "")
+            if (remote && src == 0) Text("Remote: the mic plugged into the HL2+ at the radio; PTT from this screen (or the mic's own button)",
+                color = Dim, fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
             Setting("MIC GAIN", v[Tx.MIC_GAIN], -12f..50f, 1.0, { "%+.0f dB".format(it) }) { Tx.set(Tx.MIC_GAIN, it) }
-            Toggle("Mic Boost", v[Tx.MIC_BOOST] != 0.0, Modifier.fillMaxWidth(), enabled = src == 0 && !remote, sub = "+20 dB, HL2+ jack") {
+            Toggle("Mic Boost", v[Tx.MIC_BOOST] != 0.0, Modifier.fillMaxWidth(), enabled = src == 0, sub = "+20 dB, HL2+ jack") {
                 Tx.set(Tx.MIC_BOOST, if (it) 1.0 else 0.0)
             }
-            if (remote) NotInRemote("Not in Remote: HL2+ jack only")
             Spacer(Modifier.height(4.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0x99FFD27A), RoundedCornerShape(12.dp))
                 .padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

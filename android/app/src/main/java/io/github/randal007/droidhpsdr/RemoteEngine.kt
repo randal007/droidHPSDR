@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 7   // server/link.h LINK_PROTO
+        const val PROTO = 8   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -74,6 +74,8 @@ class RemoteEngine private constructor(
         @Volatile var onMicTrouble: (() -> Unit)? = null
         /** Transmit.PTT (not referenced: Transmit is Android only) */
         private const val PTT_FIELD = 2
+        /** Transmit.MIC_LOCAL: 0 = the HL2+ jack at the radio, 1 = this phone's mic */
+        private const val MIC_LOCAL_FIELD = 10
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
 
@@ -507,6 +509,7 @@ class RemoteEngine private constructor(
     override fun dspGet(out: DoubleArray): Int = copy(dsp, out)
     override fun txSet(field: Int, value: Double) {
         if (field == PTT_FIELD) { ptt(value != 0.0); return }   // 7c: PTT rides in the mic packets, not beside them
+        if (field == MIC_LOCAL_FIELD) jackMic = value == 0.0   // link 8: the HL2+ jack: the packets carry only the PTT
         send("txSet", field, value)
     }
 
@@ -518,6 +521,8 @@ class RemoteEngine private constructor(
     private var micSeq = 0L   // from 1 each connection: the server takes only a number newer than the last
     /** false while the mic couldn't open (silence goes out, PTT still keys): for the screen. */
     @Volatile var micOk = true; private set
+    /** The HL2+ jack is the mic (link 8): the phone's mic stays shut and its packets carry only the PTT. */
+    @Volatile private var jackMic = false
     /** Mic packets sent (for the tests and the screen). */
     @Volatile var micSent = 0L; private set
 
@@ -562,6 +567,20 @@ class RemoteEngine private constructor(
             if (!micOk) { log("remote mic: couldn't open the mic: silence goes out, PTT still keys"); onMicTrouble?.invoke() }
         }
         while (true) {
+            if (jackMic) {
+                // the HL2+ jack: no sound from here, just "PTT held" every 40 ms (the server lets go after 0.5 s without)
+                try {
+                    while (micDown && gone == null && jackMic) {
+                        if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); micDown = false; break }
+                        packet(true, 0)
+                        runCatching { Thread.sleep(40) }
+                    }
+                } finally {
+                    repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }
+                }
+                synchronized(micLock) { if (!micDown || gone != null) return }
+                continue
+            }
             open()
             var lastFrame = nowMs()
             var started = false   // the first frame can take a while (a Bluetooth headset): 1 s for it, then 0.2 s
