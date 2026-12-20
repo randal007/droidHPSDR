@@ -6,10 +6,12 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Nothing installed this session:**
-the phone still has d6274a2d (LINK_PROTO 4), the PC's server the matching old build.
+*Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Installed 2026-12-19 20:29 (Randal
+asked): the app on the phone (f33bcd5e, adb over wireless debugging) and the server on the PC (same commit,
+LINK_PROTO 6; not started: the launcher icon starts it).** Everything below marked "not on the phone yet" is on it
+now, waiting for his checks.
 
-- **Built today, host tests all pass, not on the phone yet. App and server go in together (LINK_PROTO 6):**
+- **Built today, host tests all pass, installed 2026-12-19 (not checked on the radio yet). App and server together (LINK_PROTO 6):**
   `android/build-app.sh install`, then `server/build.sh` + `server/install.sh` and restart the user service
   `droidhpsdr-server`. Ask Randal first (the phone needs wireless debugging on; adb wasn't connected today).
   - **DroidHPSDR with a capital D** on the launcher and everywhere the app shows its name (Randal). The package id,
