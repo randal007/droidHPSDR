@@ -17,6 +17,22 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
+## FT8: which decoder (bake-off 2026-12-19)
+
+Randal asked to compare decoders before building FT8 (the Android apps FT8CN and FT8TW too). On the PC, against
+WSJT-X's own jt9 (details and tools: `~/Work/ft8-bakeoff/NOTES.md`, kept off the repo):
+
+| | WSJT-X jt9 | qmx-panadapter's C port of WSJT-X 3.2.1 (GPL-3) | our OpenX6100 engine (ft8_lib + 2nd pass) |
+|---|---|---|---|
+| weak signals, 520 sent (-26..-14 dB) | 57.3 % | 58.3 % | 44.2 % |
+| crowded band, 420 sent | 95.0 % | 95.7 % | 87.6 % |
+| real recordings (jt9 = 42) | 42 | 31 (contest exchanges not ported) | 36 |
+| time a slot, PC | ~2 s | ~2.5 s | ~0.2 s |
+
+FT8CN's decoder is ft8_lib (2023, source no longer published), FT8TW's is closed, hamdigital-android's is plain
+ft8_lib: none open is better than ours. The qmx port decodes like WSJT-X itself. **Not decided yet**; open: real
+HL2 band recordings, its time on the S26, contest messages (our contest_msg.c).
+
 ## Why built in
 
 It answers README's "Wanted, but not solved" (digital-mode apps alongside
