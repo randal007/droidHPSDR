@@ -91,3 +91,4 @@ android/app/.cxx/
 __pycache__/
 !server/page.html
 !tools/mockups/*.html
+tools/mockups/maps/

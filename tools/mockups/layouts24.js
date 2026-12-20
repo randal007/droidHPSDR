@@ -149,6 +149,8 @@ const level = (w = 150, v = 0.55) => `<div style="width:${w}px"><div class="row"
   <div style="position:relative;height:9px;border-radius:5px;margin-top:4px;background:linear-gradient(90deg,rgba(255,179,65,.35) 0 25%,rgba(62,224,122,.3) 25% 80%,rgba(255,77,77,.35) 80%)"><div style="position:absolute;left:0;top:0;bottom:0;width:${v * 100}%;border-radius:5px;background:linear-gradient(90deg,#ffb341,#3ee07a)"></div></div>
   <div class="row dim" style="justify-content:space-between;font-size:8.5px;margin-top:2px"><span>LOW</span><span>OK</span><span>HIGH</span></div></div>`;
 
+// round 2 (layouts25.js) draws with these
+window.FT8M = { at, hole, top, row, div, bt, BACC, BRED, BGRN, ft8wf, wf, page, S, KIND, BG, qso, level, sn, km, msg, callOf, ft8tile, slotBar, clock, back, ACC, GRN, RED, AMB };
 Object.assign(LAYOUTS, {
   // F1: WSJT-X's own layout: all decodes left, your frequency and your QSO right, the waterfall above
   F1: () => page('F1', 'like WSJT-X: band activity · your frequency', [

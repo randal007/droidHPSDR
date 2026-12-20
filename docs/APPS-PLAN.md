@@ -40,7 +40,15 @@ it now with no screen:** `ft8_test = 1` in server.conf (decodes into the server'
 only ours (149 of them a7, from the slot 30 s before, which jt9 run file by file can't do; their calls are heard in
 other slots, so real). DT and frequency equal (DT within 0.01 s, frequency within 1 Hz). SNR: mean the same, but a
 spread of 4 dB between the two; the saved WAV decoded offline gives our live SNR exactly, so it's the port's SNR
-estimate, not the feed (third_party, left as is; a look later). 2-3 s a slot on the PC. Next: the FT8 screen pictures. Open: NR off while FT8 is open? (the plan says so; Randal to decide).
+estimate, not the feed (third_party, left as is; a look later). 2-3 s a slot on the PC. Next: the FT8 screen pictures.
+
+**FT8 screen (Randal, 2026-12-20).** Round 1 (F1-F10, `tools/mockups/layouts24.js`): leaning to F1 (WSJT-X's two lists)
+or OpenX6100's FT8. Decided with it: while FT8 is open the mode goes to **USB-D (DIGU)** and the **noise filters go
+off** (restored when it closes); the **GridTracker-style world map** of the OpenX6100 apps is one switch away (List /
+Map / Split), and **the map code is shared with the other apps**, as the waterfall's is: port OpenX6100's own map
+(x6100_gui `src/js8/map_render.cpp`, `geo.cpp`, `js8_map.cpp`, `tools/map_data/js8_map.bin`, LGPL-2.1+, no LVGL) into
+the native core once, drawn for any app. Round 2 (G1-G8, `layouts25.js`, the map drawn by that code via
+`tools/mockups/ft8-maps.py`): F1 and OpenX6100 variants with the switch; Randal to pick.
 
 ## FT8: which decoder (bake-off 2026-12-19)
 
