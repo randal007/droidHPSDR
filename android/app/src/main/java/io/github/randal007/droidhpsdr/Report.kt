@@ -182,7 +182,7 @@ object Report {
             if (bug) {
                 append("### Log (the end of it)\n\n")
                 if (tail.isNotEmpty()) append("```text\n").append(tail).append("\n```\n\n") else append("_No room in the link_\n\n")
-                append("_The whole log is attached as a file (or should be: DroidHPSDR-log-....txt in the phone's Downloads)._\n")
+                append("_The whole log, if attached: DroidHPSDR-log-....txt (saved in the phone's Downloads)._\n")
             }
         }
         fun build(t: String, w: String, s: String, tail: String): String = Uri.parse("$REPO/issues/new").buildUpon().apply {
@@ -291,7 +291,8 @@ internal fun ReportSheet(close: () -> Unit) {
         else if (name.isNotEmpty()) {
             Text("The whole log is saved in Downloads as", color = Txt, fontSize = 13.sp)
             Text(name, color = Acc, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            Text("On GitHub, tap the paperclip (\"attach files\") under the text box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
+            Text("Attach the log file if you can: it has the whole log, and the end is already in the report. " +
+                "On GitHub, tap the paperclip (\"attach files\") under the text box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
         } else {
             Text(if (hasLog) "The log file couldn't be saved: the end of it is in the report anyway."
                  else "The log file couldn't be saved, and there was no room for it in the link: no log goes with this one.",
