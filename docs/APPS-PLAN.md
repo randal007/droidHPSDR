@@ -29,6 +29,11 @@ WSJT-X's own jt9 (details and tools: `~/Work/ft8-bakeoff/NOTES.md`, kept off the
 | real recordings (jt9 = 42) | 42 | 31 (contest exchanges not ported) | 36 |
 | time a slot, PC | ~2 s | ~2.5 s | ~0.2 s |
 
+Round 2 (same evening): one real hour of 20 m (CE3TSK's published 240 slots) and fading from WSJT-X's simulator.
+On the real hour our OpenX6100 engine found **61 %** of jt9's 4081 messages, the qmx port 97 % (plus 118 jt9
+didn't); with fading ours falls 3-4 dB behind (2 dB without). Adding WSJT-X's last step to ft8_lib's leftovers
+doesn't close it (62 %). JTDX, JTDX_contest and Decodium still to measure.
+
 FT8CN's decoder is ft8_lib (2023, source no longer published), FT8TW's is closed, hamdigital-android's is plain
 ft8_lib: none open is better than ours. The qmx port decodes like WSJT-X itself. **Not decided yet**; open: real
 HL2 band recordings, its time on the S26, contest messages (our contest_msg.c).
