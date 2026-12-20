@@ -7,9 +7,9 @@ phone does (server/link.c describes the messages), shows what the radio does, an
 Then type calls, one per line, as Engine.kt names them: start, stop, setFrequency 7074000, setMode 1,
 band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server --show-key.
 Also used as a module by tools/host-test/remote_test.py."""
-import hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
+import base64, hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 8
+PROTO = 9
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -62,6 +62,7 @@ class Link:
         self.on_status = None   # tests: called with (ack, status) for every status line
         self.dsp = self.tx = self.cat = self.tci = self.net = None
         self.spots, self.gone, self.changed = '', None, threading.Condition()
+        self.ft8, self.ft8s, self.awf = '', '', []   # the FT8 app (link 9): decodes, status, waterfall rows (time, levels)
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._pinger, daemon=True).start()
 
@@ -98,6 +99,11 @@ class Link:
                     elif k == 'done': self.done[int(w[1])] = dec(w[2]) if len(w) > 2 else ''
                     elif k in ('dsp', 'tx', 'cat', 'tci', 'net'): setattr(self, k, [float(x) for x in w[1:]])
                     elif k == 'spots': self.spots += dec(w[1])
+                    elif k == 'ft8': self.ft8 += dec(w[1])
+                    elif k == 'ft8s': self.ft8s = w[1]
+                    elif k == 'awf':
+                        b = base64.b64decode(w[1])
+                        for o in range(0, len(b) - 519, 520): self.awf.append((struct.unpack('<d', b[o:o + 8])[0], b[o + 8:o + 520]))
                     elif k == 'udp' and self.want_rows and self.udp is None:
                         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
                         self.udp.connect((self.host, self.port))

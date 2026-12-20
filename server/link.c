@@ -38,6 +38,8 @@
  *   list <name> <key> <text%>   when it changes: filters <mode>, bands -, bandstack <band>, memories -,
  *                               ch60 -, hl2info -, hl2set -, xvtr -, oc -, midilist -, midiactions -, ant -
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
+ *   ft8 <lines%>, ft8s <status>, awf <base64>   while the FT8 app is on (link 9): its new decodes (droid_ft8_lines,
+ *                               numbered), its status line, the audio waterfall's new rows (audio_wf.h awf_pack)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
  * The phone also sends "here" (no answer) every 250 ms when it has sent nothing else: transmit safety (section 6),
@@ -108,6 +110,8 @@
 #include "mic_net.h"
 #include "rows.h"
 #include "logcap.h"
+#include "ft8_app.h"
+#include "audio_wf.h"
 
 /* ---- small helpers ---- */
 
@@ -307,6 +311,8 @@ static struct {
   int dsp_n, have_dsp, have_tx, have_cat, have_tci, have_net;
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
+  uint64_t ft8_last, awf_last;     /* the FT8 app: the last decode and waterfall row sent (link 9) */
+  char ft8s[128];
 } sent;
 static long long last_seq;     /* the last command done */
 static long long acked;        /* what status says is done: last_seq, once radio_core.c's loop thread has had
@@ -734,6 +740,12 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); server_hl2_keep(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "catSet")) { NEED(2); droid_cat_set(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "tciSet")) { NEED(2); droid_tci_set(I(a, 0), D(a, 1)); }
+  else if (!strcmp(name, "ft8On")) { NEED(1); droid_ft8_on(I(a, 0)); }
+  else if (!strcmp(name, "ft8Settings")) {   /* depth fmin fmax rx_hz mycall% hiscall% hisgrid% */
+    NEED(7);
+    dec(a[4]); dec(a[5]); dec(a[6]);
+    droid_ft8_settings(I(a, 0), I(a, 1), I(a, 2), I(a, 3), a[4], a[5], a[6]);
+  }
   else if (!strcmp(name, "xvtrSet")) {
     NEED(9);
     dec(a[1]);
@@ -913,7 +925,35 @@ static void send_lists(conn *c) {
   }
 }
 
+/* The FT8 app (link 9): its new decodes, its status line and the audio waterfall's new rows, while it is on. The
+ * decodes carry the server's own numbers, so a phone that connects again drops what it already has. */
+static void send_ft8(conn *c) {
+  static char big[32768];
+  if (!droid_ft8_is_on() && !sent.ft8s[0]) return;
+  uint64_t l = droid_ft8_lines(sent.ft8_last, big, sizeof big);
+  if (l != sent.ft8_last && big[0]) {
+    sent.ft8_last = l;
+    char *e = enc(big);
+    if (e) put(c, "ft8 %s", e);
+    free(e);
+  }
+  char st[128];
+  droid_ft8_status(st, sizeof st);
+  if (strcmp(st, sent.ft8s)) {
+    snprintf(sent.ft8s, sizeof sent.ft8s, "%s", st);
+    put(c, "ft8s %s", st);
+  }
+  static uint8_t rows[AWF_KEEP * AWF_PACKED];
+  static char b64[((AWF_KEEP * AWF_PACKED + 2) / 3) * 4 + 1];
+  int n = awf_pack(&sent.awf_last, rows, sizeof rows);
+  if (n > 0) {
+    EVP_EncodeBlock((unsigned char *)b64, rows, n);
+    put(c, "awf %s", b64);
+  }
+}
+
 static void send_changes(conn *c) {
+  send_ft8(c);
   char line[4096];
   char words[256];
   int st = server_radio_state(words, sizeof words);

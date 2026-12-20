@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 8   // server/link.h LINK_PROTO
+        const val PROTO = 9   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -258,6 +258,12 @@ class RemoteEngine private constructor(
                     "midilearned" -> learned = IntArray(w.size - 1) { w[it + 1].toInt() }
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
+                    "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
+                    "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
+                    "awf" -> synchronized(awfBuf) {
+                        val b = try { java.util.Base64.getDecoder().decode(w.getOrElse(1) { "" }) } catch (_: IllegalArgumentException) { ByteArray(0) }
+                        if (awfBuf.size() < 96 * 520) awfBuf.write(b)   // a screen that stopped taking: no more than 15 s kept
+                    }
                     "pong" -> if (pingSent != 0L) { rttMs = nowMs() - pingSent; pingSent = 0 }
                     "udp" -> if (udp == null) startRows()
                 }
@@ -679,6 +685,19 @@ class RemoteEngine private constructor(
     override fun tciSet(field: Int, value: Double) { send("tciSet", field, value) }
     override fun tciGet(out: DoubleArray) { copy(tci, out) }
     override fun spotsTake(): String = synchronized(spots) { spots.toString().also { spots.setLength(0) } }
+
+    // the FT8 app (link 9): the server decodes; its decodes, status and waterfall rows come by themselves while it's on
+    private val ft8Lines = StringBuilder()
+    @Volatile private var ft8St = "0,0,0,0,-200,0"
+    private val awfBuf = java.io.ByteArrayOutputStream()
+    override fun ft8On(on: Boolean) { send("ft8On", on) }
+    override fun ft8Settings(depth: Int, fmin: Int, fmax: Int, rxHz: Int, mycall: String, hiscall: String, hisgrid: String) {
+        fun e(t: String) = if (t.isEmpty()) "%00" else enc(t)
+        send("ft8Settings", depth, fmin, fmax, rxHz, e(mycall), e(hiscall), e(hisgrid))
+    }
+    override fun ft8Take(): String = synchronized(ft8Lines) { ft8Lines.toString().also { ft8Lines.setLength(0) } }
+    override fun ft8Status(): String = ft8St
+    override fun awfTake(): ByteArray = synchronized(awfBuf) { awfBuf.toByteArray().also { awfBuf.reset() } }
 
     override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =
         answer(send("xvtrSet", slot, if (title.isEmpty()) "%00" else enc(title),

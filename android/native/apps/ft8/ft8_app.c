@@ -21,6 +21,7 @@
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include "ft8_app.h"
+#include "audio_wf.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -111,7 +112,11 @@ void droid_rx_tap(struct _receiver *r, const float *samples, unsigned frames) {
   } else {
     clock0 += 0.01 * (c - clock0);   /* else smoothed: the blocks' arrival jitters */
   }
+  double t0 = clock0 + (double)(written - (uint64_t)n) / FT8D_RATE;
+  int fresh = valid_from == written - (uint64_t)n;
   pthread_mutex_unlock(&ring_lock);
+  if (fresh) awf_reset();   /* the clock started afresh: so does the waterfall's row */
+  awf_push(out, n, t0);     /* the screen's waterfall (shared, audio_wf.h) */
 }
 
 /* ---- settings and the decodes ---- */

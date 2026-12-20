@@ -48,7 +48,11 @@ off** (restored when it closes); the **GridTracker-style world map** of the Open
 Map / Split), and **the map code is shared with the other apps**, as the waterfall's is: port OpenX6100's own map
 (x6100_gui `src/js8/map_render.cpp`, `geo.cpp`, `js8_map.cpp`, `tools/map_data/js8_map.bin`, LGPL-2.1+, no LVGL) into
 the native core once, drawn for any app. Round 2 (G1-G8, `layouts25.js`, the map drawn by that code via
-`tools/mockups/ft8-maps.py`): F1 and OpenX6100 variants with the switch; Randal to pick.
+`tools/mockups/ft8-maps.py`): F1 and OpenX6100 variants with the switch. **Picked (2026-12-20): G1 for List, G2 for
+Map, G7 for Split.** Step A built (receive only): `Ft8.kt` (G1: band activity, your frequency, tap the waterfall for
+RX, the FT8 band list, USB-D + NB off while open, all put back on close), the shared audio waterfall
+(`apps/common/audio_wf.c` + `AudioWaterfall.kt`), Direct and Remote (link 9: `ft8On`, `ft8Settings`; the server sends
+`ft8`, `ft8s`, `awf`). Next: step B, the shared map (OpenX6100's code) for G2 and G7; then FT8 transmit.
 
 ## FT8: which decoder (bake-off 2026-12-19)
 

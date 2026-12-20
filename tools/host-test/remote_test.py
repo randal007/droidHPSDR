@@ -170,6 +170,17 @@ try:
         ck('...the 14.1 MHz carrier is a 1 kHz tone (USB, 1 kHz below it)', abs(cross - 1000) < 30 and peak > 0.01, f'{cross:.0f} Hz, peak {peak:.2f}')
     else:
         ck('...libopus on this PC to check the sound (pacman -S opus)', False)
+    # the FT8 app (link 9): its status and the audio waterfall's rows come while it's on; the carrier's 1 kHz tone shows
+    ck('FT8: nothing of it before it is on', not L.awf and not L.ft8s, (len(L.awf), L.ft8s))
+    L.call('ft8Settings', 3, 200, 3000, 1500, '%00', '%00', '%00'); L.call('ft8On', 1)
+    ck('FT8 on: its status says so', L.wait(lambda: L.ft8s.startswith('1,'), 3), L.ft8s)
+    ck('...waterfall rows come, about 6 a second', L.wait(lambda: len(L.awf) >= 12, 4), len(L.awf))
+    if L.awf:
+        lv = L.awf[-1][1]; peak = max(range(20, 512), key=lambda b: lv[b])
+        ck('...the 1 kHz tone is the strongest bin (about 1000 Hz)', abs(peak * 12000 / 2048 - 1000) < 15, f'{peak * 12000 / 2048:.0f} Hz')
+        ck('...each row has a time on the UTC clock', abs(L.awf[-1][0] - time.time()) < 3, f'{L.awf[-1][0] - time.time():.2f} s')
+    L.call('ft8On', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1)
+    ck('FT8 off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
     ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')
     L.call('setPhoneAudio', 0); time.sleep(.5); n0 = L.sound[-1][0]; time.sleep(1)
     ck('PHONE off: no more sound', L.sound[-1][0] - n0 <= 1, L.sound[-1][0] - n0)

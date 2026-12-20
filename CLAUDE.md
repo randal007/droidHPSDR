@@ -429,7 +429,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(8 since 2026-12-19: the HL2+ jack as the mic in Remote (7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(9 since 2026-12-20: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on

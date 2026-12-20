@@ -15,7 +15,7 @@ echo "built build-android/ft8/ft8_wav"
 if [ "$1" = --tap ]; then
   # the way in, end to end (tools/ft8/tap_test.c): with the server's build flags, against the real receiver.h
   . build-android/host-test/flags.sh
-  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/tap_test.c android/native/apps/ft8/ft8_app.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
+  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/tap_test.c android/native/apps/ft8/ft8_app.c android/native/apps/common/audio_wf.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
     -lm -lpthread -o build-android/ft8/tap_test
   build-android/ft8/tap_test "$2"
   exit

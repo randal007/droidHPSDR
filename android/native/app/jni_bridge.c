@@ -568,3 +568,43 @@ JNIEXPORT void JNICALL FN(netCheck)(JNIEnv *env, jobject self, jdoubleArray out)
   droid_netcheck_get(o);
   if ((*env)->GetArrayLength(env, out) >= NC_COUNT) (*env)->SetDoubleArrayRegion(env, out, 0, NC_COUNT, o);
 }
+
+/* ---- the apps (docs/APPS-PLAN.md): FT8's decoder and the shared audio waterfall ---- */
+#include "ft8_app.h"
+#include "audio_wf.h"
+
+JNIEXPORT void JNICALL FN(ft8On)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_ft8_on(on); }
+JNIEXPORT void JNICALL FN(ft8Settings)(JNIEnv *env, jobject self, jint depth, jint fmin, jint fmax, jint rx, jstring my,
+                                       jstring his, jstring grid) {
+  (void)self;
+  const char *m = (*env)->GetStringUTFChars(env, my, NULL), *h = (*env)->GetStringUTFChars(env, his, NULL),
+             *g = (*env)->GetStringUTFChars(env, grid, NULL);
+  droid_ft8_settings(depth, fmin, fmax, rx, m, h, g);
+  (*env)->ReleaseStringUTFChars(env, my, m);
+  (*env)->ReleaseStringUTFChars(env, his, h);
+  (*env)->ReleaseStringUTFChars(env, grid, g);
+}
+/* the decodes since the last call (one screen takes them) */
+JNIEXPORT jstring JNICALL FN(ft8Take)(JNIEnv *env, jobject self) {
+  (void)self;
+  static uint64_t last;
+  static char buf[65536];
+  last = droid_ft8_lines(last, buf, sizeof buf);
+  return (*env)->NewStringUTF(env, buf);
+}
+JNIEXPORT jstring JNICALL FN(ft8Status)(JNIEnv *env, jobject self) {
+  (void)self;
+  char b[128];
+  droid_ft8_status(b, sizeof b);
+  return (*env)->NewStringUTF(env, b);
+}
+/* the audio waterfall's rows since the last call */
+JNIEXPORT jbyteArray JNICALL FN(awfTake)(JNIEnv *env, jobject self) {
+  (void)self;
+  static uint64_t last;
+  static uint8_t buf[AWF_KEEP * AWF_PACKED];
+  int n = awf_pack(&last, buf, sizeof buf);
+  jbyteArray a = (*env)->NewByteArray(env, n);
+  if (a && n) (*env)->SetByteArrayRegion(env, a, 0, n, (const jbyte *)buf);
+  return a;
+}

@@ -144,6 +144,12 @@ object Native : Engine {
     /** The 60 m channels of the chosen region: "freq:width;..." ("" for none). */
     override external fun channels60m(): String
     override external fun hl2Info(): String
+    // the apps: FT8 (apps/ft8/ft8_app.h) and the audio waterfall (apps/common/audio_wf.h)
+    override external fun ft8On(on: Boolean)
+    override external fun ft8Settings(depth: Int, fmin: Int, fmax: Int, rxHz: Int, mycall: String, hiscall: String, hisgrid: String)
+    override external fun ft8Take(): String
+    override external fun ft8Status(): String
+    override external fun awfTake(): ByteArray
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String
     external fun hl2Mac(a: Int, b: Int): String

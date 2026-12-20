@@ -162,6 +162,7 @@ object Remote {
                 Engines.current = e
                 Tx.engineChanged(true)
                 Hl2.engineChanged(true)
+                Ft8.engineChanged()
                 via.value = name
                 msg.value = Msg(Tone.GREEN, "Connected · $name", "starting the radio")
                 Log.i("droidHPSDR", "remote: connected to $addr ($name)")
@@ -212,6 +213,7 @@ object Remote {
         Engines.current = Native
         Tx.engineChanged(false)
         Hl2.engineChanged(false)
+        Ft8.engineChanged()
         via.value = ""
         msg.value = Msg(Tone.GREY, "Not connected")
     }

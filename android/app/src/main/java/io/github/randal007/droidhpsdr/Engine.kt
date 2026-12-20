@@ -70,6 +70,12 @@ interface Engine {
     fun ritStep(hz: Int)
     fun channels60m(): String
     fun hl2Info(): String              // the radio's IO board, Pico, LPF, gateware
+    // the apps (docs/APPS-PLAN.md): FT8's decoder and the shared audio waterfall
+    fun ft8On(on: Boolean)
+    fun ft8Settings(depth: Int, fmin: Int, fmax: Int, rxHz: Int, mycall: String, hiscall: String, hisgrid: String)
+    fun ft8Take(): String              // new decodes, a line each: n \t slot hhmmss \t snr \t dt \t Hz \t text \t ap
+    fun ft8Status(): String            // on,slots,last count,last ms,level dB,muted
+    fun awfTake(): ByteArray           // new audio waterfall rows: each 8 bytes time (LE double) + 512 levels
 }
 
 /** Which engine the screens use. Direct (Native) until the Remote page switches it (section 2c). */
