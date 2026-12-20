@@ -237,6 +237,7 @@ object Radio {
         Tci.init(ctx)
         Midi.init(ctx)
         Spots.init(ctx)
+        Station.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         askedSpan = span.value

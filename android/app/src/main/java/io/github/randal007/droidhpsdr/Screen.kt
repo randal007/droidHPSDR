@@ -118,7 +118,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -228,6 +228,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.PS -> PsDrawer(dismiss)
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
+                Sheet.APPS -> AppsBox(dismiss)   // ☰ → Apps (A1 + A2/AP4)
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
             }
@@ -1069,7 +1070,7 @@ private fun SheetHost(
                 Sheet.DSP -> DspSheet(st)
                 Sheet.RX -> RxSheet(st)
                 Sheet.METER -> MeterSheet()
-                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW -> {}
+                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW, Sheet.APPS -> {}
                 Sheet.DISPLAY -> DisplaySheet()
                 Sheet.SCREEN -> ScreenSheet()
                 Sheet.ANT -> AntSheet()
@@ -1339,6 +1340,8 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                     }
                     // the radio keeps running in the background (foreground service)
                     MenuButton("Minimize", Modifier.weight(1f)) { (ctx as? Activity)?.moveTaskToBack(true); close() }
+                    // the Apps box (picture A1, Randal 2026-12-06)
+                    MenuButton("Apps", Modifier.weight(1f), color = Acc) { open(Sheet.APPS) }
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
                 val press: (MenuItem) -> Unit = { item ->

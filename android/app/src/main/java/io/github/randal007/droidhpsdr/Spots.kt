@@ -590,7 +590,7 @@ private fun SpotsSetup(back: () -> Unit) {
 
 /** A text setting, taken over when done typing, not at every letter (each change connects anew). */
 @Composable
-private fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, set: (String) -> Unit) {
+internal fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, set: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
     val focus = LocalFocusManager.current
     // what wasn't taken (a port that isn't one) goes back to what it was; a change comes back as a new value
