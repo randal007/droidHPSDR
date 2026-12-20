@@ -19,6 +19,16 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
+## FT8: the decoder in the app (2026-12-20)
+
+Randal: start with the qmx port, third-party code in its own folder (easy to update). **Done:** the decoder in
+`third_party/ft8-qmx/` (untouched copy of qmx-panadapter 84a6b27, README there), droidHPSDR's interface
+`android/native/apps/ft8/ft8_decode.h` (one slot in, each message once, the callsign table kept from slot to slot),
+and `tools/ft8/` (`build.sh`, `ft8_wav`: decodes WAV files; `--phone` builds it for the S26). Same 586 messages as
+qmx's own harness on 40 real slots. **Time a slot on the S26: 2.0 s at Deep, 1.0 s at Normal** (the PC: 2.2 s),
+so the phone keeps up easily: WSJT-X shows the slot's decodes about 2-3 s after it ends too.
+Next: the audio path (receiver sound at 12 kHz into 15 s slots on the clock), then the FT8 screen pictures.
+
 ## FT8: which decoder (bake-off 2026-12-19)
 
 Randal asked to compare decoders before building FT8 (the Android apps FT8CN and FT8TW too). On the PC, against

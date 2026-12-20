@@ -1,0 +1,20 @@
+#!/bin/bash
+# Builds tools/ft8/ft8_wav (the FT8 decoder over WAV files) for this PC into build-android/ft8/, and with
+# --phone an arm64 one for the S26 (the NDK's clang, android 34) to time the decoder there:
+#   adb push build-android/ft8/ft8_wav-arm64 /data/local/tmp/ && adb shell /data/local/tmp/ft8_wav-arm64 <wav>...
+set -e
+cd "$(dirname "$0")/../.."
+Q=third_party/ft8-qmx
+SRC=(android/native/apps/ft8/ft8_decode.c tools/ft8/ft8_wav.c $Q/main/ft8_wsjtx.c
+     $Q/components/ft8_lib/ft8/{message,text,constants,crc,encode,ldpc,osd,js8_tables}.c $Q/components/ft8_lib/fft/kiss_fft{,r}.c)
+INC=(-Iandroid/native/apps/ft8 -I$Q/main -I$Q/components/ft8_lib)
+FL=(-O2 -DFT8_DECODER_WSJTX -std=gnu11)
+mkdir -p build-android/ft8
+gcc "${FL[@]}" "${INC[@]}" "${SRC[@]}" -lm -lpthread -o build-android/ft8/ft8_wav
+echo "built build-android/ft8/ft8_wav"
+if [ "$1" = --phone ]; then
+  NDK=$(ls -d ~/Android/Sdk/ndk/* | sort -V | tail -1)
+  "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang "${FL[@]}" "${INC[@]}" "${SRC[@]}" -lm \
+    -o build-android/ft8/ft8_wav-arm64
+  echo "built build-android/ft8/ft8_wav-arm64"
+fi
