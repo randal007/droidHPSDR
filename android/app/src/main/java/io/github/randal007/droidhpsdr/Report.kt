@@ -291,7 +291,8 @@ internal fun ReportSheet(close: () -> Unit) {
         else if (name.isNotEmpty()) {
             Text("The whole log is saved in Downloads as", color = Txt, fontSize = 13.sp)
             Text(name, color = Acc, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            Text("Attach the log file if you can: it has the whole log, and the end is already in the report. " +
+            Text((if (hasLog) "Attach the log file if you can: it has the whole log, and the end is already in the report. "
+                  else "Please attach the log file: it's the only copy of the log this time. ") +
                 "On GitHub, tap the paperclip (\"attach files\") under the text box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
         } else {
             Text(if (hasLog) "The log file couldn't be saved: the end of it is in the report anyway."
