@@ -9,8 +9,8 @@ next, what's waiting on whom. Session history lives in git and in
 *2026-12-20, 00:xx:* **HL2+ jack as the mic in Remote again** (Randal: the phone as a cordless control head beside
 the radio, with a hand mic): 3bd6d545..d4e95ca9, LINK_PROTO 8; the phone's packets carry only the PTT, the server
 sends the radio's mic; the pick is sent at connect and kept over radio restarts; the phone is silent during those
-overs; reviews 1-2 fixed. Host tests voice 24, remote 55, txsafe 35. **Built, not installed** (server + app together:
-link 8). The HL2+ speaker in Remote was already there (Remote page: Shack speaker). The hand mic's own PTT should
+overs; reviews 1-2 fixed. Host tests voice 24, remote 55, txsafe 35. **Installed 2026-12-20 08:39** (server + app f743f314, link 8;
+the app starts, no crash; the phone connected; the HL2 wasn't on the wire then: no carrier on the USB adapter). Radio test next. The HL2+ speaker in Remote was already there (Remote page: Shack speaker). The hand mic's own PTT should
 key through ext_mox_update as in Direct: code-read, not tried.
 
 *Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Installed 2026-12-19 20:29 (Randal
