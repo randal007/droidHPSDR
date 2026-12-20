@@ -263,8 +263,11 @@ Decided; don't widen these without a reason.
 
 - **Bug reports and feature requests come in as GitHub issues** (Randal, 2026-12-19): at the start of every
   session, after ROADMAP "Now", run `gh issue list -R randal007/droidHPSDR` and tell Randal what's new. The app's
-  ☰ menu opens the forms in `.github/ISSUE_TEMPLATE/` with the setup and the log's end filled in; issues are
-  public, so the app takes addresses out of the log first.
+  ☰ menu opens a plain issue with everything in its text under the forms' headings (GitHub dropped form boxes
+  filled from a link, 2026-12-19); the forms in `.github/ISSUE_TEMPLATE/` are for the website. Issues are public, so
+  the app takes addresses out of the log first. **An issue from the app has no label unless Randal filed it**
+  (GitHub keeps `labels=` only for people who can triage): label it `bug` ("### What happened") or `enhancement`
+  when you list them.
 - **`docs/ROADMAP.md` is the status list and the plan** (sections M3-M9,
   the steps every section follows, the phone UI principles). Read its
   "Now" first.

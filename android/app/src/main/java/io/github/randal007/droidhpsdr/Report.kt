@@ -193,7 +193,7 @@ object Report {
         var lines = logTail.lines().takeLast(60)
         var u = build(title, what, steps, lines.joinToString("\n"))
         while (u.length > URL_MAX && lines.isNotEmpty()) { lines = lines.drop(maxOf(1, lines.size / 4)); u = build(title, what, steps, lines.joinToString("\n")) }
-        if (u.length <= URL_MAX) return Link(u, false, bug && lines.isNotEmpty())
+        if (u.length <= URL_MAX) return Link(u, false, bug && lines.joinToString("\n").isNotBlank())
         // the person's own text is too long: cut it (the title too, past 200), then give the log's end back what room is left
         val cut = " … (cut: too long for the link, the whole text is pasted below)"
         val t = title.take(200); var w = what; var s = steps
@@ -204,7 +204,7 @@ object Report {
             if (s.length > w.length || w.length <= 40) s = if (s.length > 40) s.take(s.length * 3 / 4) else "" else w = w.take(w.length * 3 / 4)
             u = at("")
         }
-        var back = logTail.lines().takeLast(60)
+        var back = if (logTail.isBlank()) emptyList() else logTail.lines().takeLast(60)
         var fit = false
         while (back.isNotEmpty()) {
             val v = at(back.joinToString("\n"))
