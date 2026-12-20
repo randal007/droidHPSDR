@@ -317,10 +317,13 @@ private fun WebPage(close: () -> Unit) {
     val url by Station.webUrl.collectAsState()
     var web by remember { mutableStateOf<WebView?>(null) }
     BackHandler { web?.let { if (it.canGoBack()) it.goBack() else close() } ?: close() }
-    // every touch stops here: the main screen under the bar's empty parts mustn't tune or open ☰ (code review)
-    Column(Modifier.fillMaxSize().background(Bg).pointerInput(Unit) {
+    // a layer under the page takes the touches nothing on the page wants (the bar's empty parts), so the main screen
+    // below doesn't tune or open ☰; it's a sibling, not a parent, so the WebView's drags aren't cancelled (code review)
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(Bg).pointerInput(Unit) {
         awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-    }) {
+    })
+    Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().height(44.dp).background(Color(0xF7080C16)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -344,5 +347,6 @@ private fun WebPage(close: () -> Unit) {
             onRelease = { it.destroy() },
             modifier = Modifier.fillMaxSize(),
         )
+    }
     }
 }
