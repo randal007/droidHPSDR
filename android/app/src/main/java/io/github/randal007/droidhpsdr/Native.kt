@@ -97,6 +97,8 @@ object Native : Engine {
     /** Remote section 7d: the phone's mic for remote voice (remote_mic.c): on (true = the mic opened; false =
      *  silence instead) or off; the next Opus packet into buf (its length, 0 = none yet, -1 = stopped). */
     external fun remoteMic(on: Boolean): Boolean
+    /** link 8: the phone silent during an over with the HL2+ jack as the mic (remote_sound.c rs_mute). */
+    external fun remoteMute(on: Boolean)
     external fun remoteMicNext(buf: ByteArray, timeoutMs: Int): Int
     external fun demoStart()
     external fun demoStop()

@@ -119,4 +119,10 @@ void mic_net_pull(float *v, int n) {
   pthread_mutex_unlock(&pull_lock);
 }
 
+void mic_net_flush(void) {
+  pthread_mutex_lock(&pull_lock);
+  rs_reset_now();
+  pthread_mutex_unlock(&pull_lock);
+}
+
 void mic_net_counts(unsigned *o, unsigned *r, unsigned *d) { *o = overs; *r = releases; *d = dropouts; }

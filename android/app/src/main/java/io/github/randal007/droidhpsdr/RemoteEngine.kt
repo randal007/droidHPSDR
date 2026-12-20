@@ -68,7 +68,9 @@ class RemoteEngine private constructor(
         /** Remote voice (section 7d): the phone's mic, Native.remoteMic / remoteMicNext (Remote.kt); a stand-in on
          *  the PC test. start(): true = the mic opened (false: silence, PTT still keys). next(): an Opus packet's
          *  length, 0 = none yet, -1 = stopped. */
-        interface MicSource { fun start(): Boolean; fun next(buf: ByteArray, timeoutMs: Int): Int; fun stop() }
+        interface MicSource { fun start(): Boolean; fun next(buf: ByteArray, timeoutMs: Int): Int; fun stop()
+            /** the phone's sound off (on = true) during an over with the HL2+ jack as the mic (link 8) */
+            fun mute(on: Boolean) {} }
         @Volatile var mic: MicSource? = null
         /** The mic couldn't open (silence goes out): the screen says so (Remote.kt). */
         @Volatile var onMicTrouble: (() -> Unit)? = null
@@ -543,6 +545,7 @@ class RemoteEngine private constructor(
         try { micOvers(src) } catch (e: Exception) {
             log("remote mic: stopped by $e")
         } finally {
+            runCatching { src.mute(false) }   // whatever ended it, the phone's sound comes back
             // whatever ended it: the next press starts a new thread (code review: a thread that died kept PTT dead)
             synchronized(micLock) { if (micThread == Thread.currentThread()) { micThread = null; micDown = false } }
         }
@@ -571,7 +574,9 @@ class RemoteEngine private constructor(
             // between, so the radio stays keyed (code review)
             var switched = false
             if (jackMic) {
-                // the HL2+ jack: no sound from here, just "PTT held" every 40 ms (the server lets go after 0.5 s without)
+                // the HL2+ jack: no sound from here, just "PTT held" every 40 ms (the server lets go after 0.5 s without);
+                // the phone stays silent meanwhile, or the hand mic beside it would send the band (code review)
+                src.mute(true)
                 try {
                     while (micDown && gone == null) {
                         if (!jackMic) { switched = true; break }
@@ -581,6 +586,7 @@ class RemoteEngine private constructor(
                     }
                 } finally {
                     if (!switched) repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }
+                    if (!switched) src.mute(false)   // switched: the phone's mic opens next and keeps it silent
                 }
                 if (switched) continue
                 synchronized(micLock) { if (!micDown || gone != null) return }
@@ -605,7 +611,9 @@ class RemoteEngine private constructor(
                     }
                 }
             } finally {
+                if (switched) src.mute(true)   // to the HL2+ jack: stays silent across the mic closing
                 src.stop()
+                if (switched) src.mute(true)
                 if (!switched) {
                     while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
                     repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)

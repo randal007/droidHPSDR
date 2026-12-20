@@ -143,6 +143,7 @@ void audio_backend_input_close(void *handle) {
   atomic_store(&m->stop, 1);
   pthread_join(m->thread, NULL);
   free(m);
+  mic_net_flush();   /* nobody pulls the buffer now (link 8: the HL2+ jack) */
 }
 
 /* no TCI monitor from here */

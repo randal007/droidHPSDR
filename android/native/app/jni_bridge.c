@@ -488,6 +488,13 @@ JNIEXPORT void JNICALL FN(remoteSoundPacket)(JNIEnv *env, jobject self, jlong se
   droid_remote_sound_packet((uint32_t)seq, b, len);
 }
 
+/* link 8: the phone silent during an over with the HL2+ jack as the mic (a hand mic beside it would hear the band;
+ * MON to headphones still plays, as with the phone's mic) */
+JNIEXPORT void JNICALL FN(remoteMute)(JNIEnv *env, jobject self, jboolean on) {
+  (void)env; (void)self;
+  rs_mute(on);
+}
+
 /* remote voice (7d): the mic on or off; the next Opus packet into buf (its length, 0 none yet, -1 stopped) */
 JNIEXPORT jboolean JNICALL FN(remoteMic)(JNIEnv *env, jobject self, jboolean on) {
   (void)env; (void)self;

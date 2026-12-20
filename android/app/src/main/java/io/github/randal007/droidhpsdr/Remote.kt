@@ -91,6 +91,7 @@ object Remote {
             override fun start() = Native.remoteMic(true)
             override fun next(buf: ByteArray, timeoutMs: Int) = Native.remoteMicNext(buf, timeoutMs)
             override fun stop() { Native.remoteMic(false) }
+            override fun mute(on: Boolean) = Native.remoteMute(on)
         }
         val app = ctx.applicationContext
         RemoteEngine.onMicTrouble = {

@@ -15,5 +15,8 @@ void mic_net_tick(void);
 void mic_net_reset(const char *why);
 /* audio_net.c's input thread: the next n samples of the over, or silence */
 void mic_net_pull(float *v, int n);
+/* the input closed (the phone picked the HL2+ jack, link 8): what's buffered will never be pulled, so drop it, or a
+ * release would wait the full second for it (code review) */
+void mic_net_flush(void);
 /* for the tests: overs started, releases seen, overs ended by the 0.5 s */
 void mic_net_counts(unsigned *overs, unsigned *releases, unsigned *dropouts);
