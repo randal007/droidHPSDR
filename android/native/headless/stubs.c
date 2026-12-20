@@ -153,6 +153,9 @@ void vfo_num_pad(int val, int v) { (void)val; (void)v; }
 /* ---- TCI and Protocol 2: not in M1 ---- */
 
 __attribute__((weak)) int tci_audio_is_active(void) { return 0; }
+/* receiver.c's TCI hand-off goes through the FT8 app (apps/ft8/ft8_app.c); m1-rx has neither */
+__attribute__((weak)) int droid_rx_tap_on(void) { return 0; }
+__attribute__((weak)) void droid_rx_tap(RECEIVER *rx, const float *samples, guint frames) { (void)rx; (void)samples; (void)frames; }
 __attribute__((weak)) void tci_audio_monitor_set_active(int active) { (void)active; }
 __attribute__((weak)) int tci_audio_tx_enabled(void) { return 0; }
 __attribute__((weak)) void tci_audio_rx_block(RECEIVER *rx, const float *samples, guint frames) { (void)rx; (void)samples; (void)frames; }

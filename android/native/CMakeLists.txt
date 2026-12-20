@@ -19,6 +19,7 @@ set(CMAKE_C_EXTENSIONS ON)   # upstream uses GNU C (e.g. `linux` macro in WDSP h
 get_filename_component(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(DEPS ${REPO}/build-android/${ANDROID_ABI})
 set(UPSTREAM ${REPO}/src)
+set(FT8Q ${REPO}/third_party/ft8-qmx)   # the FT8 decoder, kept as it came
 set(WDSP_DIR wdsp-2.20)   # the WDSP deskHPSDR builds (its Makefile's WDSP_DIR); build-deps.sh and tools/host-test/build.sh too
 
 # deskHPSDR files compiled unchanged (see docs/PORTING-NOTES.md).
@@ -36,6 +37,9 @@ add_library(droidcore STATIC
   headless/net_target.c
   headless/n2adr.c
   headless/xvtr_band.c)
+# the FT8 app's way to the receiver's sound (apps/ft8/ft8_app.c): receiver.c's hand-off to TCI goes through there
+set_source_files_properties(${UPSTREAM}/receiver.c PROPERTIES COMPILE_DEFINITIONS
+  "tci_audio_is_active=droid_rx_tap_on;tci_audio_rx_block=droid_rx_tap")
 # a VFO tuned out of a transverter band (headless/xvtr_band.h), and its band's drive (transmit.c, xvtr.c)
 set_source_files_properties(${UPSTREAM}/vfo.c PROPERTIES COMPILE_DEFINITIONS
   "set_drive=droid_band_drive")
@@ -113,7 +117,20 @@ add_library(droidhpsdr SHARED
   app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
   app/playback.c
   app/remote_sound.c             # remote section 4: the server's sound (Opus) on the phone
-  app/remote_mic.c)              # remote section 7d: the phone's mic to the server
+  app/remote_mic.c               # remote section 7d: the phone's mic to the server
+  apps/ft8/ft8_app.c             # the FT8 app: the receiver's sound in 15 s slots, decoded (docs/APPS-PLAN.md)
+  apps/ft8/ft8_decode.c          #     the decoder's interface
+  ${FT8Q}/main/ft8_wsjtx.c       #     third_party/ft8-qmx: WSJT-X's FT8 decoder in C, untouched
+  ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c ${FT8Q}/components/ft8_lib/ft8/constants.c
+  ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c ${FT8Q}/components/ft8_lib/ft8/ldpc.c
+  ${FT8Q}/components/ft8_lib/ft8/osd.c ${FT8Q}/components/ft8_lib/ft8/js8_tables.c
+  ${FT8Q}/components/ft8_lib/fft/kiss_fft.c ${FT8Q}/components/ft8_lib/fft/kiss_fftr.c)
+set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c PROPERTIES COMPILE_DEFINITIONS FT8_DECODER_WSJTX)
+set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c
+  ${FT8Q}/components/ft8_lib/ft8/constants.c ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c
+  ${FT8Q}/components/ft8_lib/ft8/ldpc.c ${FT8Q}/components/ft8_lib/ft8/osd.c ${FT8Q}/components/ft8_lib/ft8/js8_tables.c
+  ${FT8Q}/components/ft8_lib/fft/kiss_fft.c ${FT8Q}/components/ft8_lib/fft/kiss_fftr.c
+  PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2")
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
@@ -135,7 +152,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)

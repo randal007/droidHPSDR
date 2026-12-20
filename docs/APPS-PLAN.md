@@ -27,7 +27,16 @@ Randal: start with the qmx port, third-party code in its own folder (easy to upd
 and `tools/ft8/` (`build.sh`, `ft8_wav`: decodes WAV files; `--phone` builds it for the S26). Same 586 messages as
 qmx's own harness on 40 real slots. **Time a slot on the S26: 2.0 s at Deep, 1.0 s at Normal** (the PC: 2.2 s),
 so the phone keeps up easily: WSJT-X shows the slot's decodes about 2-3 s after it ends too.
-Next: the audio path (receiver sound at 12 kHz into 15 s slots on the clock), then the FT8 screen pictures.
+**The audio path (2026-12-20):** `android/native/apps/ft8/ft8_app.c`. receiver.c's hand-off to TCI is renamed in
+receiver.c only (CMakeLists.txt, as for CAT/TCI) to `droid_rx_tap_on()` / `droid_rx_tap()`, which feed FT8 and pass
+every block on to TCI unchanged: src/ untouched. The AF volume is taken back out (the decoder hardly cares about
+level anyway: 1/30 to 30 times gave 133-136 of 134 messages); 48 to 12 kHz by a 63-tap FIR; slots by the wall clock
+(:00/:15/:30/:45 UTC), decoded 0.3 s after each slot on their own thread; the decodes in a queue
+(`droid_ft8_lines`). PC test `tools/ft8/build.sh --tap <wav>`: a real slot played through it in real time at 48 kHz
+gave the same messages as the WAV decoded directly (same SNR, DT, frequency) plus one weak CQ. **The server can run
+it now with no screen:** `ft8_test = 1` in server.conf (decodes into the server's log), or `ft8_test = <folder>`
+(also each slot as a WAV, to check against WSJT-X's jt9 on the PC). Next: that test on the radio (Randal tunes
+14.074 USB), then the FT8 screen pictures. Open: NR off while FT8 is open? (the plan says so; Randal to decide).
 
 ## FT8: which decoder (bake-off 2026-12-19)
 

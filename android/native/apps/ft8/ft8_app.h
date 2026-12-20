@@ -1,0 +1,30 @@
+/*
+ * ft8_app.h — the FT8 app's native side (docs/APPS-PLAN.md): the receiver's sound, cut into 15 s slots on the clock,
+ * decoded on its own thread (ft8_decode.h). The same code on the phone (Direct) and on the server (Remote).
+ * GPL v3 or later.
+ */
+#pragma once
+#include <stdint.h>
+
+/* on: the receiver's sound starts going to the slots (from the next block); off: stops, the queue stays */
+void droid_ft8_on(int on);
+int droid_ft8_is_on(void);
+
+/* the decoder's settings: depth 1..3, search band and RX frequency in Hz, the calls for a priori decoding ("" none) */
+void droid_ft8_settings(int depth, int fmin, int fmax, int rx_hz, const char *mycall, const char *hiscall,
+                        const char *hisgrid);
+
+/* each slot also saved as a WAV (12 kHz mono, WSJT-X's yymmdd_hhmmss.wav) into dir; NULL or "" stops */
+void droid_ft8_save_slots(const char *dir);
+
+/* The decodes after `after` (0 = all kept), one per line: "<n>\t<slot hhmmss>\t<snr>\t<dt>\t<freq>\t<text>\t<ap>\n",
+ * as many whole lines as fit in buf. Returns the last n written (after, if none). */
+uint64_t droid_ft8_lines(uint64_t after, char *buf, int size);
+
+/* "on,slots,last_count,last_ms,level_db,muted": the screen's status line */
+void droid_ft8_status(char *buf, int size);
+
+/* receiver.c's TCI hand-off, renamed to these in receiver.c only (CMakeLists.txt): TCI still gets every block */
+int droid_rx_tap_on(void);
+struct _receiver;
+void droid_rx_tap(struct _receiver *rx, const float *samples, unsigned frames);

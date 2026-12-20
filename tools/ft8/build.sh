@@ -12,6 +12,14 @@ FL=(-O2 -DFT8_DECODER_WSJTX -std=gnu11)
 mkdir -p build-android/ft8
 gcc "${FL[@]}" "${INC[@]}" "${SRC[@]}" -lm -lpthread -o build-android/ft8/ft8_wav
 echo "built build-android/ft8/ft8_wav"
+if [ "$1" = --tap ]; then
+  # the way in, end to end (tools/ft8/tap_test.c): with the server's build flags, against the real receiver.h
+  . build-android/host-test/flags.sh
+  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/tap_test.c android/native/apps/ft8/ft8_app.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
+    -lm -lpthread -o build-android/ft8/tap_test
+  build-android/ft8/tap_test "$2"
+  exit
+fi
 if [ "$1" = --phone ]; then
   NDK=$(ls -d ~/Android/Sdk/ndk/* | sort -V | tail -1)
   "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang "${FL[@]}" "${INC[@]}" "${SRC[@]}" -lm \

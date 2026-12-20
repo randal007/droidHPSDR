@@ -85,6 +85,7 @@
 #include "mode.h"
 
 #include "droid_app.h"
+#include "ft8_app.h"
 #include "link.h"
 #include "web.h"
 #include "logcap.h"
@@ -96,6 +97,7 @@ extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
 
 /* Ctrl-C, SIGTERM and SIGHUP are held back in every thread (the engine's too) and taken only while
  * the main loop waits (ppoll), so they always end in a clean stop and the props are saved. */
+static char ft8_test[256];   /* server.conf ft8_test: the FT8 app test (docs/APPS-PLAN.md) */
 static volatile sig_atomic_t quit_signal;
 static void on_signal(int sig) { quit_signal = sig; }
 
@@ -233,6 +235,7 @@ static int read_config(const char *path, int must_exist) {
       if (inet_aton(v, &a) == 0) { say("%s:%d: listen: one of this computer's IP addresses", path, n); bad = 1; }
       else snprintf(listen_addr, sizeof listen_addr, "%s", inet_ntoa(a));
     }
+    else if (!strcmp(k, "ft8_test")) snprintf(ft8_test, sizeof ft8_test, "%s", v);   /* FT8 app test: 1, or a folder for the slots' WAVs */
     else if (!strcmp(k, "mode")) {
       int m = mode_by_name(v);
       if (m < 0) { say("%s:%d: unknown mode %s", path, n, v); bad = 1; } else opts.mode = m;
@@ -725,6 +728,12 @@ int main(int argc, char **argv) {
   }
   logcap_start();   /* its own output for the phone's bug report (link.c serverLog); the key isn't printed from here on */
   droid_radio_found_hook = radio_found;   /* PureSignal: wired or not, at every start */
+  if (ft8_test[0] && strcmp(ft8_test, "0")) {   /* the FT8 app's decoder on the receiver's sound, into this log (and WAVs) */
+    if (strcmp(ft8_test, "1")) { mkdir(ft8_test, 0700); droid_ft8_save_slots(ft8_test); }
+    droid_ft8_on(1);
+    say("FT8 test: decoding the receiver's sound into this log%s%s", strcmp(ft8_test, "1") ? ", slots saved in " : "",
+        strcmp(ft8_test, "1") ? ft8_test : "");
+  }
   if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
   /* the settings page: this computer only (web.c); without it the server still runs */
   if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);

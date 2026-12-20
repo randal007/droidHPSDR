@@ -59,6 +59,10 @@ int main(int argc, char **argv) {
   for (int i = 1; i < argc; i++) {
     int n = load_wav(wave, FT8D_SLOT_SAMPLES, argv[i]);
     if (n < 0) { fprintf(stderr, "can't read %s\n", argv[i]); return 1; }
+    if (getenv("FT8D_GAIN")) {   /* a level test: the same slot louder or quieter */
+      double g = atof(getenv("FT8D_GAIN"));
+      for (int k = 0; k < n; k++) { double v = wave[k] * g; wave[k] = v > 32767 ? 32767 : v < -32768 ? -32768 : (int16_t)v; }
+    }
     ft8d_opts o;
     ft8d_opts_default(&o);
     if (getenv("FT8D_DEPTH")) o.depth = atoi(getenv("FT8D_DEPTH"));
