@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -316,7 +317,10 @@ private fun WebPage(close: () -> Unit) {
     val url by Station.webUrl.collectAsState()
     var web by remember { mutableStateOf<WebView?>(null) }
     BackHandler { web?.let { if (it.canGoBack()) it.goBack() else close() } ?: close() }
-    Column(Modifier.fillMaxSize().background(Bg)) {
+    // every touch stops here: the main screen under the bar's empty parts mustn't tune or open ☰ (code review)
+    Column(Modifier.fillMaxSize().background(Bg).pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+    }) {
         Row(
             Modifier.fillMaxWidth().height(44.dp).background(Color(0xF7080C16)).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
