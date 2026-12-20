@@ -9,7 +9,9 @@ next, what's waiting on whom. Session history lives in git and in
 *Offload 2026-12-19.* Branch `m3-app`, pushed, tree clean; `master` is still at M1. **Installed 2026-12-19 20:29 (Randal
 asked): the app on the phone (f33bcd5e, adb over wireless debugging) and the server on the PC (same commit,
 LINK_PROTO 6; not started: the launcher icon starts it).** That build died at launch (Report.kt's MAC regex `[:-]`,
-which Android's ICU reads as `[:name:]`); fixed and reinstalled the same evening, checked that it starts. Everything below marked "not on the phone yet" is on it
+which Android's ICU reads as `[:name:]`); fixed and reinstalled the same evening, checked that it starts. Bug reports then went in as a plain issue's text
+(GitHub dropped two form boxes); Randal: "working well now". **On the phone since 22:13: 7c235304** (attaching the log
+optional, review rounds 1-2 fixed; round 3 not started). Everything below marked "not on the phone yet" is on it
 now, waiting for his checks.
 
 - **Built today, host tests all pass, installed 2026-12-19 (not checked on the radio yet). App and server together (LINK_PROTO 6):**
