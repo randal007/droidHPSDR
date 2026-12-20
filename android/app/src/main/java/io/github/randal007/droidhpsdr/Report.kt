@@ -181,8 +181,8 @@ object Report {
             append("### Setup\n\n").append(setup).append("\n\n")
             if (bug) {
                 append("### Log (the end of it)\n\n")
-                if (logTail.isBlank()) { append("_No log picked_\n"); return@buildString }
-                if (tail.isNotEmpty()) append("```text\n").append(tail).append("\n```\n\n") else append("_No room in the link_\n\n")
+                if (tail.isNotEmpty()) append("```text\n").append(tail).append("\n```\n\n")
+                else append(if (logTail.isBlank()) "_None in the link_\n\n" else "_No room in the link_\n\n")
                 append("_The whole log, if attached: DroidHPSDR-log-....txt (saved in the phone's Downloads)._\n")
             }
         }
