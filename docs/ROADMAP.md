@@ -81,6 +81,11 @@ now, waiting for his checks.
     too (not asked about yet).
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
   - Next: the Apps page and FT8 on the qmx port (Randal, 2026-12-19; PS in Remote done).
+  - **Later (Randal, 2026-12-20): a thorough PureSignal test and tune-up.** How Auto attenuate settles (deskHPSDR's
+    Two Tone timer and our "on voice" one; the overload steps; a drive change between Two Tone and voice made it hunt
+    on 2026-12-19), how well the correction does (AmpView, the TX shoulders with MON, Two Tone IMD), and anything else
+    PureSignal could do better. WDSP's calcc and deskHPSDR's src/ stay as upstream has them: what we can change is our
+    own code (puresignal.c's voice auto att.) and the settings deskHPSDR offers (Ints/Spi, delays, Set Pk, tolerance).
 
 *Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
