@@ -730,6 +730,7 @@ int main(int argc, char **argv) {
   droid_radio_found_hook = radio_found;   /* PureSignal: wired or not, at every start */
   if (ft8_test[0] && strcmp(ft8_test, "0")) {   /* the FT8 app's decoder on the receiver's sound, into this log (and WAVs) */
     if (strcmp(ft8_test, "1")) { mkdir(ft8_test, 0700); droid_ft8_save_slots(ft8_test); }
+    link_ft8_keep = 1;
     droid_ft8_on(1);
     say("FT8 test: decoding the receiver's sound into this log%s%s", strcmp(ft8_test, "1") ? ", slots saved in " : "",
         strcmp(ft8_test, "1") ? ft8_test : "");

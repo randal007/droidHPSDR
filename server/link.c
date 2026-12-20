@@ -320,6 +320,7 @@ static long long acked;        /* what status says is done: last_seq, once radio
 static double last_cmd_at;
 static double phone_heard_at;  /* the phone's last line (section 6: a second of nothing ends any transmission) */
 int link_receive_only = 1;
+int link_ft8_keep;             /* server.conf ft8_test: the FT8 app decodes whatever the phone says */
 
 static void conn_reset(conn *c) {
   if (c->fd >= 0) close(c->fd);
@@ -435,6 +436,7 @@ void link_audio_send(const uint8_t *pkt, size_t len) {
 
 static void phone_gone(conn *c, const char *why) {
   if (c->authed) {
+    if (!link_ft8_keep) droid_ft8_on(0);   /* the FT8 app stops with the phone (server.conf ft8_test keeps it) */
     mic_net_reset("the phone went");
     udp_forget();
     sound_wanted = 0;
@@ -672,6 +674,8 @@ static void hello(conn *c, char *line) {
   sound_wanted = 0;
   atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
   forget_sent();
+  sent.ft8_last = droid_ft8_newest();   /* the FT8 app: only what's new from here (a reconnect resent the queue: code review) */
+  sent.awf_last = awf_newest();
   last_seq = 0;
   acked = 0;
   server_say("phone connected: %s", phone_name);
@@ -740,7 +744,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); server_hl2_keep(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "catSet")) { NEED(2); droid_cat_set(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "tciSet")) { NEED(2); droid_tci_set(I(a, 0), D(a, 1)); }
-  else if (!strcmp(name, "ft8On")) { NEED(1); droid_ft8_on(I(a, 0)); }
+  else if (!strcmp(name, "ft8On")) { NEED(1); if (!link_ft8_keep || I(a, 0)) droid_ft8_on(I(a, 0)); }
   else if (!strcmp(name, "ft8Settings")) {   /* depth fmin fmax rx_hz mycall% hiscall% hisgrid% */
     NEED(7);
     dec(a[4]); dec(a[5]); dec(a[6]);

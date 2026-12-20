@@ -184,6 +184,13 @@ uint64_t droid_ft8_lines(uint64_t after, char *buf, int size) {
   return last;
 }
 
+uint64_t droid_ft8_newest(void) {
+  pthread_mutex_lock(&q_lock);
+  uint64_t n = q_n;
+  pthread_mutex_unlock(&q_lock);
+  return n;
+}
+
 void droid_ft8_status(char *buf, int size) {
   pthread_mutex_lock(&q_lock);
   snprintf(buf, size, "%d,%u,%d,%d,%.0f,%d", atomic_load(&on), slots_done, last_count, last_ms,

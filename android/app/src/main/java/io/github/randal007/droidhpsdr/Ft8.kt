@@ -58,7 +58,9 @@ import kotlin.math.abs
  * (apps/ft8/ft8_app.c): on the phone in Direct, on the server in Remote (link 9).
  * While FT8 is open the radio is in USB-D (DIGU, deskHPSDR's 0-3000 Hz filter): deskHPSDR itself keeps NR, SNB and
  * ANF out of the digital modes, and the noise blanker is switched off here. Closing FT8 puts back the frequency,
- * mode (with its filter) and noise blanker it found.
+ * mode, filter and noise blanker it found. That's done on the radio that's running: again when the radio starts, and
+ * on the new engine when Remote connects or goes (code review); what was found on one engine is never put on the other.
+ * Everything here runs on the main thread.
  */
 object Ft8 {
     data class Msg(val slot: Int, val snr: Int, val dt: Float, val hz: Int, val text: String, val ap: Boolean)
@@ -77,8 +79,10 @@ object Ft8 {
     @Volatile var isOpen = false
         private set
     private var prefs: SharedPreferences? = null
-    private class Saved(val freq: Long, val mode: Int, val nb: Double)
+    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double)
     private var saved: Saved? = null
+    private var setUp = false                      // the running radio is set for FT8
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
@@ -91,25 +95,39 @@ object Ft8 {
     fun open() {
         if (isOpen) return
         isOpen = true
-        saved = Saved(Radio.freq.value, Radio.status.value.mode, Radio.dsp.value[Dsp.NB])
-        if (Radio.status.value.mode != Modes.DIGU) Radio.setMode(Modes.DIGU)
+        setUp = false
+        saved = null
+        start()
+        setUpRadio()
+    }
+
+    /** USB-D, 0..3000 Hz, no noise blanker, an FT8 frequency; what was there kept for close(). Only on a running radio:
+     *  poll() calls it again until it is. */
+    private fun setUpRadio() {
+        if (setUp || !Radio.running) return
+        setUp = true
+        val st = Radio.status.value
+        if (saved == null) saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB])
+        if (st.mode != Modes.DIGU) Radio.setMode(Modes.DIGU)
         Radio.filterPreset(2)                       // DIGU "3.0k": 0..3000 Hz
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
         val f = Radio.freq.value
         if (FREQS.none { abs(f - it.second) < 3000 }) bandFreq(f)?.let { Radio.tune(it.second.toDouble(), exact = true) }
-        start()
     }
 
     fun close() {
         if (!isOpen) return
         isOpen = false
         engine.ft8On(false)
-        saved?.let { s ->
-            if (Radio.status.value.mode != s.mode) Radio.setMode(s.mode)   // brings back that mode's filter (vfo.c)
+        val s = saved
+        if (s != null && setUp && Radio.running) {
+            if (Radio.status.value.mode != s.mode) Radio.setMode(s.mode)
+            if (s.filter in 0..9) Radio.filterPreset(s.filter) else Radio.setFilter(s.lo, s.hi)   // even in DIGU (code review)
             Radio.tune(s.freq.toDouble(), exact = true)
             if (s.nb != 0.0) Radio.setDsp(Dsp.NB, s.nb)
         }
         saved = null
+        setUp = false
     }
 
     private fun start() {
@@ -126,14 +144,22 @@ object Ft8 {
         if (isOpen) settings()
     }
 
-    /** Remote connected or gone: the other engine starts from nothing (Remote.kt). */
+    /** Remote connected or gone (Remote.kt, from any thread): the engine left stops decoding, the new one starts from
+     *  nothing and gets the FT8 setup itself; what was found on the old one isn't put on the new one (code review). */
     fun engineChanged() {
-        awf.clear()
-        if (isOpen) start()
+        if (engine !== Native) Native.ft8On(false)   // into Remote: the phone's own decoder stops (the server's stops when the phone goes)
+        main.post {
+            awf.clear()
+            saved = null
+            setUp = false
+            if (isOpen) { start(); setUpRadio() }
+        }
     }
 
     /** Takes what the engine has: new decodes, the status line, waterfall rows (called 5 times a second while open). */
     fun poll() {
+        if (isOpen && !Radio.running) setUp = false   // stopped: set it up again when it runs (the radio's start puts its own back)
+        if (isOpen) setUpRadio()
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
             for (line in t.split('\n')) {
@@ -230,8 +256,9 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         Text("FT8", color = Txt, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
         val b = Ft8.bandFreq(freq)
         Tag("${b?.first?.let { "$it m · " } ?: ""}${"%.3f".format(freq / 1e6)}", Acc, Modifier.clickable(onClick = band))
-        Tag("USB-D", Txt)
-        Text("NR off", color = Dim, fontSize = 10.5.sp)
+        val mode = Radio.status.collectAsState().value.mode
+        Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)
+        if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
         Spacer(Modifier.weight(1f))
         when {
             !running -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp)

@@ -75,6 +75,13 @@ void awf_push(const float *x, int n, double t0) {
   pthread_mutex_unlock(&lock);
 }
 
+uint64_t awf_newest(void) {
+  pthread_mutex_lock(&lock);
+  uint64_t n = made;
+  pthread_mutex_unlock(&lock);
+  return n;
+}
+
 int awf_rows(uint64_t after, uint8_t *out, double *times, int max, uint64_t *last) {
   pthread_mutex_lock(&lock);
   uint64_t first = made > AWF_KEEP ? made - AWF_KEEP + 1 : 1;
