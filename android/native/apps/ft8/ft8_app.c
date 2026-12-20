@@ -281,7 +281,11 @@ static void *decoder(void *arg) {
     o.slot = hhmmss;
     /* a7's table: the first slot of each sequence after a gap or a new frequency goes without a priori */
     int seq = ((int64_t)start / 15) % 2;
-    long long fr = active_receiver ? vfo[active_receiver->id].frequency : 0;
+    long long fr = 0;   /* what's heard: CTUN's tuned frequency, RIT and the mode count too (code review) */
+    if (active_receiver) {
+      const struct _vfo *vf = &vfo[active_receiver->id];
+      fr = (vf->ctun ? vf->ctun_frequency : vf->frequency) + (vf->rit_enabled ? vf->rit : 0) + (long long)vf->mode * 1000000000000LL;
+    }
     if (last_start[seq] != start - 30.0 || last_freq[seq] != fr) o.ap = 0;
     last_start[seq] = start;
     last_freq[seq] = fr;
