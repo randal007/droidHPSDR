@@ -181,6 +181,7 @@ object Report {
             append("### Setup\n\n").append(setup).append("\n\n")
             if (bug) {
                 append("### Log (the end of it)\n\n")
+                if (logTail.isBlank()) { append("_No log picked_\n"); return@buildString }
                 if (tail.isNotEmpty()) append("```text\n").append(tail).append("\n```\n\n") else append("_No room in the link_\n\n")
                 append("_The whole log, if attached: DroidHPSDR-log-....txt (saved in the phone's Downloads)._\n")
             }
@@ -268,7 +269,7 @@ internal fun ReportSheet(close: () -> Unit) {
     var useNet by remember { mutableStateOf(true) }
     var useCrash by remember { mutableStateOf(true) }
     var useServer by remember { mutableStateOf(true) }
-    var saved by remember { mutableStateOf<String?>(null) }   // RP6: the file's name ("" couldn't be saved, "-" none)
+    var saved by remember { mutableStateOf<String?>(null) }   // RP6: the file's name ("" couldn't be saved, "-" none: a feature, or no log picked)
     var url by remember { mutableStateOf("") }
     var hasLog by remember { mutableStateOf(false) }
     var cut by remember { mutableStateOf(false) }   // the person's text was too long for the link: whole on the clipboard
@@ -282,7 +283,7 @@ internal fun ReportSheet(close: () -> Unit) {
 
     saved?.let { name ->   // RP6
         SheetTitle("Almost there")
-        Text(if (name == "-") "GitHub opens with your request filled in."
+        Text(if (name == "-") "GitHub opens with your ${if (bug) "report" else "request"} filled in."
              else if (hasLog) "GitHub opens with your report filled in, and the end of the log."
              else "GitHub opens with your report filled in (no room in the link for the log's end).", color = Txt, fontSize = 13.sp)
         if (cut) Text("Your text was too long for the link, so it's cut there. The whole text is copied: paste it into the box on GitHub.",
@@ -349,9 +350,12 @@ internal fun ReportSheet(close: () -> Unit) {
             url = k.url; hasLog = false
             if (k.cut) { cut = true; clip(what); saved = "-" } else open()   // "-": a feature request has no file
         } else scope.launch {
+            // "-": no log was picked, so the last screen says nothing about a log or a file (none is saved)
+            val picked = useApp || (useNet && l.netcheck.isNotEmpty()) || (useCrash && l.crash.isNotEmpty()) ||
+                (useServer && remote && l.server != null)
             val text = Report.file(setup, l, useApp, useNet, useCrash, useServer && remote)
             val name = "DroidHPSDR-log-${SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())}.txt"
-            val ok = withContext(Dispatchers.IO) { Report.save(ctx, name, text) }
+            val ok = picked && withContext(Dispatchers.IO) { Report.save(ctx, name, text) }
             val tail = buildString {
                 if (useCrash && l.crash.isNotEmpty()) append("Last crash: ${l.crash.lineSequence().first()}\n")
                 if (useApp) append(l.app.lines().filter { it.isNotBlank() }.takeLast(60).joinToString("\n"))
@@ -359,7 +363,7 @@ internal fun ReportSheet(close: () -> Unit) {
             val k = Report.url(true, title, what, steps, setup, tail)
             url = k.url; hasLog = k.hasLog
             if (k.cut) { cut = true; clip(what + if (steps.isNotBlank()) "\n\nHow to make it happen:\n$steps" else "") }
-            saved = if (ok) name else ""
+            saved = if (!picked) "-" else if (ok) name else ""
         }
     }
     Text("$setup · goes in too", color = Dim, fontSize = 10.sp)
