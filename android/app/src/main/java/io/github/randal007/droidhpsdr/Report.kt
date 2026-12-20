@@ -67,7 +67,7 @@ object Report {
     class Logs(val app: String, val appLines: Int, val netcheck: String, val crash: String, val crashWhen: String,
                val server: String?)
 
-    private val mac = Regex("""(?<![\w:])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![\w:])""")
+    private val mac = Regex("""(?<![\w:])(?:[0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}(?![\w:])""")
     private val ip6 = Regex("""(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])""")
     private val ip4 = Regex("""(?<![\w.])\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(?![\w]|\.\d)""")
     private val tsName = Regex("""\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b""")

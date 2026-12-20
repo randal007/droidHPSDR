@@ -281,6 +281,13 @@ Decided; don't widen these without a reason.
   2026-12-06 it did, and 12 fix commits went unreviewed). ROADMAP "Now" says
   where the next review starts. Ask before
   installing while the app is in front or the radio is streaming.
+- **After every install, start the app and look for a crash** (2026-12-19:
+  the bug-report build died at launch on a regex Android's ICU engine
+  rejects but desktop Java accepts; no host test runs Kotlin):
+  `adb shell monkey -p io.github.randal007.droidhpsdr -c
+  android.intent.category.LAUNCHER 1`, wait, then `pidof` the package and
+  `adb logcat -d -b crash`. In regexes, never start a set with `[:`
+  (ICU reads `[:name:]`): write `[-:]`, `[\s:]`.
 - **Reviews have an end (Randal, 2026-12-10)**, after remote section 1 went
   through seven rounds, each finding edge cases in the last round's fixes,
   and the code grew about 145 lines (95 of them later cut):

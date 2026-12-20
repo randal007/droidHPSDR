@@ -35,7 +35,7 @@ internal data class DxLine(val call: String, val hz: Long, val by: String, val c
 
     companion object {
         private val WORD_END = Regex("[^A-Z0-9]+")
-        private val LINE = Regex("""DX de ([^:\s]+)[:\s]+(\d{1,9}(?:\.\d+)?)\s+(\S+)\s*(.*)""")
+        private val LINE = Regex("""DX de ([^:\s]+)[\s:]+(\d{1,9}(?:\.\d+)?)\s+(\S+)\s*(.*)""")
         private val TIME = Regex("""\s*\b\d{4}Z\b.*$""")
         private val SPACES = Regex("""\s+""")
 
