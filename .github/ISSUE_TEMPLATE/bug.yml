@@ -1,5 +1,5 @@
-# The app's ☰ menu → "Report a bug" opens this form with the fields filled in (their ids are the URL's
-# query parameters: Report.kt). Everything here is public: the app takes addresses out of the logs first.
+# Filing on the website uses this form. The app's menu → "Report bug / idea" opens a plain issue instead, with the
+# same headings in one text (Report.kt: GitHub dropped some form boxes filled from a link). Everything here is public.
 name: Bug report
 description: Something in DroidHPSDR or its PC server doesn't work as it should
 labels: [bug]

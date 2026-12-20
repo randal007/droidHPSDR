@@ -169,19 +169,31 @@ object Report {
 
     /** GitHub's new-issue form, filled in; the log's end as much as fits. If the person's own text is too long for
      *  a link (review 2026-12-19), it's cut and the second value is true: the whole text is then on the clipboard. */
-    fun url(bug: Boolean, title: String, what: String, steps: String, setup: String, logTail: String): Pair<String, Boolean> {
+    /** The link that opens a new issue with everything filled in. One body= text under the form's headings, not the
+     *  form's per-box parameters: GitHub dropped "what" and "steps" from those on Randal's phone (2026-12-19) while it
+     *  kept the others, and body= on a plain issue has worked for years. hasLog: the log's end fitted. */
+    class Link(val url: String, val cut: Boolean, val hasLog: Boolean)
+
+    fun url(bug: Boolean, title: String, what: String, steps: String, setup: String, logTail: String): Link {
+        fun body(w: String, s: String, tail: String) = buildString {
+            append(if (bug) "### What happened\n\n" else "### What it should do, and what you'd use it for\n\n").append(w.trim()).append("\n\n")
+            if (bug) append("### How to make it happen\n\n").append(s.trim().ifEmpty { "_No response_" }).append("\n\n")
+            append("### Setup\n\n").append(setup).append("\n\n")
+            if (bug) {
+                append("### Log (the end of it)\n\n")
+                if (tail.isNotEmpty()) append("```text\n").append(tail).append("\n```\n\n") else append("_No room in the link_\n\n")
+                append("_The whole log is attached as a file (or should be: DroidHPSDR-log-....txt in the phone's Downloads)._\n")
+            }
+        }
         fun build(t: String, w: String, s: String, tail: String): String = Uri.parse("$REPO/issues/new").buildUpon().apply {
-            appendQueryParameter("template", if (bug) "bug.yml" else "feature.yml")
             appendQueryParameter("title", t)
-            appendQueryParameter("what", w)
-            if (bug && s.isNotBlank()) appendQueryParameter("steps", s)
-            appendQueryParameter("setup", setup)
-            if (bug && tail.isNotEmpty()) appendQueryParameter("logs", tail)
+            appendQueryParameter("labels", if (bug) "bug" else "enhancement")   // GitHub keeps it only for people who can triage
+            appendQueryParameter("body", body(w, s, tail))
         }.build().toString()
         var lines = logTail.lines().takeLast(60)
         var u = build(title, what, steps, lines.joinToString("\n"))
         while (u.length > URL_MAX && lines.isNotEmpty()) { lines = lines.drop(maxOf(1, lines.size / 4)); u = build(title, what, steps, lines.joinToString("\n")) }
-        if (u.length <= URL_MAX) return u to false
+        if (u.length <= URL_MAX) return Link(u, false, bug && lines.isNotEmpty())
         // the person's own text is too long: cut it (the title too, past 200), then give the log's end back what room is left
         val cut = " … (cut: too long for the link, the whole text is pasted below)"
         val t = title.take(200); var w = what; var s = steps
@@ -193,12 +205,13 @@ object Report {
             u = at("")
         }
         var back = logTail.lines().takeLast(60)
+        var fit = false
         while (back.isNotEmpty()) {
             val v = at(back.joinToString("\n"))
-            if (v.length <= URL_MAX) { u = v; break }
+            if (v.length <= URL_MAX) { u = v; fit = true; break }
             back = back.drop(maxOf(1, back.size / 4))
         }
-        return u to true
+        return Link(u, true, bug && fit)
     }
 }
 
@@ -257,6 +270,7 @@ internal fun ReportSheet(close: () -> Unit) {
     var useServer by remember { mutableStateOf(true) }
     var saved by remember { mutableStateOf<String?>(null) }   // RP6: the file's name ("" couldn't be saved, "-" none)
     var url by remember { mutableStateOf("") }
+    var hasLog by remember { mutableStateOf(false) }
     var cut by remember { mutableStateOf(false) }   // the person's text was too long for the link: whole on the clipboard
     fun clip(text: String) {
         val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
@@ -268,7 +282,6 @@ internal fun ReportSheet(close: () -> Unit) {
 
     saved?.let { name ->   // RP6
         SheetTitle("Almost there")
-        val hasLog = url.contains("&logs=")
         Text(if (name == "-") "GitHub opens with your request filled in."
              else if (hasLog) "GitHub opens with your report filled in, and the end of the log."
              else "GitHub opens with your report filled in (no room in the link for the log's end).", color = Txt, fontSize = 13.sp)
@@ -278,7 +291,7 @@ internal fun ReportSheet(close: () -> Unit) {
         else if (name.isNotEmpty()) {
             Text("The whole log is saved in Downloads as", color = Txt, fontSize = 13.sp)
             Text(name, color = Acc, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
-            Text("On GitHub, tap \"attach files\" (the paperclip) under the log box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
+            Text("On GitHub, tap the paperclip (\"attach files\") under the text box and pick it, then Submit.", color = Txt, fontSize = 13.sp)
         } else {
             Text(if (hasLog) "The log file couldn't be saved: the end of it is in the report anyway."
                  else "The log file couldn't be saved, and there was no room for it in the link: no log goes with this one.",
@@ -330,9 +343,9 @@ internal fun ReportSheet(close: () -> Unit) {
         Modifier.fillMaxWidth(), on = ready, enabled = ready) {
         val l = logs
         if (!bug || l == null) {
-            val (u, c) = Report.url(false, title, what, "", setup, "")
-            url = u
-            if (c) { cut = true; clip(what); saved = "-" } else open()   // "-": a feature request has no file
+            val k = Report.url(false, title, what, "", setup, "")
+            url = k.url; hasLog = false
+            if (k.cut) { cut = true; clip(what); saved = "-" } else open()   // "-": a feature request has no file
         } else scope.launch {
             val text = Report.file(setup, l, useApp, useNet, useCrash, useServer && remote)
             val name = "DroidHPSDR-log-${SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())}.txt"
@@ -341,9 +354,9 @@ internal fun ReportSheet(close: () -> Unit) {
                 if (useCrash && l.crash.isNotEmpty()) append("Last crash: ${l.crash.lineSequence().first()}\n")
                 if (useApp) append(l.app.lines().filter { it.isNotBlank() }.takeLast(60).joinToString("\n"))
             }
-            val (u, c) = Report.url(true, title, what, steps, setup, tail)
-            url = u
-            if (c) { cut = true; clip(what + if (steps.isNotBlank()) "\n\nHow to make it happen:\n$steps" else "") }
+            val k = Report.url(true, title, what, steps, setup, tail)
+            url = k.url; hasLog = k.hasLog
+            if (k.cut) { cut = true; clip(what + if (steps.isNotBlank()) "\n\nHow to make it happen:\n$steps" else "") }
             saved = if (ok) name else ""
         }
     }
