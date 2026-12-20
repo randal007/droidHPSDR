@@ -180,6 +180,8 @@ class RemoteEngine private constructor(
     @Volatile private var refused = 0
     private val spots = StringBuilder()
     private val done = ConcurrentHashMap<Long, String>()
+    /** calls someone waits on in answer(): never pruned from [done] (code review: AmpView's 60 s wait) */
+    private val waited = ConcurrentHashMap.newKeySet<Long>()
     private val lock = Object()
 
     /** Set when the link is gone (hung up, broken, or 3 s without a word): the reason. */
@@ -242,7 +244,7 @@ class RemoteEngine private constructor(
                     "list" -> if (w.size >= 3) lists["${w[1]}/${w[2]}"] = dec(w.getOrElse(3) { "" })
                     "done" -> {
                         done[w[1].toLong()] = dec(w.getOrElse(2) { "" })
-                        if (done.size > 64) done.keys.filter { it < w[1].toLong() - 32 }.forEach { done.remove(it) }
+                        if (done.size > 64) done.keys.filter { it < w[1].toLong() - 32 && it !in waited }.forEach { done.remove(it) }
                     }
                     "dsp" -> dsp = nums(w, 1)
                     "tx" -> tx = nums(w, 1)
@@ -309,14 +311,17 @@ class RemoteEngine private constructor(
     /** Waits for a call's answer; null when none came within [ms]. */
     private fun answer(n: Long, ms: Long): String? {
         val end = nowMs() + ms
-        synchronized(lock) {
-            while (true) {
-                done.remove(n)?.let { return it }
-                val left = end - nowMs()
-                if (gone != null || left <= 0) return null
-                lock.wait(left)
+        waited.add(n)
+        try {
+            synchronized(lock) {
+                while (true) {
+                    done.remove(n)?.let { return it }
+                    val left = end - nowMs()
+                    if (gone != null || left <= 0) return null
+                    lock.wait(left)
+                }
             }
-        }
+        } finally { waited.remove(n); done.remove(n) }
     }
 
     fun close() {
@@ -595,7 +600,8 @@ class RemoteEngine private constructor(
         val now = nowMs()
         if (now - psdAt >= 1000 && psdBusy.compareAndSet(false, true)) {
             Thread({
-                // the answer, or the link gone: the server answers every call in order, so waiting can't strand one
+                // the answer, or the link gone: the server answers every call in order, and a waited-for answer is never
+                // pruned from done (code review), so waiting can't strand one
                 try { psd = psdParse(answer(send("psDisp"), 60_000)) } finally { psdAt = nowMs(); psdBusy.set(false) }
             }, "psDisp").start()
         }
