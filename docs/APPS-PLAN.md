@@ -35,8 +35,12 @@ level anyway: 1/30 to 30 times gave 133-136 of 134 messages); 48 to 12 kHz by a 
 (`droid_ft8_lines`). PC test `tools/ft8/build.sh --tap <wav>`: a real slot played through it in real time at 48 kHz
 gave the same messages as the WAV decoded directly (same SNR, DT, frequency) plus one weak CQ. **The server can run
 it now with no screen:** `ft8_test = 1` in server.conf (decodes into the server's log), or `ft8_test = <folder>`
-(also each slot as a WAV, to check against WSJT-X's jt9 on the PC). Next: that test on the radio (Randal tunes
-14.074 USB), then the FT8 screen pictures. Open: NR off while FT8 is open? (the plan says so; Randal to decide).
+(also each slot as a WAV, to check against WSJT-X's jt9 on the PC). **On the air 2026-12-20** (HL2 in Remote, 20 m,
+38 slots, 10 min): ours 1201 decodes, jt9 `-8 -d 3` on the same slots 1048; 1042 in both, 6 only jt9's (weak), 159
+only ours (149 of them a7, from the slot 30 s before, which jt9 run file by file can't do; their calls are heard in
+other slots, so real). DT and frequency equal (DT within 0.01 s, frequency within 1 Hz). SNR: mean the same, but a
+spread of 4 dB between the two; the saved WAV decoded offline gives our live SNR exactly, so it's the port's SNR
+estimate, not the feed (third_party, left as is; a look later). 2-3 s a slot on the PC. Next: the FT8 screen pictures. Open: NR off while FT8 is open? (the plan says so; Randal to decide).
 
 ## FT8: which decoder (bake-off 2026-12-19)
 

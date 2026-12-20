@@ -80,7 +80,9 @@ now, waiting for his checks.
     waiting on him. Tuning, mode, filter, volume, LNA and step done in Remote are saved as Direct's starting values
     too (not asked about yet).
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
-  - Next: the Apps page and FT8 on the qmx port (Randal, 2026-12-19; PS in Remote done).
+  - Next: the Apps page and FT8 on the qmx port (Randal, 2026-12-19; PS in Remote done). Apps box built and
+    installed; the FT8 decoder in the app decodes on the air as well as WSJT-X's jt9 (2026-12-20, APPS-PLAN.md);
+    the FT8 screen next.
   - **Later (Randal, 2026-12-20): a thorough PureSignal test and tune-up.** How Auto attenuate settles (deskHPSDR's
     Two Tone timer and our "on voice" one; the overload steps; a drive change between Two Tone and voice made it hunt
     on 2026-12-19), how well the correction does (AmpView, the TX shoulders with MON, Two Tone IMD), and anything else
