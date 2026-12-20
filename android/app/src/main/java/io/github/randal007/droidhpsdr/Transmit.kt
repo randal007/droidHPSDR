@@ -161,6 +161,8 @@ object Tx {
     private var lastPsWarn = 0
     private var lastGenRefused = 0
     private var lastZbDone = 0
+    /** whose counters the last* are: a new engine's (Direct ↔ the server) start where they are (code review) */
+    private var countedOn: Engine? = null
     /** VOX as the radio last reported it: only its own switch-off (timeout, stop) overrides a fresh tap (code review) */
     private var nativeVox = 0.0
     private var lastRefusedAt = 0.0
@@ -366,6 +368,11 @@ object Tx {
             for (i in PS_FEEDBACK until CW_SPEED) it[i] = buf[i]   // the CW settings in between are the UI's for now
             for (i in CW_ARMED until COUNT) it[i] = buf[i]
             if (buf[PS_AUTO] != 0.0) it[PS_ATT] = buf[PS_ATT]   // Auto Attenuate moves it
+        }
+        if (e !== countedOn) {   // the server's counts aren't the phone's: no warning or note for what came before
+            countedOn = e
+            lastVoxRefused = a[VOX_REFUSED].toInt(); lastPsWarn = a[PS_WARN].toInt(); lastGenRefused = a[PS_GEN_REFUSED].toInt()
+            lastZbDone = a[CW_ZB_DONE].toInt(); lastTimeouts = a[TIMEOUTS].toInt()
         }
         val voxWent = nativeVox != 0.0 && buf[VOX] == 0.0
         nativeVox = buf[VOX]

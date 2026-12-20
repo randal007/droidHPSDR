@@ -585,16 +585,19 @@ class RemoteEngine private constructor(
     }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)
     /** AmpView (link 7, PureSignal in Remote since 2026-12-19): the server's frame, fetched off the screen's thread
-     *  at most 3 times a second while AmpView asks; the screen gets the newest one. The server thins the four
-     *  curves to 512 points (link.c ps_disp_text): "ns,cp,ref,x..,ym..,yc..,ys..,xm..,ymc..,xa..,yac..". */
+     *  about once a second while AmpView asks, one request at a time (a slow link never piles them up: code
+     *  review); the screen gets the newest one. The server thins the curves to 256 points (link.c ps_disp_text):
+     *  "ns,cp,ref,x..,ym..,yc..,ys..,xm..,ymc..,xa..,yac..", about 13 KB. */
     @Volatile private var psd: FloatArray? = null
     @Volatile private var psdAt = 0L
     private val psdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     override fun psDisp(out: FloatArray): Int {
         val now = nowMs()
-        if (now - psdAt >= 300 && psdBusy.compareAndSet(false, true)) {
-            psdAt = now
-            Thread({ try { psd = psdParse(answer(send("psDisp"), 2000)) } finally { psdBusy.set(false) } }, "psDisp").start()
+        if (now - psdAt >= 1000 && psdBusy.compareAndSet(false, true)) {
+            Thread({
+                // the answer, or the link gone: the server answers every call in order, so waiting can't strand one
+                try { psd = psdParse(answer(send("psDisp"), 60_000)) } finally { psdAt = nowMs(); psdBusy.set(false) }
+            }, "psDisp").start()
         }
         val d = psd ?: return 0
         if (out.size < d.size) return 0

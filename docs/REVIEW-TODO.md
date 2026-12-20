@@ -170,3 +170,12 @@ can happen in his setup.
     - When the person's text is cut, the link carries no log lines at all (the loop rebuilds with an empty tail), while
       the next screen says the end of the log is in the report; with Downloads also failing, no log reaches the issue.
       If it bites: after cutting, add back as many tail lines as fit, and say so on the RP6 screen.
+
+## 25. The server's "wired link" check for PureSignal in Remote (review of 7c235304..9d4da0ef, 2026-12-19)
+
+`iface_wired()` (server/main.c) looks only at the interface deskHPSDR's discovery found the HL2 on, once per
+server process: Ethernet type, not WiFi, not a tunnel or TAP device (fixed in the same round). Not looked into, as
+none of it is in the real setup (the HL2 on a USB Ethernet adapter on the shack PC): a bridge with a WiFi port
+in it, veth, an HL2 reached through a router or a WiFi bridge further on, the kernel routing the stream over
+another interface than discovery's, and the cable pulled with the PC carrying on over WiFi (discovery runs once a
+process). If any of these ever matters: decide from `ip route get` at each start and look inside bridges.

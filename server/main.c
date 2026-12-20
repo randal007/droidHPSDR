@@ -115,7 +115,8 @@ static void say(const char *fmt, ...) {
 /* PureSignal in Remote (Randal, 2026-12-19): allowed when this PC reaches the HL2 over a wired link. WDSP runs here,
  * so PS's feedback never crosses the phone's link; WiFi between this PC and the radio would hand the packets over
  * in bursts, which PS can't take (2026-12-13, DL1BZ). Wired = an Ethernet-type interface (ARPHRD_ETHER) that isn't
- * WiFi: Tailscale and other tunnels are type 65534, WiFi has wireless/ or phy80211 in sysfs. */
+ * WiFi: Tailscale and other tunnels are type 65534, TAP devices have tun_flags, WiFi has wireless/ or phy80211 in
+ * sysfs. Bridges, veth and a routed HL2 aren't looked into (docs/REVIEW-TODO.md 25: not in this setup). */
 static atomic_int link_wired;
 static int iface_wired(const char *name) {
   if (!name || !name[0] || strchr(name, '/') || !strcmp(name, "TCP")) return 0;
@@ -127,6 +128,8 @@ static int iface_wired(const char *name) {
   if (fscanf(f, "%d", &type) != 1) type = 0;
   fclose(f);
   if (type != 1) return 0;
+  snprintf(p, sizeof p, "/sys/class/net/%s/tun_flags", name);   /* a TAP device (OpenVPN, ZeroTier): a tunnel */
+  if (access(p, F_OK) == 0) return 0;
   snprintf(p, sizeof p, "/sys/class/net/%s/wireless", name);
   if (access(p, F_OK) == 0) return 0;
   snprintf(p, sizeof p, "/sys/class/net/%s/phy80211", name);

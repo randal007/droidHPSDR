@@ -121,8 +121,9 @@ static void hex(const unsigned char *b, size_t n, char *out) {
 }
 
 /* %-encode s into a new string (caller frees) */
-/* AmpView over the link (psDisp): droid_ps_disp()'s frame with its four sample curves thinned to 512 points at
- * most (a phone-wide drawing; the full frame is 18435 numbers), commas so nothing needs %-encoding:
+/* AmpView over the link (psDisp): droid_ps_disp()'s frame with all eight curves thinned to 256 points at most
+ * (a phone-wide drawing, about 13 KB a frame, once a second; the full frame is 18435 numbers: code review), commas
+ * so nothing needs %-encoding:
  * "ns,cp,ref,x[ns],ym[ns],yc[ns],ys[ns],xm[cp],ymc[cp],xa[cp],yac[cp]"; "0" when PureSignal is off. */
 static void ps_disp_text(char *res, size_t rn) {
   static float d[PSD_COUNT];
@@ -131,13 +132,14 @@ static void ps_disp_text(char *res, size_t rn) {
   int ns = (int)d[0], cp = (int)d[1];
   if (ns < 0 || ns > PSD_SAMPLES) ns = 0;
   if (cp < 0 || cp > PSD_POINTS) cp = 0;
-  int step = ns > 512 ? (ns + 511) / 512 : 1, m = (ns + step - 1) / step;
-  size_t k = (size_t)snprintf(res, rn, "%d,%d,%.5g", m, cp, d[2]);
+  int step = ns > 256 ? (ns + 255) / 256 : 1, m = (ns + step - 1) / step;
+  int cstep = cp > 256 ? (cp + 255) / 256 : 1, cm = (cp + cstep - 1) / cstep;
+  size_t k = (size_t)snprintf(res, rn, "%d,%d,%.5g", m, cm, d[2]);
   const int base[4] = {PSD_X, PSD_YM, PSD_YC, PSD_YS}, cor[4] = {PSD_XM_COR, PSD_YM_COR, PSD_XA_COR, PSD_YA_COR};
   for (int a = 0; a < 4; a++)
     for (int i = 0; i < m && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[base[a] + i * step]);
   for (int a = 0; a < 4; a++)
-    for (int i = 0; i < cp && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[cor[a] + i]);
+    for (int i = 0; i < cm && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[cor[a] + i * cstep]);
   if (k >= rn) snprintf(res, rn, "0");   /* never a cut frame */
 }
 
