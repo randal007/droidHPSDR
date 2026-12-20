@@ -286,13 +286,18 @@ object Tx {
         applyMic()
     }
 
+    /** Remote just connected (link 8): the server starts on the phone's mic; tell it the pick. */
+    fun remoteMic(e: Engine) = e.txSet(MIC_LOCAL, if (micSource.value == 0) 0.0 else 1.0)
+
     internal fun applyMic() {
         val am = appCtx.getSystemService(AudioManager::class.java)
         val src = micSource.value
+        val remote = engine is RemoteEngine
         if (src == 0 || !hasMicPermission(appCtx)) {
             am.clearCommunicationDevice()
             Native.micRoute(0, false)   // Remote voice opens this route: not a Bluetooth headset no longer set up (code review)
-            if (running) engine.txSet(MIC_LOCAL, 0.0)
+            // Remote: the HL2+ jack only when it's picked; no permission keeps the phone's (silent, the note says why)
+            if (running || remote) engine.txSet(MIC_LOCAL, if (remote && src != 0) 1.0 else 0.0)
             if (src != 0) note.value = "The phone mic needs the microphone permission" to System.currentTimeMillis()
             RadioService.micInUse(appCtx)   // the service drops the microphone type again
             return
@@ -316,7 +321,9 @@ object Tx {
             id = am.getDevices(AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }?.id ?: 0
         }
         Native.micRoute(id, src == 2 && id != 0)
-        if (running) {
+        if (remote) {
+            engine.txSet(MIC_LOCAL, 1.0)   // the phone reopens its own mic (remote_mic.c); the server needs only the pick
+        } else if (running) {
             // a new device: close and open the input again
             engine.txSet(MIC_LOCAL, 0.0)
             engine.txSet(MIC_LOCAL, 1.0)

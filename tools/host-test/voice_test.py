@@ -116,6 +116,11 @@ try:
     t_off = until(off, 2)
     ck('...and the release goes back to receive at once', t_off is not None and t_off < 0.4, t_off)
     server_counts()
+    # a radio restart while connected keeps the jack (main.c try_start; code review)
+    L.call('stop'); L.wait(lambda: L.radio[0] != 'running', 15); L.call('start')
+    ck('...a radio restart keeps the HL2+ jack', L.wait(lambda: L.radio[0] == 'running', 30) and L.wait(lambda: L.tx[TX_MIC_LOCAL] == 0, 5),
+       (L.radio[0], L.tx[TX_MIC_LOCAL]))
+    L.call('txSet', TX_ENABLED, 1)
     L.call('txSet', TX_MIC_LOCAL, 1)
     ck("...and back to the phone's mic", L.wait(lambda: L.tx[TX_MIC_LOCAL] == 1, 5), L.tx[TX_MIC_LOCAL])
     time.sleep(0.5)

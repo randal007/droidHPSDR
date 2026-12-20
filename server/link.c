@@ -481,6 +481,11 @@ int link_fds(struct pollfd *p) {
 
 /* The phone's mic packet (7b, mic_net.h): signed over all of it, its number newer than the last one taken (so
  * nothing old can be played, or key the radio, again). */
+/* link 8: the mic the phone picked (1 its own by the network, 0 the HL2+ jack); every radio start sets it again
+ * (main.c try_start), so a restart while connected keeps the hand mic (code review) */
+static atomic_int phone_mic = 1;
+int link_phone_mic(void) { return atomic_load(&phone_mic); }
+
 static void mic_in(const uint8_t *b, size_t r) {
   if (!have_session || r < MIC_HDR + MIC_SIG || b[1] != 1) return;   /* the release's may carry no sound */
   unsigned char m[32];
@@ -655,6 +660,7 @@ static void hello(conn *c, char *line) {
   c->in_n = 0;
   mic_any = 0;
   mic_net_reset("a phone connected");
+  atomic_store(&phone_mic, 1);
   droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: the phone's mic by the network (audio_net.c), until the phone picks the HL2+ jack */
   put(c, "udp");
   sound_wanted = 0;
@@ -720,7 +726,10 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "txSet")) {
     NEED(2);
     if (I(a, 0) == TX_ENABLED && D(a, 1) != 0 && link_receive_only) snprintf(res, rn, "receive only");
-    else droid_tx_set(I(a, 0), D(a, 1));
+    else {
+      if (I(a, 0) == TX_MIC_LOCAL) atomic_store(&phone_mic, D(a, 1) != 0);   /* kept for the next radio start (main.c) */
+      droid_tx_set(I(a, 0), D(a, 1));
+    }
   }
   else if (!strcmp(name, "hl2Set")) { NEED(2); droid_hl2_set(I(a, 0), D(a, 1)); server_hl2_keep(I(a, 0), D(a, 1)); }
   else if (!strcmp(name, "catSet")) { NEED(2); droid_cat_set(I(a, 0), D(a, 1)); }

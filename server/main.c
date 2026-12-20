@@ -484,7 +484,7 @@ static void try_start(void) {
   }
   busy_said = 0;
   droid_tx_set(TX_ENABLED, 0);   /* every start in receive; the phone switches it on (unless receive only) */
-  droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: the only mic here is the phone's, by the network (audio_net.c, mic_net.c) */
+  droid_tx_set(TX_MIC_LOCAL, link_phone_mic());   /* 7b: the phone's by the network (audio_net.c), or the HL2+ jack (link 8) */
   start_msg[0] = 0;
   /* the link check (the phone's "radio" dot) starts afresh, as RadioService does: an old last packet would
    * show "no data" and then the stop as a dropout. PureSignal: as the last start found the link (radio_found()

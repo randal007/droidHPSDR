@@ -567,17 +567,22 @@ class RemoteEngine private constructor(
             if (!micOk) { log("remote mic: couldn't open the mic: silence goes out, PTT still keys"); onMicTrouble?.invoke() }
         }
         while (true) {
+            // a switch between the HL2+ jack and the phone's mic during an over carries on the over: no release in
+            // between, so the radio stays keyed (code review)
+            var switched = false
             if (jackMic) {
                 // the HL2+ jack: no sound from here, just "PTT held" every 40 ms (the server lets go after 0.5 s without)
                 try {
-                    while (micDown && gone == null && jackMic) {
+                    while (micDown && gone == null) {
+                        if (!jackMic) { switched = true; break }
                         if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); micDown = false; break }
                         packet(true, 0)
                         runCatching { Thread.sleep(40) }
                     }
                 } finally {
-                    repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }
+                    if (!switched) repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }
                 }
+                if (switched) continue
                 synchronized(micLock) { if (!micDown || gone != null) return }
                 continue
             }
@@ -586,6 +591,7 @@ class RemoteEngine private constructor(
             var started = false   // the first frame can take a while (a Bluetooth headset): 1 s for it, then 0.2 s
             try {
                 while (micDown && gone == null) {
+                    if (jackMic) { switched = true; break }   // the server no longer plays this mic
                     // the screen repeats PTT every 250 ms while the finger is down: 1.5 s without = the finger is gone
                     if (nowMs() - micHeldAt > 1500) { log("remote mic: no PTT repeat for 1.5 s: letting go"); micDown = false; break }
                     val n = src.next(buf, 100)
@@ -600,9 +606,12 @@ class RemoteEngine private constructor(
                 }
             } finally {
                 src.stop()
-                while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
-                repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
+                if (!switched) {
+                    while (true) { val n = src.next(buf, 0); if (n <= 0) break; packet(true, n) }   // what's still queued
+                    repeat(3) { packet(false, 0); runCatching { Thread.sleep(20) } }   // let go (one may be lost)
+                }
             }
+            if (switched) continue
             synchronized(micLock) {
                 if (!micDown || gone != null) return   // else pressed again meanwhile: the next over (micRun clears up)
             }

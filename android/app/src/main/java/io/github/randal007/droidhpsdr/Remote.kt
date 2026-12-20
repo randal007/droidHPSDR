@@ -157,6 +157,7 @@ object Remote {
                 if (!selected.value) { e.stop(); return fail(Msg(Tone.GREY, "Not connected")) }   // Direct picked meanwhile
                 applyQuality(e)
                 if (shackSpeaker.value) e.shackSpeaker(true)
+                Tx.remoteMic(e)   // link 8: the server starts on the phone's mic; the HL2+ jack if that's picked (code review)
                 Engines.current = e
                 Tx.engineChanged(true)
                 Hl2.engineChanged(true)
