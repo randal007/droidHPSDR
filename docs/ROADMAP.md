@@ -57,12 +57,14 @@ now, waiting for his checks.
   they be fixed. Not reviewed either: the WDSP 2.20 build switch and Minimize (52d07f71, e8d1fd6e).
 - **Randal's decisions today:**
   - **PureSignal in Remote: built 2026-12-19 (9d4da0ef + review fixes d1f0faec, 6c4b7da6/3c99967a), installed
-    23:01 (app + server, LINK_PROTO 7); needs the radio test.** The server allows PS when discovery found the HL2 on
+    23:01 (app + server, LINK_PROTO 7); radio-tested OK 2026-12-19 23:25-23:34 on 20 m into the amp at full power
+    (Randal: "seems correct and just fine"; Correcting shown; 0 lost packets; mic 0 concealed).** First overs: feedback
+    305 at TX ATT -17 dB, ~1100 ADC overloads until Auto att. on voice moved it to -11 then -9 dB (feedback 158); few
+    after that. Tip: start 20 m near -9 dB or run Two Tone first. The server allows PS when discovery found the HL2 on
     a wired interface (sysfs: Ethernet type, not WiFi/tun/TAP; REVIEW-TODO 25 for what it doesn't look into) and
     says so in its log ("PureSignal: allowed/locked"); its "net" LINK_OK tells the phone's drawer; AmpView comes by
     psDisp about once a second (256 points). Randal's HL2: USB Ethernet adapter on the PC = wired. Radio test, as
-    M7 step 4: in Remote, PS on, Two Tone, feedback level, Correcting, AmpView, voice with PS, Randal watching the
-    amp; low drive. Review rounds 1-2 done; round 3 not started.
+    M7 step 4. Review rounds 1-2 done; round 3 skipped (Randal asked; radio test first, then nothing to fix).
   - **In Remote every setting tied to the server shows the server's value; what can't work there is greyed.** No
     "copy my settings to the server" button. **Found not coupled yet:** the CAT and TCI sheets (they show and save the
     phone's own; the server's start sends none of them, so the server's CAT/TCI are off whatever the sheet says):
@@ -71,7 +73,7 @@ now, waiting for his checks.
     waiting on him. Tuning, mode, filter, volume, LNA and step done in Remote are saved as Direct's starting values
     too (not asked about yet).
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
-  - Next order: PS in Remote radio test, then the Apps page and FT8 on the qmx port (Randal, 2026-12-19).
+  - Next: the Apps page and FT8 on the qmx port (Randal, 2026-12-19; PS in Remote done).
 
 *Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
