@@ -469,6 +469,7 @@ static void run(const cmd *c) {
 static atomic_int running;
 static pthread_t loop_thread;
 static int p1_started;
+void (*droid_radio_found_hook)(const char *iface);   /* NULL in the app */
 static DISCOVERED *real_radio;   /* the HL2 discovery found (radio points elsewhere while a recording plays) */
 static DISCOVERED pb_radio;      /* the recording, as a radio */
 /* What a recording may change (tuning, mode, filters, per-mode NR/AGC/step) is deskHPSDR's global
@@ -653,6 +654,8 @@ static int radio_start_locked(const droid_start_opts *opts, char *msg, int msgle
   real_radio = radio;
 
 setup:
+  /* droidhpsdr-server: which interface the HL2 was found on, before the stream and the PS restart at every start */
+  if (droid_radio_found_hook && !pb && real_radio) droid_radio_found_hook(real_radio->info.network.interface_name);
   /* deskHPSDR keeps its other files (the PA calibration file) next to the props
    * file, in the folder it runs in: the same here */
   if (o->props_dir[0] && chdir(o->props_dir) != 0) droid_log("chdir %s: %s", o->props_dir, strerror(errno));

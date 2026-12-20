@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 6   // server/link.h LINK_PROTO
+        const val PROTO = 7   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -584,8 +584,36 @@ class RemoteEngine private constructor(
         }
     }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)
-    /** PureSignal isn't run in remote (2026-12-13). */
-    override fun psDisp(out: FloatArray): Int = 0
+    /** AmpView (link 7, PureSignal in Remote since 2026-12-19): the server's frame, fetched off the screen's thread
+     *  at most 3 times a second while AmpView asks; the screen gets the newest one. The server thins the four
+     *  curves to 512 points (link.c ps_disp_text): "ns,cp,ref,x..,ym..,yc..,ys..,xm..,ymc..,xa..,yac..". */
+    @Volatile private var psd: FloatArray? = null
+    @Volatile private var psdAt = 0L
+    private val psdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    override fun psDisp(out: FloatArray): Int {
+        val now = nowMs()
+        if (now - psdAt >= 300 && psdBusy.compareAndSet(false, true)) {
+            psdAt = now
+            Thread({ try { psd = psdParse(answer(send("psDisp"), 2000)) } finally { psdBusy.set(false) } }, "psDisp").start()
+        }
+        val d = psd ?: return 0
+        if (out.size < d.size) return 0
+        System.arraycopy(d, 0, out, 0, d.size)
+        return d.size
+    }
+
+    private fun psdParse(s: String?): FloatArray? {
+        val f = s?.split(',') ?: return null
+        val ns = f[0].toIntOrNull() ?: return null
+        val cp = f.getOrNull(1)?.toIntOrNull() ?: return null
+        if (ns !in 0..PsD.SAMPLES || cp !in 0..PsD.POINTS || f.size != 3 + 4 * ns + 4 * cp) return null
+        val o = FloatArray(PsD.COUNT)
+        o[0] = ns.toFloat(); o[1] = cp.toFloat(); o[2] = f[2].toFloatOrNull() ?: 0f
+        var k = 3
+        for (b in intArrayOf(PsD.X, PsD.YM, PsD.YC, PsD.YS)) for (i in 0 until ns) o[b + i] = f[k++].toFloatOrNull() ?: 0f
+        for (b in intArrayOf(PsD.XM_COR, PsD.YM_COR, PsD.XA_COR, PsD.YA_COR)) for (i in 0 until cp) o[b + i] = f[k++].toFloatOrNull() ?: 0f
+        return o
+    }
 
     private fun copy(src: DoubleArray?, out: DoubleArray): Int {
         val s = src ?: return 0

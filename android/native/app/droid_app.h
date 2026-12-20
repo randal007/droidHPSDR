@@ -260,6 +260,9 @@ int droid_ps_is_on(void);                      /* transmitter->puresignal, for n
 struct _transmitter;
 void droid_ps_onoff(struct _transmitter *tx, int on);   /* tx_ps_onoff() for actions.c / rigctl.c: refuses "on" off Ethernet */
 void droid_netcheck_set_link(int ethernet, const char *dir);   /* before each start; the log goes to dir */
+/* droidhpsdr-server only (NULL in the app): called at every start with the interface deskHPSDR's discovery found
+ * the HL2 on ("TCP" or "" if none), before the stream starts and radio.c switches PureSignal back on */
+extern void (*droid_radio_found_hook)(const char *iface);
 void droid_netcheck_poll(void);                /* loop thread: the log, the summary */
 void droid_netcheck_reset(void);               /* "New check" */
 void droid_netcheck_link_lost(void);

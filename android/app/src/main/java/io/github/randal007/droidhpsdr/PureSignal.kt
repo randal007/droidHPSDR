@@ -59,7 +59,7 @@ import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 /** deskHPSDR's AmpView data layout (droid_app.h PSD_*) */
-private object PsD {
+internal object PsD {
     const val SAMPLES = 4096; const val POINTS = 512
     const val X = 3; const val YM = X + SAMPLES; const val YC = YM + SAMPLES; const val YS = YC + SAMPLES
     const val XM_COR = YS + SAMPLES; const val YM_COR = XM_COR + POINTS; const val XA_COR = YM_COR + POINTS
@@ -147,7 +147,7 @@ internal fun PsDrawer(close: () -> Unit) {
         }
         val en = live
         val remote = inRemote()
-        val k = en && !remote   // PureSignal itself: not in Remote yet (Two Tone and Noise are)
+        val k = en   // Remote too since 2026-12-19, when the shack PC's own link to the HL2 is wired
         val st by Radio.status.collectAsState()
         val ps = on(v, Tx.PS_ENABLE)
         val fb = v[Tx.PS_FEEDBACK].toInt()
@@ -165,10 +165,13 @@ internal fun PsDrawer(close: () -> Unit) {
             if (!en) Text("Start the radio to use PureSignal.", color = Amb, fontSize = 10.5.sp)
             val nc = rememberNetCheck(en)
             val wired = nc[NetCheck.LINK_OK] != 0.0
-            if (en && remote) NotInRemote("Not in Remote yet: PureSignal through the shack PC comes next. Two Tone and Noise still work.")
-            else if (en && !wired) Text(
-                "PureSignal works only over the USB Ethernet link to the radio. On WiFi and in remote it stays " +
-                    "off: WiFi hands the packets over in bursts, and PureSignal needs a steady stream.",
+            if (en && !wired) Text(
+                if (remote) "In Remote, PureSignal needs the shack PC's own link to the radio to be wired (Ethernet). " +
+                    "This PC reaches the HL2 another way (WiFi or a tunnel), so it stays off: WiFi hands the packets " +
+                    "over in bursts, and PureSignal needs a steady stream."
+                else "PureSignal works only over the USB Ethernet link to the radio. On WiFi it stays off: WiFi " +
+                    "hands the packets over in bursts, and PureSignal needs a steady stream. In Remote it works " +
+                    "when the shack PC is wired to the radio.",
                 color = Amb, fontSize = 10.5.sp,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -209,8 +212,8 @@ internal fun PsDrawer(close: () -> Unit) {
                 Toggle("OneShot", on(v, Tx.PS_ONESHOT), Modifier.weight(1f), enabled = k) { setOn(Tx.PS_ONESHOT, it) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SmallButton("AmpView ›", Modifier.weight(1f), enabled = !remote) { page = "AMP" }
-                SmallButton("Settings ›", Modifier.weight(1f), enabled = !remote) { page = "SET" }
+                SmallButton("AmpView ›", Modifier.weight(1f)) { page = "AMP" }
+                SmallButton("Settings ›", Modifier.weight(1f)) { page = "SET" }
             }
             Text("MON shows the feedback on the TX spectrum while transmitting. Two Tone and Noise follow " +
                 "Transmit enabled, the band edges and the TX timeout; they stop when you go back to receive.",
@@ -233,14 +236,16 @@ internal object NetCheck {
     var boost = false
 }
 
-/** Phone-only (Native, not the engine): in remote the link check says "not Ethernet", so PS stays locked. */
+/** The link check of whoever runs the radio: the phone's own (Native) in Direct, the server's (its "net"
+ *  numbers, of the PC's link to the HL2) in Remote, where LINK_OK = that link is wired (server/main.c). */
 @Composable
 private fun rememberNetCheck(live: Boolean): DoubleArray {
     var a by remember { mutableStateOf(DoubleArray(NetCheck.COUNT)) }
     LaunchedEffect(live) {
         while (true) {
             val b = DoubleArray(NetCheck.COUNT)
-            Native.netCheck(b)
+            val r = Engines.current as? RemoteEngine
+            if (r != null) r.net.copyInto(b, 0, 0, minOf(r.net.size, b.size)) else Native.netCheck(b)
             a = b
             delay(1000)
         }

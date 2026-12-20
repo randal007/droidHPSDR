@@ -97,6 +97,11 @@ try:
     # the "radio" dot: the server's own link check of the HL2 (NC_COUNT = 30 numbers; NC_R_HAVE = 22, NC_R_GAP = 23)
     ck("the server's link check of its HL2 arrives (the phone's radio dot)",
        L.wait(lambda: L.net is not None and len(L.net) == 30 and L.net[22] == 1, 8), L.net and L.net[22:30])
+    # PureSignal in Remote (link 7, 2026-12-19): only when the PC's own link to the HL2 is wired. The simulated HL2
+    # answers on loopback, which isn't: locked, the link check's LINK_OK (net[0]) 0, and AmpView has no frame
+    ck("PureSignal locked: the simulated HL2 isn't on a wired link", 'PureSignal: locked (the HL2 is on lo' in lg
+       and L.net[0] == 0, (L.net[0], [l for l in lg.splitlines() if 'PureSignal' in l]))
+    pd = L.call('psDisp'); ck('psDisp: no AmpView frame without PureSignal ("0")', pd == '0', (pd or '')[:80])
     n = L.seq + 1; L.call('setFrequency', 7074000)
     ck('setFrequency: the status follows, and says the command was done', L.wait(lambda: L.ack >= n and L.status[1] == 7074000), (L.ack, L.status[1]))
     # no jumping back: every status that says a command is done already carries its value (setters only queue;

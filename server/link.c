@@ -27,7 +27,8 @@
  *   <seq> <name> <args...>      the Engine's calls by name (Engine.kt), e.g. "17 setFrequency 14074000"
  * and the server answers every one, in order:
  *   done <seq> [result%]        start's reason, xvtrSet's / midiAssign's 1 or 0, serverLog's last 48 KB of the
- *                               server's output (logcap.c; the phone's bug report)
+ *                               server's output (logcap.c; the phone's bug report), psDisp's AmpView frame
+ *                               (ps_disp_text())
  * The server sends by itself:
  *   status <ack> <27 numbers>   10 times a second; ack = the last command done (engine_text.h's order)
  *   radio <state> <words%>      when it changes: stopped, starting, running, waiting, error
@@ -120,6 +121,26 @@ static void hex(const unsigned char *b, size_t n, char *out) {
 }
 
 /* %-encode s into a new string (caller frees) */
+/* AmpView over the link (psDisp): droid_ps_disp()'s frame with its four sample curves thinned to 512 points at
+ * most (a phone-wide drawing; the full frame is 18435 numbers), commas so nothing needs %-encoding:
+ * "ns,cp,ref,x[ns],ym[ns],yc[ns],ys[ns],xm[cp],ymc[cp],xa[cp],yac[cp]"; "0" when PureSignal is off. */
+static void ps_disp_text(char *res, size_t rn) {
+  static float d[PSD_COUNT];
+  snprintf(res, rn, "0");
+  if (!droid_ps_is_on() || droid_ps_disp(d, PSD_COUNT) <= 0) return;   /* off: 512 empty points otherwise */
+  int ns = (int)d[0], cp = (int)d[1];
+  if (ns < 0 || ns > PSD_SAMPLES) ns = 0;
+  if (cp < 0 || cp > PSD_POINTS) cp = 0;
+  int step = ns > 512 ? (ns + 511) / 512 : 1, m = (ns + step - 1) / step;
+  size_t k = (size_t)snprintf(res, rn, "%d,%d,%.5g", m, cp, d[2]);
+  const int base[4] = {PSD_X, PSD_YM, PSD_YC, PSD_YS}, cor[4] = {PSD_XM_COR, PSD_YM_COR, PSD_XA_COR, PSD_YA_COR};
+  for (int a = 0; a < 4; a++)
+    for (int i = 0; i < m && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[base[a] + i * step]);
+  for (int a = 0; a < 4; a++)
+    for (int i = 0; i < cp && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[cor[a] + i]);
+  if (k >= rn) snprintf(res, rn, "0");   /* never a cut frame */
+}
+
 static char *enc(const char *s) {
   size_t n = strlen(s);
   char *o = malloc(3 * n + 1), *p = o;
@@ -657,6 +678,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   if (!strcmp(name, "start")) { NEED(0); server_want(1); }
   else if (!strcmp(name, "stop")) { NEED(0); server_want(0); }
   else if (!strcmp(name, "serverLog")) { NEED(0); logcap_get(res, rn); }
+  else if (!strcmp(name, "psDisp")) { NEED(0); ps_disp_text(res, rn); }
   else if (!strcmp(name, "setFrequency")) { NEED(1); droid_set_frequency(L(a, 0)); }
   else if (!strcmp(name, "setMode")) { NEED(1); droid_set_mode(I(a, 0)); }
   else if (!strcmp(name, "setFilter")) { NEED(2); droid_set_filter(I(a, 0), I(a, 1)); }

@@ -112,6 +112,27 @@ static void say(const char *fmt, ...) {
   fflush(stdout);
 }
 
+/* PureSignal in Remote (Randal, 2026-12-19): allowed when this PC reaches the HL2 over a wired link. WDSP runs here,
+ * so PS's feedback never crosses the phone's link; WiFi between this PC and the radio would hand the packets over
+ * in bursts, which PS can't take (2026-12-13, DL1BZ). Wired = an Ethernet-type interface (ARPHRD_ETHER) that isn't
+ * WiFi: Tailscale and other tunnels are type 65534, WiFi has wireless/ or phy80211 in sysfs. */
+static atomic_int link_wired;
+static int iface_wired(const char *name) {
+  if (!name || !name[0] || strchr(name, '/') || !strcmp(name, "TCP")) return 0;
+  char p[128];
+  int type = 0;
+  snprintf(p, sizeof p, "/sys/class/net/%s/type", name);
+  FILE *f = fopen(p, "r");
+  if (!f) return 0;
+  if (fscanf(f, "%d", &type) != 1) type = 0;
+  fclose(f);
+  if (type != 1) return 0;
+  snprintf(p, sizeof p, "/sys/class/net/%s/wireless", name);
+  if (access(p, F_OK) == 0) return 0;
+  snprintf(p, sizeof p, "/sys/class/net/%s/phy80211", name);
+  return access(p, F_OK) != 0;
+}
+
 void server_say(const char *fmt, ...) {
   char b[1024];
   va_list ap;
@@ -463,11 +484,27 @@ static void try_start(void) {
   droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: the only mic here is the phone's, by the network (audio_net.c, mic_net.c) */
   start_msg[0] = 0;
   /* the link check (the phone's "radio" dot) starts afresh, as RadioService does: an old last packet would
-   * show "no data" and then the stop as a dropout. 0: PureSignal stays locked on the server (netcheck.c). */
-  droid_netcheck_set_link(0, NULL);
+   * show "no data" and then the stop as a dropout. PureSignal: as the last start found the link (radio_found()
+   * corrects it once the HL2 is found, before the stream). */
+  droid_netcheck_set_link(atomic_load(&link_wired), NULL);
   atomic_store(&start_phase, 1);
   threaded = pthread_create(&starter, NULL, start_thread, NULL) == 0;
   if (!threaded) start_thread(NULL);   /* no thread: here, then */
+}
+
+/* The start thread, at every start (radio_core.c), before the stream: wired or not, for PureSignal. The link check
+ * starts afresh only when it changes (droid_netcheck_set_link: a watchdog restart keeps its summary). */
+static void radio_found(const char *iface) {
+  static int said = -1;
+  int w = iface_wired(iface);
+  if (w != atomic_load(&link_wired)) {
+    atomic_store(&link_wired, w);
+    droid_netcheck_set_link(w, NULL);
+  }
+  if (w != said)
+    server_say(w ? "PureSignal: allowed (the HL2 is on %s, wired)"
+                 : "PureSignal: locked (the HL2 is on %s, not a wired link: WiFi or a tunnel)", iface[0] ? iface : "?");
+  said = w;
 }
 
 /* The start thread has finished (start_phase 2): its result. */
@@ -684,6 +721,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   logcap_start();   /* its own output for the phone's bug report (link.c serverLog); the key isn't printed from here on */
+  droid_radio_found_hook = radio_found;   /* PureSignal: wired or not, at every start */
   if (link_init(listen_addr, port, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }
   /* the settings page: this computer only (web.c); without it the server still runs */
   if (web_init(port + 1, key, kerr, sizeof kerr) != 0) say("%s", kerr);
