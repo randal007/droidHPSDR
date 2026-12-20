@@ -13,9 +13,11 @@
 
 #include "radio.h"
 #include "receiver.h"
+#include "vfo.h"
 #include "ft8_app.h"
 
 RECEIVER *active_receiver;
+struct _vfo vfo[MAX_VFOS];
 int tci_audio_is_active(void) { return 0; }
 void tci_audio_rx_block(RECEIVER *rx, const float *s, guint n) { (void)rx; (void)s; (void)n; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
@@ -35,11 +37,12 @@ int main(int argc, char **argv) {
   size_t n = fread(w, 2, 15 * 12000, f);
   fclose(f);
   static RECEIVER rx;
+  rx.audio_channel = STEREO;
   rx.volume = -20.0;
   rx.tci_rxaudio_scale = 1.0;
   active_receiver = &rx;
   droid_ft8_on(1);
-  double g = pow(10.0, 0.05 * rx.volume) / 8000.0;   /* the panel gain in, and the tap's 8000 out */
+  double g = pow(10.0, 0.05 * rx.volume) / 3000.0;   /* the panel gain in, about an AGC level out (the tap scales each slot anyway) */
   double start = floor(wall() / 15.0) * 15.0 + 15.0;
   printf("waiting for %.0f (the next slot)\n", start); fflush(stdout);
   sleep_until(start - 1.0);
