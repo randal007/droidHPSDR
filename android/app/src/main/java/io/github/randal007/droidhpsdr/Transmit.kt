@@ -464,7 +464,7 @@ internal fun PttChip(modifier: Modifier = Modifier) {
     Column(
         look.pointerInput(Unit) {
             detectTapGestures(onPress = {
-                if (Remote.engine != null && !Tx.hasMicPermission(ctx)) {
+                if (Remote.engine != null && Tx.micSource.value != 0 && !Tx.hasMicPermission(ctx)) {   // the HL2+ jack needs no phone mic
                     askMic.launch(android.Manifest.permission.RECORD_AUDIO)
                     return@detectTapGestures
                 }
