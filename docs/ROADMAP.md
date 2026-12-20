@@ -56,9 +56,13 @@ now, waiting for his checks.
   written every slider step; a second codec key), **not reviewed: no third round without Randal**, who asked only that
   they be fixed. Not reviewed either: the WDSP 2.20 build switch and Minimize (52d07f71, e8d1fd6e).
 - **Randal's decisions today:**
-  - **PureSignal in Remote: yes, when the server's own link to the HL2 is Ethernet** (WDSP runs on the PC, so the
-    feedback never crosses the phone's link). Reverses 2026-12-13's "no PS in remote". Next after the install; needs
-    the server to unlock PS on a wired link, the PS status and AmpView over the link, and a radio test first.
+  - **PureSignal in Remote: built 2026-12-19 (9d4da0ef + review fixes d1f0faec, 6c4b7da6/3c99967a), installed
+    23:01 (app + server, LINK_PROTO 7); needs the radio test.** The server allows PS when discovery found the HL2 on
+    a wired interface (sysfs: Ethernet type, not WiFi/tun/TAP; REVIEW-TODO 25 for what it doesn't look into) and
+    says so in its log ("PureSignal: allowed/locked"); its "net" LINK_OK tells the phone's drawer; AmpView comes by
+    psDisp about once a second (256 points). Randal's HL2: USB Ethernet adapter on the PC = wired. Radio test, as
+    M7 step 4: in Remote, PS on, Two Tone, feedback level, Correcting, AmpView, voice with PS, Randal watching the
+    amp; low drive. Review rounds 1-2 done; round 3 not started.
   - **In Remote every setting tied to the server shows the server's value; what can't work there is greyed.** No
     "copy my settings to the server" button. **Found not coupled yet:** the CAT and TCI sheets (they show and save the
     phone's own; the server's start sends none of them, so the server's CAT/TCI are off whatever the sheet says):
@@ -67,7 +71,7 @@ now, waiting for his checks.
     waiting on him. Tuning, mode, filter, volume, LNA and step done in Remote are saved as Direct's starting values
     too (not asked about yet).
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
-  - Next order: install and check today's work, the waiting test list (Randal knows it), then PS in Remote.
+  - Next order: PS in Remote radio test, then the Apps page and FT8 on the qmx port (Randal, 2026-12-19).
 
 *Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 
@@ -117,7 +121,7 @@ now, waiting for his checks.
   1. **Radio checks** (below), receive first.
   2. **The Apps box**: pictures picked, start at `docs/APPS-PLAN.md` "Next".
   3. M7 **step 3b voice keyer** and **step 5**.
-- **On the phone: d6274a2d (installed 2026-12-15 22:45; LINK_PROTO 4)**, over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
+- **On the phone: 3c99967a (installed 2026-12-19 23:01; LINK_PROTO 7, the server too)** (was d6274a2d, 2026-12-15), over adb on WiFi (wireless debugging; it lasts until the phone restarts or switches it
   off). Everything below is in it.
 - **Built since 2026-12-06, reviewed, none of it tried on the radio or the phone:**
   - **CAT** and **TCI** (pages Q1, Q2; sliders for TCI's audio: Randal). Each has its own "may transmit" switch, off at first.
