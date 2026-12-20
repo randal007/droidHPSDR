@@ -34,6 +34,12 @@ On the real hour our OpenX6100 engine found **61 %** of jt9's 4081 messages, the
 didn't); with fading ours falls 3-4 dB behind (2 dB without). Adding WSJT-X's last step to ft8_lib's leftovers
 doesn't close it (62 %). JTDX, JTDX_contest and Decodium still to measure.
 
+Rounds 3-4 (same night; every decoder over each set in time order, as on air): on the real hour, WSJT-X 4733,
+qmx port 4736, JTDX_contest "max decodes" 5685 (+20 %, no false decodes in any simulation, Fortran), Decodium
+"deep" 5510 (+16 %; 2 dB better than WSJT-X on clean weak signals, ~1.5 dB worse in hard fading, a few false
+decodes; its FT8 decoder is C++), ours 2501. Settings that find the most (JTDX_contest "pipeline", Decodium
+"harvest") make false decodes. Full tables: `~/Work/ft8-bakeoff/NOTES.md`.
+
 FT8CN's decoder is ft8_lib (2023, source no longer published), FT8TW's is closed, hamdigital-android's is plain
 ft8_lib: none open is better than ours. The qmx port decodes like WSJT-X itself. **Not decided yet**; open: real
 HL2 band recordings, its time on the S26, contest messages (our contest_msg.c).
