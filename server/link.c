@@ -312,6 +312,7 @@ static struct {
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
   uint64_t ft8_last, awf_last;     /* the FT8 app: the last decode and waterfall row sent (link 9) */
+  int ft8_conn;                    /* set at hello; still set at the next hello = the same phone taking over */
   char ft8s[128];
 } sent;
 static long long last_seq;     /* the last command done */
@@ -673,9 +674,15 @@ static void hello(conn *c, char *line) {
   put(c, "udp");
   sound_wanted = 0;
   atomic_store(&droid_speaker_mute, 1);   /* silent while remote, until the phone says otherwise */
+  /* the FT8 app: a new phone gets only what's new (a reconnect resent the queue: code review); the same phone taking
+   * over (no phone_gone between) carries on from what the old connection sent, so decodes made while its link was
+   * down still come (code review 2) */
+  int takeover = sent.ft8_conn;
+  uint64_t f_last = sent.ft8_last, a_last = sent.awf_last;
   forget_sent();
-  sent.ft8_last = droid_ft8_newest();   /* the FT8 app: only what's new from here (a reconnect resent the queue: code review) */
-  sent.awf_last = awf_newest();
+  sent.ft8_last = takeover ? f_last : droid_ft8_newest();
+  sent.awf_last = takeover ? a_last : awf_newest();
+  sent.ft8_conn = 1;
   last_seq = 0;
   acked = 0;
   server_say("phone connected: %s", phone_name);
