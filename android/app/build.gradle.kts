@@ -26,8 +26,8 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
-                targets += "droidhpsdr"
-                arguments += listOf("-DANDROID_STL=none")
+                targets += listOf("droidhpsdr", "droidmap")
+                arguments += listOf("-DANDROID_STL=c++_static")   // C++ is only in libdroidmap.so (the world map)
             }
         }
     }
@@ -69,7 +69,13 @@ tasks.register<JavaExec>("spotTest") {
     classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
     mainClass = "io.github.randal007.droidhpsdr.SpotFeedTestKt"
 }
-tasks.named("check") { dependsOn("spotTest") }
+// Who an FT8 message is from (Ft8Text.kt): ./gradlew ft8Test
+tasks.register<JavaExec>("ft8Test") {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
+    mainClass = "io.github.randal007.droidhpsdr.Ft8TextTestKt"
+}
+tasks.named("check") { dependsOn("spotTest", "ft8Test") }
 // The remote engine's PC test runs inside the host test's own network (tools/host-test/remote_test.py),
 // so it needs the classpath written down: ./gradlew remoteTestClasspath
 tasks.register("remoteTestClasspath") {

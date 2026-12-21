@@ -11,7 +11,7 @@
 # Upstream deskHPSDR files are compiled unchanged from ../../src.
 
 cmake_minimum_required(VERSION 3.22)
-project(droidhpsdr C)
+project(droidhpsdr C CXX)   # C++ only for the world map (libdroidmap.so)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_EXTENSIONS ON)   # upstream uses GNU C (e.g. `linux` macro in WDSP headers)
@@ -164,3 +164,14 @@ target_link_options(droidhpsdr PRIVATE -Wl,--wrap=SetAnalyzer)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.
 target_link_options(droidhpsdr PRIVATE "-Wl,-z,max-page-size=16384")
+
+# The apps' world map (docs/APPS-PLAN.md): OpenX6100's map code, C++, in a library of its own; nothing of the radio in it.
+set(OXMAP ${REPO}/third_party/openx6100-map)   # kept as it came
+add_library(droidmap SHARED
+  apps/common/map/map_jni.cpp
+  apps/common/map/world_map.cpp
+  ${OXMAP}/map_render.cpp ${OXMAP}/geo.cpp ${OXMAP}/callsign_place.cpp)
+target_compile_features(droidmap PRIVATE cxx_std_20)
+target_compile_options(droidmap PRIVATE -O2 -Wall -fvisibility=hidden)   # O2 in the Debug build too: it draws the map
+target_include_directories(droidmap PRIVATE apps/common/map ${OXMAP})
+target_link_options(droidmap PRIVATE "-Wl,-z,max-page-size=16384")

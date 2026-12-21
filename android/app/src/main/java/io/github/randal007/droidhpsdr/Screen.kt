@@ -1442,6 +1442,11 @@ private fun AboutSheet() {
     )
     Text("github.com/randal007/droidHPSDR", color = Acc, fontSize = 12.sp)
     Text(
+        "The apps' map: OpenX6100's map code; land and borders from Natural Earth (public domain); countries from AD1C's " +
+            "cty.dat (country-files.com, MIT).",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

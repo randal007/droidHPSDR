@@ -54,7 +54,7 @@ import kotlin.math.abs
 
 /**
  * FT8 (docs/APPS-PLAN.md), picture G1 (Randal, 2026-12-20): WSJT-X's layout, all decodes left, your frequency
- * right, the shared audio waterfall above. Receive only for now. The decoder runs in the native core
+ * right, the shared audio waterfall above; and with the world map (Ft8Map.kt): G2 Map, G7 Split. Receive only for now. The decoder runs in the native core
  * (apps/ft8/ft8_app.c): on the phone in Direct, on the server in Remote (link 9).
  * While FT8 is open the radio is in USB-D (DIGU, deskHPSDR's 0-3000 Hz filter): deskHPSDR itself keeps NR, SNB and
  * ANF out of the digital modes, and the noise blanker is switched off here. Closing FT8 puts back the frequency,
@@ -77,6 +77,9 @@ object Ft8 {
     val status = MutableStateFlow("0,0,0,0,-200,0")
     val rxHz = MutableStateFlow(1500)
     val awf = AudioWaterfallState()
+    /** List (G1), Map (G2) or Split (G7). */
+    enum class View(val label: String) { LIST("List"), MAP("Map"), SPLIT("Split") }
+    val view = MutableStateFlow(View.LIST)
     @Volatile var isOpen = false
         private set
     private var prefs: SharedPreferences? = null
@@ -92,6 +95,12 @@ object Ft8 {
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
         rxHz.value = prefs?.getInt("rxHz", 1500) ?: 1500
+        view.value = View.entries.firstOrNull { it.name == prefs?.getString("view", null) } ?: View.LIST
+    }
+
+    fun setView(v: View) {
+        view.value = v
+        prefs?.edit()?.putString("view", v.name)?.apply()
     }
 
     /** The FT8 frequency of the band f is on (the nearest one), or null if none is near. */
@@ -187,6 +196,7 @@ object Ft8 {
                     f[4].toFloatOrNull()?.toInt() ?: 0, f[5], f[6] == "1")
                 if (!seen.add("${m.slot}|${m.text}")) continue
                 msgs.add(m)
+                Ft8Stations.add(m, bandFreq(Radio.freq.value)?.first ?: 0, Spots.call.value)
             }
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
@@ -195,13 +205,14 @@ object Ft8 {
         if (rows.isNotEmpty()) awf.push(rows)
     }
 
-    fun clearList() { msgs.clear(); seen.clear() }
+    fun clearList() { msgs.clear(); seen.clear(); Ft8Stations.clear() }
 
     /** What a message is to you: CQ, addressed to you, or someone else's. */
     enum class Kind { CQ, ME, OTHER }
     fun kind(text: String, me: String): Kind {
         val w = text.split(' ')
-        if (me.isNotEmpty() && w.firstOrNull() == me) return Kind.ME
+        // <VE7NHW>: your call as a station with a long one sends it
+        if (me.isNotEmpty() && w.firstOrNull()?.let(Ft8Text::bare) == me) return Kind.ME
         if (w.firstOrNull() == "CQ") return Kind.CQ
         return Kind.OTHER
     }
@@ -212,7 +223,7 @@ private val CqBg = Color(0x1C3EE07A)
 private val MeC = Color(0xFFFF9B9B)
 private val MeBg = Color(0x38FF4D4D)
 
-private fun hms(slot: Int) = "%02d:%02d:%02d".format(slot / 10000, slot / 100 % 100, slot % 100)
+internal fun hms(slot: Int) = "%02d:%02d:%02d".format(slot / 10000, slot / 100 % 100, slot % 100)
 
 /** The FT8 screen, full size over the radio screen (picture G1). */
 @Composable
@@ -235,6 +246,7 @@ internal fun Ft8Screen(close: () -> Unit) {
     val st by Ft8.status.collectAsState()
     val freq by Radio.freq.collectAsState()
     val running = Radio.status.collectAsState().value.phase.let { it == Phase.RUNNING }
+    val view by Ft8.view.collectAsState()
     var bands by remember { mutableStateOf(false) }
     // a layer under the screen takes the touches nothing on it wants, so the radio screen below doesn't tune
     Box(Modifier.fillMaxSize()) {
@@ -243,13 +255,17 @@ internal fun Ft8Screen(close: () -> Unit) {
         })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, onTap = { Ft8.setRx(it) })
-            Row(Modifier.weight(1f).fillMaxWidth()) {
+            when (view) {
+                Ft8.View.LIST -> AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, onTap = { Ft8.setRx(it) })
+                Ft8.View.MAP -> Ft8Map(Modifier.weight(1f).fillMaxWidth(), full = true, freq)
+                Ft8.View.SPLIT -> Ft8Map(Modifier.fillMaxWidth().height(124.dp), full = false, freq)
+            }
+            if (view != Ft8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
                 BandActivity(Modifier.weight(1.5f).fillMaxHeight().background(Color(0xFF070B14)), me)
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
-                YourFrequency(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF080D17)), me, rx)
+                YourFrequency(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF080D17)), me, rx, view)
             }
-            BottomRow { bands = true }
+            BottomRow(view) { bands = true }
         }
         if (bands) BandPicker(freq) { bands = false }
     }
@@ -353,12 +369,12 @@ private fun BandActivity(modifier: Modifier, me: String) {
 
 /** Your frequency (within 25 Hz of RX) and everything sent to you; newest on top. */
 @Composable
-private fun YourFrequency(modifier: Modifier, me: String, rx: Int) {
-    val mine = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').contains(me)) }.asReversed()
+private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.View) {
+    val mine = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }.asReversed()
     Column(modifier.padding(4.dp)) {
         Text("YOUR FREQUENCY · $rx Hz", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
-        if (mine.isEmpty()) Text("Tap the waterfall to move it. What's heard there, and anything sent to ${me.ifEmpty { "you" }}, shows here.",
+        if (mine.isEmpty()) Text("${if (view == Ft8.View.LIST) "Tap the waterfall" else "Tap the waterfall in List"} to move it. What's heard there, and anything sent to ${me.ifEmpty { "you" }}, shows here.",
             color = Dim, fontSize = 11.5.sp, modifier = Modifier.padding(9.dp))
         LazyColumn(Modifier.fillMaxSize()) {
             items(mine.take(100), key = { "y${it.slot}|${it.text}" }) { MsgRow(it, me, cols = false) }
@@ -366,9 +382,9 @@ private fun YourFrequency(modifier: Modifier, me: String, rx: Int) {
     }
 }
 
-/** Transmit comes next: its buttons are greyed with the reason; List / Map / Split (Map and Split with the map, next). */
+/** Transmit comes next: its buttons are greyed with the reason; List / Map / Split (Ft8Map.kt). */
 @Composable
-private fun BottomRow(band: () -> Unit) {
+private fun BottomRow(view: Ft8.View, band: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(48.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -376,10 +392,11 @@ private fun BottomRow(band: () -> Unit) {
         listOf("Enable TX", "CQ", "Halt", "Auto").forEach { SmallButton(it, enabled = false) {} }
         Text("receive only for now: transmit is the next step", color = Amb, fontSize = 10.5.sp, maxLines = 2, modifier = Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf("List" to true, "Map" to false, "Split" to false).forEach { (t, on) ->
-                Text(t, color = if (on) Acc else Color(0xFF5D6880), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Ft8.View.entries.forEach { v ->
+                val on = v == view
+                Text(v.label, color = if (on) Acc else Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Acc.copy(alpha = 0.2f) else Color.Transparent)
-                        .padding(horizontal = 14.dp, vertical = 8.dp))
+                        .clickable { Ft8.setView(v) }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
         SmallButton("Band", onClick = band)
