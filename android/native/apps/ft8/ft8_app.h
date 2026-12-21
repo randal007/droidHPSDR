@@ -21,8 +21,8 @@ void droid_ft8_save_slots(const char *dir);
  * as many whole lines as fit in buf. Returns the last n written (after, if none). */
 uint64_t droid_ft8_lines(uint64_t after, char *buf, int size);
 
-/* the newest decode's number (a new remote connection starts after it: code review) */
-uint64_t droid_ft8_newest(void);
+/* the number before the first decode of the last secs seconds (a new remote connection starts there: code review) */
+uint64_t droid_ft8_recent(double secs);
 
 /* "on,slots,last_count,last_ms,level_db,muted": the screen's status line */
 void droid_ft8_status(char *buf, int size);

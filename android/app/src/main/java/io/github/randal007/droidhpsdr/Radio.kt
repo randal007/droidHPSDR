@@ -558,7 +558,13 @@ object Radio {
     fun remoteRegion(r: Int) { if (r in 1..3 && r != region.value) region.value = r }
     fun directRegion() { region.value = prefs.getInt("region", 2) }
 
+    /** Real status lines from the radio since it last changed phase (the poll counts them): the status, frequency and
+     *  mode are the radio's own, not the phone's, once this is past a few (FT8 waits for 10: Ft8.kt). */
+    @Volatile var liveStatus = 0
+        private set
+
     fun setPhase(p: Phase, msg: String = "", network: String? = null) {
+        liveStatus = 0
         if (p != Phase.DEMO && status.value.phase == Phase.DEMO) Native.demoStop()
         status.value = status.value.copy(phase = p, message = msg, network = network ?: status.value.network)
         if (p == Phase.RUNNING || p == Phase.DEMO) startPolling() else poll?.cancel()
@@ -700,6 +706,7 @@ object Radio {
                         ritStep = if (System.currentTimeMillis() - lastRitMs > 800) a[26].toInt() else status.value.ritStep,
                     )
                     if (rateChanged && Remote.engine != null) fitSpan()   // the server's rate came: span and zoom by it
+                    if (status.value.phase == Phase.RUNNING && ++liveStatus == 10) Ft8.radioLive()
                     // The radio moves the frequency itself on band changes, A/B swaps and memory
                     // recalls: follow it, unless the user is tuning right now.
                     val nf = a[1].toLong()

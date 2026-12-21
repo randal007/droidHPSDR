@@ -126,7 +126,7 @@ static int opts_set;
 static char save_dir[256];
 
 #define Q 1000
-static struct { uint64_t n; int slot; ft8d_msg m; } q[Q];
+static struct { uint64_t n; int slot; double t; ft8d_msg m; } q[Q];   /* t: when it was decoded (wall clock) */
 static uint64_t q_n;
 static unsigned slots_done;
 static int last_count, last_ms;
@@ -158,6 +158,7 @@ static void got(void *ctx, const ft8d_msg *m) {
   uint64_t n = ++q_n;
   q[n % Q].n = n;
   q[n % Q].slot = slot;
+  q[n % Q].t = wall();
   q[n % Q].m = *m;
   pthread_mutex_unlock(&q_lock);
   droid_log("FT8 %06d %3d %4.1f %4.0f %s%s", slot, m->snr, m->dt, m->freq, m->text, m->ap ? " a" : "");
@@ -184,9 +185,11 @@ uint64_t droid_ft8_lines(uint64_t after, char *buf, int size) {
   return last;
 }
 
-uint64_t droid_ft8_newest(void) {
+uint64_t droid_ft8_recent(double secs) {
   pthread_mutex_lock(&q_lock);
-  uint64_t n = q_n;
+  double since = wall() - secs;
+  uint64_t first = q_n > Q ? q_n - Q + 1 : 1, n = q_n;
+  while (n >= first && n > 0 && q[n % Q].t >= since) n--;
   pthread_mutex_unlock(&q_lock);
   return n;
 }
