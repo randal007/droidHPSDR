@@ -6,6 +6,19 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*Offload 2026-12-21.* Branch `m3-app`, pushed, tree clean. **FT8 screen step A (G1 list, receive only) built and
+installed 2026-12-21** (Randal asked): server on the PC (user service restarted) and app 5a0098ed on the phone (adb over
+wireless debugging; the app starts, no crash). **LINK_PROTO 9**: server and app go together. Commits 687209e5 (step A),
+09a9c0ae / c3c4479a / 5a0098ed (review rounds 1, 2 and 3; Randal asked for round 3; its fixes made the restore simpler:
+set up only once `Radio.liveStatus` reaches 10 real status lines, a pending restore waits until its own engine's radio is
+live, every Remote connection gets the last 45 s of decodes again). Host tests all pass (remote 61 with the FT8 checks;
+PS 22/23 once in the parallel run, 23/23 alone: a timing flake). **Round 3's fixes are not reviewed: next review starts
+after `5a0098ed`.** **Waiting on Randal:** try FT8 on the radio (☰ → Apps → FT8, Direct and Remote): USB-D + NB off
+while open, decodes each slot, tap the waterfall for RX, band list, everything put back on close. **Next (Claude):**
+step B, the shared map (port OpenX6100's map_render/geo/callsign_place + js8_map.bin + cty.dat: tell Randal about these
+data files before adding them) for G2 Map and G7 Split; then FT8 transmit. Remote Control can't send pictures any more
+this session (SendUserFile gone): save mock-ups to `~/Pictures/droidhpsdr-mockups/` and name them.
+
 *2026-12-20, 00:xx:* **HL2+ jack as the mic in Remote again** (Randal: the phone as a cordless control head beside
 the radio, with a hand mic): 3bd6d545..d4e95ca9, LINK_PROTO 8; the phone's packets carry only the PTT, the server
 sends the radio's mic; the pick is sent at connect and kept over radio restarts; the phone is silent during those
@@ -82,7 +95,7 @@ now, waiting for his checks.
   - The XPA125B's output and SWR can't reach the app (no way in the hardware): dropped for now.
   - Next: the Apps page and FT8 on the qmx port (Randal, 2026-12-19; PS in Remote done). Apps box built and
     installed; the FT8 decoder in the app decodes on the air as well as WSJT-X's jt9 (2026-12-20, APPS-PLAN.md);
-    the FT8 screen next.
+    the FT8 screen's step A (G1 list, receive only) built and installed 2026-12-21; step B (shared map: G2, G7) next.
   - **Later (Randal, 2026-12-20): a thorough PureSignal test and tune-up.** How Auto attenuate settles (deskHPSDR's
     Two Tone timer and our "on voice" one; the overload steps; a drive change between Two Tone and voice made it hunt
     on 2026-12-19), how well the correction does (AmpView, the TX shoulders with MON, Two Tone IMD), and anything else

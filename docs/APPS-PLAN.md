@@ -52,7 +52,11 @@ the native core once, drawn for any app. Round 2 (G1-G8, `layouts25.js`, the map
 Map, G7 for Split.** Step A built (receive only): `Ft8.kt` (G1: band activity, your frequency, tap the waterfall for
 RX, the FT8 band list, USB-D + NB off while open, all put back on close), the shared audio waterfall
 (`apps/common/audio_wf.c` + `AudioWaterfall.kt`), Direct and Remote (link 9: `ft8On`, `ft8Settings`; the server sends
-`ft8`, `ft8s`, `awf`). Next: step B, the shared map (OpenX6100's code) for G2 and G7; then FT8 transmit.
+`ft8`, `ft8s`, `awf`). Reviewed three rounds (09a9c0ae, c3c4479a, 5a0098ed), installed 2026-12-21, waiting for Randal's
+radio check. The restore rule: FT8 sets the radio up only once its own status has come (`Radio.liveStatus` ≥ 10), keeps
+what it found per engine, and puts it back on close when that engine's radio is live (else as soon as it is). Each
+Remote connection is sent the last 45 s of decodes (the phone drops the ones it has). Next: step B, the shared map
+(OpenX6100's code) for G2 and G7; then FT8 transmit.
 
 ## FT8: which decoder (bake-off 2026-12-19)
 
