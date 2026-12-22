@@ -58,6 +58,19 @@ what it found per engine, and puts it back on close when that engine's radio is 
 Remote connection is sent the last 45 s of decodes (the phone drops the ones it has). Next: step B, the shared map
 (OpenX6100's code) for G2 and G7; then FT8 transmit.
 
+**Step B built 2026-12-21, not reviewed, not installed:** List / Map / Split. OpenX6100's map code untouched in
+`third_party/openx6100-map/`, our interface `android/native/apps/common/map/` (libdroidmap.so: C++, apart from the radio's
+library), its data in `assets/map/` (js8_map.bin 1.0 MB, cty.dat 0.34 MB), the shared drawing `WorldMap.kt` (drag, pinch,
+tap picks; World / Auto / Close), FT8's stations `Ft8Map.kt`, who sent a message `Ft8Text.kt`. Tests: `tools/map/build.sh`
+(26/26), `./gradlew ft8Test`. "Worked" and your own QSO's red line come with the log and transmit.
+
+**Eye candy for the map (Randal, 2026-12-21):** the map was made for the X6100's small processor; what can the S26 do?
+Pictures WM1-WM18 in `~/Pictures/droidhpsdr-mockups/ft8-map-candy` (`tools/mockups/layouts26.js`, `map-candy.sh`; a WebGL
+shader, so it ports to GLES). **He really likes WM1's look (the Earth now: NASA day and night, grey line) and WM6's angle
+(the map laid back).** Round 2 puts the two together: WM13-WM17, film WM18 (flat to laid back). Waiting for his pick.
+To build it: a GLES view in place of WorldMap.kt's base (its scene, views and labels stay), textures of about 8 MB in
+the APK (NASA Blue Marble and Black Marble, public domain).
+
 ## FT8: which decoder (bake-off 2026-12-19)
 
 Randal asked to compare decoders before building FT8 (the Android apps FT8CN and FT8TW too). On the PC, against
