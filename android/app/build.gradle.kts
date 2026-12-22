@@ -75,7 +75,13 @@ tasks.register<JavaExec>("ft8Test") {
     classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
     mainClass = "io.github.randal007.droidhpsdr.Ft8TextTestKt"
 }
-tasks.named("check") { dependsOn("spotTest", "ft8Test") }
+// The world map's sums (MapMath.kt), and PSK Reporter's feed with a made-up server (PskFeed.kt): ./gradlew mapTest pskTest
+for ((name, cls) in listOf("mapTest" to "MapMathTestKt", "pskTest" to "PskFeedTestKt")) tasks.register<JavaExec>(name) {
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
+    mainClass = "io.github.randal007.droidhpsdr.$cls"
+}
+tasks.named("check") { dependsOn("spotTest", "ft8Test", "mapTest", "pskTest") }
 // The remote engine's PC test runs inside the host test's own network (tools/host-test/remote_test.py),
 // so it needs the classpath written down: ./gradlew remoteTestClasspath
 tasks.register("remoteTestClasspath") {

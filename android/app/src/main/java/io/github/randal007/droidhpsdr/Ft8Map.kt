@@ -5,17 +5,20 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,17 +35,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
 /**
  * The stations FT8 has heard, for the map (pictures G2 and G7, Randal 2026-12-20). What shows and for how long is
- * OpenX6100's FT8 map: the last 15 minutes, fading; yellow for 2 minutes after a call to you; a grey line between two
- * stations in a QSO, both heard, for 2 minutes. "Worked" and your own QSO's red line come with the log and transmit.
- * Main thread.
+ * OpenX6100's FT8 map: the last 15 minutes, fading; yellow for 2 minutes after a call to you; a line between two
+ * stations in a QSO, both heard, for 2 minutes; blue, who hears you (Ft8Heard). "Worked" and your own QSO's red line
+ * come with the log and transmit. Main thread.
  */
 internal object Ft8Stations {
     class Heard(val call: String) {
@@ -88,10 +94,13 @@ internal object Ft8Stations {
         version.intValue++
     }
 
-    class Shown(val scene: MapScene, val heard: Map<String, Heard>, val cq: Int, val calling: Int, val dx: Pair<String, Double>?)
+    class Shown(val scene: MapScene, val heard: Map<String, Heard>, val cq: Int, val calling: Int, val dx: Pair<String, Double>?, val hearers: Map<String, HeardYou>)
+
+    /** A signal's strength on the map, 0.05..1: -26 dB and under to +2 and over. */
+    private fun strength(snr: Int) = ((snr + 26) / 28f).coerceIn(0.05f, 1f)
 
     /** What the map shows now. */
-    fun shown(band: Int, me: String, grid: String): Shown {
+    fun shown(band: Int, me: String, grid: String, qsos: Boolean, hears: List<HeardYou>): Shown {
         val now = SystemClock.elapsedRealtime()
         val here = all.values.filter { it.band == band && now - it.at < HEARD }
         val home = MapData.place(me, grid)
@@ -99,36 +108,98 @@ internal object Ft8Stations {
         for (s in here) MapData.place(s.call, s.grid)?.let { places[s.call] = it }
         var cq = 0
         var calling = 0
-        val marks = here.mapNotNull { s ->
+        val hearers = hears.associateBy { it.call }
+        val marks = here.mapNotNullTo(ArrayList()) { s ->
             val toMe = s.toMeAt != 0L && now - s.toMeAt < CALLING
             if (toMe) calling++ else if (s.cq) cq++
-            val p = places[s.call] ?: return@mapNotNull null
+            val p = places[s.call] ?: return@mapNotNullTo null
             // in eighths, as OpenX6100's: the squares don't change every second
             val alpha = 1f - 0.65f * ((now - s.at) * 8 / HEARD) / 8f
+            val k = strength(s.snr)
+            val ring = if (s.call in hearers) HearsC else null
             when {
-                toMe -> MapMark(s.call, p, CallingC, 1f, 2, CallingC)
-                s.cq -> MapMark(s.call, p, CqSq, alpha, 1, Color(0xFFCFEED2))
-                else -> MapMark(s.call, p, OtherC, alpha, 0, null)
+                toMe -> MapMark(s.call, p, CallingC, 1f, 2, CallingC, k, ring)
+                s.cq -> MapMark(s.call, p, CqSq, alpha, 1, Color(0xFFD6F7DD), k, ring)
+                else -> MapMark(s.call, p, OtherC, alpha, 0, null, k, ring)
             }
         }
         val done = HashSet<String>()
-        val links = here.mapNotNull { s ->
-            if (s.to.isEmpty() || s.to == me || now - s.at >= LINK) return@mapNotNull null
-            val a = places[s.call] ?: return@mapNotNull null
-            val b = places[s.to] ?: return@mapNotNull null
-            if (!done.add(listOf(s.call, s.to).sorted().joinToString("|"))) return@mapNotNull null   // both heard: one line
-            MapLink(a, b, LinkC, 1.2f)
+        val links = (if (qsos) here else emptyList()).mapNotNullTo(ArrayList()) { s ->
+            if (s.to.isEmpty() || s.to == me || now - s.at >= LINK) return@mapNotNullTo null
+            val a = places[s.call] ?: return@mapNotNullTo null
+            val b = places[s.to] ?: return@mapNotNullTo null
+            if (!done.add(listOf(s.call, s.to).sorted().joinToString("|"))) return@mapNotNullTo null   // both heard: one line
+            MapData.link(a, b, LinkC, 1.1f)
+        }
+        // who hears you: a line from you to each, brighter the better they do; those not heard here get a dot too
+        val dim = if (hearers.size <= 15) 1f else Math.pow(15.0 / hearers.size, 0.65).toFloat()      // many: they'd add up to white
+        for (y in hearers.values) {
+            val p = MapData.place(y.call, y.grid) ?: continue
+            if (y.call !in places) marks.add(MapMark(y.call, p, HearsC, 1f, 0, null, strength(y.snr)))
+            if (home != null) links.add(MapData.link(home, places[y.call] ?: p, HearsC.copy(alpha = (0.35f + 0.6f * strength(y.snr)) * dim), 1.2f))
         }
         val dx = home?.let { h -> places.map { (c, p) -> c to MapData.distance(h, p).first }.maxByOrNull { it.second } }
-        return Shown(MapScene(home, me.ifEmpty { "you" }, MapData.continent(me, grid), marks, links), here.associateBy { it.call }, cq, calling, dx)
+        return Shown(MapScene(home, me.ifEmpty { "you" }, MapData.continent(me, grid), marks, links), here.associateBy { it.call }, cq, calling, dx, hearers)
     }
 }
 
-private val CqSq = Color(0xFF22DD33)
-private val CallingC = Color(0xFFFFDD22)
-private val OtherC = Color(0xFF1F8A2A)
-private val YouC = Color(0xFFFF9D1A)
-private val LinkC = Color(0x8CDCDCE1)
+/**
+ * Who hears you (Randal, 2026-12-21): PSK Reporter's live reports of your call, on the band you're on, while FT8 is
+ * open and it's switched on. Only what's reported from then on; the last 15 minutes show. The phone asks PSK Reporter
+ * itself, in Remote too. Main thread.
+ */
+internal object Ft8Heard {
+    private const val SHOWN = 15 * 60
+    private var prefs: android.content.SharedPreferences? = null
+    val on = MutableStateFlow(false)
+    val qsos = MutableStateFlow(true)            // the lines between stations heard in a QSO
+    val state = MutableStateFlow(LinkState.OFF)
+    val version = mutableIntStateOf(0)
+    private val all = LinkedHashMap<String, HeardYou>()
+    private var feed: PskFeed? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun init(ctx: android.content.Context) {
+        val p = ctx.getSharedPreferences("ft8", android.content.Context.MODE_PRIVATE)
+        prefs = p
+        on.value = p.getBoolean("psk", false)
+        qsos.value = p.getBoolean("qsos", true)
+    }
+    fun setOn(v: Boolean) { on.value = v; prefs?.edit()?.putBoolean("psk", v)?.apply() }
+    fun setQsos(v: Boolean) { qsos.value = v; prefs?.edit()?.putBoolean("qsos", v)?.apply() }
+
+    /** Listens to what's wanted now. band: metres, 0 = not on an FT8 band. */
+    fun sync(open: Boolean, band: Int, call: String) {
+        val me = call.trim().uppercase()
+        val key = "$band|$me"
+        val want = open && on.value && band > 0 && me.length in 3..12 && me.all { it in 'A'..'Z' || it in '0'..'9' || it == '/' }
+        val f = feed
+        if (f != null && (!want || f.key != key)) { f.stop(); feed = null }
+        if (!want) {
+            state.value = if (open && on.value && me.isEmpty()) LinkState.NEEDS_CALL else LinkState.OFF
+            if (!on.value && all.isNotEmpty()) { all.clear(); version.intValue++ }
+            return
+        }
+        if (feed != null) return
+        if (keyShown != key) { all.clear(); version.intValue++; keyShown = key }
+        var mine: PskFeed? = null
+        fun post(g: () -> Unit) = main.post { if (feed === mine) g() }        // from one that was left: nothing
+        mine = PskFeed(key, me, "${band}m", "FT8", Spots.connector(PskFeed.HOST, PskFeed.PORT), { post { state.value = it } },
+            { r -> post { all.remove(r.call); all[r.call] = r; while (all.size > 500) all.remove(all.keys.first()); version.intValue++ } })
+        feed = mine
+        mine.start()
+    }
+    private var keyShown = ""
+
+    fun shown(): List<HeardYou> = if (!on.value) emptyList() else (System.currentTimeMillis() / 1000).let { t -> all.values.filter { t - it.at < SHOWN } }
+}
+
+private val CqSq = Color(0xFF3CF06E)
+private val CallingC = Color(0xFFFFDD32)
+private val OtherC = Color(0xFF46BE96)
+private val YouC = Color(0xFFFFA028)
+private val LinkC = Color(0xBFAACDFF)
+private val HearsC = Color(0xFF42A5F5)          // OpenX6100's "heard you"
 private val Dark = Color(0xBF0A0A0E)
 
 internal fun km(v: Double) = "%,d km".format(java.util.Locale.US, v.roundToInt()).replace(',', ' ')
@@ -144,16 +215,21 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
     LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
     val band = Ft8.bandFreq(freq)?.first ?: 0
     val load = MapData.state
-    val shown = remember(version, tick, me, grid, band, load) { Ft8Stations.shown(band, me, grid) }
+    val psk by Ft8Heard.on.collectAsState()
+    val qsos by Ft8Heard.qsos.collectAsState()
+    val heardYou by Ft8Heard.version
+    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown()) }
+    var switches by remember { mutableStateOf(false) }
     val scene = shown.scene.let { s -> if (full) s else s.copy(marks = s.marks.map { if (it.rank == 2) it else it.copy(label = null) }) }
     Box(modifier.clipToBounds()) {
-        WorldMap(state, scene, bottom = if (full) LEGEND else 0, square = if (full) 8f else 7f) { m ->
+        WorldMap(state, scene, bottom = if (full) LEGEND else 0, small = !full) { m ->
             val s = shown.heard[m.id]
+            val y = shown.hearers[m.id]?.let { "  hears you ${it.snr} dB".replace('-', '−') } ?: ""
             val h = scene.home
             val d = if (h != null) MapData.distance(h, m.place).let { "  ${km(it.first)}  az ${it.second.roundToInt() % 360}" } else ""
             val what = s?.let { (if (it.cq) "  ${it.text.substringBefore(" ${m.id}").substringBefore(" <")}" else "") + "  ${it.snr} dB".replace('-', '−') } ?: ""
             // no grid heard: say where its call puts it
-            "${m.id}$what  ${m.place.where}$d"
+            "${m.id}$what$y  ${m.place.where}$d"
         }
         if (load == MapData.Load.FAILED) Text("The map couldn't be loaded.", color = Amb, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
         if (full) {
@@ -162,13 +238,26 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Status("FT8${if (band > 0) " $band m" else ""}${last?.let { " · decoded ${hms(it)}" } ?: ""} · ${shown.heard.size} stations")
                 Status("${shown.cq} CQ · ${shown.calling} calling you${shown.dx?.let { " · DX ${it.first} ${km(it.second)}" } ?: ""}")
+                if (psk) Status(when (Ft8Heard.state.collectAsState().value) {
+                    LinkState.CONNECTED -> "${shown.hearers.size} heard you · last 15 min"
+                    LinkState.NEEDS_CALL -> "who hears me: your callsign is missing"
+                    LinkState.NO_INTERNET -> "who hears me: no internet"
+                    LinkState.FAILED -> "PSK Reporter: no connection, trying again"
+                    LinkState.CONNECTING -> "PSK Reporter: connecting"
+                    LinkState.OFF -> "who hears me: not on an FT8 band"
+                }, HearsC)
                 if (scene.home == null && load == MapData.Load.READY) Status("Your callsign or grid is missing: Apps → My station", Amb)
             }
-            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(LEGEND.dp).background(Color(0xC70A0A0E)).padding(start = 10.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Key(CqSq, "CQ"); Key(CallingC, "calling you"); Key(OtherC, "other"); Key(LinkC, "QSOs heard", line = true); Key(YouC, "you")
-                Text("hollow: placed by callsign", color = Dim, fontSize = 10.sp, maxLines = 1)
+            Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(LEGEND.dp).background(Color(0xB3060A14)).padding(start = 10.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+                Key(CqSq, "CQ"); Key(CallingC, "calling you"); Key(OtherC, "other")
+                if (qsos) Key(LinkC, "QSOs heard", line = true)
+                if (psk) Key(HearsC, "heard you", line = true)
+                Key(YouC, "you")
+                Text("hollow: by callsign", color = Dim, fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
+                Choice("Layers", switches) { switches = !switches }
+                Choice("3D", MapLook.tilt < MapView.FLAT) { MapLook.lay(if (MapLook.tilt < MapView.FLAT) MapView.FLAT else MapView.BACK) }
                 Row(Modifier.height(26.dp).border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))) {
                     listOf(MapMode.WORLD to "World", MapMode.AUTO to "Auto", MapMode.CLOSE to "Close").forEach { (m, t) ->
                         val on = state.mode == m
@@ -177,6 +266,19 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
                             Text(t, color = if (on) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                         }
                     }
+                }
+            }
+            if (switches) {
+                Box(Modifier.fillMaxSize().padding(bottom = LEGEND.dp).pointerInput(Unit) { detectTapGestures { switches = false } })
+                val l = MapLook.layers
+                Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = (LEGEND + 6).dp).width(270.dp).glass(14).background(Color(0xE60A0E1A))
+                    .pointerInput(Unit) { detectTapGestures { } }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val wide = Modifier.fillMaxWidth()
+                    Toggle("Who hears me", psk, wide, sub = "PSK Reporter") { Ft8Heard.setOn(it) }
+                    Toggle("Heat map", l.heat, wide, sub = "where signals come from") { MapLook.set(l.copy(heat = it)) }
+                    Toggle("QSOs heard", qsos, wide, sub = "lines") { Ft8Heard.setQsos(it) }
+                    Toggle("Signal columns", l.columns, wide, sub = "in 3D") { MapLook.set(l.copy(columns = it)) }
+                    Toggle("Moving lights", l.motion, wide) { MapLook.set(l.copy(motion = it)) }
                 }
             }
         } else if (state.mode == MapMode.HAND) {
@@ -192,12 +294,20 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
 private const val LEGEND = 30   // dp
 
 @Composable
+private fun Choice(t: String, on: Boolean, tap: () -> Unit) {
+    Box(Modifier.height(26.dp).clip(RoundedCornerShape(5.dp)).background(if (on) Acc.copy(alpha = 0.22f) else Color.Transparent)
+        .border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clickable(onClick = tap).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        Text(t, color = if (on) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
 private fun Status(t: String, c: Color = Txt) = Text(t, color = c, fontSize = 11.sp, modifier = Modifier.background(Dark).padding(horizontal = 6.dp, vertical = 1.dp))
 
 @Composable
 private fun Key(c: Color, t: String, line: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box((if (line) Modifier.width(14.dp).height(2.dp) else Modifier.size(9.dp)).background(c))
+        Box((if (line) Modifier.width(14.dp).height(2.dp) else Modifier.size(8.dp).clip(CircleShape)).background(c))
         Text(t, color = Txt, fontSize = 10.5.sp, maxLines = 1)
     }
 }

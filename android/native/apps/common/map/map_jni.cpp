@@ -28,12 +28,10 @@ static jdoubleArray view(JNIEnv *env, const droidmap::View &v) {
 
 extern "C" {
 
-JNIEXPORT jboolean JNICALL FN(load)(JNIEnv *env, jobject, jbyteArray map, jbyteArray cty) {
-  std::vector<uint8_t> m((size_t)env->GetArrayLength(map));
-  env->GetByteArrayRegion(map, 0, (jsize)m.size(), reinterpret_cast<jbyte *>(m.data()));
+JNIEXPORT jboolean JNICALL FN(load)(JNIEnv *env, jobject, jbyteArray cty) {
   std::string c((size_t)env->GetArrayLength(cty), '\0');
   env->GetByteArrayRegion(cty, 0, (jsize)c.size(), reinterpret_cast<jbyte *>(&c[0]));
-  return droidmap::load(m, c);
+  return droidmap::load(c);
 }
 
 /* lat \t lon \t merc \t approx \t continent \t where; "" if it can't be placed */
@@ -69,15 +67,6 @@ JNIEXPORT jdoubleArray JNICALL FN(path)(JNIEnv *env, jobject, jdouble lat1, jdou
 JNIEXPORT jdoubleArray JNICALL FN(distance)(JNIEnv *env, jobject, jdouble lat1, jdouble lon1, jdouble lat2, jdouble lon2) {
   const double d[2] = {droidmap::distanceKm(lat1, lon1, lat2, lon2), droidmap::bearing(lat1, lon1, lat2, lon2)};
   return doubles(env, d, 2);
-}
-
-JNIEXPORT jboolean JNICALL FN(render)(JNIEnv *env, jobject, jdouble lon, jdouble merc, jdouble px, jint w, jint h, jintArray out) {
-  if (w <= 0 || h <= 0 || env->GetArrayLength(out) < w * h) return JNI_FALSE;
-  jint *p = env->GetIntArrayElements(out, nullptr);
-  if (!p) return JNI_FALSE;
-  bool ok = droidmap::render({lon, merc, px}, reinterpret_cast<uint32_t *>(p), w, h);
-  env->ReleaseIntArrayElements(out, p, 0);
-  return ok;
 }
 
 }  // extern "C"

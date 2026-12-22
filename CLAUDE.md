@@ -250,7 +250,8 @@ them there keeps DL1BZ cherry-picks conflict-free.
 
 Decided; don't widen these without a reason.
 
-- **arm64-v8a only.** One target device. No armeabi-v7a, no x86 emulator builds.
+- **arm64-v8a only.** One target device. No armeabi-v7a, no x86 emulator builds
+  (`tools/emulator/run.sh`: a virtual phone that runs the arm64 app, for looking without the phone).
 - **minSdk 31.** Avoids a long tail of compatibility paths.
 - targetSdk must declare `foregroundServiceType` — required for the background
   operation in decision 4.

@@ -225,7 +225,7 @@ internal object Spots {
     }
 
     /** A connection over a network that has the internet: the app's own one may be the radio's Ethernet. */
-    private fun connector(host: String, port: Int): () -> Socket = {
+    internal fun connector(host: String, port: Int): () -> Socket = {
         val net = internet() ?: throw NoInternet()
         val a = net.getAllByName(host).let { l -> l.firstOrNull { it is Inet4Address } ?: l.first() }
         net.socketFactory.createSocket().also { s ->

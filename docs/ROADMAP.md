@@ -6,9 +6,10 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-21, evening:* **FT8 step B (the map: Map G2, Split G7) built, not reviewed, not on the phone.** Next review:
-`5a0098ed..HEAD` (step A's round-3 fixes and step B). Randal asked for an eye-candy version of the map: pictures WM1-WM18,
-waiting for his pick (APPS-PLAN.md).
+*2026-12-21, night:* **FT8 step B (Map G2, Split G7) built with the eye-candy map Randal picked** (WM1's look, WM6's
+angle: tilt with two fingers, 3D button, Layers box with heat map and "Who hears me" from PSK Reporter; APPS-PLAN.md).
+Tried on a virtual phone (`tools/emulator`), **not on the S26 yet**. Code review from `5a0098ed`. **Next:** install (ask
+Randal; wireless debugging), he checks the gestures, speed and warmth; then FT8 transmit.
 
 *Offload 2026-12-21.* Branch `m3-app`, pushed, tree clean. **FT8 screen step A (G1 list, receive only) built and
 installed 2026-12-21** (Randal asked): server on the PC (user service restarted) and app 5a0098ed on the phone (adb over

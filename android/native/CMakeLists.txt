@@ -170,8 +170,8 @@ set(OXMAP ${REPO}/third_party/openx6100-map)   # kept as it came
 add_library(droidmap SHARED
   apps/common/map/map_jni.cpp
   apps/common/map/world_map.cpp
-  ${OXMAP}/map_render.cpp ${OXMAP}/geo.cpp ${OXMAP}/callsign_place.cpp)
+  ${OXMAP}/geo.cpp ${OXMAP}/callsign_place.cpp)
 target_compile_features(droidmap PRIVATE cxx_std_20)
-target_compile_options(droidmap PRIVATE -O2 -Wall -fvisibility=hidden)   # O2 in the Debug build too: it draws the map
+target_compile_options(droidmap PRIVATE -O2 -Wall -fvisibility=hidden)
 target_include_directories(droidmap PRIVATE apps/common/map ${OXMAP})
 target_link_options(droidmap PRIVATE "-Wl,-z,max-page-size=16384")

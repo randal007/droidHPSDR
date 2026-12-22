@@ -1442,8 +1442,9 @@ private fun AboutSheet() {
     )
     Text("github.com/randal007/droidHPSDR", color = Acc, fontSize = 12.sp)
     Text(
-        "The apps' map: OpenX6100's map code; land and borders from Natural Earth (public domain); countries from AD1C's " +
-            "cty.dat (country-files.com, MIT).",
+        "The apps' map: the Earth by day and by night from NASA's Earth Observatory (Blue Marble, Black Marble); relief, land " +
+            "and borders from Natural Earth (public domain); countries from AD1C's cty.dat (country-files.com, MIT); map code " +
+            "from OpenX6100. Who hears you: PSK Reporter (pskreporter.info).",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

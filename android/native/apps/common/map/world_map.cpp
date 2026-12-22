@@ -7,7 +7,6 @@
 
 #include "callsign_place.hpp"
 #include "geo.hpp"
-#include "map_render.hpp"
 
 #include <atomic>
 #include <mutex>
@@ -17,16 +16,14 @@ namespace geo = x6100::js8::geo;
 namespace droidmap {
 
 /* written once by load(), read only after `ready` */
-static x6100::js8::map::MapData data;
 static x6100::js8::CountryFile countries;
 static std::atomic<bool> ready{false};
 static std::mutex loading;
 
-bool load(const std::vector<uint8_t> &map, const std::string &cty) {
+bool load(const std::string &cty) {
   std::lock_guard<std::mutex> l(loading);
   if (ready) return true;
-  bool ok = data.parse(map);
-  ok = countries.parse(cty) && ok;
+  const bool ok = countries.parse(cty);
   ready = ok;
   return ok;
 }
@@ -84,17 +81,5 @@ std::vector<double> path(double lat1, double lon1, double lat2, double lon2, int
 
 double distanceKm(double lat1, double lon1, double lat2, double lon2) { return geo::distance_km({lat1, lon1}, {lat2, lon2}); }
 double bearing(double lat1, double lon1, double lat2, double lon2) { return geo::bearing_deg({lat1, lon1}, {lat2, lon2}); }
-
-bool render(const View &v, uint32_t *argb, int w, int h) {
-  if (!ready || w <= 0 || h <= 0) return false;
-  geo::View g;
-  g.lon_c = v.lon;
-  g.merc_c = v.merc;
-  g.px_deg = v.px;
-  g.width = w;
-  g.height = h;
-  x6100::js8::map::render(data, g, argb, w);
-  return true;
-}
 
 }  // namespace droidmap

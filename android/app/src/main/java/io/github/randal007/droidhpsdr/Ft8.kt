@@ -94,6 +94,7 @@ object Ft8 {
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
+        Ft8Heard.init(ctx)
         rxHz.value = prefs?.getInt("rxHz", 1500) ?: 1500
         view.value = View.entries.firstOrNull { it.name == prefs?.getString("view", null) } ?: View.LIST
     }
@@ -139,6 +140,7 @@ object Ft8 {
         isOpen = false
         setUp = false
         engine.ft8On(false)
+        Ft8Heard.sync(false, 0, "")
         restoreIfLive()
     }
 
@@ -201,6 +203,7 @@ object Ft8 {
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()
+        Ft8Heard.sync(isOpen, bandFreq(Radio.freq.value)?.first ?: 0, Spots.call.value)
         val rows = engine.awfTake()
         if (rows.isNotEmpty()) awf.push(rows)
     }
@@ -255,11 +258,9 @@ internal fun Ft8Screen(close: () -> Unit) {
         })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            when (view) {
-                Ft8.View.LIST -> AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, onTap = { Ft8.setRx(it) })
-                Ft8.View.MAP -> Ft8Map(Modifier.weight(1f).fillMaxWidth(), full = true, freq)
-                Ft8.View.SPLIT -> Ft8Map(Modifier.fillMaxWidth().height(124.dp), full = false, freq)
-            }
+            if (view == Ft8.View.LIST) AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, onTap = { Ft8.setRx(it) })
+            // one map for Map and Split: its pictures stay loaded from one to the other
+            else Ft8Map(if (view == Ft8.View.MAP) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(124.dp), full = view == Ft8.View.MAP, freq)
             if (view != Ft8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
                 BandActivity(Modifier.weight(1.5f).fillMaxHeight().background(Color(0xFF070B14)), me)
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))

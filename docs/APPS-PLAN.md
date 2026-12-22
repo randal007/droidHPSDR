@@ -67,9 +67,21 @@ tap picks; World / Auto / Close), FT8's stations `Ft8Map.kt`, who sent a message
 **Eye candy for the map (Randal, 2026-12-21):** the map was made for the X6100's small processor; what can the S26 do?
 Pictures WM1-WM18 in `~/Pictures/droidhpsdr-mockups/ft8-map-candy` (`tools/mockups/layouts26.js`, `map-candy.sh`; a WebGL
 shader, so it ports to GLES). **He really likes WM1's look (the Earth now: NASA day and night, grey line) and WM6's angle
-(the map laid back).** Round 2 puts the two together: WM13-WM17, film WM18 (flat to laid back). Waiting for his pick.
-To build it: a GLES view in place of WorldMap.kt's base (its scene, views and labels stay), textures of about 8 MB in
-the APK (NASA Blue Marble and Black Marble, public domain).
+(the map laid back).** Round 2 puts the two together: WM13-WM17, film WM18 (flat to laid back). **Built 2026-12-21**
+(Randal: "Yeah, let's do that"):
+- **Fingers:** one moves the map; two zoom and move it; both up or down together tilt it (up = lay back). Tilting keeps
+  World / Auto / Close; moving leaves them (tap one to go back). The **3D** button goes between flat and WM14's angle.
+- **Layers** (a box on the map, all kept on the phone): **Who hears me** (PSK Reporter, off at first), **Heat map** (off),
+  QSOs heard (on), Signal columns (off; only in 3D), Moving lights (on).
+- **Who hears me:** PskFeed.kt, a small MQTT client for PSK Reporter's live feed (how it works: OpenX6100's
+  psk_reporter.c), over a network that has the internet (Spots' chooser). Your call, your band, FT8, last 15 minutes, only
+  what's reported from then on. Blue lines, brighter the better you're heard, dimmer when there are many; a blue ring on
+  a station you hear too. Only connected while FT8 is open and it's on.
+- **Drawing:** MapGl.kt (GLES 3), the sums in MapMath.kt (`./gradlew mapTest pskTest`), fingers and views in WorldMap.kt.
+  OpenX6100's map_render is gone (the GPU draws js8_map.bin's borders itself). Pictures: 5.0 MB in the APK, about 125 MB
+  of graphics memory while the map shows.
+- **Tried on a virtual phone** (`tools/emulator`) with made-up stations and PSK Reporter's real feed. **Not on the S26
+  yet: speed, warmth and battery there are not known** (Moving lights redraws 30 times a second; off = only on change).
 
 ## FT8: which decoder (bake-off 2026-12-19)
 
