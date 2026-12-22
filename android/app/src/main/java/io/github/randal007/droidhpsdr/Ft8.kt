@@ -91,6 +91,7 @@ object Ft8 {
     private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double)
     private var saved: Saved? = null               // what FT8 found, to put back
     private var savedOn = ""                       // on which engine: "direct" or "remote"
+    private var lastFreq = 0L
     private var setUp = false                      // the running radio is set for FT8
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private fun engineKey() = if (engine === Native) "direct" else "remote"
@@ -204,6 +205,7 @@ object Ft8 {
         if (isOpen) setUpRadio()
         val band = bandNow()
         val now = System.currentTimeMillis()
+        if (live() && abs(Radio.freq.value - lastFreq) > 1000) { if (lastFreq != 0L) Ft8Tx.moved(); lastFreq = Radio.freq.value }
         if (live()) bands.note(band, now)
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
@@ -336,7 +338,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         when {
             !running -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp)
             muted -> Text("AF all the way down: nothing to decode", color = Amb, fontSize = 11.5.sp)
-            off != null -> Text("your clock is about %.1f s off: signals look %s".format(abs(off), if (off > 0) "late" else "early"), color = Amb, fontSize = 11.5.sp)
+            off != null -> Text("%s clock is about %.1f s off: signals look %s".format(if (engine === Native) "your" else "the server's", abs(off), if (off > 0) "late" else "early"), color = Amb, fontSize = 11.5.sp)
             slots == 0 -> Text("first decode after the next whole slot", color = Dim, fontSize = 11.5.sp)
             else -> Text("decoded $count · %.1f s".format(ms / 1000.0), color = Dim, fontSize = 11.5.sp)
         }

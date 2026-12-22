@@ -100,6 +100,13 @@ internal object Ft8Tx {
         if (f.size >= 15) state.value = State(n(0) == 1, n(1) == 1, n(2), f[3], f[4], f[5], f[6], f[7], f[8], n(9) == 1, n(10), n(11), n(12), n(13), n(14) == 1)
     }
 
+    /** Another frequency: who was picked or called isn't there. (Armed, the core stops by itself and says so.) */
+    fun moved() {
+        picked.value = null
+        ask = null
+        if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
+    }
+
     fun closed() { picked.value = null; ask = null; state.value = State(); sent = emptyList() }
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }

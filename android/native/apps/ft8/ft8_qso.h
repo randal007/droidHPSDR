@@ -53,7 +53,9 @@ typedef struct {
   int dx_hz;               /* where they were heard last */
   int tries;               /* this message sent, with no answer */
   int hold;                /* you call them, but they're working someone: wait */
-  int closing;             /* RR73 went out: this many own slots more for a 73 or a repeated R-report */
+  int closing;             /* nothing more to send, but this many own slots more for what they may still say: a 73 or a
+                            * repeated R-report after RR73, the answer to the last try of a report */
+  int closing_why;         /* QSTOP_* when it runs out */
   int logged;
   char text[14];
   /* the last QSO: they may not have heard its end */

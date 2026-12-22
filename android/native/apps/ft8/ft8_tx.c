@@ -44,6 +44,8 @@ static long long dial;                         /* the frequency it was armed on;
 static int stop_why, stops;
 static char now_text[40];                      /* the message going out */
 static int64_t over_slot, done_slot;
+static long long over_dial;                    /* where the last over went out: for the log */
+static int over_hz;
 static atomic_int halt_now;
 
 static double wall(void) {
@@ -85,7 +87,8 @@ static struct { uint8_t tones[79]; double hz; } gen[2];
 static atomic_int gen_now, gen_fresh;          /* which of the two; 1 = a new over */
 static _Atomic double gen_t0;                  /* when its first tone starts, wall clock */
 
-int droid_ft8_keyed(void) { return atomic_load(&keyed) == K_ON; }
+int droid_ft8_keyed(void) { return atomic_load(&keyed) != K_OFF; }   /* the tail too: who keys into it would send silence */
+static int sending(void) { return atomic_load(&keyed) == K_ON; }
 
 int droid_ft8_mic(double *sample) {
   static long n;                               /* this thread's: the sample of the over; -1 = not begun */
@@ -133,8 +136,8 @@ static void after(int e) {                     /* what ft8_qso.c's calls gave ba
     if (q.log.have_snr) snprintf(a, sizeof a, "%+03d", q.log.snr);
     if (q.log.have_rcvd) snprintf(b, sizeof b, "%+03d", q.log.rcvd);
     snprintf(t, sizeof t, "%s|%s|%s|%s|%lld|%lld|%lld", q.log.call, q.log.grid, a, b, (long long)q.log.began, (long long)q.log.ended,
-             dial + tx_hz);
-    droid_ft8_note(FT8_NOTE_QSO, (int64_t)q.log.ended, tx_hz, t);
+             over_dial + over_hz);
+    droid_ft8_note(FT8_NOTE_QSO, (int64_t)q.log.ended, over_hz, t);
   }
   if (e & QE_STOP) stopped(q.stop == QSTOP_DONE ? FTS_DONE : FTS_NO_ANSWER);
 }
@@ -225,12 +228,12 @@ void droid_ft8_tx_state(char *buf, int size) {
   char next[40], a[8] = "", b[8] = "";
   double t = wall();
   pthread_mutex_lock(&lock);
-  ftq_next(&q, next, 1);
+  ftq_next(&q, next, !q.armed);                /* armed and nothing: waiting for them */
   if (q.dx.have_snr) snprintf(a, sizeof a, "%+03d", q.dx.snr);
   if (q.dx.have_rcvd) snprintf(b, sizeof b, "%+03d", q.dx.rcvd);
   int left = q.armed ? (int)(touched + watchdog_min * 60 - t) : 0;
-  snprintf(buf, (size_t)size, "%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d", q.armed, droid_ft8_keyed(), q.step, q.dx.call,
-           q.dx.grid, a, b, next, droid_ft8_keyed() ? now_text : "", q.hold, stop_why, stops, left > 0 ? left : 0, q.tx_seq, q.run);
+  snprintf(buf, (size_t)size, "%d\t%d\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d", q.armed, sending(), q.step, q.dx.call,
+           q.dx.grid, a, b, next, sending() ? now_text : "", q.hold, stop_why, stops, left > 0 ? left : 0, q.tx_seq, q.run);
   pthread_mutex_unlock(&lock);
 }
 
@@ -306,6 +309,8 @@ void droid_ft8_tx_poll(void) {
     } else if (t >= atomic_load(&gen_t0) + FT8_TX_LEN / 48000.0 + LEAD + FIFO) {
       unkey();
       after(ftq_sent(&q, (int64_t)t));
+    } else if ((q.over_step == QS_RR73 || q.over_step == QS_73) && strcmp(q.over.call, q.dx.call)) {
+      /* CQ or someone else was picked while the last QSO's end goes out: that's finished first, and logged (ftq_sent) */
     } else if (q.armed && (int)(slot & 1) != q.tx_seq) {
       unkey();                                 /* someone else was picked, who sends in this half */
     } else if (slot == over_slot && in < LATE && q.armed) {
@@ -315,6 +320,7 @@ void droid_ft8_tx_poll(void) {
         if (gen_set(text, tx_hz)) {
           snprintf(now_text, sizeof now_text, "%s", text);
           ftq_begin(&q);
+          over_hz = tx_hz;
           droid_ft8_note(FT8_NOTE_SENT, over_slot * 15, tx_hz, text);
         } else {
           stopped(FTS_MESSAGE);
@@ -339,6 +345,8 @@ void droid_ft8_tx_poll(void) {
         stop_why = 0;
         done_slot = over_slot = slot;
         ftq_begin(&q);
+        over_dial = dial;
+        over_hz = tx_hz;
         snprintf(now_text, sizeof now_text, "%s", text);
         atomic_store(&gen_t0, slot * 15.0 + 0.5 - LEAD);
         atomic_store(&gen_fresh, 1);

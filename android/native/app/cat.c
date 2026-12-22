@@ -225,6 +225,7 @@ static int tune_is_operators(void) { return tune && block_cat_rx_if_tune && !own
 /* may this connection start transmitting now? */
 static int may_key(int conn) {
   if (!allowed() || !conn_is_open(conn) || tune_is_operators()) return 0;
+  if (droid_ft8_keyed()) { atomic_fetch_add(&refused, 1); return 0; }   /* one would cut off the other */
   if (conn_held(conn, 1, 0)) {   /* still asking after the TX timeout: not until it says RX, or stops asking */
     atomic_fetch_add(&held_count, 1);
     return 0;
@@ -243,7 +244,7 @@ static void cw_stop(void) {
  * transmission that just ended, which would leave the next one with nobody to end it. */
 static void take(int conn) {
   if (owner && conn_is_open(owner) && owner != conn) return;
-  if (droid_tx_operator_ptt() || droid_tci_keyed() || droid_ft8_keyed()) return;
+  if (droid_tx_operator_ptt() || droid_tci_keyed()) return;
   if (!owner && (tune || transmitter->twotone || transmitter->noise)) return;   /* the operator's TUNE or PureSignal test */
   owner = conn;
   owner_us = g_get_monotonic_time();
@@ -264,7 +265,7 @@ void droid_cat_mox(int state) {
     take(cur);
   } else {
     conn_held(cur, 0, -1);
-    if (!atomic_load(&may_tx) || tune_is_operators()) return;
+    if (!atomic_load(&may_tx) || tune_is_operators() || droid_ft8_keyed()) return;   /* RX; doesn't end an FT8 over */
     owner_us = 0;   /* the poll gives it up once the radio receives: until then it still has to end it */
     if (tune) droid_tx_apply(TX_TUNE, 0);
     if (transmitter->twotone) droid_ps_apply(TXP_TWOTONE, 0);   /* also one that hasn't keyed yet */

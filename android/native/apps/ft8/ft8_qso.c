@@ -303,13 +303,14 @@ int ftq_sent(ftq *q, int64_t now) {
   q->tries++;
   switch (step) {
   case QS_REPORT: case QS_RREPORT:
-    if (q->autoseq && q->tries >= TRIES) return over(q, QSTOP_NO_ANSWER);
+    if (q->autoseq && q->tries >= TRIES) { q->closing = 1; q->closing_why = QSTOP_NO_ANSWER; }   /* the last one may still be answered */
     return 0;
   case QS_RR73: {
     int e = log_it(q, now);
     if (!q->autoseq) return e;
     if (q->run) return e | over(q, QSTOP_DONE);
     q->closing = 2;
+    q->closing_why = QSTOP_DONE;
     return e;
   }
   case QS_73: { int e = log_it(q, now); return e | over(q, QSTOP_DONE); }
@@ -323,5 +324,5 @@ int ftq_sent(ftq *q, int64_t now) {
 
 int ftq_idle(ftq *q) {
   if (!q->closing) return 0;
-  return --q->closing == 0 ? over(q, QSTOP_DONE) : 0;
+  return --q->closing == 0 ? over(q, q->closing_why) : 0;
 }

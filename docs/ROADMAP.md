@@ -8,9 +8,10 @@ next, what's waiting on whom. Session history lives in git and in
 
 *2026-12-21, late night:* **FT8 is complete: transmit, auto sequence, the log** (Randal: "Finish the app transmit and all the
 features we want"; APPS-PLAN.md "FT8 transmit"). Built and tested on the PC: whole QSOs both ways through the simulated radio
-against stations that answer (`tools/ft8/robot.c`), also with the real app on the virtual phone. **Not on the phone, nothing
-sent on the air yet. LINK_PROTO 10: app and server go together.** **Next:** install both (ask Randal), then the radio test:
-a dummy load or low drive first.
+against stations that answer (`tools/ft8/robot.c`), also with the real app on the virtual phone. Code review rounds 1 and 2 of `63506acb..HEAD` done, all
+findings fixed; round 2's fixes (the last commit) are not reviewed. **Not on the phone, nothing sent on the air yet. LINK_PROTO 10: app and server go together.** **Next:** install both (ask Randal), then the radio test:
+a dummy load or low drive first. The host test `ps` misses its "no data ... then shows the dropout" check about 1 run in 3, before
+this work too: it samples too soon after the freeze.
 
 *2026-12-21, night:* **FT8 step B (Map G2, Split G7) built with the eye-candy map Randal picked** (WM1's look, WM6's
 angle: tilt with two fingers, 3D button, Layers box with heat map and "Who hears me" from PSK Reporter; APPS-PLAN.md).

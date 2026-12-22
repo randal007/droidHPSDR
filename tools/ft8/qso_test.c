@@ -64,7 +64,9 @@ int main(void) {
   rx(6, 3, "VE7XYZ K1ABC +02"); is("K1ABC VE7XYZ R+03", "...a report with a plus");
   for (int i = 0; i < 5; i++) sent(7 + 2 * i);
   ck(q.armed, "a report 5 times without an answer: still on", nx()); e = sent(17);
-  ck((e & QE_STOP) && q.stop == QSTOP_NO_ANSWER && !q.armed && !q.logged, "...the 6th: given up, not logged", nx());
+  ftq w = q; ck(!e && w.armed, "...the 6th: nothing more goes out, but their answer to it still counts", nx()); rx(18, 3, "VE7XYZ K1ABC RR73"); is("K1ABC VE7XYZ 73", "...if it comes: 73");
+  q = w; is("-", "...else nothing"); e = ftq_idle(&q);
+  ck((e & QE_STOP) && q.stop == QSTOP_NO_ANSWER && !q.armed && !q.logged, "...given up a slot later, not logged", nx());
   /* you call CQ */
   start("VE7XYZ", 1); q.cq_seq = 1; ftq_cq(&q, 0); is("CQ VE7XYZ CN89", "CQ"); ck(q.tx_seq == 1, "...in the half you chose", "");
   strcpy(q.cq_mod, "DX"); is("CQ DX VE7XYZ CN89", "CQ DX"); q.cq_mod[0] = 0;

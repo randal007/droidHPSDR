@@ -67,6 +67,11 @@ try:
         opts(s=1-seq(),**k); cmd('fc 0 0 cq'); nxt(1.2)
     go(); a=tx(); cmd('fc 0 0 halt'); w(.5); b=tx(); s=st(); ck('Halt: receive at once, TX off',a['onair']+b['onair']+s['armed']=='100',f'{a} {b} {s}')
     go(); a=tx(); cmd('fc 0 0 off'); w(.5); b=tx(); s=st(); till(13.7); c=tx(); ck('Enable TX off: this one is finished',a['onair']+b['onair']+c['onair']+s['armed']=='1100',f'{b} {c} {s}')
+    # --- the last message is finished, whatever is picked meanwhile (code review 2)
+    cmd('fc 0 0 halt'); w(.8)
+    if into()>13.5: till(.3)
+    mine=1-seq(); opts(s=1-mine); cmd(f'fc 0 0 call|{"000015" if mine==0 else "000000"}|900|-7|VE7XYZ W9ZZZ R-12'); nxt(1.0); a=tx(); cmd('fc 0 0 cq'); w(.5); opts(s=1-mine,hz=1700); w(4); b=tx(); till(13.8); st(); q=[x for x in seen if x[-1]=='-2']
+    ck('CQ (the other half) pressed while RR73 goes out: RR73 is finished',a['onair']+b['onair']=='11',f'{a} {b}'); ck('...and the QSO logged, where it was sent',q[-1][5].startswith('W9ZZZ||-07|-12|') and q[-1][5].endswith('|14075500'),q[-1]); nxt(1.5); a=tx(); s=st(); ck('...then CQ, in its half',a['onair']=='1' and s['now']=='CQ VE7XYZ CN89',f'{a} {s}')
     # --- the operator
     go(); cmd('ptt 0 1'); w(.4); a=tx(); s=st(); cmd('ptt 0 0'); w(.8); b=tx(); ck('PTT pressed meanwhile: it is the operator\'s, FT8 stops',a['onair']+b['onair']+s['armed']+s['sending']=='1000' and s['why']=='29',f'{a} {b} {s}')
     cmd('tci 3 1'); go(); cmd('tcimox 1 0'); w(.4); cmd('tcimox 0 0'); w(.4); a=tx(); s=st(); ck('a TCI program asks for TX and RX meanwhile: the over goes on',a['onair']+s['sending']+s['armed']=='111',f'{a} {s}'); till(13.7); cmd('fc 0 0 halt'); w(.3)

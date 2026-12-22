@@ -31,7 +31,7 @@ void droid_ft8_tx_poll(void);            /* loop thread, every round */
 void droid_ft8_tx_end(int why);          /* loop thread: disarm (transmit.c is already back in receive, or about to be) */
 void droid_ft8_tx_stop(void);            /* radio_core.c's stop, back in receive */
 void droid_ft8_operator(void);           /* loop thread: PTT, TUNE...: the radio is the operator's */
-int droid_ft8_keyed(void);               /* an over is going out */
+int droid_ft8_keyed(void);               /* an over is going out, or its MOX is on its way off */
 int droid_ft8_mic(double *sample);       /* the protocol thread, each TX sample: 1 = FT8's, not the microphone's */
 
 /* The tones as sound: sample n of an over (48 kHz, 0..FT8_TX_LEN-1), phase carried in *ph. For the test too. */
