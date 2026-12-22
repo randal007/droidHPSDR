@@ -43,7 +43,6 @@ static double armed_at;
 static long long dial;                         /* the frequency it was armed on; 0 = not taken yet */
 static int stop_why, stops;
 static char now_text[40];                      /* the message going out */
-static int over_step;
 static int64_t over_slot, done_slot;
 static atomic_int halt_now;
 
@@ -306,7 +305,7 @@ void droid_ft8_tx_poll(void) {
       unkey();
     } else if (t >= atomic_load(&gen_t0) + FT8_TX_LEN / 48000.0 + LEAD + FIFO) {
       unkey();
-      after(ftq_sent(&q, over_step, (int64_t)t));
+      after(ftq_sent(&q, (int64_t)t));
     } else if (q.armed && (int)(slot & 1) != q.tx_seq) {
       unkey();                                 /* someone else was picked, who sends in this half */
     } else if (slot == over_slot && in < LATE && q.armed) {
@@ -315,7 +314,7 @@ void droid_ft8_tx_poll(void) {
       else if (strcmp(text, now_text)) {
         if (gen_set(text, tx_hz)) {
           snprintf(now_text, sizeof now_text, "%s", text);
-          over_step = q.step;
+          ftq_begin(&q);
           droid_ft8_note(FT8_NOTE_SENT, over_slot * 15, tx_hz, text);
         } else {
           stopped(FTS_MESSAGE);
@@ -339,8 +338,7 @@ void droid_ft8_tx_poll(void) {
       } else {
         stop_why = 0;
         done_slot = over_slot = slot;
-        over_step = q.step;
-        q.committed = 1;
+        ftq_begin(&q);
         snprintf(now_text, sizeof now_text, "%s", text);
         atomic_store(&gen_t0, slot * 15.0 + 0.5 - LEAD);
         atomic_store(&gen_fresh, 1);

@@ -69,6 +69,9 @@ try:
     go(); a=tx(); cmd('fc 0 0 off'); w(.5); b=tx(); s=st(); till(13.7); c=tx(); ck('Enable TX off: this one is finished',a['onair']+b['onair']+c['onair']+s['armed']=='1100',f'{b} {c} {s}')
     # --- the operator
     go(); cmd('ptt 0 1'); w(.4); a=tx(); s=st(); cmd('ptt 0 0'); w(.8); b=tx(); ck('PTT pressed meanwhile: it is the operator\'s, FT8 stops',a['onair']+b['onair']+s['armed']+s['sending']=='1000' and s['why']=='29',f'{a} {b} {s}')
+    cmd('tci 3 1'); go(); cmd('tcimox 1 0'); w(.4); cmd('tcimox 0 0'); w(.4); a=tx(); s=st(); ck('a TCI program asks for TX and RX meanwhile: the over goes on',a['onair']+s['sending']+s['armed']=='111',f'{a} {s}'); till(13.7); cmd('fc 0 0 halt'); w(.3)
+    n0=open(S+'/app-ft8.log').read().count('no program is left'); cmd('tcimox 1 0'); w(.6); n1=open(S+'/app-ft8.log').read().count('no program is left')   # no client here: it lets go again by itself
+    ck('...and gets it when nothing is going out',(n0,n1)==(0,1),(n0,n1)); cmd('tci 3 0')
     go(); cmd('txen 0 0'); w(.6); a=tx(); s=st(); ck('Transmit enabled off: receive, FT8 stops and says why',a['onair']+s['armed']+s['sending']+s['why']=='0001',f'{a} {s}')
     opts(s=1-seq()); cmd('fc 0 0 cq'); nxt(.4); a=tx(); s=st(); ck('...and starts nothing with it off',a['onair']+s['armed']+s['why']=='001',f'{a} {s}'); cmd('txen 0 1')
     go(); cmd('freq 0 7074000'); w(.6); a=tx(); s=st(); ck('another band meanwhile: receive, nothing goes on there',a['onair']+s['armed']+s['next']=='00' and s['why']=='27',f'{a} {s}'); cmd('freq 0 14074000')
@@ -82,7 +85,7 @@ try:
         opts(s=1-seq(),hz=2950 if do is None else 1500); cmd('fc 0 0 cq'); nxt(.6); a=tx(); s=st(); ck(f'{what}: not sent, and it says why',a['onair']+s['armed']+s['sending']=='000' and s['why']==why,s)
         if undo: cmd(undo); w(.4)
     # --- over a stop and start
-    go(); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.5); a=tx(); s=st(); ck('the radio stopped and started: receive, not armed',a['onair']+s['armed']+s['sending']=='000',f'{a} {s}')
+    go(); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(1.5); a=tx(); s=st(); ck('the radio stopped and started: receive, not armed, with the right reason',a['onair']+s['armed']+s['sending']=='000' and s['why']=='30',f'{a} {s}')
 finally:
     for p in (app,sim):
         try: p.kill()

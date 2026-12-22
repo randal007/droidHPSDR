@@ -428,9 +428,9 @@ private fun BandActivity(modifier: Modifier, me: String) {
 private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.View) {
     val pick by Ft8Tx.picked.collectAsState()
     val heard = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }
-    // by the clock (hhmmss, the last 12 hours): what you sent after what was heard in the slot before it
-    val last = maxOf(Ft8.msgs.lastOrNull()?.slot ?: 0, Ft8.sent.lastOrNull()?.slot ?: 0)
-    val mine = (heard + Ft8.sent).sortedByDescending { if (it.slot > last - 120000 || last < 120000 && it.slot < 120000) it.slot else it.slot - 240000 }
+    // by the clock: what you sent after what was heard in the slot before it
+    val now = System.currentTimeMillis()
+    val mine = (heard + Ft8.sent).sortedBy { slotAge(it.slot, now) }
     Column(modifier.padding(4.dp)) {
         Text("YOUR FREQUENCY · $rx Hz", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))

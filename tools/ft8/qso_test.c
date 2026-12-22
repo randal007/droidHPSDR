@@ -21,7 +21,7 @@ static void start(const char *my, int autoseq) {
 }
 /* time: slot n starts at n*15 */
 static int rx(int n, int snr, const char *m) { return ftq_rx(&q, n * 15, 1200, snr, m, n * 15 + 13); }
-static int sent(int n) { return ftq_sent(&q, q.step, n * 15 + 13); }
+static int sent(int n) { ftq_begin(&q); return ftq_sent(&q, n * 15 + 13); }
 
 typedef struct { char text[40]; int snr; float dt, hz; int n; } found;
 static void on(void *c, const ft8d_msg *m) { found *f = c; if (!f->n++) { strcpy(f->text, m->text); f->snr = m->snr; f->dt = m->dt; f->hz = m->freq; } }
@@ -71,7 +71,7 @@ int main(void) {
   sent(1); rx(2, -15, "VE7XYZ K1ABC FN42"); is("K1ABC VE7XYZ -15", "an answer: their report");
   rx(2, -3, "VE7XYZ W9ZZZ EN52"); is("W9ZZZ VE7XYZ -03", "...a stronger one in the same slot: that one");
   rx(2, -8, "VE7XYZ N0AAA EN10"); is("W9ZZZ VE7XYZ -03", "...a weaker one: not");
-  q.committed = 1; rx(2, 9, "VE7XYZ N0BBB EN10"); is("W9ZZZ VE7XYZ -03", "...on the air already: nobody else");
+  ftq_begin(&q); rx(2, 9, "VE7XYZ N0BBB EN10"); is("W9ZZZ VE7XYZ -03", "...on the air already: nobody else");
   sent(3); rx(4, -3, "VE7XYZ W9ZZZ R-10"); is("W9ZZZ VE7XYZ RR73", "R-report: RR73"); q.rrr = 1; is("W9ZZZ VE7XYZ RRR", "...or RRR"); q.rrr = 0;
   e = sent(5); is("CQ VE7XYZ CN89", "RR73 sent: CQ again"); ck((e & QE_LOG) && q.log.rcvd == -10 && q.log.snr == -3 && !(e & QE_STOP), "...and logged", q.log.call);
   rx(6, -3, "VE7XYZ W9ZZZ R-10"); is("W9ZZZ VE7XYZ RR73", "they missed it: RR73 again"); e = sent(7); ck(!(e & QE_LOG), "...not logged twice", nx());
@@ -84,6 +84,15 @@ int main(void) {
   start("VE7XYZ", 1); ftq_call(&q, 0, 900, 3, "VE7XYZ K1ABC R-05", 10); is("K1ABC VE7XYZ RR73", "tap an R-report to you: RR73");
   e = sent(1); ck((e & QE_LOG) && q.armed, "...logged", ""); is("-", "...then quiet"); ftq_idle(&q); rx(4, 3, "VE7XYZ K1ABC R-05"); is("K1ABC VE7XYZ RR73", "...unless they ask again");
   sent(5); ftq_idle(&q); e = ftq_idle(&q); ck((e & QE_STOP) && !q.armed, "...and done", "");
+  /* what's picked while an over goes out (code review) */
+  start("VE7XYZ", 1); ftq_call(&q, 0, 900, 3, "VE7XYZ K1ABC R-05", 10); ftq_begin(&q); ftq_cq(&q, 0); e = ftq_sent(&q, 28);
+  ck((e & QE_LOG) && !strcmp(q.log.call, "K1ABC") && q.step == QS_CQ && q.armed, "CQ pressed while RR73 goes out: the QSO is logged", q.log.call);
+  start("VE7XYZ", 1); ftq_call(&q, 0, 900, 3, "VE7XYZ K1ABC R-05", 10); ftq_begin(&q); ftq_call(&q, 0, 900, 3, "VE7XYZ W9ZZZ R-07", 10); e = ftq_sent(&q, 28);
+  ck((e & QE_LOG) && !strcmp(q.log.call, "K1ABC") && !q.logged && q.tries == 0, "...someone else at the same step: the one it was sent to, only", q.log.call);
+  e = sent(3); ck((e & QE_LOG) && !strcmp(q.log.call, "W9ZZZ"), "...the other after its own RR73", q.log.call);
+  start("VE7XYZ", 1); ftq_cq(&q, 0); rx(2, 3, "VE7XYZ K1ABC FN42"); sent(3); rx(4, 3, "VE7XYZ K1ABC R-05"); ftq_begin(&q); e = rx(4, 3, "VE7XYZ K1ABC 73"); int e2 = ftq_sent(&q, 88);
+  ck((e & QE_LOG) && !(e2 & QE_LOG), "their 73 while RR73 goes out: logged once", "");
+  start("VE7XYZ", 1); ftq_call(&q, 0, 900, 3, "VE7XYZ K1ABC -05", 10); sent(1); e = rx(2, 3, "VE7XYZ K1ABC 73"); is("K1ABC VE7XYZ 73", "a plain 73 after R-report: 73"); ck(e & QE_LOG, "...and logged", "");
   /* without Auto */
   start("VE7XYZ", 0); ftq_call(&q, 0, 900, 3, "CQ K1ABC FN42", 10); rx(2, 3, "VE7XYZ K1ABC -05"); is("K1ABC VE7XYZ CN89", "Auto off: the message stays");
   ftq_pick(&q, QS_RREPORT); is("K1ABC VE7XYZ R+03", "...until you pick another"); ck(q.dx.rcvd == -5, "...their report is kept", "");

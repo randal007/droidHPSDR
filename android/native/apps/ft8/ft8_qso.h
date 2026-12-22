@@ -62,6 +62,9 @@ typedef struct {
   /* callers in one slot: the strongest, until its answer has gone on the air */
   int64_t pick_slot;
   int pick_snr, committed;
+  /* the over on the air (ftq_begin): who it's for, whatever is picked meanwhile */
+  ftq_log over;
+  int over_step, over_logged;
   /* results */
   ftq_log log;             /* QE_LOG: the QSO to write down */
   int stop;                /* QE_STOP: QSTOP_* */
@@ -78,7 +81,9 @@ void ftq_clear(ftq *q);                      /* nobody, nothing to send */
 int ftq_rx(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t now);
 /* what's to go out in the next own slot: 1 = yes, in out (40 bytes). any: also while not armed (the screen's "next") */
 int ftq_next(const ftq *q, char *out, int any);
-/* the over with this step has gone out whole */
-int ftq_sent(ftq *q, int step, int64_t now);
+/* the message goes on the air now, or takes the place of the one that had just begun */
+void ftq_begin(ftq *q);
+/* ... and has gone out whole */
+int ftq_sent(ftq *q, int64_t now);
 /* an own slot went by with nothing to send */
 int ftq_idle(ftq *q);

@@ -822,6 +822,7 @@ void droid_radio_stop(void) {
   droid_tx_stopped(1);
   droid_cat_stop();
   droid_tci_stop();
+  droid_ft8_tx_end(FTS_ENDED);   /* first, with its own reason: what's still going out is silence */
   droid_tx_off_now();
   droid_ft8_tx_stop();
   droid_oc_poll();   /* a filter board chosen while transmitting: now, not at some later start */

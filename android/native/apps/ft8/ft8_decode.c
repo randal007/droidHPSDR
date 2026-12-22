@@ -8,6 +8,7 @@
  */
 #include "ft8_decode.h"
 
+#include <math.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
@@ -72,6 +73,7 @@ typedef struct {
   void *ctx;
   int n;
   char seen[SEEN_N][40];
+  float hz[SEEN_N];
 } slot_run;
 
 /* Who sent it: the second call, without <>; "" for a CQ or free text */
@@ -88,8 +90,8 @@ static void sender(const char *msg, char out[12]) {
 /* A message found with your calls taken for granted (a priori, types 1-6) is now and then none: noise, or what's left of a
  * signal already decoded, read as one. About 1 in 80 busy slots, as a contest's "A B R grid" each time (tools: the real hour
  * of ce3tsk with two calls that aren't in it; and an answer on the simulated band moved to Antarctica). So not that form,
- * and nothing from a station that already sent something else in this slot. */
-static int made_up(const slot_run *r, const char *msg, int nap) {
+ * and nothing on top of what the same station already sent in this slot. */
+static int made_up(const slot_run *r, const char *msg, float freq, int nap) {
   char who[12], w[4][16] = { "" }, other[12];
   if (nap < 1 || nap > 6) return 0;
   if (sscanf(msg, "%15s %15s %15s %15s", w[0], w[1], w[2], w[3]) == 4 && strcmp(w[0], "CQ") && !strcmp(w[2], "R")) return 1;
@@ -97,7 +99,7 @@ static int made_up(const slot_run *r, const char *msg, int nap) {
   if (!who[0]) return 0;
   for (int i = 0; i < r->n && i < SEEN_N; i++) {
     sender(r->seen[i], other);
-    if (!strcmp(who, other)) return 1;
+    if (!strcmp(who, other) && fabsf(freq - r->hz[i]) < 50) return 1;   /* further off: a DXpedition's other stream */
   }
   return 0;
 }
@@ -107,8 +109,8 @@ static void on_decode(void *ctx, float sync, int snr, float dt, float freq, cons
   slot_run *r = ctx;
   for (int i = 0; i < r->n && i < SEEN_N; i++)
     if (!strcmp(r->seen[i], msg)) return;   /* found again by a later pass */
-  if (made_up(r, msg, nap)) return;
-  if (r->n < SEEN_N) snprintf(r->seen[r->n], sizeof r->seen[0], "%s", msg);
+  if (made_up(r, msg, freq, nap)) return;
+  if (r->n < SEEN_N) { snprintf(r->seen[r->n], sizeof r->seen[0], "%s", msg); r->hz[r->n] = freq; }
   r->n++;
   ft8d_msg m = { .snr = snr, .dt = dt, .freq = freq, .ap = nap };
   snprintf(m.text, sizeof m.text, "%s", msg);

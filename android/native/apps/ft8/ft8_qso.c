@@ -225,7 +225,7 @@ int ftq_rx(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t now)
     /* only what the answers can be of use to: also with TX off, so "next" is right when it's switched on */
     if (m.kind == QK_REPORT || m.kind == QK_RREPORT) { q->dx.rcvd = m.val; q->dx.have_rcvd = 1; }
     if (!q->autoseq || m.kind == QK_OTHER || q->step == QS_TEXT || q->step == QS_NONE) return QE_PROGRESS;
-    if (m.kind == QK_73) {
+    if (m.kind == QK_73 && q->step != QS_RREPORT) {   /* after R-report a plain 73 rogers it, as RR73 does */
       if (q->step != QS_RR73 && q->step != QS_73) return QE_PROGRESS;   /* a 73 too early: they gave up, or it's for the last one */
       return QE_PROGRESS | log_it(q, now) | over(q, QSTOP_DONE);
     }
@@ -279,8 +279,27 @@ int ftq_next(const ftq *q, char *out, int any) {
   return out[0] != 0;
 }
 
-int ftq_sent(ftq *q, int step, int64_t now) {
-  if (step != q->step) return 0;   /* another one was picked while it went out */
+void ftq_begin(ftq *q) {
+  q->over = q->dx;
+  q->over_step = q->step;
+  q->over_logged = q->logged;
+  q->committed = 1;
+}
+
+int ftq_sent(ftq *q, int64_t now) {
+  int step = q->over_step;
+  if (strcmp(q->over.call, q->dx.call)) {
+    /* CQ or someone else was picked while it went out: the QSO that RR73 or 73 ended is still one */
+    if ((step != QS_RR73 && step != QS_73) || !q->over.call[0] || q->over_logged) return 0;
+    if (!strcmp(q->last.call, q->over.call) && q->last.began == q->over.began) return 0;   /* their 73 came meanwhile: it's logged */
+    q->over_logged = 1;
+    q->over.ended = now;
+    q->log = q->last = q->over;
+    q->last_step = step;
+    q->last_again = 0;
+    return QE_LOG;
+  }
+  if (step != q->step) return step == QS_RR73 || step == QS_73 ? log_it(q, now) : 0;   /* another message was picked for them */
   q->tries++;
   switch (step) {
   case QS_REPORT: case QS_RREPORT:

@@ -81,6 +81,14 @@ static int allowed(void) {
   return 0;
 }
 
+/* to transmit: also not into an FT8 over, which one of the two would cut off (code review) */
+static int may_key(void) {
+  if (!allowed()) return 0;
+  if (!droid_ft8_keyed()) return 1;
+  atomic_fetch_add(&refused, 1);
+  return 0;
+}
+
 /* after the TX timeout: not until the program says RX, or stops asking for 5 s */
 static int is_held(void) {
   long long t = g_get_monotonic_time(), h = atomic_load(&held_us);
@@ -119,7 +127,7 @@ static int rtty_abort_cb(void *data) {
 
 int droid_tci_mox(void *data) {   /* ext_mox_update(), on the loop thread */
   if (GPOINTER_TO_INT(data)) {
-    if (!allowed() || is_held()) return G_SOURCE_REMOVE;
+    if (!may_key() || is_held()) return G_SOURCE_REMOVE;
     if (tune && block_cat_rx_if_tune) return G_SOURCE_REMOVE;   /* "Ignore CAT during TUNE": not from here either */
     if (droid_tx_refuse_reason()) return G_SOURCE_REMOVE;
     key_down();
@@ -139,7 +147,7 @@ int droid_tci_mox_now(void *data) {
 
 int ext_tune_update(void *data) {   /* tci.c only: the app's own TUNE, with its checks and the tuner start */
   int state = GPOINTER_TO_INT(data);
-  if (state ? !allowed() || is_held() : !atomic_load(&may_tx)) return G_SOURCE_REMOVE;
+  if (state ? !may_key() || is_held() : !atomic_load(&may_tx)) return G_SOURCE_REMOVE;
   if (state) key_down(); else atomic_store(&held_us, 0);
   droid_tx_apply(TX_TUNE, state);
   return G_SOURCE_REMOVE;
@@ -150,7 +158,7 @@ void droid_tci_rtty_mox(int state) {   /* rtty_engine.c's radio_set_mox(1), on t
     radio_set_mox(0);
     return;
   }
-  if (!allowed() || is_held() || droid_tx_refuse_reason()) {
+  if (!may_key() || is_held() || droid_tx_refuse_reason()) {
     g_idle_add(rtty_abort_cb, NULL);   /* or it would go out with the operator's next PTT */
     return;
   }
@@ -163,12 +171,12 @@ void droid_tci_rtty_off(int state) {
   if (state || (!droid_tx_operator_ptt() && !tune)) radio_set_mox_immediate(state);
 }
 
-static int rtty_ok(void) { return allowed() && !is_held() && droid_tx_refuse_reason() == 0; }
+static int rtty_ok(void) { return may_key() && !is_held() && droid_tx_refuse_reason() == 0; }
 int droid_tci_rtty_start(void) { return rtty_ok() ? rtty_engine_start() : 0; }
 int droid_tci_rtty_text(const char *text) { return rtty_ok() ? rtty_engine_queue_text(text) : 0; }
 
 static int cw_ok(void) {
-  if (!allowed()) return 0;
+  if (!may_key()) return 0;
   if (here != NULL) {
     atomic_store(&cw_from, here);
     atomic_store(&cw_gone, 0);

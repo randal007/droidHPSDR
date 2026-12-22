@@ -51,6 +51,7 @@ import java.util.Locale
  */
 internal object Ft8Log {
     private var file: AtomicFile? = null
+    private var prefs: android.content.SharedPreferences? = null
     private val all = ArrayList<Qso>()                    // oldest first
     private val worked = HashMap<String, HashSet<Int>>()  // call to the bands
     val version = mutableIntStateOf(0)
@@ -59,6 +60,7 @@ internal object Ft8Log {
 
     fun init(ctx: Context) {
         if (file != null) return
+        prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
         val f = AtomicFile(File(ctx.filesDir, "log.adi"))
         file = f
         try {
@@ -70,15 +72,21 @@ internal object Ft8Log {
 
     /** false: it's there already (the server says the last hour's again to a phone that connects). */
     fun add(q: Qso): Boolean {
-        if (all.any { it.call == q.call && it.band == q.band && it.began == q.began }) return false
+        if (key(q) in dropped() || all.any { it.call == q.call && it.band == q.band && it.began == q.began }) return false
         put(q)
         version.intValue++
         save()
         return true
     }
 
+    private fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
+    /** Deleted by you: the server says the last hour's again at every connect, and they'd be back (code review). */
+    private fun dropped(): Set<String> = prefs?.getStringSet("logDropped", null) ?: emptySet()
+
     fun remove(q: Qso) {
         if (!all.remove(q)) return
+        val since = System.currentTimeMillis() / 1000 - 86400
+        prefs?.edit()?.putStringSet("logDropped", (dropped().filter { (it.substringAfterLast('|').toLongOrNull() ?: 0) > since } + key(q)).toSet())?.apply()
         worked.clear()
         all.forEach { worked.getOrPut(it.call) { HashSet() }.add(it.band) }
         version.intValue++

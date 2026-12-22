@@ -19,7 +19,7 @@
 
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 
-typedef struct { ftq q; int hz; double db; const char *script[4]; int seq; uint8_t tones[79]; volatile double t0; double ph; int step; int64_t slot; } stn;
+typedef struct { ftq q; int hz; double db; const char *script[4]; int seq; uint8_t tones[79]; volatile double t0; double ph; int64_t slot; } stn;
 static stn S[] = {
   { .hz = 1200, .db = -12, .seq = 0 }, { .hz = 1850, .db = -18, .seq = 1 },
   { .hz = 640, .db = -6, .seq = 0, .script = { "CQ JA1XYZ PM95" } }, { .hz = 2210, .db = -20, .seq = 1, .script = { "CQ DX ZL2ABC RE78" } },
@@ -142,7 +142,7 @@ static void *band(void *arg) {
         if (k == 1 && !S[1].q.armed) ftq_clear(&S[1].q);
         if (S[k].q.armed && S[k].q.tx_seq == (slot & 1)) {
           go = ftq_next(&S[k].q, m, 0);
-          if (go) { S[k].q.committed = 1; S[k].step = S[k].q.step; } else ftq_idle(&S[k].q);
+          if (go) ftq_begin(&S[k].q); else ftq_idle(&S[k].q);
         }
       } else if (S[k].seq == (slot & 1)) {
         int c = 0; while (c < 4 && S[k].script[c]) c++;
@@ -150,7 +150,7 @@ static void *band(void *arg) {
       }
       if (go && ft8d_encode(m, S[k].tones)) {
         S[k].t0 = slot * 15 + 0.5;
-        if (k < 2) { printf("ROBOT %s sends \"%s\"\n", S[k].q.my, m); if (ftq_sent(&S[k].q, S[k].step, (int64_t)t) & QE_LOG) printf("ROBOT %s logged %s\n", S[k].q.my, S[k].q.log.call); fflush(stdout); }
+        if (k < 2) { printf("ROBOT %s sends \"%s\"\n", S[k].q.my, m); if (ftq_sent(&S[k].q, (int64_t)t) & QE_LOG) printf("ROBOT %s logged %s\n", S[k].q.my, S[k].q.log.call); fflush(stdout); }
       }
     }
   }

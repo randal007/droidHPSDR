@@ -5,6 +5,7 @@
 #include <stdatomic.h>
 #include <time.h>
 #include <math.h>
+#include <glib.h>
 #include "droid_app.h"
 #include "ft8_app.h"
 #include "ft8_tx.h"
@@ -122,6 +123,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "ftget")) { char t[512]; static char l[65536]; static uint64_t last; droid_ft8_tx_state(t, sizeof t); last = droid_ft8_lines(last, l, sizeof l);
       for (char *c = t; *c; c++) if (*c == '\t') *c = '|'; for (char *c = l; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = ',';
       printf("@@ %s#%s\n", t, l); fflush(stdout); }
+    else if (!strcmp(k, "tcimox")) { extern int droid_tci_mox(void *); g_idle_add(droid_tci_mox, GINT_TO_POINTER(f)); }   /* a TCI program's TX */
     else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }
     else if (!strcmp(k, "stop")) { droid_radio_stop(); printf("@@ stopped\n"); fflush(stdout); }

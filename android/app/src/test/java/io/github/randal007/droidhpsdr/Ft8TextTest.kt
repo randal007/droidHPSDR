@@ -39,6 +39,10 @@ fun main() {
     val late = BandLog().apply { note(17, noon + 12 * 3_600_000L - 5000); note(15, noon + 12 * 3_600_000L + 5000) }
     if (late.of(235945, noon + 12 * 3_600_000L + 6000) != 17) { bad++; println("FAIL over midnight") }
     if (late.of(0, noon + 12 * 3_600_000L + 16_000) != 15) { bad++; println("FAIL after midnight") }
+    // the order of the lines over midnight: newest first
+    val at = noon + 12 * 3_600_000L + 20_000
+    val order = listOf(235945, 15, 235930, 0).sortedBy { slotAge(it, at) }
+    if (order != listOf(15, 0, 235945, 235930)) { bad++; println("FAIL lines over midnight: $order") }
     System.getenv("FT8_LOG")?.let { f ->
         val lines = java.io.File(f).readLines().filter { it.isNotBlank() }
         val no = lines.filter { Ft8Text.parse(it) == null }

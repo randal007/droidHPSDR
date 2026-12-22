@@ -35,6 +35,9 @@ data class Ft8Text(val from: String, val to: String, val grid: String, val cq: B
     }
 }
 
+/** How long ago a slot (hhmmss) was, seconds: the order of lines over midnight too. */
+internal fun slotAge(slot: Int, now: Long): Long = Math.floorMod(now / 1000 + 60 - (slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100), 86400L)
+
 /** Which band the radio was on when: a decode comes after its slot has ended, maybe after a band change, and Remote
  *  sends the last 45 s again (code review). Times: UTC, ms. */
 internal class BandLog {
