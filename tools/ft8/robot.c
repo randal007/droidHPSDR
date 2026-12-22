@@ -78,6 +78,8 @@ ssize_t __wrap_sendto(int s, const void *b, size_t n, int f, const struct sockad
   uint8_t *p = (uint8_t *)b;
   if (n != 1032 || p[0] != 0xEF || p[1] != 0xFE || p[3] != 6) return __real_sendto(s, b, n, f, a, l);
   if (fabs(wall() - t) > 0.1) t = wall();
+  /* a matched antenna: the simulator's reverse power (status 2) reads as SWR 7 */
+  for (int fr = 0; fr < 2; fr++) { uint8_t *c = p + 8 + 512 * fr + 3; if ((c[0] & 0xF8) == 0x10) { int v = (c[1] << 8 | c[2]) / 8; c[1] = v >> 8; c[2] = v; } }
   int sz = 6 * nrx + 2;
   for (int fr = 0; fr < 2; fr++) for (int i = 0; i < 504 / sz; i++) {
     double si = 0, sq = 0;

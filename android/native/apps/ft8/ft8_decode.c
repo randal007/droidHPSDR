@@ -74,11 +74,40 @@ typedef struct {
   char seen[SEEN_N][40];
 } slot_run;
 
+/* Who sent it: the second call, without <>; "" for a CQ or free text */
+static void sender(const char *msg, char out[12]) {
+  char a[16] = "", b[16] = "";
+  out[0] = 0;
+  if (sscanf(msg, "%15s %15s", a, b) != 2 || !strcmp(a, "CQ")) return;
+  const char *p = b[0] == '<' ? b + 1 : b;
+  snprintf(out, 12, "%.11s", p);
+  out[strcspn(out, ">")] = 0;
+  if (!strpbrk(out, "0123456789") || out[0] == '.') out[0] = 0;
+}
+
+/* A message found with your calls taken for granted (a priori, types 1-6) is now and then none: noise, or what's left of a
+ * signal already decoded, read as one. About 1 in 80 busy slots, as a contest's "A B R grid" each time (tools: the real hour
+ * of ce3tsk with two calls that aren't in it; and an answer on the simulated band moved to Antarctica). So not that form,
+ * and nothing from a station that already sent something else in this slot. */
+static int made_up(const slot_run *r, const char *msg, int nap) {
+  char who[12], w[4][16] = { "" }, other[12];
+  if (nap < 1 || nap > 6) return 0;
+  if (sscanf(msg, "%15s %15s %15s %15s", w[0], w[1], w[2], w[3]) == 4 && strcmp(w[0], "CQ") && !strcmp(w[2], "R")) return 1;
+  sender(msg, who);
+  if (!who[0]) return 0;
+  for (int i = 0; i < r->n && i < SEEN_N; i++) {
+    sender(r->seen[i], other);
+    if (!strcmp(who, other)) return 1;
+  }
+  return 0;
+}
+
 static void on_decode(void *ctx, float sync, int snr, float dt, float freq, const char *msg, int nap, float qual) {
   (void)sync; (void)qual;
   slot_run *r = ctx;
   for (int i = 0; i < r->n && i < SEEN_N; i++)
     if (!strcmp(r->seen[i], msg)) return;   /* found again by a later pass */
+  if (made_up(r, msg, nap)) return;
   if (r->n < SEEN_N) snprintf(r->seen[r->n], sizeof r->seen[0], "%s", msg);
   r->n++;
   ft8d_msg m = { .snr = snr, .dt = dt, .freq = freq, .ap = nap };

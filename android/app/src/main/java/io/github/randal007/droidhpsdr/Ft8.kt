@@ -211,7 +211,7 @@ object Ft8 {
                 val f = line.split('\t')
                 if (f.size < 7) continue
                 val m = Msg(f[1].toIntOrNull() ?: continue, f[2].toIntOrNull() ?: 0, f[3].toFloatOrNull() ?: 0f,
-                    f[4].toFloatOrNull()?.toInt() ?: 0, f[5], f[6] == "1")
+                    f[4].toFloatOrNull()?.toInt() ?: 0, f[5], (f[6].toIntOrNull() ?: 0) > 0)
                 if (f[6] == "-2") {                 // a QSO to log (ft8_app.h FT8_NOTE_QSO)
                     Adif.fromCore(f[5], Spots.call.value, Station.grid.value)?.let { if (Ft8Log.add(it)) { Ft8Tx.say("Logged: ${it.call}"); Ft8Stations.version.intValue++ } }
                     continue
