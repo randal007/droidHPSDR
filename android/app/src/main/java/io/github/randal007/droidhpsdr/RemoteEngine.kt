@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 9   // server/link.h LINK_PROTO
+        const val PROTO = 10   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -259,6 +259,7 @@ class RemoteEngine private constructor(
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
+                    "ft8t" -> ft8Tx = dec(w.getOrElse(1) { "" })
                     "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
                     "awf" -> synchronized(awfBuf) {
                         val b = try { java.util.Base64.getDecoder().decode(w.getOrElse(1) { "" }) } catch (_: IllegalArgumentException) { ByteArray(0) }
@@ -697,6 +698,9 @@ class RemoteEngine private constructor(
     }
     override fun ft8Take(): String = synchronized(ft8Lines) { ft8Lines.toString().also { ft8Lines.setLength(0) } }
     override fun ft8Status(): String = ft8St
+    @Volatile private var ft8Tx = ""         // the FT8 transmitter (link 10): it runs on the server
+    override fun ft8Cmd(cmd: String) { send("ft8Cmd", enc(cmd)) }
+    override fun ft8TxState(): String = ft8Tx
     override fun awfTake(): ByteArray = synchronized(awfBuf) { awfBuf.toByteArray().also { awfBuf.reset() } }
 
     override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =

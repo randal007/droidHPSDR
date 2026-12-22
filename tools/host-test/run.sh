@@ -12,7 +12,8 @@ if [[ " ${TESTS:-remote} " == *" remote "* ]]; then
 fi
 . "$OUT/flags.sh"
 gcc $CF -c tools/host-test/main.c -o "$OUT/main.o"
-gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/main.o" "${LIBS[@]}"
+gcc -o "$OUT/cattest" "$OUT"/o/*.o "$OUT/main.o" "${LIBS[@]}" -Wl,--wrap=old_protocol_iq_audio_samples
+tools/ft8/build.sh --robot >/dev/null 2>&1   # the radio simulator with FT8 stations that answer
 gcc -O2 -Iandroid/native/app tools/host-test/sound_test.c android/native/app/remote_sound.c -lopus -lm -pthread -o "$OUT/soundtest"
 export WISDOM="$OUT/"
 [ -f "$OUT/wdspWisdom01" ] || "$OUT/cattest" > /dev/null
@@ -28,4 +29,4 @@ test1() {
   return "$(cat "$OUT/t/$1/rc")"
 }
 export -f test1; export JOBS=${JOBS:-$(nproc)}
-printf '%s\n' ${TESTS:-cat tci midi oc tx xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'
+printf '%s\n' ${TESTS:-cat tci midi oc tx ft8 ft8qso xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'

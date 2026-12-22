@@ -37,7 +37,7 @@ UP="old_protocol old_discovery discovered message nw_toolset band mode filter re
     midi3 actions"
 APP="compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr headless/xvtr_band app/transmit \
      app/puresignal app/cw app/cat app/tci_app app/midi_app app/oc app/xvtr app/autogain app/demo app/dsp \
-     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/common/audio_wf"
+     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf"
 FT8Q="third_party/ft8-qmx/main/ft8_wsjtx.c $(printf 'third_party/ft8-qmx/components/ft8_lib/ft8/%s.c ' message text constants crc encode ldpc osd js8_tables) third_party/ft8-qmx/components/ft8_lib/fft/kiss_fft.c third_party/ft8-qmx/components/ft8_lib/fft/kiss_fftr.c"
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
 { printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; printf '%s\n' $FT8Q; echo "$OUT/stub.c"; echo sim; } |

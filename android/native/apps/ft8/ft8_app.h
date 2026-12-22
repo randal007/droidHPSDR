@@ -21,6 +21,14 @@ void droid_ft8_save_slots(const char *dir);
  * as many whole lines as fit in buf. Returns the last n written (after, if none). */
 uint64_t droid_ft8_lines(uint64_t after, char *buf, int size);
 
+/* The transmitter's own lines (ft8_tx.c) come among the decodes, with these in the place of ap: SENT: a message it sends
+ * (slot = its own, text = the message). QSO: one to log: slot = when it ended, freq = TX Hz, text = "call|grid|report
+ * given|report got|began|ended|frequency sent on, Hz", times in UTC seconds. */
+enum { FT8_NOTE_SENT = -1, FT8_NOTE_QSO = -2 };
+void droid_ft8_note(int what, int64_t utc, int hz, const char *text);
+/* the QSO lines of the last secs seconds (a phone that connects to the server again may have missed one) */
+int droid_ft8_qsos(double secs, char *buf, int size);
+
 /* the number before the first decode of the last secs seconds (a new remote connection starts there: code review) */
 uint64_t droid_ft8_recent(double secs);
 

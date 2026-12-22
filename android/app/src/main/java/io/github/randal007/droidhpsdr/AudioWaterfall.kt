@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -118,18 +119,21 @@ class AudioWaterfallState(private val keep: Int = 96) {
     }
 }
 
-/** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap gives the audio frequency. */
+/** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap or a long press gives the audio frequency. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
-    axis: Boolean = true, onTap: ((Int) -> Unit)? = null,
+    axis: Boolean = true, onHold: ((Int) -> Unit)? = null, onTap: ((Int) -> Unit)? = null,
 ) {
     val v by state.version
     val text = rememberTextMeasurer()
+    val tap by rememberUpdatedState(onTap)
+    val hold by rememberUpdatedState(onHold)
     val image = remember(state) { state.bitmap.asImageBitmap() }
     Canvas(
-        modifier.then(if (onTap == null) Modifier else Modifier.pointerInput(onTap) {
-            detectTapGestures { p -> onTap((p.x / size.width * 3000).toInt().coerceIn(0, 3000)) }
+        modifier.then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
+            fun hz(p: Offset) = (p.x / size.width * 3000).toInt().coerceIn(0, 3000)
+            detectTapGestures(onLongPress = { hold?.invoke(hz(it)) }) { tap?.invoke(hz(it)) }
         }),
     ) {
         @Suppress("UNUSED_EXPRESSION") v   // redrawn on every new row

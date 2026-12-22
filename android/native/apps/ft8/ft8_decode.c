@@ -1,6 +1,6 @@
 /*
  * ft8_decode.c — see ft8_decode.h. The glue between droidHPSDR and third_party/ft8-qmx: options, one message once
- * per slot (the decoder runs three passes, at 11.8, 13.5 and 15 s, as WSJT-X does), and the callsign hash table,
+ * per slot (the decoder runs three passes, on 11.8, 13.5 and 15 s of it, as WSJT-X does), and the callsign hash table,
  * adapted from third_party/ft8-qmx/test/ft8_wsjtx_harness.c (GPL-3, qmx-panadapter): newest wins, as WSJT-X's
  * packjt77.
  *
@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "ft8_wsjtx.h"
+#include "ft8/encode.h"
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -85,32 +86,123 @@ static void on_decode(void *ctx, float sync, int snr, float dt, float freq, cons
   if (r->cb) r->cb(r->ctx, &m);
 }
 
-int ft8d_decode_slot(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
-  static int16_t slot[WSX_NMAX];
-  static slot_run run;
+static int16_t slot[WSX_NMAX];
+static slot_run run;
+static wsx_params_t prm;
+
+static void load(const int16_t *wave, int n) {
   if (n < 0) n = 0;
   if (n > WSX_NMAX) n = WSX_NMAX;
-  pthread_mutex_lock(&lock);
   memcpy(slot, wave, (size_t)n * sizeof slot[0]);
   memset(slot + n, 0, (size_t)(WSX_NMAX - n) * sizeof slot[0]);
-  wsx_params_t p;
-  wsx_default_params(&p);
-  p.nfa = o->fmin;
-  p.nfb = o->fmax;
-  p.nfqso = o->rx_hz;
-  p.ndepth = o->depth < 1 ? 1 : o->depth > 3 ? 3 : o->depth;
-  p.lapon = o->ap;
-  p.nutc = o->slot;
+}
+
+/* a call into the hash table, as its newest: a station with a long call sends yours as a hash: <K1ABC> */
+static void known(const char *call) {
+  char cq[24];
+  ftx_message_t m;
+  if (!call[0]) return;
+  snprintf(cq, sizeof cq, "CQ %s", call);
+  ftx_message_init(&m);
+  ftx_message_encode(&m, &hif, cq);
+}
+
+static void begin(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  load(wave, n);
+  wsx_default_params(&prm);
+  prm.nfa = o->fmin;
+  prm.nfb = o->fmax;
+  prm.nfqso = o->rx_hz;
+  prm.nftx = o->tx_hz > 0 ? o->tx_hz : o->rx_hz;
+  prm.nqso_progress = o->progress;
+  prm.ndepth = o->depth < 1 ? 1 : o->depth > 3 ? 3 : o->depth;
+  prm.lapon = o->ap;
+  prm.nutc = o->slot;
   /* the decoder's AP needs calls to look for; WSJT-X's defaults when none are set */
-  if (o->mycall[0]) snprintf(p.mycall, sizeof p.mycall, "%s", o->mycall);
-  if (o->hiscall[0]) snprintf(p.hiscall, sizeof p.hiscall, "%s", o->hiscall);
-  if (o->hisgrid[0]) snprintf(p.hisgrid, sizeof p.hisgrid, "%s", o->hisgrid);
-  p.hash_if = &hif;
+  if (o->mycall[0]) snprintf(prm.mycall, sizeof prm.mycall, "%s", o->mycall);
+  if (o->hiscall[0]) snprintf(prm.hiscall, sizeof prm.hiscall, "%s", o->hiscall);
+  if (o->hisgrid[0]) snprintf(prm.hisgrid, sizeof prm.hisgrid, "%s", o->hisgrid);
+  prm.hash_if = &hif;
+  known(o->mycall);
+  known(o->hiscall);
   memset(&run, 0, sizeof run);
   run.cb = cb;
   run.ctx = ctx;
-  wsx_decode_slot(slot, &p, on_decode, &run);
+}
+
+int ft8d_decode_early(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  pthread_mutex_lock(&lock);
+  begin(wave, n, o, cb, ctx);
+  wsx_decode_early(slot, &prm, on_decode, &run);
   int got = run.n;
   pthread_mutex_unlock(&lock);
   return got;
+}
+
+int ft8d_decode_late(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  (void)o;   /* early()'s: one slot, one set of them */
+  pthread_mutex_lock(&lock);
+  load(wave, n);
+  int before = run.n;
+  run.cb = cb;
+  run.ctx = ctx;
+  wsx_decode_late(slot, &prm, on_decode, &run);
+  int got = run.n - before;
+  pthread_mutex_unlock(&lock);
+  return got;
+}
+
+int ft8d_decode_slot(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  int got = ft8d_decode_early(wave, n, o, cb, ctx);
+  return got + ft8d_decode_late(wave, n, o, cb, ctx);
+}
+
+/* ---- sending ---- */
+/* its own small table: the decoder holds the other one for a second at a time */
+static pthread_mutex_t enc_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { char call[12]; uint32_t n22; } etab[4];
+static int en;
+static void enc_save(const char *c, uint32_t n22) {
+  if (!c || !c[0] || en >= 4) return;
+  snprintf(etab[en].call, sizeof etab[0].call, "%.11s", c);
+  etab[en++].n22 = n22;
+}
+static bool enc_lookup(ftx_callsign_hash_type_t t, uint32_t h, char *c) {
+  c[0] = 0;
+  for (int i = 0; i < en; i++) {
+    uint32_t v = etab[i].n22 >> (t == FTX_CALLSIGN_HASH_12_BITS ? 10 : t == FTX_CALLSIGN_HASH_10_BITS ? 12 : 0);
+    if (v == h) { strcpy(c, etab[i].call); return true; }
+  }
+  return false;
+}
+static ftx_callsign_hash_interface_t eif = { .lookup_hash = enc_lookup, .save_hash = enc_save };
+
+static void plain(const char *in, char *out, int size) {   /* without <>, single spaces */
+  int n = 0;
+  for (; *in && n < size - 1; in++) {
+    if (*in == '<' || *in == '>') continue;
+    if (*in == ' ' && (n == 0 || out[n - 1] == ' ')) continue;
+    out[n++] = *in;
+  }
+  while (n > 0 && out[n - 1] == ' ') n--;
+  out[n] = 0;
+}
+
+int ft8d_encode(const char *text, uint8_t tones[79]) {
+  char want[64], back[64], got[64];
+  ftx_message_t m;
+  ftx_message_offsets_t off;
+  plain(text, want, sizeof want);
+  if (!want[0]) return 0;
+  pthread_mutex_lock(&enc_lock);
+  en = 0;
+  ftx_message_init(&m);
+  memset(back, 0, sizeof back);
+  int ok = ftx_message_encode(&m, &eif, want) == FTX_MESSAGE_RC_OK && ftx_message_decode(&m, &eif, back, &off) == FTX_MESSAGE_RC_OK;
+  pthread_mutex_unlock(&enc_lock);
+  if (!ok) return 0;
+  plain(back, got, sizeof got);
+  if (strcmp(want, got)) return 0;
+  ft8_encode(m.payload, tones);
+  return 1;
 }

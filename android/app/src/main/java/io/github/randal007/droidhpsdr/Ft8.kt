@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -37,6 +39,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,8 +57,8 @@ import kotlin.math.abs
 
 /**
  * FT8 (docs/APPS-PLAN.md), picture G1 (Randal, 2026-12-20): WSJT-X's layout, all decodes left, your frequency
- * right, the shared audio waterfall above; and with the world map (Ft8Map.kt): G2 Map, G7 Split. Receive only for now. The decoder runs in the native core
- * (apps/ft8/ft8_app.c): on the phone in Direct, on the server in Remote (link 9).
+ * right, the shared audio waterfall above; and with the world map (Ft8Map.kt): G2 Map, G7 Split. Transmit: Ft8Tx.kt, the
+ * log: Ft8Log.kt. The decoder and the transmitter run in the native core (apps/ft8): on the phone in Direct, on the server in Remote (link 9).
  * While FT8 is open the radio is in USB-D (DIGU, deskHPSDR's 0-3000 Hz filter): deskHPSDR itself keeps NR, SNB and
  * ANF out of the digital modes, and the noise blanker is switched off here. Closing FT8 puts back the frequency,
  * mode, filter and noise blanker it found. That's done on the radio that's running: again when the radio starts, and
@@ -64,7 +67,7 @@ import kotlin.math.abs
  * Everything here runs on the main thread.
  */
 object Ft8 {
-    data class Msg(val slot: Int, val snr: Int, val dt: Float, val hz: Int, val text: String, val ap: Boolean)
+    data class Msg(val slot: Int, val snr: Int, val dt: Float, val hz: Int, val text: String, val ap: Boolean, val sent: Boolean = false)
 
     /** The FT8 frequencies, WSJT-X's (band in metres, Hz). */
     val FREQS = listOf(160 to 1_840_000L, 80 to 3_573_000L, 60 to 5_357_000L, 40 to 7_074_000L, 30 to 10_136_000L,
@@ -73,6 +76,7 @@ object Ft8 {
 
     val msgs = mutableStateListOf<Msg>()           // oldest first, at most KEEP
     private const val KEEP = 600
+    val sent = mutableStateListOf<Msg>()           // what went out
     private val seen = HashSet<String>()           // slot|text: a decode seen again (Remote reconnects) isn't added
     val status = MutableStateFlow("0,0,0,0,-200,0")
     private val bands = BandLog()
@@ -96,6 +100,8 @@ object Ft8 {
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
         Ft8Heard.init(ctx)
+        Ft8Log.init(ctx)
+        Ft8Tx.init(ctx)
         rxHz.value = prefs?.getInt("rxHz", 1500) ?: 1500
         view.value = View.entries.firstOrNull { it.name == prefs?.getString("view", null) } ?: View.LIST
     }
@@ -143,7 +149,8 @@ object Ft8 {
         if (!isOpen) return
         isOpen = false
         setUp = false
-        engine.ft8On(false)
+        engine.ft8On(false)                         // also ends what's being sent (ft8_app.c)
+        Ft8Tx.closed()
         Ft8Heard.sync(false, 0, "")
         restoreIfLive()
     }
@@ -166,6 +173,7 @@ object Ft8 {
 
     private fun start() {
         settings()
+        Ft8Tx.send()
         engine.ft8On(true)
     }
 
@@ -184,6 +192,7 @@ object Ft8 {
         if (engine !== Native) Native.ft8On(false)   // into Remote: the phone's own decoder stops (the server's stops when the phone goes)
         main.post {
             awf.clear()
+            Ft8Tx.closed()
             setUp = false        // what to put back stays, for the engine it came from (savedOn)
             if (isOpen) { start(); setUpRadio() }
         }
@@ -203,6 +212,16 @@ object Ft8 {
                 if (f.size < 7) continue
                 val m = Msg(f[1].toIntOrNull() ?: continue, f[2].toIntOrNull() ?: 0, f[3].toFloatOrNull() ?: 0f,
                     f[4].toFloatOrNull()?.toInt() ?: 0, f[5], f[6] == "1")
+                if (f[6] == "-2") {                 // a QSO to log (ft8_app.h FT8_NOTE_QSO)
+                    Adif.fromCore(f[5], Spots.call.value, Station.grid.value)?.let { if (Ft8Log.add(it)) { Ft8Tx.say("Logged: ${it.call}"); Ft8Stations.version.intValue++ } }
+                    continue
+                }
+                if (f[6] == "-1") {                 // sent; one that was changed as it began takes the place of the first
+                    sent.removeAll { it.slot == m.slot }
+                    sent.add(m.copy(sent = true))
+                    if (sent.size > 100) sent.removeAt(0)
+                    continue
+                }
                 if (!seen.add("${m.slot}|${m.text}")) continue
                 val on = bands.of(m.slot, now) ?: band
                 if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
@@ -211,12 +230,13 @@ object Ft8 {
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()
+        Ft8Tx.poll()
         Ft8Heard.sync(isOpen, band, Spots.call.value)
         val rows = engine.awfTake()
         if (rows.isNotEmpty()) awf.push(rows)
     }
 
-    fun clearList() { msgs.clear(); seen.clear(); Ft8Stations.clear() }
+    fun clearList() { msgs.clear(); sent.clear(); seen.clear(); Ft8Stations.clear() }
 
     /** What a message is to you: CQ, addressed to you, or someone else's. */
     enum class Kind { CQ, ME, OTHER }
@@ -258,6 +278,9 @@ internal fun Ft8Screen(close: () -> Unit) {
     val freq by Radio.freq.collectAsState()
     val running = Radio.status.collectAsState().value.phase.let { it == Phase.RUNNING }
     val view by Ft8.view.collectAsState()
+    val txo by Ft8Tx.opts.collectAsState()
+    var txBox by remember { mutableStateOf(false) }
+    var log by remember { mutableStateOf(false) }
     var bands by remember { mutableStateOf(false) }
     // a layer under the screen takes the touches nothing on it wants, so the radio screen below doesn't tune
     Box(Modifier.fillMaxSize()) {
@@ -266,7 +289,8 @@ internal fun Ft8Screen(close: () -> Unit) {
         })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            if (view == Ft8.View.LIST) AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, onTap = { Ft8.setRx(it) })
+            if (view == Ft8.View.LIST) AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz,
+                onHold = { Ft8Tx.set(txo.copy(hz = it - 25)) }, onTap = { Ft8.setRx(it - 25); if (!txo.hold) Ft8Tx.set(txo.copy(hz = it - 25)) })
             // one map for Map and Split: its pictures stay loaded from one to the other
             else Ft8Map(if (view == Ft8.View.MAP) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(124.dp), full = view == Ft8.View.MAP, freq)
             if (view != Ft8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -274,9 +298,13 @@ internal fun Ft8Screen(close: () -> Unit) {
                 Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
                 YourFrequency(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF080D17)), me, rx, view)
             }
-            BottomRow(view) { bands = true }
+            Ft8Strip(now) { txBox = true }
+            BottomRow(view, { log = true }) { bands = true }
         }
         if (bands) BandPicker(freq) { bands = false }
+        if (txBox) Ft8TxBox { txBox = false }
+        if (log) LogBox { log = false }
+        Ft8Ask()
     }
 }
 
@@ -288,6 +316,8 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
     val slots = s.getOrNull(1)?.toIntOrNull() ?: 0
     val muted = s.getOrNull(5) == "1"
     val into = (now / 1000.0) % 15.0
+    // everyone's DT in the last slots: over 0.7 s in the middle, it's this clock, not theirs
+    val off = remember(slots) { Ft8.msgs.takeLast(40).map { it.dt }.sorted().takeIf { it.size >= 8 }?.let { it[it.size / 2] }?.takeIf { abs(it) > 0.7f } }
     val utc = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC)
     Row(
         Modifier.fillMaxWidth().height(44.dp).background(Color(0xF7080C16)).padding(horizontal = 12.dp),
@@ -306,6 +336,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         when {
             !running -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp)
             muted -> Text("AF all the way down: nothing to decode", color = Amb, fontSize = 11.5.sp)
+            off != null -> Text("your clock is about %.1f s off: signals look %s".format(abs(off), if (off > 0) "late" else "early"), color = Amb, fontSize = 11.5.sp)
             slots == 0 -> Text("first decode after the next whole slot", color = Dim, fontSize = 11.5.sp)
             else -> Text("decoded $count · %.1f s".format(ms / 1000.0), color = Dim, fontSize = 11.5.sp)
         }
@@ -324,21 +355,23 @@ private fun Tag(t: String, c: Color, modifier: Modifier = Modifier) {
 
 /** One decode: dB, DT, Hz (optional), the message coloured by what it is to you. */
 @Composable
-private fun MsgRow(m: Ft8.Msg, me: String, cols: Boolean) {
+private fun MsgRow(m: Ft8.Msg, me: String, cols: Boolean, picked: Boolean = false, worked: Boolean = false) {
     val k = Ft8.kind(m.text, me)
-    val (c, bg) = when (k) { Ft8.Kind.CQ -> CqC to CqBg; Ft8.Kind.ME -> MeC to MeBg; else -> Txt to Color.Transparent }
+    val (c, bg) = if (m.sent) SentC to Color(0x24FFB341) else when (k) { Ft8.Kind.CQ -> if (worked) Dim to Color(0x0DFFFFFF) else CqC to CqBg; Ft8.Kind.ME -> MeC to MeBg; else -> Txt to Color.Transparent }
     Row(
-        Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp)).background(bg).padding(horizontal = 9.dp),
+        Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp)).background(if (picked) Acc.copy(alpha = 0.25f) else bg)
+            .clickable(enabled = !m.sent) { Ft8Tx.tap(m) }.padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Text(if (m.snr > 0) "+${m.snr}" else "${m.snr}".replace('-', '−'), color = Dim, fontSize = 12.sp,
+        Text(if (m.sent) "TX" else if (m.snr > 0) "+${m.snr}" else "${m.snr}".replace('-', '−'), color = Dim, fontSize = 12.sp,
             textAlign = TextAlign.End, modifier = Modifier.width(26.dp))
         if (cols) {
             Text("%.1f".format(m.dt), color = Dim, fontSize = 11.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(26.dp))
             Text("${m.hz}", color = Dim, fontSize = 11.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
         }
-        Text(m.text.replace(Regex("-(\\d\\d)"), "−$1"), color = c, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(neat(m.text), color = c, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             modifier = Modifier.weight(1f))
+        if (worked) Text("worked", color = Dim, fontSize = 9.5.sp)
         if (m.ap) Text("a", color = Dim, fontSize = 10.sp)
     }
 }
@@ -353,9 +386,20 @@ private fun SlotLine(slot: Int, n: Int) {
     }
 }
 
+/** A list that stays at its top when new rows come in there, unless you've scrolled down (LazyColumn keeps the row it showed). */
+@Composable
+private fun atTop(content: Any): LazyListState {
+    val s = rememberLazyListState()
+    remember(content) { Snapshot.withoutReadObservation { if (s.firstVisibleItemIndex == 0 && !s.isScrollInProgress) s.requestScrollToItem(0) } }
+    return s
+}
+
 /** All decodes, the newest slot on top. */
 @Composable
 private fun BandActivity(modifier: Modifier, me: String) {
+    val pick by Ft8Tx.picked.collectAsState()
+    val band = Ft8.bandFreq(Radio.freq.collectAsState().value)?.first ?: 0
+    val logged by Ft8Log.version
     val groups = Ft8.msgs.toList().asReversed().groupBy { it.slot }   // newest slot first, in arrival order
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp)) {
         Row(Modifier.padding(horizontal = 9.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -367,39 +411,52 @@ private fun BandActivity(modifier: Modifier, me: String) {
         if (groups.isEmpty()) {
             Text("Decodes show here at the end of each 15 s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         }
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = atTop(groups)) {
             groups.forEach { (slot, list) ->
                 item(key = "s$slot") { SlotLine(slot, list.size) }
-                items(list.asReversed(), key = { "m$slot|${it.text}" }) { MsgRow(it, me, cols = true) }
+                items(list.asReversed(), key = { "m$slot|${it.text}" }) { m ->
+                    val worked = remember(m, logged, band) { Ft8Text.parse(m.text)?.let { it.from != me && Ft8Log.isWorked(it.from, band) } == true }
+                    MsgRow(m, me, cols = true, picked = pick?.slot == m.slot && pick?.text == m.text, worked = worked)
+                }
             }
         }
     }
 }
 
-/** Your frequency (within 25 Hz of RX) and everything sent to you; newest on top. */
+/** Your frequency (within 25 Hz of RX), everything sent to you and what you sent; newest on top. */
 @Composable
 private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.View) {
-    val mine = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }.asReversed()
+    val pick by Ft8Tx.picked.collectAsState()
+    val heard = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }
+    // by the clock (hhmmss, the last 12 hours): what you sent after what was heard in the slot before it
+    val last = maxOf(Ft8.msgs.lastOrNull()?.slot ?: 0, Ft8.sent.lastOrNull()?.slot ?: 0)
+    val mine = (heard + Ft8.sent).sortedByDescending { if (it.slot > last - 120000 || last < 120000 && it.slot < 120000) it.slot else it.slot - 240000 }
     Column(modifier.padding(4.dp)) {
         Text("YOUR FREQUENCY · $rx Hz", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
         if (mine.isEmpty()) Text("${if (view == Ft8.View.LIST) "Tap the waterfall" else "Tap the waterfall in List"} to move it. What's heard there, and anything sent to ${me.ifEmpty { "you" }}, shows here.",
             color = Dim, fontSize = 11.5.sp, modifier = Modifier.padding(9.dp))
-        LazyColumn(Modifier.fillMaxSize()) {
-            items(mine.take(100), key = { "y${it.slot}|${it.text}" }) { MsgRow(it, me, cols = false) }
+        LazyColumn(Modifier.fillMaxSize(), state = atTop(mine)) {
+            items(mine.take(100), key = { "y${it.sent}|${it.slot}|${it.text}" }) { MsgRow(it, me, cols = false, picked = pick?.slot == it.slot && pick?.text == it.text) }
         }
     }
 }
 
-/** Transmit comes next: its buttons are greyed with the reason; List / Map / Split (Ft8Map.kt). */
+/** Transmit (Ft8Tx.kt), the log, List / Map / Split (Ft8Map.kt), the band. */
 @Composable
-private fun BottomRow(view: Ft8.View, band: () -> Unit) {
+private fun BottomRow(view: Ft8.View, log: () -> Unit, band: () -> Unit) {
+    val tx by Ft8Tx.state.collectAsState()
+    val o by Ft8Tx.opts.collectAsState()
     Row(
         Modifier.fillMaxWidth().height(48.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        listOf("Enable TX", "CQ", "Halt", "Auto").forEach { SmallButton(it, enabled = false) {} }
-        Text("receive only for now: transmit is the next step", color = Amb, fontSize = 10.5.sp, maxLines = 2, modifier = Modifier.weight(1f))
+        Btn(if (tx.armed) "TX on" else "Enable TX", Red, tx.armed, Modifier.width(92.dp)) { Ft8Tx.enable() }
+        Btn("CQ", Acc, tx.armed && tx.step == Ft8Tx.CQ, Modifier.width(62.dp)) { Ft8Tx.cq() }
+        Btn("Halt", Amb, tx.sending, Modifier.width(66.dp)) { Ft8Tx.halt() }
+        Btn(if (o.auto) "Auto ✓" else "Auto", Grn, o.auto, Modifier.width(76.dp)) { Ft8Tx.set(o.copy(auto = !o.auto)) }
+        SmallButton("Log", onClick = log)
+        Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Ft8.View.entries.forEach { v ->
                 val on = v == view

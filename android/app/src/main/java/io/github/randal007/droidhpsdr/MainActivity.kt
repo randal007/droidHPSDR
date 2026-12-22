@@ -4,6 +4,7 @@ package io.github.randal007.droidhpsdr
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -16,7 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != 1) return   // the mic's and Bluetooth's are asked for elsewhere: they don't start the radio
-        if (checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {
+        if (Build.VERSION.SDK_INT < 37 || checkSelfPermission(LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) {   // it's new in Android 17
             RadioService.start(this)
         } else {
             Radio.setPhase(Phase.ERROR, "DroidHPSDR needs the Local network permission to reach the HL2")
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
             Radio.startDemo()
         } else {
             val wanted = arrayOf(LOCAL_NETWORK, Manifest.permission.POST_NOTIFICATIONS)
+                .filter { it != LOCAL_NETWORK || Build.VERSION.SDK_INT >= 37 }
                 .filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
             if (wanted.isEmpty()) RadioService.start(this) else requestPermissions(wanted.toTypedArray(), 1)
         }

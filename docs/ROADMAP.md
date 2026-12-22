@@ -6,6 +6,12 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-21, late night:* **FT8 is complete: transmit, auto sequence, the log** (Randal: "Finish the app transmit and all the
+features we want"; APPS-PLAN.md "FT8 transmit"). Built and tested on the PC: whole QSOs both ways through the simulated radio
+against stations that answer (`tools/ft8/robot.c`), also with the real app on the virtual phone. **Not on the phone, nothing
+sent on the air yet. LINK_PROTO 10: app and server go together.** **Next:** install both (ask Randal), then the radio test:
+a dummy load or low drive first.
+
 *2026-12-21, night:* **FT8 step B (Map G2, Split G7) built with the eye-candy map Randal picked** (WM1's look, WM6's
 angle: tilt with two fingers, 3D button, Layers box with heat map and "Who hears me" from PSK Reporter; APPS-PLAN.md).
 Tried on a virtual phone (`tools/emulator`), **not on the S26 yet**. Code review rounds 1 and 2 of `5a0098ed..HEAD` done, all findings fixed; round 2's fixes and

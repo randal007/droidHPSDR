@@ -137,6 +137,26 @@ REMOTE-PLAN.md, "Digital modes run on the server".
 
 ## How
 
+
+**FT8 transmit and the log, built 2026-12-21** (Randal: "Finish the app transmit and all the features we want"; no pictures
+were picked for the TX box and the log: his look at them is wanted):
+- **Where:** the sequence `apps/ft8/ft8_qso.c` (which message is next: calling, CQ, the strongest caller, repeats, waiting
+  while they work someone else, a Fox), the transmitter `ft8_tx.c` (tones, keying), both in the native core: on the phone in
+  Direct, on the server in Remote (link 10: `ft8Cmd`, `ft8t`). The screen: `Ft8Tx.kt` (strip, TX box), `Ft8Log.kt`.
+- **Keying** is `droid_mox_request` like PTT, so Transmit enabled, band edges, TX inhibit, TX timeout and Remote's link watch
+  all apply. The tones go in where TCI's do (`droid_tci_mic`). MOX at the slot's start, tones at 0.50 s at the radio, MOX off
+  when the last one is out. It stops by itself: no answer after 6 tries, the watchdog (6 min), PTT / TUNE / VOX, a frequency
+  change, high SWR (when SWR protection is on), FT8 closed. It doesn't start outside USB-D, with RIT / XIT / split, or outside
+  the TX filter; the strip says why.
+- **Nothing goes out by opening it or by one tap:** a tap picks a station, Call (or a second tap) calls it; with Transmit off
+  it asks.
+- **Decoding in two halves** (12.1 s and 14.6 s into the slot, as WSJT-X), so the answer is ready when the next slot starts;
+  later decodes still change the message in its first 3 s.
+- **The log** is ADIF on the phone (`files/log.adi`), in Remote too, one for all the apps; a QSO logs itself; Export writes a
+  copy. Worked stations: grey in the list and on the map. Your QSO: a red line.
+- **Not in it:** FT4 / FT2 (another decoder), contest exchanges and Fox / Hound as a mode, uploading spots or the log anywhere.
+- **Tests:** `tools/ft8/build.sh --qso`, host tests `ft8` and `ft8qso` (whole QSOs), `./gradlew ft8LogTest`.
+
 - **The engines (decoders, encoders) come over, the screens are new.** SSTV,
   WeFax, NAVTEX, JTTY, WSPR's decoder and the CW reader have no LVGL in their
   engine folders; DSC, FT8 and JS8 have it in two or three files. The X6100
@@ -160,7 +180,7 @@ REMOTE-PLAN.md, "Digital modes run on the server".
 
 1. The Apps box, My station, and the audio path, with **FT8 receiving only**
    (easy to check against WSJT-X on the same signals).
-2. FT8 transmit, the log.
+2. FT8 transmit, the log. **Built 2026-12-21.**
 3. JS8.
 4. SSTV and WeFax (the phone's screen shows these off).
 5. The rest, one at a time; SWR scan last.

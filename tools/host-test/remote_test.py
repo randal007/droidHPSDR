@@ -123,6 +123,7 @@ try:
         seq, fmin, hzpp, row = L.rows[-1]
         i = max(range(len(row)), key=lambda k: row[k])
         return fmin + (i + 0.5) * hzpp, row[i], fmin, fmin + len(row) * hzpp
+    L.wait(lambda: abs(carrier()[0] - 14.1e6) < 3000 and carrier()[1] > -100, 4)   # the spectrum's average takes a moment after the retune
     f, top, lo, hi = carrier()
     ck('...the 14.1 MHz carrier is where it is, well above the noise', abs(f - 14.1e6) < 3000 and top > -100, (round(f), top, round(lo), round(hi)))
     ck('...the row: the 192 kHz view and half a screen each side (zoom 2 at 384 kHz: all of it)',
@@ -179,6 +180,10 @@ try:
         lv = L.awf[-1][1]; peak = max(range(20, 512), key=lambda b: lv[b])
         ck('...the 1 kHz tone is the strongest bin (about 1000 Hz)', abs(peak * 12000 / 2048 - 1000) < 15, f'{peak * 12000 / 2048:.0f} Hz')
         ck('...each row has a time on the UTC clock', abs(L.awf[-1][0] - time.time()) < 3, f'{L.awf[-1][0] - time.time():.2f} s')
+    # FT8 transmit (link 10): the command goes over, the answer comes back; nothing on the air (no CQ here: ft8_test.py's)
+    L.call('ft8Cmd', rc.enc('opts\tVE7XYZ\tCN89\t1\t6\t1500\t0\t\t0')); L.call('ft8Cmd', rc.enc('call\t120015\t900\t-7\tCQ K1ABC FN42')); L.call('ft8Cmd', rc.enc('off'))
+    ck('FT8 transmit: a call, and off again', L.wait(lambda: L.ft8t.split('\t')[0:1] + L.ft8t.split('\t')[3:4] == ['0', 'K1ABC'], 3) and L.ft8t.split('\t')[7] == 'K1ABC VE7XYZ CN89', repr(L.ft8t))
+    ck('...not on the air', not int(L.ft8t.split('\t')[1]), repr(L.ft8t))
     L.call('ft8On', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1)
     ck('FT8 off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
     ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')

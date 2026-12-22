@@ -53,6 +53,7 @@
 #include "zoompan.h"
 
 #include "droid_app.h"
+#include "ft8_tx.h"
 
 /* what the CAT page asks for (loop thread) */
 static int want_on, want_net, want_port = 19090;
@@ -242,7 +243,7 @@ static void cw_stop(void) {
  * transmission that just ended, which would leave the next one with nobody to end it. */
 static void take(int conn) {
   if (owner && conn_is_open(owner) && owner != conn) return;
-  if (droid_tx_operator_ptt() || droid_tci_keyed()) return;
+  if (droid_tx_operator_ptt() || droid_tci_keyed() || droid_ft8_keyed()) return;
   if (!owner && (tune || transmitter->twotone || transmitter->noise)) return;   /* the operator's TUNE or PureSignal test */
   owner = conn;
   owner_us = g_get_monotonic_time();
@@ -480,6 +481,7 @@ void droid_cat_poll(void) {
   if (radio_ptt) {   /* the HL2+ mic's PTT, or the paddle */
     droid_cat_operator();
     droid_tci_operator();
+    droid_ft8_operator();
   }
   if (owner && !radio_is_transmitting() && t - owner_us > 1000000)
     owner = 0;                   /* ended, or refused on the way */

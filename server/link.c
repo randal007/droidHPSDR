@@ -40,6 +40,7 @@
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
  *   ft8 <lines%>, ft8s <status>, awf <base64>   while the FT8 app is on (link 9): its new decodes (droid_ft8_lines,
  *                               numbered), its status line, the audio waterfall's new rows (audio_wf.h awf_pack)
+ *   ft8t <state%>               when it changes: the FT8 transmitter (link 10; ft8_tx.h droid_ft8_tx_state)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
  * The phone also sends "here" (no answer) every 250 ms when it has sent nothing else: transmit safety (section 6),
@@ -111,6 +112,7 @@
 #include "rows.h"
 #include "logcap.h"
 #include "ft8_app.h"
+#include "ft8_tx.h"
 #include "audio_wf.h"
 
 /* ---- small helpers ---- */
@@ -312,7 +314,7 @@ static struct {
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
   uint64_t ft8_last, awf_last;     /* the FT8 app: the last decode and waterfall row sent (link 9) */
-  char ft8s[128];
+  char ft8s[128], ft8t[256];
 } sent;
 static long long last_seq;     /* the last command done */
 static long long acked;        /* what status says is done: last_seq, once radio_core.c's loop thread has had
@@ -679,6 +681,13 @@ static void hello(conn *c, char *line) {
   forget_sent();
   sent.ft8_last = droid_ft8_recent(45);
   sent.awf_last = awf_newest();
+  /* the QSOs to log of the last hour too: one that ended while the phone was away isn't lost (the phone knows the ones it has) */
+  static char qsos[16384];
+  if (droid_ft8_qsos(3600, qsos, sizeof qsos)) {
+    char *e = enc(qsos);
+    if (e) put(c, "ft8 %s", e);
+    free(e);
+  }
   last_seq = 0;
   acked = 0;
   server_say("phone connected: %s", phone_name);
@@ -753,6 +762,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
     dec(a[4]); dec(a[5]); dec(a[6]);
     droid_ft8_settings(I(a, 0), I(a, 1), I(a, 2), I(a, 3), a[4], a[5], a[6]);
   }
+  else if (!strcmp(name, "ft8Cmd")) { NEED(1); dec(a[0]); droid_ft8_cmd(a[0]); }   /* ft8_tx.h: transmit.c decides */
   else if (!strcmp(name, "xvtrSet")) {
     NEED(9);
     dec(a[1]);
@@ -949,6 +959,14 @@ static void send_ft8(conn *c) {
   if (strcmp(st, sent.ft8s)) {
     snprintf(sent.ft8s, sizeof sent.ft8s, "%s", st);
     put(c, "ft8s %s", st);
+  }
+  char tx[256];
+  droid_ft8_tx_state(tx, sizeof tx);
+  if (strcmp(tx, sent.ft8t)) {
+    snprintf(sent.ft8t, sizeof sent.ft8t, "%s", tx);
+    char *e = enc(tx);
+    if (e) put(c, "ft8t %s", e);
+    free(e);
   }
   static uint8_t rows[AWF_KEEP * AWF_PACKED];
   static char b64[((AWF_KEEP * AWF_PACKED + 2) / 3) * 4 + 1];

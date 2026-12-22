@@ -16,11 +16,8 @@
 #include "vfo.h"
 #include "ft8_app.h"
 
-RECEIVER *active_receiver;
-struct _vfo vfo[MAX_VFOS];
 int tci_audio_is_active(void) { return 0; }
 void tci_audio_rx_block(RECEIVER *rx, const float *s, guint n) { (void)rx; (void)s; (void)n; }
-void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
 
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static void sleep_until(double t) {
@@ -64,7 +61,7 @@ int main(int argc, char **argv) {
     sleep_until(start - 1.0 + (k0 + B) / 48000.0);
     droid_rx_tap(&rx, blk, B);
   }
-  sleep_until(start + 15.0 + 4.0);   /* the decoder wakes at +15.3 and takes ~2.5 s */
+  sleep_until(start + 15.0 + 4.0);   /* the decoder's second half starts at +14.6 and takes ~2.5 s */
   char buf[16384];
   droid_ft8_lines(0, buf, sizeof buf);
   printf("--- lines\n%s", buf);

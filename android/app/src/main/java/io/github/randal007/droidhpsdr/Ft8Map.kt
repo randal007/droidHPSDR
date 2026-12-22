@@ -46,15 +46,16 @@ import kotlin.math.roundToInt
 /**
  * The stations FT8 has heard, for the map (pictures G2 and G7, Randal 2026-12-20). What shows and for how long is
  * OpenX6100's FT8 map: the last 15 minutes, fading; yellow for 2 minutes after a call to you; a line between two
- * stations in a QSO, both heard, for 2 minutes; blue, who hears you (Ft8Heard). "Worked" and your own QSO's red line
- * come with the log and transmit. Main thread.
+ * stations in a QSO, both heard, for 2 minutes; blue, who hears you (Ft8Heard); grey, in your log on this band; red, the
+ * line to the station you're working (Ft8Tx). A tap on a station picks it to call. Main thread.
  */
 internal object Ft8Stations {
     class Heard(val call: String) {
         var band = 0
         var grid = ""
         var snr = 0
-        var text = ""
+        var msg: Ft8.Msg? = null
+        val text get() = msg?.text ?: ""
         var cq = false
         var to = ""
         var at = 0L          // the times: SystemClock.elapsedRealtime()
@@ -85,7 +86,7 @@ internal object Ft8Stations {
         s.band = band
         if (t.grid.isNotEmpty()) s.grid = t.grid
         s.snr = m.snr
-        s.text = m.text
+        s.msg = m
         s.cq = t.cq
         s.to = t.to
         s.at = now
@@ -106,7 +107,7 @@ internal object Ft8Stations {
     private fun strength(snr: Int) = ((snr + 26) / 28f).coerceIn(0.05f, 1f)
 
     /** What the map shows now. */
-    fun shown(band: Int, me: String, grid: String, qsos: Boolean, hears: List<HeardYou>): Shown {
+    fun shown(band: Int, me: String, grid: String, qsos: Boolean, hears: List<HeardYou>, dxCall: String = "", dxGrid: String = ""): Shown {
         val now = SystemClock.elapsedRealtime()
         val here = all.values.filter { it.band == band && now - it.at < HEARD }
         val home = MapData.place(me, grid)
@@ -124,6 +125,8 @@ internal object Ft8Stations {
             val k = strength(s.snr)
             val ring = if (s.call in hearers) HearsC else null
             when {
+                s.call == dxCall -> MapMark(s.call, p, QsoC, 1f, 2, QsoC, k, ring)
+                Ft8Log.isWorked(s.call, band) && !toMe -> MapMark(s.call, p, WorkedC, alpha, 0, null, k * 0.5f, ring)
                 toMe -> MapMark(s.call, p, CallingC, 1f, 2, CallingC, k, ring)
                 s.cq -> MapMark(s.call, p, CqSq, alpha, 1, Color(0xFFD6F7DD), k, ring)
                 else -> MapMark(s.call, p, OtherC, alpha, 0, null, k, ring)
@@ -143,6 +146,10 @@ internal object Ft8Stations {
             val p = MapData.place(y.call, y.grid) ?: continue
             if (y.call !in places) marks.add(MapMark(y.call, p, HearsC, 1f, 0, null, strength(y.snr), heard = false))
             if (home != null) links.add(MapData.link(home, places[y.call] ?: p, HearsC.copy(alpha = (0.35f + 0.6f * strength(y.snr)) * dim), 1.2f))
+        }
+        if (dxCall.isNotEmpty()) (places[dxCall] ?: MapData.place(dxCall, dxGrid.ifEmpty { grids[dxCall] ?: "" }))?.let { p ->
+            if (dxCall !in places) marks.add(MapMark(dxCall, p, QsoC, 1f, 2, QsoC, 0.4f, null))
+            if (home != null) links.add(MapData.link(home, p, QsoC, 2.4f))
         }
         val dx = home?.let { h -> places.map { (c, p) -> c to MapData.distance(h, p).first }.maxByOrNull { it.second } }
         return Shown(MapScene(home, me.ifEmpty { "you" }, MapData.continent(me, grid), marks, links), here.associateBy { it.call }, cq, calling, dx, hearers)
@@ -204,6 +211,8 @@ internal object Ft8Heard {
 private val CqSq = Color(0xFF3CF06E)
 private val CallingC = Color(0xFFFFDD32)
 private val OtherC = Color(0xFF46BE96)
+private val WorkedC = Color(0xFF9A9A9A)
+private val QsoC = Color(0xFFFF4A3D)
 private val YouC = Color(0xFFFFA028)
 private val LinkC = Color(0xBFAACDFF)
 private val HearsC = Color(0xFF42A5F5)          // OpenX6100's "heard you"
@@ -225,7 +234,11 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
     val psk by Ft8Heard.on.collectAsState()
     val qsos by Ft8Heard.qsos.collectAsState()
     val heardYou by Ft8Heard.version
-    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown(band, me)) }
+    val tx by Ft8Tx.state.collectAsState()
+    val logged by Ft8Log.version
+    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou, tx.dx, tx.grid, logged) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown(band, me), tx.dx, tx.grid) }
+    // a station picked on the map is the one Call calls (its last message); picking sends nothing
+    LaunchedEffect(state.picked) { state.picked?.let { id -> shown.heard[id]?.msg?.let { Ft8Tx.picked.value = it } } }
     var switches by remember { mutableStateOf(false) }
     val scene = shown.scene.let { s -> if (full) s else s.copy(marks = s.marks.map { if (it.rank == 2) it else it.copy(label = null) }) }
     Box(modifier.clipToBounds()) {
@@ -257,7 +270,8 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
             }
             Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(LEGEND.dp).background(Color(0xB3060A14)).padding(start = 10.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                Key(CqSq, "CQ"); Key(CallingC, "calling you"); Key(OtherC, "other")
+                Key(CqSq, "CQ"); Key(CallingC, "calling you"); Key(OtherC, "other"); Key(WorkedC, "worked")
+                if (tx.dx.isNotEmpty()) Key(QsoC, "your QSO", line = true)
                 if (qsos) Key(LinkC, "QSOs heard", line = true)
                 if (psk) Key(HearsC, "heard you", line = true)
                 Key(YouC, "you")

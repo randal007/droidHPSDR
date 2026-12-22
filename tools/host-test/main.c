@@ -3,10 +3,49 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <stdatomic.h>
+#include <time.h>
+#include <math.h>
 #include "droid_app.h"
+#include "ft8_app.h"
+#include "ft8_tx.h"
 extern int cw_key_down, pa_enabled, mox;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
+/* what goes to the radio while transmitting (run.sh wraps old_protocol.c's function): kept for "cap 0 0", which decodes it as
+ * FT8 at the clock's slot and says what it was, how loud, and when it began and ended */
+static double wall(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
+#define CAPN (48000 * 20)
+static float cap[CAPN]; static volatile int cap_on; static int cap_n; static double cap_t0, cap_peak;
+void __real_old_protocol_iq_audio_samples(int i, int q, int l, int r);
+void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
+  if (cap_on && cap_n < CAPN) {
+    if (!cap_n) cap_t0 = wall();
+    double m = hypot(i, q) / 8388608.0;
+    if (m > cap_peak) cap_peak = m;
+    cap[cap_n++] = (float)(i / 8388608.0);
+  }
+  __real_old_protocol_iq_audio_samples(i, q, l, r);
+}
+static char cap_text[200];
+static void cap_got(void *c, const ft8d_msg *m) { size_t n = strlen(cap_text); snprintf(cap_text + n, sizeof cap_text - n, "%s%s|%.1f|%.2f", n ? "~" : "", m->text, m->freq, m->dt); }
+static void cap_say(void) {
+  static int16_t w[FT8D_SLOT_SAMPLES];
+  int cap_lo = -1, cap_hi = 0;
+  for (int i = 0; i < cap_n; i++) if (fabsf(cap[i]) > cap_peak / 2) { if (cap_lo < 0) cap_lo = i; cap_hi = i; }
+  double slot = floor((cap_t0 + 1) / 15) * 15;   /* captured from just before, or in, the slot */
+  long off = lround((cap_t0 - slot) * 48000);
+  memset(w, 0, sizeof w);
+  for (int i = 0; i < FT8D_SLOT_SAMPLES; i++) {
+    double a = 0;
+    for (int k = 0; k < 4; k++) { long n = 4L * i + k - off; if (n >= 0 && n < cap_n) a += cap[n]; }
+    w[i] = (int16_t)(a / 4 * 3000 / (cap_peak > 0 ? cap_peak : 1) + (rand() % 61 - 30));
+  }
+  cap_text[0] = 0;
+  ft8d_opts o; ft8d_opts_default(&o); o.fmax = 3000; o.ap = 0;
+  ft8d_decode_slot(w, FT8D_SLOT_SAMPLES, &o, cap_got, NULL);
+  printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", cap_peak, cap_lo < 0 ? -1 : cap_t0 - slot + cap_lo / 48000.0, cap_t0 - slot + cap_hi / 48000.0, cap_text); fflush(stdout);
+}
+static char *rest(void) { static char b[256]; if (scanf("%255[^\n]", b) != 1) b[0] = 0; for (char *c = b; *c; c++) if (*c == '|') *c = '\t'; return b[0] == ' ' ? b + 1 : b; }
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
 int main(int c, char **v) {
   if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
@@ -76,6 +115,15 @@ int main(int c, char **v) {
     else if (!strcmp(k, "tx")) droid_tx_set(f, x);
     else if (!strcmp(k, "get")) { double s[CATS_COUNT] = {0}; droid_cat_get(s); double t[TX_COUNT] = {0}; droid_tx_get(t); droid_status st; droid_get_status(&st);
       printf("@@ cat on=%.0f clients=%.0f err=%.0f refused=%.0f | onair=%.0f vox=%.0f tune=%.0f drive=%.0f | f=%lld mode=%d vol=%.1f\n", s[0], s[1], s[2], s[3], t[TXS_ON_AIR], t[TXA_VOX], t[TX_TUNE], t[TX_DRIVE], st.freq, st.mode, st.volume_db); fflush(stdout); }
+    /* FT8: "ft8 1 0"; "fc 0 0" + a command, | for tab; "hear hz snr" + a decode from the slot before this one; ftget: state and lines */
+    else if (!strcmp(k, "ft8")) droid_ft8_on(f);
+    else if (!strcmp(k, "fc")) droid_ft8_cmd(rest());
+    else if (!strcmp(k, "hear")) droid_ft8_tx_heard((int64_t)(floor(wall() / 15) - 1) * 15, f, (int)x, rest());
+    else if (!strcmp(k, "ftget")) { char t[512]; static char l[65536]; static uint64_t last; droid_ft8_tx_state(t, sizeof t); last = droid_ft8_lines(last, l, sizeof l);
+      for (char *c = t; *c; c++) if (*c == '\t') *c = '|'; for (char *c = l; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = ',';
+      printf("@@ %s#%s\n", t, l); fflush(stdout); }
+    else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
+    else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }
     else if (!strcmp(k, "stop")) { droid_radio_stop(); printf("@@ stopped\n"); fflush(stdout); }
     else if (!strcmp(k, "start")) { r = droid_radio_start(&o, msg, sizeof msg); printf("@@ start %d %s\n", r, msg); fflush(stdout); }
   }

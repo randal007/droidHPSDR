@@ -75,6 +75,7 @@
 
 #include "droid_app.h"
 #include "xvtr_band.h"
+#include "ft8_tx.h"
 #undef get_band_from_frequency
 
 /* ---- radio.c globals the transmit side uses (radio_state.c has the rest) ---- */
@@ -1003,6 +1004,7 @@ void droid_tx_off_now(void) {
   if (!can_transmit || transmitter == NULL) return;
   atomic_store(&ptt_screen, 0);
   droid_midi_tx_off();
+  droid_ft8_tx_end(TXR_DISABLED);
   droid_ps_generators_off();   /* PureSignal's Two Tone / Noise end with it */
   if (tune) {
     radio_tune_update(0);
@@ -1019,6 +1021,7 @@ void droid_tx_off_hold(int why) {
   droid_cw_hold();
   droid_cat_timeout();
   droid_tci_timeout();
+  droid_ft8_tx_end(why);
   droid_tx_off_now();
   if (why != TXR_TIMEOUT) {   /* that one has its own note */
     atomic_store(&refused, why);

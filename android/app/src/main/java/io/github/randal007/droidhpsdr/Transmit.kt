@@ -415,7 +415,7 @@ object Tx {
     /** Why the last PTT/TUNE didn't transmit (transmit.c TXR_*); read once per press. */
     fun refusal(): String = refusalOf(v.value[REFUSED].toInt())
 
-    private fun refusalOf(r: Int): String = when (r) {
+    internal fun refusalOf(r: Int): String = when (r) {
         1 -> "Transmit is off: turn it on in ☰ → TX"
         2 -> "External TX inhibit input (IO1) is active: see ☰ → TX"
         4 -> "Out of band: no transmit here"

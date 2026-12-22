@@ -572,7 +572,21 @@ JNIEXPORT void JNICALL FN(netCheck)(JNIEnv *env, jobject self, jdoubleArray out)
 /* ---- the apps (docs/APPS-PLAN.md): FT8's decoder and the shared audio waterfall ---- */
 #include "ft8_app.h"
 #include "audio_wf.h"
+#include "ft8_tx.h"
 
+JNIEXPORT void JNICALL FN(ft8Cmd)(JNIEnv *env, jobject self, jstring cmd) {
+  (void)self;
+  const char *c = (*env)->GetStringUTFChars(env, cmd, NULL);
+  if (!c) return;
+  droid_ft8_cmd(c);
+  (*env)->ReleaseStringUTFChars(env, cmd, c);
+}
+JNIEXPORT jstring JNICALL FN(ft8TxState)(JNIEnv *env, jobject self) {
+  (void)self;
+  char b[256];
+  droid_ft8_tx_state(b, sizeof b);
+  return (*env)->NewStringUTF(env, b);
+}
 JNIEXPORT void JNICALL FN(ft8On)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_ft8_on(on); }
 JNIEXPORT void JNICALL FN(ft8Settings)(JNIEnv *env, jobject self, jint depth, jint fmin, jint fmax, jint rx, jstring my,
                                        jstring his, jstring grid) {

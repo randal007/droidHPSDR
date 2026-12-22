@@ -98,6 +98,13 @@ fun main(args: Array<String>) {
         ck("...and the list shows it", until(3000) { e.xvtrGet().contains("2m TV") }, e.xvtrGet().take(80))
         ck("xvtrSet with no title removes it", e.xvtrSet(0, "", 0, 0, 0, 0, 0, true, 53.0) && until(3000) { !e.xvtrGet().contains("2m TV") })
 
+        // the FT8 transmitter (link 10): commands over, its state back; Transmit is off here, so nothing can go out
+        e.ft8Cmd("opts\tVE7XYZ\tCN89\t1\t6\t1500\t0\t\t0"); e.ft8On(true); e.ft8Cmd("call\t120015\t900\t-7\tCQ K1ABC FN42"); e.ft8Cmd("off")
+        fun ft(i: Int) = e.ft8TxState().split('\t').getOrNull(i)
+        ck("FT8 transmit: a call goes over, its state comes back", until(3000) { ft(7) == "K1ABC VE7XYZ CN89" && ft(0) == "0" && ft(3) == "K1ABC" }, e.ft8TxState())
+        e.ft8On(false)
+        ck("...FT8 closed: nobody left to call", until(3000) { ft(3) == "" && ft(7) == "" }, e.ft8TxState())
+
         // remote voice (7d): PTT held for a second goes out as signed mic packets (a stand-in mic: 1-byte Opus
         // frames every 20 ms); the remote test checks the server took them, saw PTT and the release (receive only:
         // it can't key)

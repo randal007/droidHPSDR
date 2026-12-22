@@ -120,6 +120,8 @@ add_library(droidhpsdr SHARED
   app/remote_mic.c               # remote section 7d: the phone's mic to the server
   apps/ft8/ft8_app.c             # the FT8 app: the receiver's sound in 15 s slots, decoded (docs/APPS-PLAN.md)
   apps/ft8/ft8_decode.c          #     the decoder's interface
+  apps/ft8/ft8_qso.c             #     the auto sequence: which message is next
+  apps/ft8/ft8_tx.c              #     its tones, keyed through transmit.c
   apps/common/audio_wf.c         # the apps' audio waterfall (shared)
   ${FT8Q}/main/ft8_wsjtx.c       #     third_party/ft8-qmx: WSJT-X's FT8 decoder in C, untouched
   ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c ${FT8Q}/components/ft8_lib/ft8/constants.c

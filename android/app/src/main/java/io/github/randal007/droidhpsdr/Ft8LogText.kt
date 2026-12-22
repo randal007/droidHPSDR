@@ -1,0 +1,90 @@
+// droidHPSDR - GPL v3 or later.
+package io.github.randal007.droidhpsdr
+
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+
+/** One contact. Times: UTC, seconds. hz: the frequency it was sent on; band: metres, 0 = not a band. */
+data class Qso(val call: String, val grid: String, val sent: String, val rcvd: String, val began: Long, val ended: Long,
+               val hz: Long, val band: Int, val mode: String = "FT8", val me: String = "", val myGrid: String = "")
+
+/** The log as ADIF, which it's also kept in. Nothing of Android in here: tested on the PC (./gradlew ft8Test). */
+internal object Adif {
+    private val DAY = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
+    private val TIME = DateTimeFormatter.ofPattern("HHmmss", Locale.US)
+    private val BANDS = listOf(160 to 1_800..2_000, 80 to 3_500..4_000, 60 to 5_060..5_450, 40 to 7_000..7_300, 30 to 10_100..10_150,
+        20 to 14_000..14_350, 17 to 18_068..18_168, 15 to 21_000..21_450, 12 to 24_890..24_990, 10 to 28_000..29_700,
+        6 to 50_000..54_000, 4 to 70_000..71_000, 2 to 144_000..148_000)
+    fun band(hz: Long): Int = BANDS.firstOrNull { hz / 1000 in it.second }?.first ?: 0
+
+    fun head() = "droidHPSDR's log\n<ADIF_VER:5>3.1.4 <PROGRAMID:10>droidHPSDR <EOH>\n"
+
+    fun line(q: Qso): String {
+        val b = StringBuilder()
+        fun f(name: String, v: String) {
+            val t = v.filter { it in ' '..'~' }          // ADIF counts characters: only ASCII, so bytes and characters agree
+            if (t.isNotEmpty()) b.append("<$name:${t.length}>$t ")
+        }
+        val a = Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)
+        val e = Instant.ofEpochSecond(q.ended).atZone(ZoneOffset.UTC)
+        f("CALL", q.call); f("GRIDSQUARE", q.grid); f("MODE", q.mode); f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
+        f("QSO_DATE", DAY.format(a)); f("TIME_ON", TIME.format(a)); f("QSO_DATE_OFF", DAY.format(e)); f("TIME_OFF", TIME.format(e))
+        if (q.band > 0) f("BAND", "${q.band}m")
+        if (q.hz > 0) f("FREQ", String.format(Locale.US, "%.6f", q.hz / 1e6))
+        f("STATION_CALLSIGN", q.me); f("MY_GRIDSQUARE", q.myGrid)
+        return b.append("<EOR>\n").toString()
+    }
+
+    /** What's in an ADIF text; a record without a call or a time is left out. */
+    fun read(text: String): List<Qso> {
+        val out = ArrayList<Qso>()
+        val rec = HashMap<String, String>()
+        var i = Regex("<EOH>", RegexOption.IGNORE_CASE).find(text)?.let { it.range.last + 1 } ?: 0
+        while (true) {
+            val a = text.indexOf('<', i)
+            val e = if (a < 0) -1 else text.indexOf('>', a)
+            if (e < 0) break
+            val tag = text.substring(a + 1, e).split(':')
+            val n = (tag.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, text.length - e - 1)
+            i = e + 1 + n
+            if (tag[0].equals("EOR", true)) { qso(rec)?.let(out::add); rec.clear() } else rec[tag[0].uppercase()] = text.substring(e + 1, i)
+        }
+        return out
+    }
+
+    private fun qso(r: Map<String, String>): Qso? {
+        val on = time(r["QSO_DATE"], r["TIME_ON"]) ?: return null
+        val hz = r["FREQ"]?.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
+        return Qso(r["CALL"]?.takeIf { it.isNotEmpty() } ?: return null, r["GRIDSQUARE"] ?: "", r["RST_SENT"] ?: "", r["RST_RCVD"] ?: "",
+            on, time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], r["TIME_OFF"]) ?: on, hz,
+            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), r["MODE"] ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "")
+    }
+
+    private fun time(d: String?, t: String?): Long? = try {
+        LocalDateTime.parse((d ?: "") + (t ?: "").padEnd(6, '0'), DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.US)).toEpochSecond(ZoneOffset.UTC)
+    } catch (_: java.time.format.DateTimeParseException) { null }
+
+    /** ft8_tx.c's line for a QSO: call|grid|report given|report got|began|ended|Hz; null = it isn't one. */
+    fun fromCore(t: String, me: String, myGrid: String): Qso? {
+        val f = t.split('|')
+        if (f.size < 7 || f[0].isEmpty()) return null
+        val hz = f[6].toLongOrNull() ?: 0
+        return Qso(f[0], f[1], f[2], f[3], f[4].toLongOrNull() ?: return null, f[5].toLongOrNull() ?: return null, hz, band(hz), "FT8", me, myGrid)
+    }
+}
+
+/** A free spot for your signal (50 Hz wide), 300..2700 Hz, in the middle of the widest gap: of gaps nearly as wide, the
+ *  nearest to where you are. used: where the last slots' signals start. */
+internal fun ft8Clear(used: List<Int>, near: Int): Int {
+    val s = (listOf(250) + used.filter { it in 250..2750 } + listOf(2750)).sorted()
+    val gaps = s.zipWithNext().map { (a, b) -> (a + 50) to b - 50 }.filter { it.second >= it.first }.ifEmpty { return near }
+    val wide = gaps.maxOf { it.second - it.first }
+    val (a, b) = gaps.filter { it.second - it.first >= minOf(wide, 100) }.minBy { (a, b) -> abs(near.coerceIn(a, b) - near) }
+    // at least 25 Hz off both, where there's room
+    val m = minOf(25, (b - a) / 2)
+    return near.coerceIn(a + m, b - m)
+}

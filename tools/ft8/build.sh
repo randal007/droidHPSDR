@@ -15,9 +15,24 @@ echo "built build-android/ft8/ft8_wav"
 if [ "$1" = --tap ]; then
   # the way in, end to end (tools/ft8/tap_test.c): with the server's build flags, against the real receiver.h
   . build-android/host-test/flags.sh
-  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/tap_test.c android/native/apps/ft8/ft8_app.c android/native/apps/common/audio_wf.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
+  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/tap_test.c tools/ft8/no_radio.c android/native/apps/ft8/ft8_{app,qso,tx}.c android/native/apps/common/audio_wf.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
     -lm -lpthread -o build-android/ft8/tap_test
   build-android/ft8/tap_test "$2"
+  exit
+fi
+if [ "$1" = --qso ]; then
+  # the QSO logic, the packing and the sound (tools/ft8/qso_test.c). ft8_tx.c is linked for its tones; the radio it
+  # keys is the host test's (tools/host-test/ft8_test.py): here its functions do nothing
+  . build-android/host-test/flags.sh
+  gcc $CF -O2 -DFT8_DECODER_WSJTX tools/ft8/qso_test.c tools/ft8/no_radio.c android/native/apps/ft8/ft8_{qso,tx}.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
+    -lm -lpthread -o build-android/ft8/qso_test
+  build-android/ft8/qso_test
+  exit
+fi
+if [ "$1" = --robot ]; then   # the radio simulator with FT8 stations that answer (tools/ft8/robot.c)
+  gcc -w -D_GNU_SOURCE "${FL[@]}" "${INC[@]}" src/hpsdrsim.c src/newhpsdrsim.c tools/ft8/robot.c android/native/apps/ft8/ft8_qso.c "${SRC[@]:0:1}" "${SRC[@]:2}" \
+    -Wl,--wrap=sendto -Wl,--wrap=recvfrom -lm -lpthread -o build-android/ft8/robotsim
+  echo "built build-android/ft8/robotsim"
   exit
 fi
 if [ "$1" = --phone ]; then

@@ -49,6 +49,7 @@
 #include "voice_keyer.h"
 
 #include "droid_app.h"
+#include "ft8_tx.h"
 
 int midiIgnoreCtrlPairs = 0;   /* midi_menu.c */
 
@@ -337,6 +338,7 @@ static int may_start(int bit) {
   if ((wait_release & bit) || !allowed() || droid_tx_refuse_reason()) return 0;
   droid_cat_operator();
   droid_tci_operator();
+  droid_ft8_operator();
   return 1;
 }
 

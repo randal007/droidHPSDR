@@ -31,6 +31,8 @@ typedef struct {
   int depth;         /* 1..3 (WSJT-X's Fast / Normal / Deep) */
   int ap;            /* a priori decoding on */
   int slot;          /* hhmmss of the slot's start (even/odd for a7) */
+  int tx_hz;         /* your TX frequency, for AP; 0 = rx_hz */
+  int progress;      /* how far your QSO is, for AP (WSJT-X's nQSOProgress): 0 CQ, 1 calling, 2 report, 3 R-report, 4 RR73, 5 73 */
   char mycall[13], hiscall[13], hisgrid[7];   /* "" for none */
 } ft8d_opts;
 
@@ -39,6 +41,18 @@ void ft8d_opts_default(ft8d_opts *o);
 /* Decode one slot (n samples, n <= FT8D_SLOT_SAMPLES; the rest counts as silence). Each message once per slot,
  * in the order found. Returns how many. Blocks for about 2-3 s on a PC; any thread, one at a time. */
 int ft8d_decode_slot(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx);
+
+/* The same in two halves, as WSJT-X does live: early once the slot's first 11.8 s are there (it reads no more), late
+ * for the whole of it (14.4 s are enough): what's strong is known before the slot is over, so the answer can go out on
+ * time. late() follows early() for the same slot, from one thread, with nothing else decoded in between. A message found
+ * early isn't given again. Each returns how many it gave. */
+#define FT8D_EARLY_SAMPLES (41 * 3456)
+int ft8d_decode_early(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx);
+int ft8d_decode_late(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx);
+
+/* A message to its 79 tones (0..7). 0 = it can't be sent just so: it's read back, and what came out differs (free text
+ * over 13 characters, a call FT8 has no room for). Any thread. */
+int ft8d_encode(const char *text, uint8_t tones[79]);
 
 /* The callsign hash table (hashed calls like <K1ABC> come from it): kept from slot to slot, as WSJT-X does. */
 void ft8d_forget_calls(void);
