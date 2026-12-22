@@ -208,12 +208,12 @@ class WorldMapState(mode: MapMode = MapMode.AUTO) {
                 abs(to.merc - now.merc) * now.px < size.height * 0.05
             if (same || (inside && to.px < now.px * 1.4 && mode != MapMode.WORLD)) return
         }
-        viewMode = mode
         val dLon = turn(to.lon - now.lon)
         animate(0f, 1f, animationSpec = tween(650)) { t, _ ->
             if (!touched) view = MapView(turn(now.lon + dLon * t), now.merc + (to.merc - now.merc) * t, exp(ln(now.px) + ln(to.px / now.px) * t),
                 now.tilt + (to.tilt - now.tilt) * t)
         }
+        viewMode = mode          // there; stopped on the way (a touch), it's still to go
     }
 
     /** A tap: the nearest station; where several are on one spot, the next one at every tap; nothing near: none picked. */

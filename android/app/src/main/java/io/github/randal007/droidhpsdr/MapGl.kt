@@ -523,16 +523,18 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
         sheet.begin()
         /** beside the station where it's free: right, left, under, over */
         fun name(x: Float, y: Float, t: String, c: Color, sp: Float, force: Boolean) {
-            val g = sheet.text(t, c.toArgb(), sp * dp) ?: return
+            // its place first: a name with none isn't written on the sheet
+            val (tw, th) = sheet.size(t, sp * dp)
             val gap = 7 * dp
             for (i in 0..3) {
-                val l = when (i) { 0 -> x + gap; 1 -> x - gap - g.tw; else -> x - g.tw / 2 }
-                val top = when (i) { 2 -> y + gap; 3 -> y - gap - g.th; else -> y - g.th / 2 }
-                val r = Rect(l, top, l + g.tw, top + g.th)
+                val l = when (i) { 0 -> x + gap; 1 -> x - gap - tw; else -> x - tw / 2 }
+                val top = when (i) { 2 -> y + gap; 3 -> y - gap - th; else -> y - th / 2 }
+                val r = Rect(l, top, l + tw, top + th)
                 val free = r.l >= 0 && r.r <= w && r.t >= 0 && r.b <= h - f.bottom && taken.none { it.hits(r) }
                 if (!free && !(force && i == 3)) continue
+                val g = sheet.text(t, c.toArgb(), sp * dp) ?: return
                 taken.add(r)
-                put(g, if (free) l else x + gap, if (free) top else y - g.th / 2)
+                put(g, if (free) l else x + gap, if (free) top else y - th / 2)
                 return
             }
         }
@@ -592,7 +594,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
     /** Names and the picked station's line, written once each on a sheet the GPU draws from. */
     private class Names(private val tex: Int, private val again: () -> Unit) {
         /** x, y, pw, ph: its place on the sheet, with pad all round; w, h: the text (with its box). */
-        class Glyph(val x: Int, val y: Int, val pw: Int, val ph: Int, val pad: Float, val w: Float, val h: Float) { val tw get() = w; val th get() = h }
+        class Glyph(val x: Int, val y: Int, val pw: Int, val ph: Int, val pad: Float, val w: Float, val h: Float)
         private val sheet = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         private val c = Canvas(sheet)
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create("sans-serif", Typeface.BOLD) }
@@ -602,8 +604,18 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
         private var dirty = true
         private var full = false
 
-        private var fresh = false
-        fun begin() { fresh = full; if (full) { all.clear(); sheet.eraseColor(0); x = 0; y = 0; row = 0; full = false; dirty = true } }
+        private var wiped = 0L
+        private val wide = HashMap<String, Float>()
+
+        /** A name's width and height without writing it. */
+        fun size(t: String, size: Float): Pair<Float, Float> {
+            paint.textSize = size
+            if (wide.size > 3000) wide.clear()
+            return wide.getOrPut("$t|$size") { paint.measureText(t) } to paint.fontMetrics.let { it.descent - it.ascent - size * 0.2f }
+        }
+
+        /** Full: wiped, but not at every frame, should even an empty sheet be too small. */
+        fun begin() { if (full && System.nanoTime() - wiped > 500_000_000L) { wiped = System.nanoTime(); all.clear(); sheet.eraseColor(0); x = 0; y = 0; row = 0; full = false; dirty = true } }
 
         fun text(t: String, color: Int, size: Float, rim: Int? = null): Glyph? = all.getOrElse("$t|$color|$size|$rim") {
             paint.textSize = size
@@ -638,7 +650,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
         }
 
         fun end() {
-            if (full && !fresh) again()                                    // what didn't fit, on an empty sheet
+            if (full) again()                                              // what didn't fit, on an empty sheet
             if (!dirty) return
             glBindTexture(GL_TEXTURE_2D, tex)
             GLUtils.texImage2D(GL_TEXTURE_2D, 0, sheet, 0)

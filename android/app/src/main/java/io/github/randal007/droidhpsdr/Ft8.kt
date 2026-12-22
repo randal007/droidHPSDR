@@ -195,7 +195,7 @@ object Ft8 {
         if (isOpen) setUpRadio()
         val band = bandNow()
         val now = System.currentTimeMillis()
-        bands.note(band, now)
+        if (live()) bands.note(band, now)
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
             for (line in t.split('\n')) {
@@ -204,8 +204,9 @@ object Ft8 {
                 val m = Msg(f[1].toIntOrNull() ?: continue, f[2].toIntOrNull() ?: 0, f[3].toFloatOrNull() ?: 0f,
                     f[4].toFloatOrNull()?.toInt() ?: 0, f[5], f[6] == "1")
                 if (!seen.add("${m.slot}|${m.text}")) continue
-                msgs.add(m)
-                Ft8Stations.add(m, bands.of(m.slot, now), Spots.call.value)
+                val on = bands.of(m.slot, now) ?: band
+                if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
+                Ft8Stations.add(m, on, Spots.call.value)
             }
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }

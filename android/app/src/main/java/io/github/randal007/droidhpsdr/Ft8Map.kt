@@ -66,17 +66,21 @@ internal object Ft8Stations {
     private const val LINK = 2 * 60_000L
     private const val KEEP = 500
     private val all = LinkedHashMap<String, Heard>()     // by call, the longest unheard first
+    private val grids = HashMap<String, String>()        // every grid heard: it's the same on every band, so clear() leaves it
     val version = mutableIntStateOf(0)
     val map = WorldMapState()
 
-    /** A new decode. band: the metres the radio is on, 0 if it isn't on an FT8 band. */
+    /** A new decode. band: metres, the one its slot was heard on (BandLog), which may not be the one the radio is on
+     *  now; 0 = not an FT8 band. */
     fun add(m: Ft8.Msg, band: Int, me: String) {
         val t = Ft8Text.parse(m.text) ?: return
         if (t.from == me) return
         val now = SystemClock.elapsedRealtime()
-        val was = all.remove(t.from)
-        if (was != null && was.band != band && now - was.at < 60_000 && Ft8.bandNow() != band) { all[t.from] = was; return }   // late, from the band left
-        val s = was?.takeIf { it.band == band } ?: Heard(t.from).also { it.grid = was?.grid ?: "" }    // it's where it was
+        val here = Ft8.bandNow()
+        if (t.grid.isNotEmpty()) { if (grids.size > 5000) grids.clear(); grids[t.from] = t.grid }
+        // late, from a band left: what's known of it on this one stays
+        if (band != here && all[t.from]?.band == here) return
+        val s = all.remove(t.from)?.takeIf { it.band == band } ?: Heard(t.from).also { it.grid = grids[t.from] ?: "" }
         all[t.from] = s
         s.band = band
         if (t.grid.isNotEmpty()) s.grid = t.grid
