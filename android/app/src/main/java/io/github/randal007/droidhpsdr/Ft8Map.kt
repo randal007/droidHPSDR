@@ -74,7 +74,9 @@ internal object Ft8Stations {
         val t = Ft8Text.parse(m.text) ?: return
         if (t.from == me) return
         val now = SystemClock.elapsedRealtime()
-        val s = all.remove(t.from)?.takeIf { it.band == band } ?: Heard(t.from)
+        val was = all.remove(t.from)
+        if (was != null && was.band != band && now - was.at < 60_000 && Ft8.bandNow() != band) { all[t.from] = was; return }   // late, from the band left
+        val s = was?.takeIf { it.band == band } ?: Heard(t.from).also { it.grid = was?.grid ?: "" }    // it's where it was
         all[t.from] = s
         s.band = band
         if (t.grid.isNotEmpty()) s.grid = t.grid
@@ -135,7 +137,7 @@ internal object Ft8Stations {
         val dim = if (hearers.size <= 15) 1f else Math.pow(15.0 / hearers.size, 0.65).toFloat()      // many: they'd add up to white
         for (y in hearers.values) {
             val p = MapData.place(y.call, y.grid) ?: continue
-            if (y.call !in places) marks.add(MapMark(y.call, p, HearsC, 1f, 0, null, strength(y.snr)))
+            if (y.call !in places) marks.add(MapMark(y.call, p, HearsC, 1f, 0, null, strength(y.snr), heard = false))
             if (home != null) links.add(MapData.link(home, places[y.call] ?: p, HearsC.copy(alpha = (0.35f + 0.6f * strength(y.snr)) * dim), 1.2f))
         }
         val dx = home?.let { h -> places.map { (c, p) -> c to MapData.distance(h, p).first }.maxByOrNull { it.second } }
@@ -176,7 +178,7 @@ internal object Ft8Heard {
         val f = feed
         if (f != null && (!want || f.key != key)) { f.stop(); feed = null }
         if (!want) {
-            state.value = if (open && on.value && me.isEmpty()) LinkState.NEEDS_CALL else LinkState.OFF
+            state.value = if (open && on.value && band > 0) LinkState.NEEDS_CALL else LinkState.OFF
             if (!on.value && all.isNotEmpty()) { all.clear(); version.intValue++ }
             return
         }
@@ -191,7 +193,8 @@ internal object Ft8Heard {
     }
     private var keyShown = ""
 
-    fun shown(): List<HeardYou> = if (!on.value) emptyList() else (System.currentTimeMillis() / 1000).let { t -> all.values.filter { t - it.at < SHOWN } }
+    /** Of this call on this band only. */
+    fun shown(band: Int, call: String): List<HeardYou> = if (!on.value || keyShown != "$band|${call.trim().uppercase()}") emptyList() else (System.currentTimeMillis() / 1000).let { t -> all.values.filter { t - it.at < SHOWN } }
 }
 
 private val CqSq = Color(0xFF3CF06E)
@@ -218,7 +221,7 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
     val psk by Ft8Heard.on.collectAsState()
     val qsos by Ft8Heard.qsos.collectAsState()
     val heardYou by Ft8Heard.version
-    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown()) }
+    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown(band, me)) }
     var switches by remember { mutableStateOf(false) }
     val scene = shown.scene.let { s -> if (full) s else s.copy(marks = s.marks.map { if (it.rank == 2) it else it.copy(label = null) }) }
     Box(modifier.clipToBounds()) {
@@ -240,7 +243,7 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
                 Status("${shown.cq} CQ · ${shown.calling} calling you${shown.dx?.let { " · DX ${it.first} ${km(it.second)}" } ?: ""}")
                 if (psk) Status(when (Ft8Heard.state.collectAsState().value) {
                     LinkState.CONNECTED -> "${shown.hearers.size} heard you · last 15 min"
-                    LinkState.NEEDS_CALL -> "who hears me: your callsign is missing"
+                    LinkState.NEEDS_CALL -> "who hears me: set your callsign in Apps → My station"
                     LinkState.NO_INTERNET -> "who hears me: no internet"
                     LinkState.FAILED -> "PSK Reporter: no connection, trying again"
                     LinkState.CONNECTING -> "PSK Reporter: connecting"

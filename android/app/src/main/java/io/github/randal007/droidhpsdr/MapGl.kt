@@ -49,7 +49,8 @@ data class MapLayers(val heat: Boolean = false, val columns: Boolean = false, va
 /** How high a station's column of light stands, in map degrees, by its strength (0..1). */
 internal fun columnTop(strength: Float, cam: MapCamera) = (6 + 26 * strength) * 0.6 * cam.lift
 
-internal class MapGlView(ctx: Context, onFail: (String) -> Unit) : GLSurfaceView(ctx) {
+/** onFail: why it can't draw; null: it draws (again). */
+internal class MapGlView(ctx: Context, onFail: (String?) -> Unit) : GLSurfaceView(ctx) {
     private val draw = MapRenderer(ctx.applicationContext, onFail) { requestRender() }
 
     init {
@@ -152,7 +153,7 @@ private class MapAssets(val day: Bitmap, val night: Grey, val relief: Grey, val 
     }
 }
 
-private class MapRenderer(private val ctx: Context, private val onFail: (String) -> Unit, private val again: () -> Unit) : GLSurfaceView.Renderer {
+private class MapRenderer(private val ctx: Context, private val onFail: (String?) -> Unit, private val again: () -> Unit) : GLSurfaceView.Renderer {
     @Volatile var frame: MapFrame? = null
     @Volatile private var ready: MapAssets? = null
     private var loading = false
@@ -238,6 +239,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
         a.day.recycle()
         ready = null
         have = true
+        onFail(null)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -395,10 +397,10 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
     private val pOn = BooleanArray(MapData.PATH + 1)
     private val p3 = DoubleArray(3)
 
-    /** A path along the ground (z = false) or over it, as pixels in px, py. */
-    private fun run(l: MapLink, cam: MapCamera, z: Boolean) {
+    /** A path along the ground (z = false) or over it, as pixels in px, py; world: a turn to the left or right. */
+    private fun run(l: MapLink, cam: MapCamera, z: Boolean, world: Double) {
         val p = l.path
-        val x0 = turn(p[0] - cam.v.lon)
+        val x0 = turn(p[0] - cam.v.lon) + world
         val high = if (z) (4 + 13 * l.angle) * cam.lift else 0.0
         for (i in 0..MapData.PATH) {
             pOn[i] = cam.projectX(x0 + p[2 * i] - p[0], p[2 * i + 1], high * sin(PI * i / MapData.PATH), p3)
@@ -430,14 +432,24 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
         }
     }
 
+    /** Past the map's edge it comes in on the other side: drawn a second time there. */
     private fun path(l: MapLink, cam: MapCamera, dp: Float, time: Double, motion: Boolean, shadow: Boolean) {
+        val x0 = turn(l.path[0] - cam.v.lon)
+        var lo = 0.0; var hi = 0.0
+        for (i in 0..MapData.PATH) { val x = x0 + l.path[2 * i] - l.path[0]; lo = min(lo, x); hi = max(hi, x) }
+        path(l, cam, dp, time, motion, shadow, 0.0)
+        if (lo < -180) path(l, cam, dp, time, motion, shadow, 360.0)
+        if (hi > 180) path(l, cam, dp, time, motion, shadow, -360.0)
+    }
+
+    private fun path(l: MapLink, cam: MapCamera, dp: Float, time: Double, motion: Boolean, shadow: Boolean, world: Double) {
         val half = l.width * dp / 2
         if (shadow && cam.lift > 0.02) {                            // its shadow
-            run(l, cam, false)
+            run(l, cam, false, world)
             val c = floatArrayOf(0f, 0f, 0f, 0.28f * l.color.alpha)
             band(half * 1.6f + 1, LINE, half * 1.6f) { c }
         }
-        run(l, cam, true)
+        run(l, cam, true, world)
         val a = l.color.alpha
         val head = if (motion) ((time / 3.6 + l.phase) % 1.0) * 1.25 else -1.0      // a rest before the next one
         val still = ink(l.color, 0.5f * a, true)
@@ -507,7 +519,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
             if (m.ring != null) ring(d.x, d.y, r + 3.2f * dp, m.ring, 0.95f)
             taken.add(Rect(d.x - r, d.y - r, d.x + r, d.y + r))
         }
-        val sheet = names ?: Names(tex[5]).also { names = it }
+        val sheet = names ?: Names(tex[5], again).also { names = it }
         sheet.begin()
         /** beside the station where it's free: right, left, under, over */
         fun name(x: Float, y: Float, t: String, c: Color, sp: Float, force: Boolean) {
@@ -578,7 +590,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
     }
 
     /** Names and the picked station's line, written once each on a sheet the GPU draws from. */
-    private class Names(private val tex: Int) {
+    private class Names(private val tex: Int, private val again: () -> Unit) {
         /** x, y, pw, ph: its place on the sheet, with pad all round; w, h: the text (with its box). */
         class Glyph(val x: Int, val y: Int, val pw: Int, val ph: Int, val pad: Float, val w: Float, val h: Float) { val tw get() = w; val th get() = h }
         private val sheet = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
@@ -590,7 +602,8 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
         private var dirty = true
         private var full = false
 
-        fun begin() { if (full) { all.clear(); sheet.eraseColor(0); x = 0; y = 0; row = 0; full = false; dirty = true } }
+        private var fresh = false
+        fun begin() { fresh = full; if (full) { all.clear(); sheet.eraseColor(0); x = 0; y = 0; row = 0; full = false; dirty = true } }
 
         fun text(t: String, color: Int, size: Float, rim: Int? = null): Glyph? = all.getOrElse("$t|$color|$size|$rim") {
             paint.textSize = size
@@ -625,6 +638,7 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String)
         }
 
         fun end() {
+            if (full && !fresh) again()                                    // what didn't fit, on an empty sheet
             if (!dirty) return
             glBindTexture(GL_TEXTURE_2D, tex)
             GLUtils.texImage2D(GL_TEXTURE_2D, 0, sheet, 0)

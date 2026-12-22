@@ -107,9 +107,10 @@ object MapData {
 }
 
 /** A station. rank: the higher one is drawn over the lower and gets its label first; over 0 it's drawn bigger. label:
- *  its colour, null = none. strength: its signal, 0..1. ring: a ring round it in that colour. */
+ *  its colour, null = none. strength: its signal, 0..1. ring: a ring round it in that colour. heard:
+ *  received here (it warms the heat map). */
 data class MapMark(val id: String, val place: MapPlace, val color: Color, val alpha: Float, val rank: Int, val label: Color?,
-                   val strength: Float = 0.5f, val ring: Color? = null)
+                   val strength: Float = 0.5f, val ring: Color? = null, val heard: Boolean = true)
 /** A path (MapData.link). angle: how far round the Earth it goes, radians; phase: where its moving light starts. */
 class MapLink(val path: DoubleArray, val angle: Double, val color: Color, val width: Float, val phase: Double)
 /** What an app shows: you, the stations, lines between places. continent: yours, "" unknown. */
@@ -251,7 +252,8 @@ private suspend fun PointerInputScope.mapFingers(state: WorldMapState, tap: (Off
         state.mode = MapMode.HAND
         state.view = held(v, g[0], g[1], px, p.x.toDouble(), p.y.toDouble(), state.size.width, state.size.height)
     }
-    state.view?.let { take(it, first.position) }
+    var from = first.position              // where the one finger on it began
+    state.view?.let { take(it, from) }
     try {
         while (true) {
             val e = awaitPointerEvent()
@@ -272,7 +274,7 @@ private suspend fun PointerInputScope.mapFingers(state: WorldMapState, tap: (Off
                     span0 = (down[0].position - down[1].position).getDistance()
                     px0 = v.px; tilt0 = v.tilt
                     take(v, (down[0].position + down[1].position) / 2f)
-                } else take(v, down[0].position)
+                } else { from = down[0].position; take(v, from) }
             }
             if (down.size >= 2) {
                 val a = down[0]; val b = down[1]
@@ -290,8 +292,9 @@ private suspend fun PointerInputScope.mapFingers(state: WorldMapState, tap: (Off
                 } else put((a.position + b.position) / 2f, px0 * span / maxOf(span0, 1f))
             } else if (two != Two.TILT) {
                 val p = down[0].position
-                if (!moving && !many && (p - first.position).getDistance() > slop) { moving = true; state.touched = true; take(v, p) }
-                if (moving || many) put(p, v.px)
+                // after a zoom it goes on at once; else, one or two fingers resting on it don't move it (code review)
+                if (!moving && two != Two.ZOOM && (p - from).getDistance() > slop) { moving = true; state.touched = true; take(v, p) }
+                if (moving || two == Two.ZOOM) put(p, v.px)
             }
             e.changes.forEach { it.consume() }
         }
@@ -318,13 +321,13 @@ fun WorldMap(state: WorldMapState, scene: MapScene, modifier: Modifier = Modifie
     }
     val layers = MapLook.layers
     // where signals come from: only when it shows, and not on the main thread
-    val warm = if (layers.heat) scene.marks.filter { it.strength > 0 }.map { Triple(it.place.lat, it.place.lon, it.strength) } else null
+    val warm = if (layers.heat) scene.marks.filter { it.heard }.map { Triple(it.place.lat, it.place.lon, it.strength) } else null
     val heat by produceState<ByteArray?>(null, warm) {
         value = if (warm == null) null else withContext(Dispatchers.Default) {
             heatMap(DoubleArray(warm.size * 3) { i -> warm[i / 3].let { (a, b, c) -> when (i % 3) { 0 -> a; 1 -> b; else -> maxOf(c, 0.15f).toDouble() } } })
         }
     }
-    val gl = remember { MapGlView(ctx) { why -> android.os.Handler(android.os.Looper.getMainLooper()).post { failed = why } } }
+    val gl = remember { MapGlView(ctx) { why: String? -> android.os.Handler(android.os.Looper.getMainLooper()).post { failed = why } } }
     val now by rememberUpdatedState(scene)
     val text by rememberUpdatedState(scene.marks.firstOrNull { it.id == state.picked }?.let(detail) ?: "")
     val under by rememberUpdatedState(bottomPx)

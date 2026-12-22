@@ -75,6 +75,7 @@ object Ft8 {
     private const val KEEP = 600
     private val seen = HashSet<String>()           // slot|text: a decode seen again (Remote reconnects) isn't added
     val status = MutableStateFlow("0,0,0,0,-200,0")
+    private val bands = BandLog()
     val rxHz = MutableStateFlow(1500)
     val awf = AudioWaterfallState()
     /** List (G1), Map (G2) or Split (G7). */
@@ -106,6 +107,9 @@ object Ft8 {
 
     /** The FT8 frequency of the band f is on (the nearest one), or null if none is near. */
     fun bandFreq(f: Long): Pair<Int, Long>? = FREQS.minByOrNull { abs(f - it.second) }?.takeIf { abs(f - it.second) < 1_500_000 }
+
+    /** The band the radio is on now, metres; 0 = not near an FT8 frequency. */
+    fun bandNow() = bandFreq(Radio.freq.value)?.first ?: 0
 
     fun open() {
         if (isOpen) return
@@ -189,6 +193,9 @@ object Ft8 {
     fun poll() {
         if (!Radio.running) setUp = false   // stopped: set it up again when it's live
         if (isOpen) setUpRadio()
+        val band = bandNow()
+        val now = System.currentTimeMillis()
+        bands.note(band, now)
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
             for (line in t.split('\n')) {
@@ -198,12 +205,12 @@ object Ft8 {
                     f[4].toFloatOrNull()?.toInt() ?: 0, f[5], f[6] == "1")
                 if (!seen.add("${m.slot}|${m.text}")) continue
                 msgs.add(m)
-                Ft8Stations.add(m, bandFreq(Radio.freq.value)?.first ?: 0, Spots.call.value)
+                Ft8Stations.add(m, bands.of(m.slot, now), Spots.call.value)
             }
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()
-        Ft8Heard.sync(isOpen, bandFreq(Radio.freq.value)?.first ?: 0, Spots.call.value)
+        Ft8Heard.sync(isOpen, band, Spots.call.value)
         val rows = engine.awfTake()
         if (rows.isNotEmpty()) awf.push(rows)
     }

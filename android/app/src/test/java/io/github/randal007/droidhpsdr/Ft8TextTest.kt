@@ -27,6 +27,18 @@ fun main() {
     t("ANT 4EL YAGI", null)
     t("CQ", null)
     t("", null)
+    // which band a slot was heard on: 20 m from 12:00:00, 40 m from 12:00:43 (second 13 of the slot 12:00:30)
+    val noon = 1_797_854_400_000L                       // 2026-12-21 12:00:00 UTC
+    val log = BandLog()
+    log.note(20, noon); log.note(20, noon + 200); log.note(40, noon + 43_000)
+    fun band(slot: Int, ms: Long, want: Int) { val g = log.of(slot, noon + ms); if (g != want) { bad++; println("FAIL slot $slot: $g m, not $want") } }
+    band(120030, 47_000, 20)                            // decoded after the change
+    band(120045, 62_000, 40)
+    band(120015, 60_000, 20)                            // sent again by the server
+    band(115945, 47_000, 20)                            // before anything's known
+    val late = BandLog().apply { note(17, noon + 12 * 3_600_000L - 5000); note(15, noon + 12 * 3_600_000L + 5000) }
+    if (late.of(235945, noon + 12 * 3_600_000L + 6000) != 17) { bad++; println("FAIL over midnight") }
+    if (late.of(0, noon + 12 * 3_600_000L + 16_000) != 15) { bad++; println("FAIL after midnight") }
     System.getenv("FT8_LOG")?.let { f ->
         val lines = java.io.File(f).readLines().filter { it.isNotBlank() }
         val no = lines.filter { Ft8Text.parse(it) == null }

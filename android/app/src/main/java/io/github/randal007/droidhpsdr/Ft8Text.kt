@@ -34,3 +34,23 @@ data class Ft8Text(val from: String, val to: String, val grid: String, val cq: B
         }
     }
 }
+
+/** Which band the radio was on when: a decode comes after its slot has ended, maybe after a band change, and Remote
+ *  sends the last 45 s again (code review). Times: UTC, ms. */
+internal class BandLog {
+    private val log = ArrayDeque<Pair<Long, Int>>()
+    fun note(band: Int, now: Long) {
+        if (log.lastOrNull()?.second == band) return
+        log.addLast(now to band)
+        while (log.size > 50) log.removeFirst()
+    }
+
+    /** The band for most of the slot (hhmmss, its start), heard within the last hours; the oldest known for older. */
+    fun of(slot: Int, now: Long): Int {
+        val day = 86_400_000L
+        val start = (slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100) * 1000L
+        val ago = Math.floorMod(now - start, day).let { if (it > day - 60_000) it - day else it }     // clocks a little apart
+        val mid = now - ago + 6500
+        return (log.lastOrNull { it.first <= mid } ?: log.firstOrNull())?.second ?: 0
+    }
+}
