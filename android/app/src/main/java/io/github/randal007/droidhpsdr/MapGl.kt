@@ -495,6 +495,9 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
         }.let { l -> if (columns) l.sortedByDescending { it.depth } else l.sortedWith(compareBy<Dot> { it.m.rank }.thenByDescending { it.depth }) }
         val taken = ArrayList<Rect>()
         val k = if (f.small) 0.85f else 1f
+        // many: their light would add up to one blob
+        val soft = min(1f, kotlin.math.sqrt(30f / max(dots.size, 1)))
+        val rings = motion && dots.count { it.m.rank == 1 } <= 40
         for (d in dots) {
             val m = d.m
             val big = m.rank > 0
@@ -505,15 +508,16 @@ private class MapRenderer(private val ctx: Context, private val onFail: (String?
                 val none = ink(m.color, 0.02f, true)
                 straight(d.x, d.y, d.tx, d.ty, half * 3.2f, ink(m.color, 0.16f * a, true), none)
                 straight(d.x, d.y, d.tx, d.ty, half, ink(m.color, 0.95f * a, true), ink(m.color, 0.14f * a, true))
-                glow(d.x, d.y, 13 * dp * k, m.color, 0.75f * a, 0.5f)
-                glow(d.tx, d.ty, 6 * dp * k, m.color, 0.8f * a)
+                glow(d.x, d.y, 13 * dp * k, m.color, 0.75f * a * soft, 0.5f)
+                glow(d.tx, d.ty, 6 * dp * k, m.color, 0.8f * a * soft)
             } else {
-                glow(d.x, d.y, (if (big) 17 else 10) * dp * k, m.color, (if (big) 0.75f else 0.55f) * a)
-                if (big && motion) {
+                glow(d.x, d.y, (if (big) 17 else 10) * dp * k * (0.5f + 0.5f * soft), m.color, (if (big) 0.75f else 0.55f) * a * soft)
+                if (big && (rings || m.rank > 1 && motion)) {
                     val t = ((time / 2.4 + m.id.hashCode().and(255) / 256.0) % 1.0).toFloat()
                     ring(d.x, d.y, (5 + 13 * t) * dp * k, m.color, 0.7f * (1 - t) * a)
                 }
                 val c = white(m.color, if (big) 0.35f else 0.15f)
+                if (soft < 0.8f) disc(d.x, d.y, r + lineW, Color.Black, 0.55f * a)       // a dark rim tells them apart
                 if (m.place.approx) { disc(d.x, d.y, r + lineW, Color.Black, 0.6f * a); ring(d.x, d.y, r, c, a) } else disc(d.x, d.y, r, c, 0.35f + 0.65f * a)
             }
             if (m.ring != null) ring(d.x, d.y, r + 3.2f * dp, m.ring, 0.95f)

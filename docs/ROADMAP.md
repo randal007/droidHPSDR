@@ -8,7 +8,8 @@ next, what's waiting on whom. Session history lives in git and in
 
 *2026-12-21, night:* **FT8 step B (Map G2, Split G7) built with the eye-candy map Randal picked** (WM1's look, WM6's
 angle: tilt with two fingers, 3D button, Layers box with heat map and "Who hears me" from PSK Reporter; APPS-PLAN.md).
-Tried on a virtual phone (`tools/emulator`), **not on the S26 yet**. Code review from `5a0098ed`. **Next:** install (ask
+Tried on a virtual phone (`tools/emulator`), **not on the S26 yet**. Code review rounds 1 and 2 of `5a0098ed..HEAD` done, all findings fixed; round 2's fixes and
+the softer glow in a crowd (the last commit) are not reviewed. **Next:** install (ask
 Randal; wireless debugging), he checks the gestures, speed and warmth; then FT8 transmit.
 
 *Offload 2026-12-21.* Branch `m3-app`, pushed, tree clean. **FT8 screen step A (G1 list, receive only) built and
