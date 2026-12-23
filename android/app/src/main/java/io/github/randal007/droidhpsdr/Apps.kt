@@ -106,7 +106,7 @@ private class AppCard(val name: String, val what: String, val c1: Long, val c2: 
 
 private val APPS = mapOf(
     "ft8" to AppCard("FT8", "FT8, FT4 and FT2", 0xFF1FA2FF, 0xFF1152C4, "", built = true),
-    "js8" to AppCard("JS8", "keyboard chat, weak signals", 0xFF22C98A, 0xFF0A7A5E, "M4 5h16v11H10l-4 4v-4H4z M8 9h8M8 12.3h5"),
+    "js8" to AppCard("JS8", "keyboard chat, weak signals", 0xFF22C98A, 0xFF0A7A5E, "M4 5h16v11H10l-4 4v-4H4z M8 9h8M8 12.3h5", built = true),
     "psk" to AppCard("PSK31", "keyboard chat", 0xFF9B6BFF, 0xFF5A2FC0, "M2 12c2-6 4-6 6 0s4 6 6 0 M14 12c2 6 4 6 8 0"),
     "rtty" to AppCard("RTTY", "teletype", 0xFFFF9A3D, 0xFFC2571A, "M2 16h4V8h4v8h4V8h4v8h4"),
     "oli" to AppCard("Olivia", "chat in heavy noise", 0xFFB6C93A, 0xFF6C7F12, "M4 18v-3M8 18V9M12 18v-6M16 18V6M20 18v-8"),
@@ -184,7 +184,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8 }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8 }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -194,12 +194,14 @@ internal fun AppsBox(close: () -> Unit) {
     val webUrl by Station.webUrl.collectAsState()
     if (view == AppsView.WEB && webUrl.isNotEmpty()) { WebPage { view = AppsView.GRID }; return }
     if (view == AppsView.FT8) { Ft8Screen { view = AppsView.GRID }; return }
+    if (view == AppsView.JS8) { Js8Screen { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
         when {
             k == "web" -> view = if (webUrl.isEmpty()) AppsView.STATION else AppsView.WEB
             k == "ft8" -> view = AppsView.FT8
-            else -> note = "${APPS.getValue(k).name} isn't built yet: FT8 comes first"
+            k == "js8" -> view = AppsView.JS8
+            else -> note = "${APPS.getValue(k).name} isn't built yet"
         }
     }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = close)) {

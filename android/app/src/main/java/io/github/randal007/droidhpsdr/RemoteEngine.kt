@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 10   // server/link.h LINK_PROTO
+        const val PROTO = 11   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -259,11 +259,13 @@ class RemoteEngine private constructor(
                     "midirefused" -> refused = w[1].toInt()
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
+                    "js8" -> synchronized(js8Lines) { if (js8Lines.length < 4_000_000) js8Lines.append(dec(w.getOrElse(1) { "" })).append('\n') }
                     "ft8t" -> ft8Tx = dec(w.getOrElse(1) { "" })
                     "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
                     "awf" -> synchronized(awfBuf) {
                         val b = try { java.util.Base64.getDecoder().decode(w.getOrElse(1) { "" }) } catch (_: IllegalArgumentException) { ByteArray(0) }
-                        if (awfBuf.size() < 96 * 520) awfBuf.write(b)   // a screen that stopped taking: no more than 15 s kept
+                        if (awfBuf.size() > 200 * 520) awfBuf.reset()   // a screen that stopped taking: the latest 16 s at most
+                        awfBuf.write(b)
                     }
                     "pong" -> if (pingSent != 0L) { rttMs = nowMs() - pingSent; pingSent = 0 }
                     "udp" -> if (udp == null) startRows()
@@ -701,6 +703,11 @@ class RemoteEngine private constructor(
     @Volatile private var ft8Tx = ""         // the FT8 transmitter (link 10): it runs on the server
     override fun ft8Cmd(cmd: String) { send("ft8Cmd", enc(cmd)) }
     override fun ft8TxState(): String = ft8Tx
+    // the JS8 app (link 11): it runs on the server, its files are there too
+    private val js8Lines = StringBuilder()
+    override fun js8On(on: Boolean) { send("js8On", on) }
+    override fun js8Cmd(cmd: String) { send("js8Cmd", enc(cmd)) }
+    override fun js8Take(): String = synchronized(js8Lines) { js8Lines.toString().also { js8Lines.setLength(0) } }
     override fun awfTake(): ByteArray = synchronized(awfBuf) { awfBuf.toByteArray().also { awfBuf.reset() } }
 
     override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =

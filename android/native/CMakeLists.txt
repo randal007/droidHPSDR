@@ -122,7 +122,14 @@ add_library(droidhpsdr SHARED
   apps/ft8/ft8_decode.c          #     the decoder's interface
   apps/ft8/ft8_qso.c             #     the auto sequence: which message is next
   apps/ft8/ft8_tx.c              #     its tones, keyed through transmit.c
+  apps/common/app_tap.c          # the receiver's sound for the apps (shared)
+  apps/common/app_tx.c           # the apps' way to the transmitter (shared)
   apps/common/audio_wf.c         # the apps' audio waterfall (shared)
+  apps/js8/js8_app.cpp           # the JS8 app: its messages, stations, automatic replies (OpenX6100's rules)
+  apps/js8/js8_key.cpp           #     its sound, keyed through transmit.c
+  apps/js8/js8_radio.c
+  apps/js8/js8_store.cpp         #     the station history
+  apps/js8/js8_port.cpp          #     FFTW's one lock
   ${FT8Q}/main/ft8_wsjtx.c       #     third_party/ft8-qmx: WSJT-X's FT8 decoder in C, untouched
   ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c ${FT8Q}/components/ft8_lib/ft8/constants.c
   ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c ${FT8Q}/components/ft8_lib/ft8/ldpc.c
@@ -155,9 +162,13 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/common ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/common ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
-target_link_libraries(droidhpsdr droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
+target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
+# js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both
+foreach(f plan_dft_1d plan_dft_r2c_1d plan_r2r_1d destroy_plan export_wisdom_to_string import_wisdom_from_string forget_wisdom)
+  target_link_options(droidhpsdr PRIVATE -Wl,--wrap=fftwf_${f})
+endforeach()
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
 # display_bridge.c: the analyzer's real FFT size, for how old a spectrum row is (no smear while tuning)
@@ -166,6 +177,21 @@ target_link_options(droidhpsdr PRIVATE -Wl,--wrap=SetAnalyzer)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.
 target_link_options(droidhpsdr PRIVATE "-Wl,-z,max-page-size=16384")
+# JS8's word list is 500 000 pointers: relocations the short way (Android 11 and up), 12 MB less
+target_link_options(droidhpsdr PRIVATE "-Wl,--pack-dyn-relocs=relr")
+
+# JS8 (docs/APPS-PLAN.md): the modem (js8core, from JS8Call-improved) and OpenX6100's JS8 on top of it, both as they came.
+# Not compiled: cpu_fence.cpp (js8_port.cpp instead), js8_tx.cpp (js8_key.cpp instead), testsignal.cpp (tests).
+set(JS8CORE ${REPO}/third_party/js8core)
+set(OXJS8 ${REPO}/third_party/openx6100-js8)
+file(GLOB_RECURSE JS8CORE_SRC ${JS8CORE}/src/*.cpp)
+file(GLOB OXJS8_SRC ${OXJS8}/*.cpp)
+list(REMOVE_ITEM OXJS8_SRC ${OXJS8}/js8_tx.cpp ${OXJS8}/testsignal.cpp)
+add_library(droidjs8 STATIC ${JS8CORE_SRC} ${OXJS8_SRC})
+target_compile_features(droidjs8 PUBLIC cxx_std_20)
+target_compile_options(droidjs8 PRIVATE -O2 -Wno-everything)
+target_include_directories(droidjs8 PUBLIC ${OXJS8} PRIVATE apps/js8/standin ${JS8CORE}/include ${JS8CORE})   # standin: the little of Boost it uses
+target_include_directories(droidjs8 PUBLIC ${DEPS}/fftw-float/include)
 
 # The apps' world map (docs/APPS-PLAN.md): OpenX6100's map code, C++, in a library of its own; nothing of the radio in it.
 set(OXMAP ${REPO}/third_party/openx6100-map)   # kept as it came

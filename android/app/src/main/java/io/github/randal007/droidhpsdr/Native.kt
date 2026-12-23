@@ -152,6 +152,13 @@ object Native : Engine {
     override external fun ft8Cmd(cmd: String)
     override external fun ft8TxState(): String
     override external fun awfTake(): ByteArray
+    // JS8 (apps/js8/js8_app.h). js8Dir: where its files go, once before the first js8On
+    external fun js8Dir(dir: String)
+    override external fun js8On(on: Boolean)
+    private external fun js8Cmd(cmd: ByteArray)
+    private external fun js8Events(): ByteArray
+    override fun js8Cmd(cmd: String) = js8Cmd(cmd.toByteArray())
+    override fun js8Take(): String = String(js8Events())
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String
     external fun hl2Mac(a: Int, b: Int): String

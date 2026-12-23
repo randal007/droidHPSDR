@@ -157,6 +157,19 @@ were picked for the TX box and the log: his look at them is wanted):
 - **Not in it:** FT4 / FT2 (another decoder), contest exchanges and Fox / Hound as a mode, uploading spots or the log anywhere.
 - **Tests:** `tools/ft8/build.sh --qso`, host tests `ft8` and `ft8qso` (whole QSOs), `./gradlew ft8LogTest`.
 
+**JS8, built 2026-12-22/23** (Randal: all the features of the OpenX6100 JS8 app, the same map and waterfall; "basically just
+complete it, and then we'll test it"; no picture round, the chat is A6):
+- **Engine:** OpenX6100's own JS8 engine and js8core, untouched, in `third_party/`; `apps/js8/` around them. On the phone in Direct,
+  on the server in Remote (link 11). Inbox, held messages and history are kept where it runs.
+- **Screen:** stations left, Everything or the chat with one station right; Chat / Map / Split. Frequencies (GhostNet and
+  your own), speeds (Ultra too), Auto (AUTO, heartbeat, heartbeat answers, auto CQ), Inbox and held messages, APRS (grid, GPS,
+  POTA / SOTA, SMS, email, Winlink, services), questions, saved messages, history, alerts, time sync, decode marks, log.
+- **On the air:** nothing by itself until switched on, and all of it off again when JS8 closes. SWR over 3 for half a second switches
+  the automatic senders off; deskHPSDR's SWR protection ends the message too, if it's on.
+- **The waterfall** is one for all the apps now: 12.5 rows a second, moved along with every screen frame (60 a second on
+  the virtual phone, FT8's was in steps).
+- **The log** takes JS8 QSOs too (ADIF MODE MFSK, SUBMODE JS8), with name, comment, POTA / SOTA.
+
 - **The engines (decoders, encoders) come over, the screens are new.** SSTV,
   WeFax, NAVTEX, JTTY, WSPR's decoder and the CW reader have no LVGL in their
   engine folders; DSC, FT8 and JS8 have it in two or three files. The X6100
@@ -181,7 +194,7 @@ were picked for the TX box and the log: his look at them is wanted):
 1. The Apps box, My station, and the audio path, with **FT8 receiving only**
    (easy to check against WSJT-X on the same signals).
 2. FT8 transmit, the log. **Built 2026-12-21.**
-3. JS8.
+3. JS8. **Built 2026-12-23.**
 4. SSTV and WeFax (the phone's screen shows these off).
 5. The rest, one at a time; SWR scan last.
 

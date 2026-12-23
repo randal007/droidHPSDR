@@ -40,6 +40,7 @@
  *   midilearned <7 numbers>, midirefused <n>, spots <text%>   (the last: new ones only)
  *   ft8 <lines%>, ft8s <status>, awf <base64>   while the FT8 app is on (link 9): its new decodes (droid_ft8_lines,
  *                               numbered), its status line, the audio waterfall's new rows (audio_wf.h awf_pack)
+ *   js8 <lines%>                while the JS8 app is on (link 11): its events (apps/js8/js8_app.cpp)
  *   ft8t <state%>               when it changes: the FT8 transmitter (link 10; ft8_tx.h droid_ft8_tx_state)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
@@ -113,6 +114,7 @@
 #include "logcap.h"
 #include "ft8_app.h"
 #include "ft8_tx.h"
+#include "js8_app.h"
 #include "audio_wf.h"
 
 /* ---- small helpers ---- */
@@ -439,6 +441,7 @@ void link_audio_send(const uint8_t *pkt, size_t len) {
 static void phone_gone(conn *c, const char *why) {
   if (c->authed) {
     if (!link_ft8_keep) droid_ft8_on(0);   /* the FT8 app stops with the phone (server.conf ft8_test keeps it) */
+    droid_js8_on(0);                       /* and JS8, with everything automatic in it */
     mic_net_reset("the phone went");
     udp_forget();
     sound_wanted = 0;
@@ -763,6 +766,8 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
     droid_ft8_settings(I(a, 0), I(a, 1), I(a, 2), I(a, 3), a[4], a[5], a[6]);
   }
   else if (!strcmp(name, "ft8Cmd")) { NEED(1); dec(a[0]); droid_ft8_cmd(a[0]); }   /* ft8_tx.h: transmit.c decides */
+  else if (!strcmp(name, "js8On")) { NEED(1); droid_js8_on(I(a, 0)); }
+  else if (!strcmp(name, "js8Cmd")) { NEED(1); dec(a[0]); droid_js8_cmd(a[0]); }   /* js8_app.cpp; transmit.c decides */
   else if (!strcmp(name, "xvtrSet")) {
     NEED(9);
     dec(a[1]);
@@ -968,6 +973,28 @@ static void send_ft8(conn *c) {
     if (e) put(c, "ft8t %s", e);
     free(e);
   }
+}
+
+/* The JS8 app (link 11): its events since the last time. A long list goes in pieces, cut between lines. */
+static void send_js8(conn *c) {
+  char *t = droid_js8_take();
+  if (!t) return;
+  for (char *p = t; *p;) {
+    size_t n = strlen(p);
+    char *cut = NULL;
+    if (n > 16000) { cut = p + 16000; while (cut > p && *cut != '\n') cut--; if (cut == p) cut = strchr(p, '\n'); }
+    if (cut) *cut = 0;
+    char *e = enc(p);
+    if (e) put(c, "js8 %s", e);
+    free(e);
+    if (!cut) break;
+    p = cut + 1;
+  }
+  free(t);
+}
+
+/* the audio waterfall's new rows, for whichever app is on */
+static void send_awf(conn *c) {
   static uint8_t rows[AWF_KEEP * AWF_PACKED];
   static char b64[((AWF_KEEP * AWF_PACKED + 2) / 3) * 4 + 1];
   int n = awf_pack(&sent.awf_last, rows, sizeof rows);
@@ -979,6 +1006,8 @@ static void send_ft8(conn *c) {
 
 static void send_changes(conn *c) {
   send_ft8(c);
+  send_js8(c);
+  send_awf(c);
   char line[4096];
   char words[256];
   int st = server_radio_state(words, sizeof words);

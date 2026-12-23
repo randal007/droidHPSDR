@@ -57,7 +57,7 @@
 #include <wdsp.h>
 
 #include "droid_app.h"
-#include "ft8_tx.h"
+#include "app_tx.h"
 #include "droid_headless.h"
 
 /* ---- requests from the UI, run on the loop thread ---- */
@@ -363,7 +363,7 @@ static void run(const cmd *c) {
     if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
       droid_cat_operator();
       droid_tci_operator();
-      droid_ft8_operator();
+      app_tx_operator();
       droid_midi_operator();
     }
     droid_tx_apply(c->a, c->d);
@@ -533,7 +533,7 @@ static void *loop(void *arg) {
     droid_midi_poll();            /* the MIDI controllers */
     droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
-    droid_ft8_tx_poll();          /* the FT8 app's overs */
+    app_tx_poll();                /* the apps' overs (FT8, JS8) */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     droid_hl2_poll();             /* the IO board's detection, for the SDR Device sheet and the server's page */
     usleep(4000);
@@ -822,9 +822,9 @@ void droid_radio_stop(void) {
   droid_tx_stopped(1);
   droid_cat_stop();
   droid_tci_stop();
-  droid_ft8_tx_end(FTS_ENDED);   /* first, with its own reason: what's still going out is silence */
+  app_tx_end(FTS_ENDED);   /* first, with its own reason: what's still going out is silence */
   droid_tx_off_now();
-  droid_ft8_tx_stop();
+  app_tx_stop();
   droid_oc_poll();   /* a filter board chosen while transmitting: now, not at some later start */
   droid_midi_reset();
   if (!atomic_load(&droid_playback_on)) usleep(60000);   /* a round of old_protocol.c's commands: the PA off must reach the radio */

@@ -6,6 +6,11 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-23:* **JS8 is built** (all of OpenX6100's JS8 app, as a chat; APPS-PLAN.md "JS8"), and **the apps share one smooth
+waterfall**, FT8 too. Tested on the PC and the virtual phone with a simulated band; **not on the S26, not on the air yet**. LINK_PROTO 11: app and server go
+together. **Next:** code review (from `7c08b88d`, whose fixes weren't reviewed either), install (ask Randal), then his radio test: decoding,
+CQ, a chat, AUTO and heartbeats, inbox, APRS, the map, the waterfall in both apps; FT8 transmit's own radio test is still open.
+
 *2026-12-21, late night:* **FT8 is complete: transmit, auto sequence, the log** (Randal: "Finish the app transmit and all the
 features we want"; APPS-PLAN.md "FT8 transmit"). Built and tested on the PC: whole QSOs both ways through the simulated radio
 against stations that answer (`tools/ft8/robot.c`), also with the real app on the virtual phone. Code review rounds 1 and 2 of `63506acb..HEAD` done, all

@@ -175,7 +175,7 @@ try:
     ck('FT8: nothing of it before it is on', not L.awf and not L.ft8s, (len(L.awf), L.ft8s))
     L.call('ft8Settings', 3, 200, 3000, 1500, '%00', '%00', '%00'); L.call('ft8On', 1)
     ck('FT8 on: its status says so', L.wait(lambda: L.ft8s.startswith('1,'), 3), L.ft8s)
-    ck('...waterfall rows come, about 6 a second', L.wait(lambda: len(L.awf) >= 12, 4), len(L.awf))
+    ck('...waterfall rows come, about 12 a second', L.wait(lambda: len(L.awf) >= 24, 4), len(L.awf))
     if L.awf:
         lv = L.awf[-1][1]; peak = max(range(20, 512), key=lambda b: lv[b])
         ck('...the 1 kHz tone is the strongest bin (about 1000 Hz)', abs(peak * 12000 / 2048 - 1000) < 15, f'{peak * 12000 / 2048:.0f} Hz')
@@ -186,6 +186,12 @@ try:
     ck('...not on the air', not int(L.ft8t.split('\t')[1]), repr(L.ft8t))
     L.call('ft8On', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1)
     ck('FT8 off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
+    # the JS8 app (link 11): its lines come by themselves while it's on; a preview goes over and back; nothing on the air
+    L.call('js8Cmd', rc.enc('set\tcall\tVE7XYZ')); L.call('js8On', 1); L.call('js8Cmd', rc.enc('snap'))
+    ck('JS8 on: everything there is comes over', L.wait(lambda: 'snapend' in L.js8 and '\ta\ton=1 ' in '\t' + L.js8.replace('\n', '\t'), 5), L.js8[-200:])
+    n0 = len(L.awf); L.call('js8Cmd', rc.enc('preview\t7\tW1ABC HELLO')); ck('...a preview, there and back', L.wait(lambda: 'p\t7\t1\t' in L.js8 and 'W1ABC HELLO' in L.js8, 3), L.js8[-200:])
+    ck('...the same waterfall', L.wait(lambda: len(L.awf) > n0 + 5, 3))
+    L.call('js8On', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1); ck('JS8 off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
     ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')
     L.call('setPhoneAudio', 0); time.sleep(.5); n0 = L.sound[-1][0]; time.sleep(1)
     ck('PHONE off: no more sound', L.sound[-1][0] - n0 <= 1, L.sound[-1][0] - n0)

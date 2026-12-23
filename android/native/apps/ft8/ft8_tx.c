@@ -239,27 +239,6 @@ void droid_ft8_tx_state(char *buf, int size) {
 
 /* ---- keying: radio_core.c's loop thread ---- */
 
-static long long heard_on(void) {              /* the dial as it's heard */
-  if (!active_receiver) return 0;
-  const struct _vfo *v = &vfo[active_receiver->id];
-  return (v->ctun ? v->ctun_frequency : v->frequency) + (v->rit_enabled ? v->rit : 0);
-}
-static long long sent_on(void) {               /* ... and as it's sent */
-  const struct _vfo *v = &vfo[vfo_get_tx_vfo()];
-  return (v->ctun ? v->ctun_frequency : v->frequency) + (v->xit_enabled ? v->xit : 0);
-}
-
-/* why an over can't go out now; 0 = it can */
-static int why_not(void) {
-  int r = droid_tx_refuse_reason();
-  if (r) return r;
-  if (radio_is_transmitting()) return FTS_BUSY;
-  if (vfo_get_tx_mode() != modeDIGU || !active_receiver || vfo[active_receiver->id].mode != modeDIGU) return FTS_MODE;
-  if (llabs(heard_on() - sent_on()) > 2) return FTS_SPLIT;
-  if (tx_hz < transmitter->filter_low || tx_hz + 50 > transmitter->filter_high) return FTS_FILTER;
-  return 0;
-}
-
 static void unkey(void) {                      /* the over has ended, or is cut short */
   if (atomic_load(&keyed) != K_ON) return;
   if (droid_tx_operator_ptt() || tune) { atomic_store(&keyed, K_OFF); return; }   /* the operator has it now */
@@ -294,8 +273,8 @@ void droid_ft8_tx_poll(void) {
   pthread_mutex_lock(&lock);
   char text[40];
   if (q.armed && t - touched > watchdog_min * 60) stopped(FTS_WATCHDOG);   /* an over that's going out is finished */
-  if (q.armed && !dial && t - armed_at > 0.3) dial = heard_on();   /* what tuned it a moment before has come through by then */
-  if (dial && (q.armed || k == K_ON) && llabs(heard_on() - dial) > 20) {
+  if (q.armed && !dial && t - armed_at > 0.3) dial = app_heard_on();   /* what tuned it a moment before has come through by then */
+  if (dial && (q.armed || k == K_ON) && llabs(app_heard_on() - dial) > 20) {
     ftq_clear(&q);
     stopped(FTS_MOVED);
     if (k == K_ON) unkey();
@@ -333,7 +312,7 @@ void droid_ft8_tx_poll(void) {
       done_slot = slot;
       after(ftq_idle(&q));
     } else if (ftq_next(&q, text, 0)) {
-      int why = why_not();
+      int why = app_tx_why_not(tx_hz, tx_hz + 50);
       if (why == FTS_BUSY || why == TXR_LINK) {
         /* something else is on the air, or the phone was quiet for a moment: try on until it's too late for this slot */
         stop_why = why;

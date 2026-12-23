@@ -86,6 +86,7 @@
 
 #include "droid_app.h"
 #include "ft8_app.h"
+#include "js8_app.h"
 #include "link.h"
 #include "web.h"
 #include "logcap.h"
@@ -718,6 +719,11 @@ int main(int argc, char **argv) {
     return 1;
   }
   memcpy(opts.props_dir, data, strlen(data) + 1);
+  {
+    char js8[600];
+    snprintf(js8, sizeof js8, "%s/js8", data);
+    droid_js8_dir(js8);   /* the JS8 app's inbox, history and held messages */
+  }
   if (read_config(config, config_given) != 0) return 1;
 
   if (link_key(data, new_key, key, kerr, sizeof kerr) != 0) { say("%s", kerr); return 1; }

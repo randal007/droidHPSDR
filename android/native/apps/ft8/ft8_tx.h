@@ -7,6 +7,7 @@
 #pragma once
 #include <stdint.h>
 #include "ft8_decode.h"
+#include "app_tx.h"   /* why it stopped: FTS_* */
 
 /* The operator's commands (any thread), the parts between tabs:
  *   opts <my call> <my grid, 4> <auto 0|1> <watchdog, min> <tx Hz> <CQ in: 0 = :00/:30, 1 = :15/:45> <CQ what> <RRR 0|1>
@@ -18,15 +19,11 @@ void droid_ft8_cmd(const char *cmd);
  * message, the one going out, 1 = waiting for them to finish with someone, why it stopped (FTS_*), times it stopped,
  * seconds until the watchdog, TX slot 0|1, calling CQ */
 void droid_ft8_tx_state(char *buf, int size);
-/* why it stopped or wouldn't start: transmit.c's TXR_* below 20, and these. In step with Ft8Tx.kt */
-enum { FTS_DONE = 20, FTS_NO_ANSWER, FTS_WATCHDOG, FTS_MODE, FTS_SPLIT, FTS_FILTER, FTS_MESSAGE, FTS_MOVED, FTS_SWR,
-       FTS_OPERATOR, FTS_ENDED, FTS_NO_CALL, FTS_BUSY };
-
 /* ft8_app.c */
 void droid_ft8_tx_heard(int64_t slot, int hz, int snr, const char *text);   /* each decode */
 void droid_ft8_tx_ap(ft8d_opts *o);                                        /* the QSO, for the decoder's a priori */
 
-/* the radio's side: transmit.c, tci_app.c, cat.c, radio_core.c */
+/* the radio's side, all through app_tx.c */
 void droid_ft8_tx_poll(void);            /* loop thread, every round */
 void droid_ft8_tx_end(int why);          /* loop thread: disarm (transmit.c is already back in receive, or about to be) */
 void droid_ft8_tx_stop(void);            /* radio_core.c's stop, back in receive */

@@ -8,9 +8,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
 
-/** One contact. Times: UTC, seconds. hz: the frequency it was sent on; band: metres, 0 = not a band. */
+/** One contact. Times: UTC, seconds. hz: the frequency it was sent on; band: metres, 0 = not a band. The rest is what
+ *  JS8's log box asks: myPota / mySota: the park or summit you're at; op: the operator, if it isn't your call. */
 data class Qso(val call: String, val grid: String, val sent: String, val rcvd: String, val began: Long, val ended: Long,
-               val hz: Long, val band: Int, val mode: String = "FT8", val me: String = "", val myGrid: String = "")
+               val hz: Long, val band: Int, val mode: String = "FT8", val me: String = "", val myGrid: String = "",
+               val name: String = "", val comment: String = "", val myPota: String = "", val mySota: String = "", val op: String = "")
 
 /** The log as ADIF, which it's also kept in. Nothing of Android in here: tested on the PC (./gradlew ft8Test). */
 internal object Adif {
@@ -31,11 +33,15 @@ internal object Adif {
         }
         val a = Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)
         val e = Instant.ofEpochSecond(q.ended).atZone(ZoneOffset.UTC)
-        f("CALL", q.call); f("GRIDSQUARE", q.grid); f("MODE", q.mode); f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
+        f("CALL", q.call); f("GRIDSQUARE", q.grid); if (q.mode == "JS8") { f("MODE", "MFSK"); f("SUBMODE", "JS8") } else f("MODE", q.mode)     // ADIF has JS8 as a kind of MFSK
+        f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
         f("QSO_DATE", DAY.format(a)); f("TIME_ON", TIME.format(a)); f("QSO_DATE_OFF", DAY.format(e)); f("TIME_OFF", TIME.format(e))
         if (q.band > 0) f("BAND", "${q.band}m")
         if (q.hz > 0) f("FREQ", String.format(Locale.US, "%.6f", q.hz / 1e6))
         f("STATION_CALLSIGN", q.me); f("MY_GRIDSQUARE", q.myGrid)
+        f("NAME", q.name); f("COMMENT", q.comment); f("OPERATOR", q.op)
+        if (q.myPota.isNotEmpty()) { f("MY_SIG", "POTA"); f("MY_SIG_INFO", q.myPota) }
+        f("MY_SOTA_REF", q.mySota)
         return b.append("<EOR>\n").toString()
     }
 
@@ -61,7 +67,8 @@ internal object Adif {
         val hz = r["FREQ"]?.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
         return Qso(r["CALL"]?.takeIf { it.isNotEmpty() } ?: return null, r["GRIDSQUARE"] ?: "", r["RST_SENT"] ?: "", r["RST_RCVD"] ?: "",
             on, time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], r["TIME_OFF"]) ?: on, hz,
-            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), r["MODE"] ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "")
+            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), (if (r["SUBMODE"] == "JS8") "JS8" else r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
+            r["NAME"] ?: "", r["COMMENT"] ?: "", if (r["MY_SIG"] == "POTA") r["MY_SIG_INFO"] ?: "" else "", r["MY_SOTA_REF"] ?: "", r["OPERATOR"] ?: "")
     }
 
     private fun time(d: String?, t: String?): Long? = try {

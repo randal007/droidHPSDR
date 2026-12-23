@@ -95,6 +95,7 @@ internal object Ft8Log {
 
     fun list(): List<Qso> = all.asReversed().toList()
     fun isWorked(call: String, band: Int) = worked[call]?.contains(band) == true
+    fun isWorked(call: String) = call in worked
     fun text() = Adif.head() + all.joinToString("") { Adif.line(it) }
 
     /** Whole and safely: the old file stays until the new one is on the disk. */
@@ -142,16 +143,16 @@ internal fun LogBox(close: () -> Unit) {
                 }
                 SmallButton("Close", onClick = close)
             }
-            val w = listOf(142, 108, 56, 60, 52, 52, 84)
+            val w = listOf(138, 100, 58, 44, 50, 46, 46, 72)
             Row(Modifier.padding(horizontal = 10.dp)) {
-                listOf("UTC", "CALL", "GRID", "BAND", "SENT", "GOT", "MHz").forEachIndexed { i, t -> Text(t, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, modifier = Modifier.width(w[i].dp)) }
+                listOf("UTC", "CALL", "GRID", "MODE", "BAND", "SENT", "GOT", "MHz").forEachIndexed { i, t -> Text(t, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, modifier = Modifier.width(w[i].dp)) }
             }
-            if (list.isEmpty()) Text("No QSOs yet. An FT8 QSO is logged by itself once both reports are confirmed.", color = Dim, fontSize = 12.5.sp, modifier = Modifier.padding(10.dp))
+            if (list.isEmpty()) Text("No QSOs yet. An FT8 QSO is logged by itself once both reports are confirmed; JS8 asks you when it ends.", color = Dim, fontSize = 12.5.sp, modifier = Modifier.padding(10.dp))
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 items(list) { q ->
                     Row(Modifier.fillMaxWidth().height(32.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x0DFFFFFF)).padding(start = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        listOf(WHEN.format(Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)), q.call, q.grid, if (q.band > 0) "${q.band} m" else "",
+                        listOf(WHEN.format(Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)), q.call, q.grid, q.mode, if (q.band > 0) "${q.band} m" else "",
                             q.sent.replace('-', '−'), q.rcvd.replace('-', '−'), "%.4f".format(Locale.US, q.hz / 1e6)).forEachIndexed { i, t ->
                             Text(t, color = if (i == 1) Acc else Txt, fontSize = 12.5.sp, fontWeight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1, modifier = Modifier.width(w[i].dp))

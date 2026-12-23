@@ -9,6 +9,7 @@
 #include "droid_app.h"
 #include "ft8_app.h"
 #include "ft8_tx.h"
+#include "js8_app.h"
 extern int cw_key_down, pa_enabled, mox;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
@@ -54,6 +55,7 @@ int main(int c, char **v) {
   droid_start_opts o = {0}; char msg[256] = "";
   o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = 48000; o.pixels = 512; o.fps = 10;
   snprintf(o.radio_ip, 64, "%s", v[1]); snprintf(o.props_dir, 256, "%s", v[2]);
+  { char d[600]; snprintf(d, sizeof d, "%s/js8", v[2]); droid_js8_dir(d); }
   int r = droid_radio_start(&o, msg, sizeof msg);
   printf("@@ start %d %s\n", r, msg); fflush(stdout);
   if (r) return 1;
@@ -123,6 +125,11 @@ int main(int c, char **v) {
     else if (!strcmp(k, "ftget")) { char t[512]; static char l[65536]; static uint64_t last; droid_ft8_tx_state(t, sizeof t); last = droid_ft8_lines(last, l, sizeof l);
       for (char *c = t; *c; c++) if (*c == '\t') *c = '|'; for (char *c = l; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = ',';
       printf("@@ %s#%s\n", t, l); fflush(stdout); }
+    /* JS8: "js8 1 0"; "jc 0 0" + a command, | for tab; jget: its lines since the last one, ~ between them, | for tab */
+    else if (!strcmp(k, "js8")) droid_js8_on(f);
+    else if (!strcmp(k, "jc")) droid_js8_cmd(rest());
+    else if (!strcmp(k, "jget")) { char *l = droid_js8_take(); for (char *c = l; c && *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|';
+      printf("@@ %s\n", l ? l : ""); free(l); fflush(stdout); }
     else if (!strcmp(k, "tcimox")) { extern int droid_tci_mox(void *); g_idle_add(droid_tci_mox, GINT_TO_POINTER(f)); }   /* a TCI program's TX */
     else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }

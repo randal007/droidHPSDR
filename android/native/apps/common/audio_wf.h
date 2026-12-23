@@ -1,7 +1,7 @@
 /*
  * audio_wf.h — the apps' audio waterfall (docs/APPS-PLAN.md): the receiver's sound at 12 kHz, 0..3000 Hz, one row
- * every 0.16 s (an FT8 symbol), 512 bins of 5.86 Hz. Shared by the apps that show the audio passband (FT8 now; JS8,
- * PSK and the rest later): an app feeds it, the screen (Direct) or the link (Remote) takes the rows.
+ * every 80 ms, 512 bins of 5.86 Hz. Shared by the apps that show the audio passband (FT8, JS8;
+ * PSK and the rest later): app_tap.c feeds it, the screen (Direct) or the link (Remote) takes the rows.
  * GPL v3 or later.
  */
 #pragma once
@@ -10,7 +10,7 @@
 #define AWF_RATE 12000
 #define AWF_BINS 512        /* 0 .. 3000 Hz */
 #define AWF_HZ (AWF_RATE / 2048.0)   /* a bin */
-#define AWF_KEEP 96         /* rows kept: about 15 s */
+#define AWF_KEEP 200        /* rows kept: 16 s */
 
 /* forget what came before (a gap, another app) */
 void awf_reset(void);

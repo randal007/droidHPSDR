@@ -430,7 +430,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(10 since 2026-12-21: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(11 since 2026-12-22: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -502,11 +502,23 @@ every step, then report. Nothing may live only in this conversation.
 8. **Report to Randal** in plain words: what was done, what's waiting
    and on whom, and anything he has to do himself.
 
+## The apps (☰ → Apps; docs/APPS-PLAN.md)
+
+- **Shared by every app, so a new one uses them:** native `apps/common/`: `app_tap` (received audio), `app_tx` (the sound
+  into the transmitter and keying, through `droid_mox_request`), `audio_wf` (waterfall rows), `map/`. Kotlin: `AppRadio.kt` (USB-D, 3.0k,
+  NB off and the app's frequency while it's open, all put back after; "Transmit is off" question), `AudioWaterfall.kt`,
+  `WorldMap.kt`, `Ft8Log.kt` (one log).
+- **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
+  transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
+- **Tests:** `tools/js8/build.sh` (the engine, 6 min), host test `js8` (keying, on the simulated radio), `./gradlew js8Test`;
+  `tools/js8/build.sh --band` makes a radio simulator with a JS8 band to look at the app with.
+
 ## Borrowed code
 
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
-- **ft8_lib** (MIT, C) — FT8/FT4, later.
+- **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ). **Never take anything from `sdroxide-deepcw`** — it is
   AGPL-3.0-only and linked, which would put AGPL section 13 obligations on the

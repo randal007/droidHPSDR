@@ -1,5 +1,5 @@
 /*
- * audio_wf.c — the apps' audio waterfall (audio_wf.h). A 2048-point Hann FFT every 1920 samples (0.16 s) of the
+ * audio_wf.c — the apps' audio waterfall (audio_wf.h). A 2048-point Hann FFT every 960 samples (80 ms) of the
  * 12 kHz sound; each row the first 512 bins in dB. kiss_fftr comes with ft8_lib (third_party/ft8-qmx).
  * GPL v3 or later.
  */
@@ -12,7 +12,7 @@
 #include "fft/kiss_fftr.h"
 
 #define N 2048
-#define HOP 1920
+#define HOP 960                   /* 12.5 rows a second (it was 6: too coarse, Randal 2026-12-23); the screen slides between them */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float buf[N];

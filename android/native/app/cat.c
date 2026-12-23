@@ -53,7 +53,7 @@
 #include "zoompan.h"
 
 #include "droid_app.h"
-#include "ft8_tx.h"
+#include "app_tx.h"
 
 /* what the CAT page asks for (loop thread) */
 static int want_on, want_net, want_port = 19090;
@@ -225,7 +225,7 @@ static int tune_is_operators(void) { return tune && block_cat_rx_if_tune && !own
 /* may this connection start transmitting now? */
 static int may_key(int conn) {
   if (!allowed() || !conn_is_open(conn) || tune_is_operators()) return 0;
-  if (droid_ft8_keyed()) { atomic_fetch_add(&refused, 1); return 0; }   /* one would cut off the other */
+  if (app_tx_keyed()) { atomic_fetch_add(&refused, 1); return 0; }   /* one would cut off the other */
   if (conn_held(conn, 1, 0)) {   /* still asking after the TX timeout: not until it says RX, or stops asking */
     atomic_fetch_add(&held_count, 1);
     return 0;
@@ -265,7 +265,7 @@ void droid_cat_mox(int state) {
     take(cur);
   } else {
     conn_held(cur, 0, -1);
-    if (!atomic_load(&may_tx) || tune_is_operators() || droid_ft8_keyed()) return;   /* RX; doesn't end an FT8 over */
+    if (!atomic_load(&may_tx) || tune_is_operators() || app_tx_keyed()) return;   /* RX; doesn't end an app's over */
     owner_us = 0;   /* the poll gives it up once the radio receives: until then it still has to end it */
     if (tune) droid_tx_apply(TX_TUNE, 0);
     if (transmitter->twotone) droid_ps_apply(TXP_TWOTONE, 0);   /* also one that hasn't keyed yet */
@@ -482,7 +482,7 @@ void droid_cat_poll(void) {
   if (radio_ptt) {   /* the HL2+ mic's PTT, or the paddle */
     droid_cat_operator();
     droid_tci_operator();
-    droid_ft8_operator();
+    app_tx_operator();
   }
   if (owner && !radio_is_transmitting() && t - owner_us > 1000000)
     owner = 0;                   /* ended, or refused on the way */

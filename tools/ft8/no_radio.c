@@ -7,6 +7,7 @@
 #include "transmitter.h"
 #include "vfo.h"
 #include "droid_app.h"
+#include "js8_app.h"
 
 RECEIVER *active_receiver;
 TRANSMITTER *transmitter;
@@ -20,4 +21,11 @@ int droid_mox_request(void *d) { (void)d; return 0; }
 int droid_tx_refuse_reason(void) { return TXR_DISABLED; }
 int droid_tx_operator_ptt(void) { return 0; }
 __attribute__((weak)) void droid_ft8_note(int what, int64_t t, int hz, const char *s) { (void)what; (void)t; (void)hz; (void)s; }
+/* no JS8 in here: app_tx.c asks it too */
+void droid_js8_tx_poll(void) {}
+void droid_js8_tx_end(int why) { (void)why; }
+void droid_js8_tx_stop(void) {}
+void droid_js8_operator(void) {}
+int droid_js8_keyed(void) { return 0; }
+int droid_js8_mic(double *s) { (void)s; return 0; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }

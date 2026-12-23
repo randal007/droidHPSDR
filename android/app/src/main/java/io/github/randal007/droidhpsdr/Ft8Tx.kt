@@ -58,8 +58,6 @@ internal object Ft8Tx {
     /** The station a tap picked: nothing goes out for it until Call. */
     val picked = MutableStateFlow<Ft8.Msg?>(null)
     val note = MutableStateFlow("" to 0L)
-    /** Transmit enabled is off: what you asked for waits for your yes. */
-    var ask by mutableStateOf<(() -> Unit)?>(null)
     private var prefs: SharedPreferences? = null
 
     fun init(ctx: Context) {
@@ -103,27 +101,18 @@ internal object Ft8Tx {
     /** Another frequency: who was picked or called isn't there. (Armed, the core stops by itself and says so.) */
     fun moved() {
         picked.value = null
-        ask = null
+        AppTx.ask = null
         if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
     }
 
-    fun closed() { picked.value = null; ask = null; state.value = State(); sent = emptyList() }
+    fun closed() { picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }
 
-    /** Does it, if it can be sent; asks first when Transmit is off. */
-    private fun ready(go: () -> Unit) {
-        when {
-            me().isEmpty() -> say("Your callsign is missing: Apps → My station")
-            !Radio.running -> say("The radio isn't running")
-            Tx.enabled.value -> go()
-            else -> ask = go
-        }
-    }
-    fun yes() { val go = ask; ask = null; Tx.setEnabled(true); go?.invoke() }
+    private fun ready(go: () -> Unit) = AppTx.ready(::say, go)
 
     fun cq() = ready { picked.value = null; cmd("cq") }
-    fun halt() { ask = null; cmd("halt") }
+    fun halt() { AppTx.ask = null; cmd("halt") }
     fun clear() { picked.value = null; cmd("clear") }
     fun pick(step: Int) = cmd("pick", step)
     fun text(t: String) { if (t.isNotBlank()) cmd("text", t.trim()) }
@@ -162,23 +151,12 @@ internal object Ft8Tx {
         set(opts.value.copy(hz = hz, hold = true))
     }
 
-    /** Why it stopped by itself, or didn't start: transmit.c's TXR_*, ft8_tx.h's FTS_*. "" = nothing to say. */
+    /** Why it stopped by itself, or didn't start: app_tx.h; the rest: AppTx.why. "" = nothing to say. */
     fun why(w: Int): String = when (w) {
-        1 -> "Transmit was switched off"
         20 -> "QSO finished"
         21 -> "No answer: stopped"
         22 -> "Watchdog: ${opts.value.watchdog} min without an answer. TX is off"
-        23 -> "Not sent: the radio isn't in USB-D"
-        24 -> "Not sent: TX and RX frequency differ (RIT, XIT or split)"
-        25 -> "Not sent: ${opts.value.hz} Hz is outside the TX filter (☰ → TX)"
-        26 -> "Not sent: FT8 can't carry this message"
-        27 -> "Stopped: the frequency changed"
-        28 -> "Stopped: high SWR"
-        29 -> "Stopped: PTT or TUNE was used"
-        30 -> "Stopped"
-        31 -> "Your callsign is missing: Apps → My station"
-        32 -> "Something else is transmitting: waiting"
-        else -> Tx.refusalOf(w)
+        else -> AppTx.why(w, opts.value.hz, "FT8")
     }
 }
 
@@ -228,27 +206,9 @@ internal fun Ft8Strip(now: Long, open: () -> Unit) {
 }
 
 @Composable
-private fun Mini(t: String, c: Color, tap: () -> Unit) {
+internal fun Mini(t: String, c: Color, tap: () -> Unit) {
     Box(Modifier.fillMaxHeight().padding(vertical = 2.dp).clip(RoundedCornerShape(7.dp)).background(c.copy(alpha = 0.25f)).clickable(onClick = tap).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center) { Text(t, color = Txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-}
-
-/** "Transmit is off": only your yes switches it on (as ☰ → TX does). */
-@Composable
-internal fun Ft8Ask() {
-    if (Ft8Tx.ask == null) return
-    BackHandler { Ft8Tx.ask = null }
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { Ft8Tx.ask = null }, contentAlignment = Alignment.Center) {
-        Column(Modifier.width(420.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Transmit is switched off", color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-            val d = Tx.v.collectAsState().value[Tx.DRIVE]
-            Text("Switch it on and send? Drive: ${Tx.driveLabel(d, false)}. It stays on afterwards, as in ☰ → TX.", color = Dim, fontSize = 12.5.sp, lineHeight = 17.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SmallButton("Not now", Modifier.weight(1f)) { Ft8Tx.ask = null }
-                Btn("Switch on and send", Red, true, Modifier.weight(1f)) { Ft8Tx.yes() }
-            }
-        }
-    }
 }
 
 /** A button that shows a state in its own colour. */
@@ -332,4 +292,4 @@ internal fun Ft8TxBox(close: () -> Unit) {
 }
 
 @Composable
-private fun Head(t: String) = Text(t, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
+internal fun Head(t: String) = Text(t, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)

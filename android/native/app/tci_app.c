@@ -47,7 +47,7 @@
 #include "vfo.h"
 
 #include "droid_app.h"
-#include "ft8_tx.h"
+#include "app_tx.h"
 
 /* what the TCI page asks for, what runs now (loop thread) */
 static int want_on, want_net, want_port = 40001;
@@ -84,7 +84,7 @@ static int allowed(void) {
 /* to transmit: also not into an FT8 over, which one of the two would cut off (code review) */
 static int may_key(void) {
   if (!allowed()) return 0;
-  if (!droid_ft8_keyed()) return 1;
+  if (!app_tx_keyed()) return 1;
   atomic_fetch_add(&refused, 1);
   return 0;
 }
@@ -200,7 +200,7 @@ void droid_tci_drive(double value) {
  * before the radio has said yes, so a refused program's would go out with the operator's next PTT, or trigger VOX. */
 static _Atomic double tx_gain = 0.70794578;   /* the TCI page's slider; tci_audio.c itself knows only 0 and -3 dB (deskHPSDR's default) */
 void droid_tci_mic(double *sample) {
-  if (droid_ft8_mic(sample)) return;   /* the FT8 app's over (apps/ft8/ft8_tx.c) */
+  if (app_tx_mic(sample)) return;   /* an app's over (apps/common/app_tx.c) */
   if (!atomic_load(&keyed)) return;
   if (!tci_audio_tx_enabled()) {
     tci_get_next_mic_sample(sample);

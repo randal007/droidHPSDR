@@ -77,6 +77,9 @@ interface Engine {
     fun ft8Cmd(cmd: String)            // the FT8 transmitter (apps/ft8/ft8_tx.h): its parts between tabs
     fun ft8TxState(): String           // what it does, tabs between (Ft8Tx.State)
     fun ft8Status(): String            // on,slots,last count,last ms,level dB,muted
+    fun js8On(on: Boolean)
+    fun js8Cmd(cmd: String)            // the JS8 app (apps/js8/js8_app.cpp, command()): words between tabs
+    fun js8Take(): String              // its events since the last call, a line each (js8_app.cpp's list)
     fun awfTake(): ByteArray           // new audio waterfall rows: each 8 bytes time (LE double) + 512 levels
 }
 

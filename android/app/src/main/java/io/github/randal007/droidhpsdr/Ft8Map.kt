@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -104,7 +105,7 @@ internal object Ft8Stations {
     class Shown(val scene: MapScene, val heard: Map<String, Heard>, val cq: Int, val calling: Int, val dx: Pair<String, Double>?, val hearers: Map<String, HeardYou>)
 
     /** A signal's strength on the map, 0.05..1: -26 dB and under to +2 and over. */
-    private fun strength(snr: Int) = ((snr + 26) / 28f).coerceIn(0.05f, 1f)
+    fun strength(snr: Int) = ((snr + 26) / 28f).coerceIn(0.05f, 1f)
 
     /** What the map shows now. */
     fun shown(band: Int, me: String, grid: String, qsos: Boolean, hears: List<HeardYou>, dxCall: String = "", dxGrid: String = ""): Shown {
@@ -157,8 +158,8 @@ internal object Ft8Stations {
 }
 
 /**
- * Who hears you (Randal, 2026-12-21): PSK Reporter's live reports of your call, on the band you're on, while FT8 is
- * open and it's switched on. Only what's reported from then on; the last 15 minutes show. The phone asks PSK Reporter
+ * Who hears you (Randal, 2026-12-21): PSK Reporter's live reports of your call, on the band you're on, while FT8
+ * (or JS8, its own) is open and it's switched on. Only what's reported from then on; the last 15 minutes show. The phone asks PSK Reporter
  * itself, in Remote too. Main thread.
  */
 internal object Ft8Heard {
@@ -182,9 +183,9 @@ internal object Ft8Heard {
     fun setQsos(v: Boolean) { qsos.value = v; prefs?.edit()?.putBoolean("qsos", v)?.apply() }
 
     /** Listens to what's wanted now. band: metres, 0 = not on an FT8 band. */
-    fun sync(open: Boolean, band: Int, call: String) {
+    fun sync(open: Boolean, band: Int, call: String, mode: String = "FT8") {
         val me = call.trim().uppercase()
-        val key = "$band|$me"
+        val key = "$mode|$band|$me"
         val want = open && on.value && band > 0 && me.length in 3..12 && me.all { it in 'A'..'Z' || it in '0'..'9' || it == '/' }
         val f = feed
         if (f != null && (!want || f.key != key)) { f.stop(); feed = null }
@@ -197,7 +198,7 @@ internal object Ft8Heard {
         if (keyShown != key) { all.clear(); version.intValue++; keyShown = key }
         var mine: PskFeed? = null
         fun post(g: () -> Unit) = main.post { if (feed === mine) g() }        // from one that was left: nothing
-        mine = PskFeed(key, me, "${band}m", "FT8", Spots.connector(PskFeed.HOST, PskFeed.PORT), { post { state.value = it } },
+        mine = PskFeed(key, me, "${band}m", mode, Spots.connector(PskFeed.HOST, PskFeed.PORT), { post { state.value = it } },
             { r -> post { all.remove(r.call); all[r.call] = r; while (all.size > 500) all.remove(all.keys.first()); version.intValue++ } })
         feed = mine
         mine.start()
@@ -205,17 +206,17 @@ internal object Ft8Heard {
     private var keyShown = ""
 
     /** Of this call on this band only. */
-    fun shown(band: Int, call: String): List<HeardYou> = if (!on.value || keyShown != "$band|${call.trim().uppercase()}") emptyList() else (System.currentTimeMillis() / 1000).let { t -> all.values.filter { t - it.at < SHOWN } }
+    fun shown(band: Int, call: String, mode: String = "FT8"): List<HeardYou> = if (!on.value || keyShown != "$mode|$band|${call.trim().uppercase()}") emptyList() else (System.currentTimeMillis() / 1000).let { t -> all.values.filter { t - it.at < SHOWN } }
 }
 
-private val CqSq = Color(0xFF3CF06E)
-private val CallingC = Color(0xFFFFDD32)
-private val OtherC = Color(0xFF46BE96)
-private val WorkedC = Color(0xFF9A9A9A)
-private val QsoC = Color(0xFFFF4A3D)
-private val YouC = Color(0xFFFFA028)
-private val LinkC = Color(0xBFAACDFF)
-private val HearsC = Color(0xFF42A5F5)          // OpenX6100's "heard you"
+internal val CqSq = Color(0xFF3CF06E)
+internal val CallingC = Color(0xFFFFDD32)
+internal val OtherC = Color(0xFF46BE96)
+internal val WorkedC = Color(0xFF9A9A9A)
+internal val QsoC = Color(0xFFFF4A3D)
+internal val YouC = Color(0xFFFFA028)
+internal val LinkC = Color(0xBFAACDFF)
+internal val HearsC = Color(0xFF42A5F5)          // OpenX6100's "heard you"
 private val Dark = Color(0xBF0A0A0E)
 
 internal fun km(v: Double) = "%,d km".format(java.util.Locale.US, v.roundToInt()).replace(',', ' ')
@@ -277,45 +278,19 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
                 Key(YouC, "you")
                 Text("hollow: by callsign", color = Dim, fontSize = 10.sp, maxLines = 1)
                 Spacer(Modifier.weight(1f))
-                Choice("Layers", switches) { switches = !switches }
-                Choice("3D", MapLook.tilt < MapView.FLAT) { MapLook.lay(if (MapLook.tilt < MapView.FLAT) MapView.FLAT else MapView.BACK) }
-                Row(Modifier.height(26.dp).border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))) {
-                    listOf(MapMode.WORLD to "World", MapMode.AUTO to "Auto", MapMode.CLOSE to "Close").forEach { (m, t) ->
-                        val on = state.mode == m
-                        Box(Modifier.fillMaxHeight().background(if (on) Acc.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { state.mode = m }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(t, color = if (on) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                        }
-                    }
-                }
+                MapButtons(state, switches) { switches = !switches }
             }
-            if (switches) {
-                Box(Modifier.fillMaxSize().padding(bottom = LEGEND.dp).pointerInput(Unit) { detectTapGestures { switches = false } })
-                val l = MapLook.layers
-                Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = (LEGEND + 6).dp).width(270.dp).glass(14).background(Color(0xE60A0E1A))
-                    .pointerInput(Unit) { detectTapGestures { } }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    val wide = Modifier.fillMaxWidth()
-                    Toggle("Who hears me", psk, wide, sub = "PSK Reporter") { Ft8Heard.setOn(it) }
-                    Toggle("Heat map", l.heat, wide, sub = "where signals come from") { MapLook.set(l.copy(heat = it)) }
-                    Toggle("QSOs heard", qsos, wide, sub = "lines") { Ft8Heard.setQsos(it) }
-                    Toggle("Signal columns", l.columns, wide, sub = "in 3D") { MapLook.set(l.copy(columns = it)) }
-                    Toggle("Moving lights", l.motion, wide) { MapLook.set(l.copy(motion = it)) }
-                }
-            }
+            if (switches) MapSwitches({ switches = false }) { Toggle("QSOs heard", qsos, Modifier.fillMaxWidth(), sub = "lines") { Ft8Heard.setQsos(it) } }
         } else if (state.mode == MapMode.HAND) {
-            // moved by finger in the strip, where there's no World / Auto / Close: the way back
-            Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(5.dp)).background(Dark)
-                .border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clickable { state.mode = MapMode.AUTO }.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                Text("Auto", color = Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-            }
+            MapBack(state, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
 
-private const val LEGEND = 30   // dp
+internal const val LEGEND = 30   // dp
 
 @Composable
-private fun Choice(t: String, on: Boolean, tap: () -> Unit) {
+internal fun Choice(t: String, on: Boolean, tap: () -> Unit) {
     Box(Modifier.height(26.dp).clip(RoundedCornerShape(5.dp)).background(if (on) Acc.copy(alpha = 0.22f) else Color.Transparent)
         .border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clickable(onClick = tap).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(t, color = if (on) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
@@ -323,12 +298,54 @@ private fun Choice(t: String, on: Boolean, tap: () -> Unit) {
 }
 
 @Composable
-private fun Status(t: String, c: Color = Txt) = Text(t, color = c, fontSize = 11.sp, modifier = Modifier.background(Dark).padding(horizontal = 6.dp, vertical = 1.dp))
+internal fun Status(t: String, c: Color = Txt) = Text(t, color = c, fontSize = 11.sp, modifier = Modifier.background(Dark).padding(horizontal = 6.dp, vertical = 1.dp))
 
 @Composable
-private fun Key(c: Color, t: String, line: Boolean = false) {
+internal fun Key(c: Color, t: String, line: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Box((if (line) Modifier.width(14.dp).height(2.dp) else Modifier.size(8.dp).clip(CircleShape)).background(c))
         Text(t, color = Txt, fontSize = 10.5.sp, maxLines = 1)
+    }
+}
+
+/** The map's own buttons, the same in every app: Layers, 3D, World / Auto / Close. */
+@Composable
+internal fun MapButtons(state: WorldMapState, open: Boolean, layers: () -> Unit) {
+    Choice("Layers", open, layers)
+    Choice("3D", MapLook.tilt < MapView.FLAT) { MapLook.lay(if (MapLook.tilt < MapView.FLAT) MapView.FLAT else MapView.BACK) }
+    Row(Modifier.height(26.dp).border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))) {
+        listOf(MapMode.WORLD to "World", MapMode.AUTO to "Auto", MapMode.CLOSE to "Close").forEach { (m, t) ->
+            val on = state.mode == m
+            Box(Modifier.fillMaxHeight().background(if (on) Acc.copy(alpha = 0.22f) else Color.Transparent)
+                .clickable { state.mode = m }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(t, color = if (on) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+/** What shows on the map: what every app has, and [own]. */
+@Composable
+internal fun BoxScope.MapSwitches(close: () -> Unit, own: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().padding(bottom = LEGEND.dp).pointerInput(Unit) { detectTapGestures { close() } })
+    val l = MapLook.layers
+    val psk by Ft8Heard.on.collectAsState()
+    Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = (LEGEND + 6).dp).width(270.dp).glass(14).background(Color(0xE60A0E1A))
+        .pointerInput(Unit) { detectTapGestures { } }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        val wide = Modifier.fillMaxWidth()
+        Toggle("Who hears me", psk, wide, sub = "PSK Reporter") { Ft8Heard.setOn(it) }
+        Toggle("Heat map", l.heat, wide, sub = "where signals come from") { MapLook.set(l.copy(heat = it)) }
+        own()
+        Toggle("Signal columns", l.columns, wide, sub = "in 3D") { MapLook.set(l.copy(columns = it)) }
+        Toggle("Moving lights", l.motion, wide) { MapLook.set(l.copy(motion = it)) }
+    }
+}
+
+/** Moved by finger in a strip, where there's no World / Auto / Close: the way back. */
+@Composable
+internal fun MapBack(state: WorldMapState, modifier: Modifier) {
+    Box(modifier.padding(6.dp).clip(RoundedCornerShape(5.dp)).background(Dark)
+        .border(1.dp, Color(0x4DFFFFFF), RoundedCornerShape(5.dp)).clickable { state.mode = MapMode.AUTO }.padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Text("Auto", color = Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
     }
 }

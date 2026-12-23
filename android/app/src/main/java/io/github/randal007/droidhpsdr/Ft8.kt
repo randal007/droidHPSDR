@@ -59,11 +59,7 @@ import kotlin.math.abs
  * FT8 (docs/APPS-PLAN.md), picture G1 (Randal, 2026-12-20): WSJT-X's layout, all decodes left, your frequency
  * right, the shared audio waterfall above; and with the world map (Ft8Map.kt): G2 Map, G7 Split. Transmit: Ft8Tx.kt, the
  * log: Ft8Log.kt. The decoder and the transmitter run in the native core (apps/ft8): on the phone in Direct, on the server in Remote (link 9).
- * While FT8 is open the radio is in USB-D (DIGU, deskHPSDR's 0-3000 Hz filter): deskHPSDR itself keeps NR, SNB and
- * ANF out of the digital modes, and the noise blanker is switched off here. Closing FT8 puts back the frequency,
- * mode, filter and noise blanker it found. That's done on the radio that's running: again when the radio starts, and
- * on the new engine when Remote connects or goes (code review), each time only once the radio's own status has come
- * (Radio.liveStatus); what was found on one engine is only ever put back on that one.
+ * AppRadio.kt puts the radio in USB-D on an FT8 frequency while FT8 is open, and back after.
  * Everything here runs on the main thread.
  */
 object Ft8 {
@@ -81,22 +77,14 @@ object Ft8 {
     val status = MutableStateFlow("0,0,0,0,-200,0")
     private val bands = BandLog()
     val rxHz = MutableStateFlow(1500)
-    val awf = AudioWaterfallState()
     /** List (G1), Map (G2) or Split (G7). */
     enum class View(val label: String) { LIST("List"), MAP("Map"), SPLIT("Split") }
     val view = MutableStateFlow(View.LIST)
     @Volatile var isOpen = false
         private set
     private var prefs: SharedPreferences? = null
-    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double)
-    private var saved: Saved? = null               // what FT8 found, to put back
-    private var savedOn = ""                       // on which engine: "direct" or "remote"
     private var lastFreq = 0L
-    private var setUp = false                      // the running radio is set for FT8
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private fun engineKey() = if (engine === Native) "direct" else "remote"
-    /** The radio is running and its own status has come (Radio.liveStatus): only then are its values real. */
-    private fun live() = Radio.running && Radio.liveStatus >= 10
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
@@ -121,55 +109,17 @@ object Ft8 {
     fun open() {
         if (isOpen) return
         isOpen = true
-        setUp = false
         start()
-        setUpRadio()
+        AppRadio.open { FREQS.map { it.second } }
     }
 
-    /** USB-D, 0..3000 Hz, no noise blanker, an FT8 frequency; what was there kept for close(), once (a restore still
-     *  waiting from the last close is kept: that's the user's own). Only on a live radio: poll() and radioLive() call
-     *  it again. */
-    private fun setUpRadio() {
-        if (setUp || !live()) return
-        setUp = true
-        val st = Radio.status.value
-        if (saved == null || savedOn != engineKey()) {
-            saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB])
-            savedOn = engineKey()
-        }
-        if (st.mode != Modes.DIGU) Radio.setMode(Modes.DIGU)
-        Radio.filterPreset(2)                       // DIGU "3.0k": 0..3000 Hz
-        if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
-        val f = Radio.freq.value
-        if (FREQS.none { abs(f - it.second) < 3000 }) bandFreq(f)?.let { Radio.tune(it.second.toDouble(), exact = true) }
-    }
-
-    /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
-     *  (radioLive): a stopped radio's settings aren't all the phone's to write (code review 3). */
     fun close() {
         if (!isOpen) return
         isOpen = false
-        setUp = false
         engine.ft8On(false)                         // also ends what's being sent (ft8_app.c)
         Ft8Tx.closed()
         Ft8Heard.sync(false, 0, "")
-        restoreIfLive()
-    }
-
-    private fun restoreIfLive() {
-        val s = saved ?: return
-        if (isOpen || savedOn != engineKey() || !live()) return
-        saved = null
-        if (Radio.status.value.mode != s.mode) Radio.setMode(s.mode)
-        // 0..9 presets, 10 Var1, 11 Var2 (setFilter would write Var1: code review 2); even in DIGU (code review)
-        if (s.filter in 0..11) Radio.filterPreset(s.filter) else Radio.setFilter(s.lo, s.hi)
-        Radio.tune(s.freq.toDouble(), exact = true)
-        if (s.nb != 0.0) Radio.setDsp(Dsp.NB, s.nb)
-    }
-
-    /** The radio's own status has come (Radio's poll, any thread): set it up, or put back what waits. */
-    fun radioLive() {
-        main.post { if (isOpen) setUpRadio() else restoreIfLive() }
+        AppRadio.close()
     }
 
     private fun start() {
@@ -188,25 +138,23 @@ object Ft8 {
     }
 
     /** Remote connected or gone (Remote.kt, from any thread): the engine left stops decoding, the new one starts from
-     *  nothing and gets the FT8 setup itself; what was found on the old one isn't put on the new one (code review). */
+     *  nothing. (AppRadio gives it the setup.) */
     fun engineChanged() {
         if (engine !== Native) Native.ft8On(false)   // into Remote: the phone's own decoder stops (the server's stops when the phone goes)
         main.post {
-            awf.clear()
             Ft8Tx.closed()
-            setUp = false        // what to put back stays, for the engine it came from (savedOn)
-            if (isOpen) { start(); setUpRadio() }
+            if (isOpen) start()
         }
     }
 
-    /** Takes what the engine has: new decodes, the status line, waterfall rows (called 5 times a second while open). */
+    /** Takes what the engine has: new decodes, the status line (called 5 times a second while open). */
     fun poll() {
-        if (!Radio.running) setUp = false   // stopped: set it up again when it's live
-        if (isOpen) setUpRadio()
+        AppRadio.setUp()
+        val live = AppRadio.live()
         val band = bandNow()
         val now = System.currentTimeMillis()
-        if (live() && abs(Radio.freq.value - lastFreq) > 1000) { if (lastFreq != 0L) Ft8Tx.moved(); lastFreq = Radio.freq.value }
-        if (live()) bands.note(band, now)
+        if (live && abs(Radio.freq.value - lastFreq) > 1000) { if (lastFreq != 0L) Ft8Tx.moved(); lastFreq = Radio.freq.value }
+        if (live) bands.note(band, now)
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
             for (line in t.split('\n')) {
@@ -234,8 +182,6 @@ object Ft8 {
         status.value = engine.ft8Status()
         Ft8Tx.poll()
         Ft8Heard.sync(isOpen, band, Spots.call.value)
-        val rows = engine.awfTake()
-        if (rows.isNotEmpty()) awf.push(rows)
     }
 
     fun clearList() { msgs.clear(); sent.clear(); seen.clear(); Ft8Stations.clear() }
@@ -291,7 +237,7 @@ internal fun Ft8Screen(close: () -> Unit) {
         })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            if (view == Ft8.View.LIST) AudioWaterfall(Ft8.awf, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz,
+            if (view == Ft8.View.LIST) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz,
                 onHold = { Ft8Tx.set(txo.copy(hz = it - 25)) }, onTap = { Ft8.setRx(it - 25); if (!txo.hold) Ft8Tx.set(txo.copy(hz = it - 25)) })
             // one map for Map and Split: its pictures stay loaded from one to the other
             else Ft8Map(if (view == Ft8.View.MAP) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(124.dp), full = view == Ft8.View.MAP, freq)
@@ -306,7 +252,7 @@ internal fun Ft8Screen(close: () -> Unit) {
         if (bands) BandPicker(freq) { bands = false }
         if (txBox) Ft8TxBox { txBox = false }
         if (log) LogBox { log = false }
-        Ft8Ask()
+        AppAsk()
     }
 }
 
@@ -350,7 +296,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
 }
 
 @Composable
-private fun Tag(t: String, c: Color, modifier: Modifier = Modifier) {
+internal fun Tag(t: String, c: Color, modifier: Modifier = Modifier) {
     Text(t, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         modifier = modifier.clip(RoundedCornerShape(6.dp)).background(c.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 3.dp))
 }
@@ -390,7 +336,7 @@ private fun SlotLine(slot: Int, n: Int) {
 
 /** A list that stays at its top when new rows come in there, unless you've scrolled down (LazyColumn keeps the row it showed). */
 @Composable
-private fun atTop(content: Any): LazyListState {
+internal fun atTop(content: Any): LazyListState {
     val s = rememberLazyListState()
     remember(content) { Snapshot.withoutReadObservation { if (s.firstVisibleItemIndex == 0 && !s.isScrollInProgress) s.requestScrollToItem(0) } }
     return s

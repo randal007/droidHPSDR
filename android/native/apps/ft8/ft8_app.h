@@ -34,8 +34,3 @@ uint64_t droid_ft8_recent(double secs);
 
 /* "on,slots,last_count,last_ms,level_db,muted": the screen's status line */
 void droid_ft8_status(char *buf, int size);
-
-/* receiver.c's TCI hand-off, renamed to these in receiver.c only (CMakeLists.txt): TCI still gets every block */
-int droid_rx_tap_on(void);
-struct _receiver;
-void droid_rx_tap(struct _receiver *rx, const float *samples, unsigned frames);

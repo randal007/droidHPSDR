@@ -1448,6 +1448,11 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "JS8: the modem from JS8Call-improved (js8core), after JS8Call by Jordan Sherer KN4CRD, itself from WSJT-X by Joe Taylor K1JT and " +
+            "the WSJT team; the app's engine from OpenX6100 by Randal Warren VE7NHW. GPLv3.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

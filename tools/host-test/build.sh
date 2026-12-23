@@ -20,7 +20,7 @@ if [ ! -f "$OUT/libwdsp.a" ] || [ "$(cat "$OUT/libwdsp.dir" 2>/dev/null)" != "$W
   rm -f "$OUT/libwdsp.a"; ar rcs "$OUT/libwdsp.a" "$OUT"/w/*.o
   echo "$W" > "$OUT/libwdsp.dir"
 fi
-CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Iandroid/native/apps/ft8 -Iandroid/native/apps/common -Ithird_party/ft8-qmx/main -Ithird_party/ft8-qmx/components/ft8_lib -Isrc -I$W -I$LWS/include -pthread"
+CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Iandroid/native/apps/ft8 -Iandroid/native/apps/common -Iandroid/native/apps/js8 -Ithird_party/ft8-qmx/main -Ithird_party/ft8-qmx/components/ft8_lib -Isrc -I$W -I$LWS/include -pthread"
 renames() { grep -A2 "set_source_files_properties(\${UPSTREAM}/$1 PROPERTIES COMPILE_DEFINITIONS" android/native/CMakeLists.txt | grep -oE '[a-z_]+=droid_[a-z_]+' | sort -u | sed 's/^/-D/'; }
 # all files at once, on every core
 one() {
@@ -37,11 +37,22 @@ UP="old_protocol old_discovery discovered message nw_toolset band mode filter re
     midi3 actions"
 APP="compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr headless/xvtr_band app/transmit \
      app/puresignal app/cw app/cat app/tci_app app/midi_app app/oc app/xvtr app/autogain app/demo app/dsp \
-     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf"
+     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf apps/common/app_tap apps/common/app_tx apps/js8/js8_radio"
 FT8Q="third_party/ft8-qmx/main/ft8_wsjtx.c $(printf 'third_party/ft8-qmx/components/ft8_lib/ft8/%s.c ' message text constants crc encode ldpc osd js8_tables) third_party/ft8-qmx/components/ft8_lib/fft/kiss_fft.c third_party/ft8-qmx/components/ft8_lib/fft/kiss_fftr.c"
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
 { printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; printf '%s\n' $FT8Q; echo "$OUT/stub.c"; echo sim; } |
   xargs -P"$(nproc)" -I{} bash -c 'if [ {} = sim ]; then gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm; else one {}; fi'
+# JS8 (C++): js8core and OpenX6100's JS8 as they came (compiled again only when changed: jsc_map.cpp is a big one), and ours
+JC=third_party/js8core JX=third_party/openx6100-js8
+export JF="-std=c++20 -O2 -g1 -w -DNDEBUG -D_GNU_SOURCE -Iandroid/native/apps/js8/standin -I$JC/include -I$JC -I$JX -Iandroid/native/apps/js8 -Iandroid/native/apps/common -pthread"
+cxx() {
+  case $1 in third_party/js8core/*) o=$OUT/o/jc_ ;; third_party/*) o=$OUT/o/jx_ ;; *) o=$OUT/o/ ;; esac
+  o=$o$(basename "$1" .cpp).o
+  case $1 in third_party/*) [ "$o" -nt "$1" ] && return 0 ;; esac
+  g++ $JF -c "$1" -o "$o"
+}
+export -f cxx
+{ find $JC/src -name '*.cpp'; ls $JX/*.cpp | grep -v -e /js8_tx.cpp -e /testsignal.cpp; ls android/native/apps/js8/*.cpp; } | xargs -P"$(nproc)" -I{} bash -c 'cxx {}'
 { printf 'CF=%q\n' "$CF"
-  printf 'LIBS=(%q %q %q %q -lssl -lcrypto -lcap -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=SetAnalyzer -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -lfftw3 -lfftw3f -lm -pthread)\n' \
+  printf 'LIBS=(%q %q %q %q -lssl -lcrypto -lcap -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=SetAnalyzer -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -Wl,--wrap=fftwf_plan_dft_1d -Wl,--wrap=fftwf_plan_dft_r2c_1d -Wl,--wrap=fftwf_plan_r2r_1d -Wl,--wrap=fftwf_destroy_plan -Wl,--wrap=fftwf_export_wisdom_to_string -Wl,--wrap=fftwf_import_wisdom_from_string -Wl,--wrap=fftwf_forget_wisdom -lfftw3 -lfftw3f -lstdc++ -lm -pthread)\n' \
     "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$WLIBS/lib/libspecbleach.a" "$LWS/lib/libwebsockets.a"; } > "$OUT/flags.sh"

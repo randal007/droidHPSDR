@@ -239,6 +239,7 @@ object Radio {
         Spots.init(ctx)
         Station.init(ctx)
         Ft8.init(ctx)
+        Js8.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         askedSpan = span.value
@@ -559,7 +560,7 @@ object Radio {
     fun directRegion() { region.value = prefs.getInt("region", 2) }
 
     /** Real status lines from the radio since it last changed phase (the poll counts them): the status, frequency and
-     *  mode are the radio's own, not the phone's, once this is past a few (FT8 waits for 10: Ft8.kt). */
+     *  mode are the radio's own, not the phone's, once this is past a few (the apps wait for 10: AppRadio.kt). */
     @Volatile var liveStatus = 0
         private set
 
@@ -706,7 +707,7 @@ object Radio {
                         ritStep = if (System.currentTimeMillis() - lastRitMs > 800) a[26].toInt() else status.value.ritStep,
                     )
                     if (rateChanged && Remote.engine != null) fitSpan()   // the server's rate came: span and zoom by it
-                    if (status.value.phase == Phase.RUNNING && ++liveStatus == 10) Ft8.radioLive()
+                    if (status.value.phase == Phase.RUNNING && ++liveStatus == 10) AppRadio.radioLive()
                     // The radio moves the frequency itself on band changes, A/B swaps and memory
                     // recalls: follow it, unless the user is tuning right now.
                     val nf = a[1].toLong()

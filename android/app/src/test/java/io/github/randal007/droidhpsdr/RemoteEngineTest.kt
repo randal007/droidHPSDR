@@ -104,6 +104,10 @@ fun main(args: Array<String>) {
         ck("FT8 transmit: a call goes over, its state comes back", until(3000) { ft(7) == "K1ABC VE7XYZ CN89" && ft(0) == "0" && ft(3) == "K1ABC" }, e.ft8TxState())
         e.ft8On(false)
         ck("...FT8 closed: nobody left to call", until(3000) { ft(3) == "" && ft(7) == "" }, e.ft8TxState())
+        val js = StringBuilder()
+        e.js8Cmd("set\tcall\tVE7XYZ"); e.js8On(true); e.js8Cmd("snap"); e.js8Cmd("preview\t3\tW1ABC HELLO")
+        ck("JS8: what it says comes over, and a preview", until(5000) { js.append(e.js8Take()); "snapend\n" in js && "\np\t3\t1\t" in js }, js.takeLast(200).toString())
+        e.js8On(false)
 
         // remote voice (7d): PTT held for a second goes out as signed mic packets (a stand-in mic: 1-byte Opus
         // frames every 20 ms); the remote test checks the server took them, saw PTT and the release (receive only:

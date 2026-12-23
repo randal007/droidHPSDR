@@ -11,6 +11,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "app_tap.h"
 #include "radio.h"
 #include "receiver.h"
 #include "vfo.h"
