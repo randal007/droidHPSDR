@@ -56,6 +56,10 @@ try:
     for what,do,undo,y in (('Transmit enabled off','txen 0 0','txen 0 1','1'),('another frequency','freq 0 7070000','freq 0 14070000','27')):
         new(); cmd('ac 0 0 psk send|'+'the quick brown fox '*5); w(2); a=on(); cmd(do); w(1.2); b=on(); get('psk'); ck(f'{what} meanwhile: receive, and it says why',a+b=='10' and R['e']==[y],(a,b,R['e'])); cmd(undo); w(1.2)
         new(); w(1.5); ck('...and the rest doesn\'t go out later',on()=='0')
+    b=''
+    for i in range(6):                             # closed in the same breath as it was asked to send (found by code review: keyed until the timeout)
+        cmd('ac 0 0 psk send|'+'the quick brown fox '*5,'app 0 0 psk'); w(1.2); b+=on(); cmd('app 1 0 psk'); w(.3)
+    cmd('ac 0 0 psk hz|1000','ac 0 0 psk sql|3'); ck('sent and closed at once: never left on the air',b=='000000',b)
     for what,do,undo,y in (('Transmit off','txen 0 0','txen 0 1','1'),('USB instead of USB-D','mode 1 0',f'mode {DIGU} 0','23'),('out of band','freq 0 13900000','freq 0 14070000','4')):
         cmd(do); w(1.2); new(); cmd('ac 0 0 psk send|hello'); w(1); ck(f'{what}: says so at once',on()=='0' and get('psk')['e']==[y],R['e']); cmd(undo); w(1.2)
     new(); cmd('ac 0 0 psk send|'+'the quick brown fox '*5); w(2); a=on(); cmd('app 1 0 rtty'); w(.7); get('rtty'); ck('another app opened meanwhile: receive',a+on()=='10',a)

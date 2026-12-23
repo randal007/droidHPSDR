@@ -79,6 +79,15 @@ internal object Ft8Log {
         return true
     }
 
+    /** The same contact again, corrected: in the old one's place, or back when you had deleted it. */
+    fun again(q: Qso) {
+        val i = all.indexOfFirst { key(it) == key(q) }
+        if (i >= 0) all[i] = q else put(q)
+        prefs?.edit()?.putStringSet("logDropped", dropped() - key(q))?.apply()
+        version.intValue++
+        save()
+    }
+
     private fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
     /** Deleted by you: the server says the last hour's again at every connect, and they'd be back (code review). */
     private fun dropped(): Set<String> = prefs?.getStringSet("logDropped", null) ?: emptySet()

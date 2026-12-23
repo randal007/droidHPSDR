@@ -589,9 +589,9 @@ private fun SpotsSetup(back: () -> Unit) {
 }
 
 /** A text setting, taken over when done typing, not at every letter (each change connects anew). leave: also by leaving
- *  it without Done. */
+ *  it without Done. live: every letter counts at once, for a box with a button under it (a tap on that doesn't end the typing). */
 @Composable
-internal fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, leave: () -> Boolean = { true }, set: (String) -> Unit) {
+internal fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, leave: () -> Boolean = { true }, live: Boolean = false, set: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
     val focus = LocalFocusManager.current
     // what wasn't taken (a port that isn't one) goes back to what it was; a change comes back as a new value
@@ -607,7 +607,7 @@ internal fun SpotField(label: String, value: String, number: Boolean = false, ca
     ) {
         Text(label, color = Dim, fontSize = 11.sp, maxLines = 1)
         BasicTextField(
-            value = text, onValueChange = { text = clean(it) }, singleLine = true,
+            value = text, onValueChange = { text = clean(it); if (live) set(text) }, singleLine = true,
             textStyle = TextStyle(color = Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End),
             cursorBrush = SolidColor(Acc),
             keyboardOptions = KeyboardOptions(

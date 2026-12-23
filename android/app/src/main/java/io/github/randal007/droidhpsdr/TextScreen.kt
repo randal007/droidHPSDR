@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -265,10 +268,13 @@ private fun Entry(m: TextMode, open: (TextBox) -> Unit) {
     var t by remember { mutableStateOf("") }
     val s = m.state
     val focus = remember { FocusRequester() }
-    val send = { if (t.isNotBlank()) { Digi.send(t); t = ""; if (s.tx != 0) m.hold(false) } }
-    // while you type on during an over it idles instead of ending, and what you send joins it
-    LaunchedEffect(t.isNotEmpty(), s.tx != 0) { if (s.tx != 0) m.hold(t.isNotEmpty()) }
-    LaunchedEffect(t) { if (s.tx != 0 && t.isNotEmpty()) { delay(500); m.hold(true) } }
+    val send = { Digi.send(t) { t = "" } }
+    // while you type on during an over it idles instead of ending, and what you send joins it; ten seconds without a key and it ends
+    LaunchedEffect(t) {
+        if (m.state.tx == 0) return@LaunchedEffect
+        m.hold(t.isNotEmpty())
+        if (t.isNotEmpty()) { delay(10_000); m.hold(false) }
+    }
     DisposableEffect(Unit) { onDispose { m.hold(false) } }
     Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         SmallButton("•••") { open(TextBox.MORE) }
@@ -315,6 +321,8 @@ private fun QsoBox(m: TextMode, close: () -> Unit) = Page("QSO", close, 700, sub
     Digi.changed.intValue
     val q = Digi.qso
     fun set(f: () -> Unit) { f(); Digi.changed.intValue++ }
+    val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) { SpotField("Call", q.dx, caps = true, clean = { t -> t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == '/' }.take(15) }) { set { q.setDx(it) } } }
         Column(Modifier.weight(1f)) { SpotField("Name", q.name, clean = { it.take(31) }) { set { q.setName(it) } } }
@@ -333,7 +341,10 @@ private fun QsoBox(m: TextMode, close: () -> Unit) = Page("QSO", close, 700, sub
         Column(Modifier.weight(1f)) { SpotField(if (q.serialSent > 0) "Contest number: next (sent %03d)".format(q.serialSent) else "Contest number: next", "${q.serialNext}", number = true, clean = { t -> t.filter { it.isDigit() }.take(4) }) { set { it.toIntOrNull()?.let(q::setSerialNext); Digi.saveSerial() } } }
         Column(Modifier.weight(1f)) { SpotField("Number received", q.serialRcvd, number = true, clean = { t -> t.filter { it.isDigit() }.take(7) }) { set { q.setSerialRcvd(it) } } }
     }
-    Btn(if (q.logged) "Log it again" else if (Digi.waiting(q.dx)) "Log it now (it will be, after the 73)" else "Log it", Grn, q.dx.isNotEmpty(), Modifier.fillMaxWidth()) { Digi.logNow() }
+    Btn(if (q.logged) "Log it again" else if (Digi.waiting(q.dx)) "Log it now (it will be, after the 73)" else "Log it", Grn, q.dx.isNotEmpty(), Modifier.fillMaxWidth()) {
+        focus.clearFocus()                                         // what you just typed belongs to it
+        scope.launch { delay(80); Digi.logNow() }
+    }
     Toggle("Log when the 73 has gone out", Digi.autoLog.collectAsState().value, Modifier.fillMaxWidth()) { Digi.setAutoLog(it) }
     Toggle("Call, name and place from the text", Digi.pickUp.collectAsState().value, Modifier.fillMaxWidth(), sub = "after \"de\", \"name\", \"qth\"") { Digi.setPickUp(it) }
 }
@@ -421,7 +432,7 @@ private fun MoreBox(m: TextMode, o: TextMode.Opts, close: () -> Unit) {
         }
         if (m.kind == TextKind.OLIVIA) {
             Head("TONES / Hz")
-            Chips { listOf("4/125", "4/250", "8/250", "8/500", "16/500", "8/1000", "16/1000", "32/1000", "64/2000").forEach { s -> SmallButton(s, on = o.olivia == s, enabled = free) { m.set(o.copy(olivia = s)) } } }
+            Chips { listOf("4/125", "4/250", "8/250", "8/500", "16/500", "16/1000", "32/1000", "64/2000").forEach { s -> SmallButton(s, on = o.olivia == s, enabled = free) { m.set(o.copy(olivia = s)) } } }
             Note("8/250, 16/500 and 32/1000 are the usual ones. Both stations need the same; it can't be told from the signal.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Search afresh", m.kind.color(), false, Modifier.weight(1f)) { m.resync(); close() }

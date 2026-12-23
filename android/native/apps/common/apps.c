@@ -273,6 +273,7 @@ void apps_tx_poll(void) {
 
 static void shut(void) {
   if (!cur) return;
+  app_send_cut();                              /* here too: a "send" that was still waiting has started it after droid_app_on()'s; nobody would end it (code review) */
   if (cur->close) cur->close();
   cur = NULL;
 }

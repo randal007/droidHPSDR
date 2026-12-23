@@ -97,8 +97,8 @@ internal class TextMode(val kind: TextKind) {
         if (state.tx != 0) { Digi.say("Stop sending first"); return }
         if (kind == TextKind.PSK) { opts.value = opts.value.copy(hz = hz); cmd("hz", hz, "snap") } else { set(opts.value.copy(hz = hz)); if (kind == TextKind.RTTY) snap() }
     }
-    fun resync() = cmd("resync")
-    fun snap() = cmd("set", "snap", 1)
+    fun resync() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("resync") }
+    fun snap() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("set", "snap", 1) }
     fun hold(on: Boolean) = cmd("hold", if (on) 1 else 0)
     fun stop() = cmd("stop")
     fun send(t: String) = cmd("send", t.replace("\\", "\\\\").replace("\n", "\\n"))
@@ -185,7 +185,7 @@ internal object Digi {
 
     fun open(m: TextMode) {
         if (open === m) return
-        open?.end()
+        open?.let { it.end(); flush(it) }
         open = m
         header = true
         m.begin()
@@ -198,12 +198,12 @@ internal object Digi {
         drop(true)
         AppTx.ask = null
         AppRadio.close()
-        flush()
+        flush(m)
     }
     /** Remote connected or gone (any thread). */
     fun engineChanged() {
         if (engine !== Native) Native.appOn(null, false)
-        main.post { AppTx.ask = null; open?.begin() }
+        main.post { AppTx.ask = null; drop(true); open?.begin() }      // what was going out has ended, and nobody will say so
     }
 
     /** Five times a second while open. */
@@ -213,7 +213,7 @@ internal object Digi {
         open?.poll()
         val f = Radio.freq.value
         if (f != dial) { if (abs(f - dial) > 500) header = true; dial = f }
-        if (System.currentTimeMillis() - flushed > 10_000) flush()
+        if (System.currentTimeMillis() - flushed > 10_000) open?.let { flush(it) }
     }
     private var dial = 0L
 
@@ -243,7 +243,8 @@ internal object Digi {
             changed.intValue++
         }
     }
-    fun send(t: String) { if (t.isNotBlank()) go(t.trimEnd()) {} }
+    /** sent: once it has really gone to the modem. */
+    fun send(t: String, sent: () -> Unit) { if (t.isNotBlank()) go(t.trimEnd(), sent) }
     private fun go(t: String, then: () -> Unit) {
         val mode = open ?: return
         AppTx.ready(::say) {
@@ -254,7 +255,7 @@ internal object Digi {
 
     /** An over has ended: as it should, or why. */
     fun ended(why: Int) {
-        if (why != 20) say(AppTx.why(why, open?.opts?.value?.hz ?: 0, open?.kind?.title ?: ""))
+        if (why != 20) say(if (why == 32) "Not sent: something else is transmitting" else AppTx.why(why, open?.opts?.value?.hz ?: 0, open?.kind?.title ?: ""))
         val q = pending
         if (q != null && why == 20) { pending = null; if (!(qso.logged && qso.dx == q.call)) log(q.copy(ended = System.currentTimeMillis() / 1000)) } else drop(true)
         endLine()
@@ -277,11 +278,12 @@ internal object Digi {
         log(record())
     }
     private fun log(q: Qso) {
-        Ft8Log.add(q)
+        val new = Ft8Log.add(q)
+        if (!new) Ft8Log.again(q)
         if (qso.dx == q.call) qso.setLogged()
         qso.serialUsed(q.stx)
         saveSerial()
-        say("Logged ${q.call}  ${q.sent}${if (q.stx > 0) " %03d".format(q.stx) else ""} / ${q.rcvd} ${q.srx}  ${q.name}".trim())
+        say("${if (new) "Logged" else "Changed in the log:"} ${q.call}  ${q.sent}${if (q.stx > 0) " %03d".format(q.stx) else ""} / ${q.rcvd} ${q.srx}  ${q.name}".trim())
         changed.intValue++
     }
     fun saveSerial() { prefs?.edit()?.putInt("serial", qso.serialNext)?.apply() }
@@ -313,10 +315,9 @@ internal object Digi {
             out.append(c)
         }
     }
-    private fun flush() {
+    private fun flush(m: TextMode) {
         flushed = System.currentTimeMillis()
-        val f = file((open ?: last ?: return).kind) ?: return
-        last = open
+        val f = file(m.kind) ?: return
         if (out.isEmpty()) return
         val t = out.toString()
         out.clear()
@@ -328,7 +329,6 @@ internal object Digi {
             } catch (e: IOException) { Log.e("droidHPSDR", "${f.name}: $e") }
         }
     }
-    private var last: TextMode? = null
 }
 
 internal val TextSentC = Color(0xFFF5C400)

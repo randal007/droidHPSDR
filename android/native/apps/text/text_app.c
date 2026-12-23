@@ -171,7 +171,8 @@ static void text_cmd(int n, char **w) {
   } else if (!strcmp(w[0], "resync")) {
     afresh(1);
   } else if (!strcmp(w[0], "set") && n >= 3) {
-    if (m->set && !digi_txq_running(&text_txq) && m->set(w[1], w[2])) { text_move(text_hz); m->tune(text_hz); }
+    int any = !strcmp(w[1], "afc") || !strcmp(w[1], "usos");      /* only about receiving: while it sends too */
+    if (m->set && (any || !digi_txq_running(&text_txq)) && m->set(w[1], w[2])) { text_move(text_hz); m->tune(text_hz); }
   }
 }
 

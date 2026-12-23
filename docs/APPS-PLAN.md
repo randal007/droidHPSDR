@@ -194,7 +194,7 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
   then missed 25-90 % of the overs. Error rates in noise are in `tools/text/build.sh`: PSK31 perfect at -8 dB, RTTY at -2 dB, Olivia at -8 to -10 dB.
 - **Screen:** the waterfall (a tap goes onto the signal), the text with callsigns to tap, the contact, Next and your macros, a line to type on that
   joins what's going out. Call, name, place, report and contest number come out of the text; the QSO logs itself when the 73 has gone out; the text can be
-  kept in a file. RTTY: speeds, shifts, reverse, follow, letters after a space. Olivia: nine modes, reverse.
+  kept in a file. RTTY: speeds, shifts, reverse, follow, letters after a space. Olivia: eight modes, reverse.
 - **Not in it:** QPSK31 and PSK63 (not in OpenX6100 either).
 - **Tests:** `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 

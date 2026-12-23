@@ -291,8 +291,8 @@ private fun InboxBox(version: Int, close: () -> Unit) {
 private fun HoldEntry(done: () -> Unit) {
     var to by remember { mutableStateOf("") }
     var t by remember { mutableStateOf("") }
-    SpotField("For (a call, or a @group)", to, caps = true, clean = { x -> x.uppercase().filter { it.isLetterOrDigit() || it in "/@" }.take(12) }) { to = it }
-    SpotField("Message", t, caps = true, clean = Js8Text::clean) { t = it }
+    SpotField("For (a call, or a @group)", to, caps = true, clean = { x -> x.uppercase().filter { it.isLetterOrDigit() || it in "/@" }.take(12) }, live = true) { to = it }
+    SpotField("Message", t, caps = true, clean = Js8Text::clean, live = true) { t = it }
     SmallButton("Keep it", enabled = to.isNotEmpty() && t.isNotEmpty()) { Js8.cmd("hold", to, t); done() }
 }
 
@@ -359,7 +359,7 @@ private fun Beacon(gps: Boolean, back: () -> Unit, close: () -> Unit) {
         val p = at
         if (p == null) Text(why, color = Amb, fontSize = 13.sp) else {
             Text(p.first, color = Txt, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            SpotField("Message, if you like", msg, caps = true, clean = { Js8Text.clean(it).take(60) }) { msg = it }
+            SpotField("Message, if you like", msg, caps = true, clean = { Js8Text.clean(it).take(60) }, live = true) { msg = it }
             val t = Aprs.beacon(p.first, p.second, p.third, msg)
             Note("Goes out as: $t")
             Btn("Send", Js8C, true) { Js8.go(t); close() }
@@ -429,12 +429,12 @@ private fun LogEntry(d: Js8LogData) {
     Page("Log ${d.call}", done, 640, sub = "${day(d.start)} UTC · ${Adif.band(hz)} m") {
         if (!d.twoWay) Text("You haven't both been heard in this QSO yet.", color = Amb, fontSize = 11.5.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { SpotField("Report sent", sent, clean = report) { sent = it } }
-            Box(Modifier.weight(1f)) { SpotField("Got", got, clean = report) { got = it } }
-            Box(Modifier.weight(1f)) { SpotField("Grid", grid, caps = true, clean = Station::gridClean) { grid = it } }
+            Box(Modifier.weight(1f)) { SpotField("Report sent", sent, clean = report, live = true) { sent = it } }
+            Box(Modifier.weight(1f)) { SpotField("Got", got, clean = report, live = true) { got = it } }
+            Box(Modifier.weight(1f)) { SpotField("Grid", grid, caps = true, clean = Station::gridClean, live = true) { grid = it } }
         }
-        SpotField("Name", name, clean = { it.take(40) }) { name = it }
-        SpotField("Comment", note, clean = { it.take(80) }) { note = it }
+        SpotField("Name", name, clean = { it.take(40) }, live = true) { name = it }
+        SpotField("Comment", note, clean = { it.take(80) }, live = true) { note = it }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Not activating", "I'm at ${o.pota.ifEmpty { "a park" }}", "I'm at ${o.sota.ifEmpty { "a summit" }}").forEachIndexed { i, t -> SmallButton(t, on = o.at == i) { Js8.set(o.copy(at = i)) } }
         }
