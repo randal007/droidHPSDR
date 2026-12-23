@@ -14,7 +14,7 @@
 
 #include "jtty_app.h"
 #include "jtty_demod.h"
-#include "kiss_fft.h"
+#include "fft/kiss_fft.h"
 
 /* ---- the noise, level ---- */
 
@@ -123,7 +123,7 @@ static int same(const jtty_decode_t *a, const jtty_decode_t *b) {
 }
 /* It tries the 30 likeliest places in each half second, and a few strong stations have more than that, all their own: a weaker one was
  * never tried while they sent. So three times as many. And it drops a frame within 250 Hz of one 10 dB stronger, for the strong one's
- * own splatter: either side of a strong one is searched again by itself. Ten stations at once: 118 of 120 messages, were 83. */
+ * own splatter: either side of a strong one is searched again by itself. Ten stations at once: 114 of 120 messages, were 82. */
 int jtty_hear_search(const float *x, int n, const jtty_search_t *s, jtty_decode_t *out, int max_out) {
   jtty_search_t more = *s;
   more.max_candidates *= 3;

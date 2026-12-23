@@ -243,6 +243,7 @@ object Radio {
         Wspr.init(ctx)
         Digi.init(ctx)
         Sstv.init(ctx)
+        Jtty.init(ctx)
         Channels.init(ctx)
         Recorder.init(ctx)
         // Screen → Save zoom level: off starts at the default span
