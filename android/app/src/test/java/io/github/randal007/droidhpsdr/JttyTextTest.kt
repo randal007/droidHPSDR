@@ -34,17 +34,21 @@ fun main() {
     q.hear("599 034", 1505); check(q.contact("K1ABC")?.got == "034" && q.next() == 3, "its number: ${q.contact("K1ABC")?.got}")
     q.hear("W2XX", 1510); check(q.call == "K1ABC", "the one picked stays")
     check(q.send() == "K1ABC TU CQ VE7XYZ CQ" && log.map { listOf(it.call, it.nr, it.got) } == listOf(listOf("K1ABC", 7, "034")) && q.serial == 8 && q.call == "" && q.next() == 1, "TU logs it, the next number, CQ: $log ${q.serial}")
+    q.hear("599 034"); check(q.call == "K1ABC" && q.next() == 3 && q.send() == "K1ABC TU CQ VE7XYZ CQ" && log.size == 1 && q.serial == 8 && q.call == "", "its number once more: TU again, not logged twice: ${q.next()} $log ${q.serial}")
     q.hear("K1ABC"); q.send(); q.hear("599 035"); check(q.contact("K1ABC")?.sent == 8, "the same one again is a new contact")
 
+    q = new(); q.hear("CQ W1AW CQ", 1420); q.hear("K1ABC", 1424); check(q.call == "", "he answers another one's CQ, you haven't called: ${q.call}")
+    q.send(1); q.hear("K1ABC", 1424); check(q.call == "", "nor when you have, on that one's frequency: ${q.call}"); q.hear("W2XX", 1560); check(q.call == "W2XX", "near yours he is: ${q.call}")
+
     // the TU doesn't go out
-    q = new(); q.hear("K1ABC"); q.send(); q.hear("599 034")
+    q = new(); q.send(1); q.hear("K1ABC"); q.send(); q.hear("599 034")
     q.send(3, 'x'); check(log.isEmpty() && lost == listOf("K1ABC") && q.serial == 7 && q.call == "K1ABC" && q.next() == 3, "stopped: not logged, all as it was: ${q.serial} ${q.call} ${q.next()}")
     q.send(); check(log.size == 1 && q.serial == 8, "once more: logged")
-    q = new(); q.hear("K1ABC"); q.send(2, 'n'); check(q.next() == 2 && q.last == "", "the exchange not sent: it's still to come")
-    q = new(); q.hear("K1ABC"); q.plan(2).let { q.sending("z", it) }; q.lost(); check(q.next() == 2 && q.rows.last().let { it.done && it.state == 'n' }, "the core gone: the same")
+    q = new(); q.send(1); q.hear("K1ABC"); q.send(2, 'n'); check(q.next() == 2 && q.last == "", "the exchange not sent: it's still to come")
+    q = new(); q.send(1); q.hear("K1ABC"); q.plan(2).let { q.sending("z", it) }; q.lost(); check(q.next() == 2 && q.rows.last().let { it.done && it.state == 'n' }, "the core gone: the same")
 
     // TU NOW: the next one at once
-    q = new(); q.hear("K1ABC"); q.send(); q.hear("599 034"); q.hear("W2XX", 1530); q.pick(q.rows.last()); check(q.call == "W2XX", "the other caller")
+    q = new(); q.send(1); q.hear("K1ABC"); q.send(); q.hear("599 034"); q.hear("W2XX", 1530); q.pick(q.rows.last()); check(q.call == "W2XX", "the other caller")
     check(q.send(6) == "TU NOW W2XX 599 008" && log.map { it.call } == listOf("K1ABC") && q.serial == 8 && q.call == "W2XX" && q.contact("W2XX")?.sent == 8, "TU NOW: the one before is logged, this one has the next number: $log ${q.serial}")
     q.hear("599 050", 1530); check(q.send() == "W2XX TU CQ VE7XYZ CQ" && log.last().let { it.call == "W2XX" && it.nr == 8 && it.got == "050" } && q.serial == 9, "and then it is: ${log.last()}")
 
@@ -55,6 +59,7 @@ fun main() {
     q.hear("VE7XYZ 599 012", 1351); check(q.contact("K1ABC")?.got == "012" && q.next() == 8, "its number: ${q.contact("K1ABC")?.got} ${q.next()}")
     check(q.send() == "599 007" && log.map { listOf(it.call, it.nr, it.got) } == listOf(listOf("K1ABC", 7, "012")) && q.serial == 8 && q.call == "", "yours logs it: $log")
     q.hear("VE7XYZ AGN?", 1351); check(q.call == "K1ABC" && q.next() == 8 && q.send() == "599 007" && log.size == 1 && q.serial == 8 && q.call == "", "asked again after that: the same number, not logged twice: ${q.call} ${q.next()} $log ${q.serial}")
+    q.hear("VE7XYZ 599 012", 1351); check(q.call == "K1ABC" && q.next() == 8 && q.send() == "599 007" && log.size == 1 && q.serial == 8, "its number again: it hasn't got yours: ${q.next()} $log")
     q.hear("VE7XYZ TU CQ K1ABC CQ", 1351); check(q.rows.last().let { q.stationOf(it) } == "K1ABC" && q.toMe(q.rows.last()), "its TU")
 
     // whose is it
@@ -67,7 +72,7 @@ fun main() {
     q = new(); check(q.send(2).startsWith("!Pick") && q.send(8) == "599 007" && q.serial == 7, "no station: ${q.send(2)}"); q.work("k1abc/p"); check(q.send(2).startsWith("!K1ABC/P"), "a call with a stroke: ${q.send(2)}")
     q.me = "VE7XYZ/P"; check(q.send(1).startsWith("!VE7XYZ/P"), "your own with one")
     q = new(); q.work("K1ABC/P"); q.sending("f", JttyQso.Plan(0, "K1ABC/P", 7, 1500, "K1ABC/P 599 007")); q.state("f", 'd', 5, 5, ""); check(q.contact("K1ABC/P")?.sent == 7, "a number in typed text counts"); check(q.logNow() && log.single().call == "K1ABC/P" && q.serial == 8, "logged by hand: $log ${q.serial}")
-    q = new(); check(!q.logNow(), "nobody to log"); q.setSerial(131071); q.hear("K1ABC"); q.send(); q.hear("599 1"); q.send(); check(q.serial == 1, "after the last number the first"); q.setSerial(0); check(q.serial == 1, "0 isn't one")
+    q = new(); check(!q.logNow(), "nobody to log"); q.setSerial(131071); q.send(1); q.hear("K1ABC"); q.send(); q.hear("599 1"); q.send(); check(q.serial == 1, "after the last number the first"); q.setSerial(0); check(q.serial == 1, "0 isn't one")
     q.moved(); check(q.rows.isEmpty() && q.contact("K1ABC") == null, "another band")
     q = new(); q.hear("CQ K1ABC", done = false); q.deaf(); check(q.rows.last().let { it.done && it.gap }, "cut by our own sending")
     repeat(400) { q.hear("CQ K1ABC CQ") }; check(q.rows.size == 300 && q.total == 401, "a long list: ${q.rows.size}")

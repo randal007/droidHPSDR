@@ -211,6 +211,19 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
 - **Not in it:** modes OpenX6100 doesn't have (PD, Robot 12 and 24, Wraase, Pasokon ...): their names are shown when one is heard.
 - **Tests:** `tools/sstv/build.sh` (pictures through noise, a slanted clock, off tune, from the middle; ten minutes of noise and other modes: none), host test `sstv`, `./gradlew sstvTest`.
 
+**JTTY, built 2026-12-23** (WSJT-X's contest mode: short messages, many stations at once, at any time; `Jtty.kt`, `JttyScreen.kt`). A screen of its own and
+not a fourth keyboard mode: there's no stream of text to follow but one line per message from everybody in 3 kHz, and the contact is numbers.
+- **Engine:** OpenX6100's coder and receiver, untouched (`third_party/openx6100-jtty/`, by Kris SP2KMO); `apps/jtty/` around them. Reads whole messages down to -13 dB (94 of 100;
+  -14 dB: half). Ours, in `jtty_hear.c`, against three things measured in it: a static crash every 2.5 s left 0 of 50 at -4 dB (now 50); made-up messages,
+  in two hours 71 from static and 49 from carriers (now 0 and 1); and with ten stations at once 82 of 120 got through (now 114).
+- **Screen:** the waterfall (a tap: where you send), the messages, one line each and growing as it comes (ours red, to you blue, CQ green, worked already grey), the contact, **Next**
+  (what goes out now: CQ, your call, exchange, TU, AGN?), WSJT-X's F1-F8, and a line to type on (%M %H %E). A tap on a message picks whose it is, on a callsign that one.
+- **By itself:** nothing is sent. Who answers you is picked when nobody is (your call in it, or near your own CQ where nobody else calls); a contact is logged, with both numbers, and the number goes up when the TU (or your number, if you had answered a CQ)
+  has really gone out; a stopped one takes both back. OpenX6100 logs it when the button is pressed, and takes the first callsign for the sender's: in "W9XYZ TU CQ K1ABC CQ" that's the wrong one.
+- **Not in it:** sending contacts to a logging program on the network (WSJT-X's UDP), a log file of its own (it's in the one log), RTTY-roundup and other
+  exchanges than 599 and a number as keys (type them), calls with a stroke in the keys (JTTY's packing hasn't got them; typed text has).
+- **Tests:** `tools/jtty/build.sh`, host test `jtty`, `./gradlew jttyTest`.
+
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.

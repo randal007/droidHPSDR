@@ -517,6 +517,9 @@ every step, then report. Nothing may live only in this conversation.
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 - **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),
   `Sstv.kt`, `SstvScreen.kt`. The only app that may send in LSB-D (`droid_app.lsb`). Tests: `tools/sstv/build.sh`, host test `sstv`, `./gradlew sstvTest`.
+- **JTTY:** native `apps/jtty/` (commands and lines: `jtty_app.h`; `jtty_hear.c` what the receiver lacked, put between `jtty_rx.c` and `jtty_demod.c` by renaming calls in all
+  three builds), Kotlin `JttyText.kt` (no Android in it: who's who, Next, numbers), `Jtty.kt`, `JttyScreen.kt`. Tests: `tools/jtty/build.sh` (`quick`; `OX=1` the engine as it came),
+  host test `jtty`, `./gradlew jttyTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).

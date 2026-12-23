@@ -130,12 +130,15 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
             val c = contact(from) ?: if (s.to == me && s.exch.isNotEmpty() && !s.cq) contactFor(from) else null
             if (c != null) {
                 if (s.exch.isNotEmpty() && !c.logged) c.got = s.exch
-                if (r.done && c.sent > 0 && "AGN?" in r.text.split(' ')) c.again = true
+                // it asks again, or gives its number again after yours went out: it hasn't got yours
+                if (r.done && c.sent > 0 && ("AGN?" in r.text.split(' ') || c.logged && c.called && s.to == me && s.exch.isNotEmpty())) c.again = true
             }
         }
-        // nobody picked: the one who calls you is: by your call, or close to where you send. Not before it's all there, a call may be the start of "W9XYZ 599 012"
-        if (sel.isEmpty() && call.isEmpty() && r.done && (toMe(r) || (to && !s.cq && abs(r.hz - hz) <= 150))) pick(r, from)
+        // nobody picked: the one who calls you is: by your call, or by answering near your CQ, where nobody else calls CQ. Not before it's all there, a call may be the start of "W9XYZ 599 012"
+        if (sel.isEmpty() && call.isEmpty() && r.done && (toMe(r) || (to && !s.cq && answers(r)))) pick(r, from)
     }
+    private fun answers(r: JttyRow) = abs(r.hz - hz) <= 150 && rows.any { it.tx && it.state in "ad" && now() - it.at < 180 && JttyText.said(it.text).cq } &&
+        rows.none { !it.tx && abs(it.hz - r.hz) < 20 && r.at - it.at < 180 && JttyText.said(it.text).cq }
     private fun trim() { while (rows.size > 300) rows.removeAt(0) }
 
     /** We start to send: what was coming in isn't heard to its end. */
@@ -158,7 +161,11 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     fun next(): Int {
         if (call.isEmpty()) return 1
         val c = contact(call)
-        if (c != null && c.logged) { if (c.again) return if (c.called) 8 else 2 }
+        if (c != null && c.logged) {
+            if (c.again) return if (c.called) 8 else 2
+            // its number once more: it hasn't got your TU (which isn't logged twice)
+            if (!c.called && picked()?.let { JttyText.said(it.text) }?.let { it.exch.isNotEmpty() && !it.cq } == true) return 3
+        }
         else if (c != null && c.called) return if (c.got.isNotEmpty()) 8 else 4
         else if (c != null && c.sent > 0) return if (c.again) 2 else if (c.got.isNotEmpty()) 3 else 7
         val s = picked()?.let { JttyText.said(it.text) }

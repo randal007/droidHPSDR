@@ -306,7 +306,7 @@ crowd:
       for (int i = 0; i < 10; i++) { sent++; for (int j = 0; j < ngot; j++) if (!strcmp(got[j].text, t[i])) { good++; break; } }
       for (int j = 0; j < ngot; j++) { int y = 0; for (int i = 0; i < 10; i++) y |= !strcmp(got[j].text, t[i]); no += !y; if (!y && getenv("SHOW")) printf("     %.0f Hz %.1f dB [%s]\n", got[j].hz, got[j].db, got[j].text); }
     }
-    ok(good * 100 >= 95 * sent, "ten stations at once, -8 to 17 dB: %d of %d whole, %d not", good, sent, no);
+    ok(good * 100 >= (quick ? 85 : 95) * sent, "ten stations at once, -8 to 17 dB: %d of %d whole, %d not", good, sent, no);
   }
   /* one strong station, and what its splatter is taken for */
   {

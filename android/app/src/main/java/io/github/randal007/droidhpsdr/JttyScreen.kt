@@ -308,13 +308,13 @@ private fun BandBox(close: () -> Unit) = Page("Bands", close, 640) {
 private fun KeyBox(version: Int, close: () -> Unit) = Page("Keys", close, 700, sub = "a tap sends it") {
     val q = Jtty.qso
     remember(version) { (1..8).map { q.plan(it) } }.forEach { p ->
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0x0DFFFFFF)).clickable { Jtty.send(p.key); if (p.text.isNotEmpty()) close() }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Color(0x0DFFFFFF)).clickable { Jtty.send(p.key); if (p.text.isNotEmpty()) close() }.padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("F${p.key}", color = JttyC, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(26.dp))
             Text(JttyText.KEYS[p.key - 1].second, color = Dim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.width(80.dp))
             Text(p.text.ifEmpty { p.no }, color = if (p.text.isEmpty()) Dim else Txt, fontSize = if (p.text.isEmpty()) 11.5.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
     }
-    Note("TU and TU NOW log the contact when they've gone out, and so does your Number when you had answered a CQ. The number goes up by itself then.")
+    Note("TU, TU NOW, and Number after answering a CQ, log the contact once they have gone out; the number goes up then.")
 }
 
 /** The contact: who, the numbers, log it. */
