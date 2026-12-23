@@ -198,6 +198,21 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
 - **Not in it:** QPSK31 and PSK63 (not in OpenX6100 either).
 - **Tests:** `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 
+**SWR scan: researched 2026-12-23, not built; Randal decides** (they're wary of it for the radio's sake, and "we might just delete that app"):
+- **What it is:** a carrier stepped across the band into whatever is connected, 50 to 100 steps. OpenX6100 does it at 5 W and leaves the stepping to the
+  X6100's own firmware, which was built for it. The HL2 has nothing like it: we would step the frequency while transmitting.
+- **The risk is real but not measured by anyone:** in the HL2 group (Aug 2025) one owner's HL2, fine with 7 W, "smelled burnt" after a mismatch while
+  tuning a loop and gave 1.8 W afterwards; what broke isn't in the thread. Nobody, the designer included, gives a safe power or time into a bad SWR, and neither the
+  protocol nor the wiki documents a shutdown for SWR or heat in the radio itself: deskHPSDR's SWR protection in software is all there is.
+- **An amplifier or tuner after the radio** makes it worse: the amplifier makes far more than the scan's power out of it, and an automatic tuner starts moving its relays
+  under power. The app can't see whether one is in line.
+- **At a power that is surely gentle (0.3 W or less) the HL2's own meter is weak:** reports in the group have 1.6 shown where a real analyser says 1.07, at 5.7 W;
+  low power makes it coarser. So a safe scan would draw a doubtful curve.
+- **The HL2's VNA mode** (Quisk's quisk_vna) does it properly, but needs a return loss bridge between radio and antenna, not only the antenna cable.
+- **Recommendation: leave it out and take the card away.** For one frequency TUNE shows the SWR already; for a curve a NanoVNA (or the like) is
+  safer and far more exact. If they want it anyway: 0.3 W at most, inside the band, 21 steps of 0.1 s with a pause between, stopped at the first
+  reading over 5, only after a "no amplifier, tuner in bypass" question, and a radio test into a dummy load first.
+
 - **The engines (decoders, encoders) come over, the screens are new.** SSTV,
   WeFax, NAVTEX, JTTY, WSPR's decoder and the CW reader have no LVGL in their
   engine folders; DSC, FT8 and JS8 have it in two or three files. The X6100
