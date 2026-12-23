@@ -102,8 +102,13 @@ internal object AppTx {
     /** Transmit enabled is off: what you asked for waits for your yes. */
     var ask by mutableStateOf<(() -> Unit)?>(null)
 
+    /** What it sends with, when that isn't the drive's power. */
+    var power by mutableStateOf("")
+        private set
+
     /** Does it, if it can be sent; asks first when Transmit is off. */
-    fun ready(say: (String) -> Unit, go: () -> Unit) {
+    fun ready(say: (String) -> Unit, power: String = "", go: () -> Unit) {
+        this.power = power
         when {
             Spots.call.value.isBlank() -> say("Your callsign is missing: Apps → My station")
             !Radio.running -> say("The radio isn't running")
@@ -149,7 +154,7 @@ internal fun AppAsk() {
         Column(Modifier.width(420.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Transmit is switched off", color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val d = Tx.v.collectAsState().value[Tx.DRIVE]
-            Text("Switch it on and send? Drive: ${Tx.driveLabel(d, false)}. It stays on afterwards, as in ☰ → TX.", color = Dim, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Text("Switch it on and send? ${AppTx.power.ifEmpty { "Drive: ${Tx.driveLabel(d, false)}" }}. It stays on afterwards, as in ☰ → TX.", color = Dim, fontSize = 12.5.sp, lineHeight = 17.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton("Not now", Modifier.weight(1f)) { AppTx.ask = null }
                 Btn("Switch on and send", Red, true, Modifier.weight(1f)) { AppTx.yes() }

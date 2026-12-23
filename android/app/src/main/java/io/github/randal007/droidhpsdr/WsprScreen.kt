@@ -154,6 +154,9 @@ private fun TopBar(freq: Long, now: Long, o: Wspr.Opts, close: () -> Unit, open:
     }
 }
 
+/** By its callsign: the grid is on the screen already. */
+private fun country(call: String) = MapData.place(call, "")?.where ?: ""
+
 private val COLS = listOf(96, 62, 74, 62, 46, 46, 96)
 private val NAMES = listOf("CALL", "GRID", "POWER", "Hz", "dB", "DT", "DISTANCE")
 
@@ -198,7 +201,7 @@ private fun SpotList(modifier: Modifier, version: Int, o: Wspr.Opts, freq: Long)
                         cell(4, "${r.snr}".replace('-', '−'), if (r.snr >= -10) Grn else if (r.snr < -24) Amb else Txt)
                         cell(5, "%.1f".format(Locale.US, r.dt).replace('-', '−'), Dim)
                         cell(6, d?.let { (if (p?.approx == true) "≈" else "") + Wspr.far(it) } ?: "")
-                        Text(p?.where ?: "", color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(remember(call, load) { country(call) }, color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -235,7 +238,7 @@ private fun Strip(o: Wspr.Opts, now: Long, version: Int, freq: Long, open: () ->
                 val t = if (s != null) {
                     val p = MapData.place(pick!!, s.grid)
                     val d = if (home != null && p != null) MapData.distance(home, p).let { " · ${Wspr.far(it.first)} · az ${it.second.roundToInt() % 360}" } else ""
-                    "$pick ${s.grid}${p?.let { " · ${it.where}" } ?: ""}$d · heard ${Wspr.spots.count { WsprText.plain(it.call) == pick }}×, last ${WsprText.hhmm(s.slot)} at ${"${s.snr}".replace('-', '−')} dB with ${WsprText.power(s.dbm)}"
+                    "$pick ${s.grid}${country(pick).let { if (it.isEmpty()) "" else " · $it" }}$d · heard ${Wspr.spots.count { WsprText.plain(it.call) == pick }}×, last ${WsprText.hhmm(s.slot)} at ${"${s.snr}".replace('-', '−')} dB with ${WsprText.power(s.dbm)}"
                 } else {
                     val last = Wspr.slots.firstOrNull()
                     when {
@@ -388,7 +391,7 @@ private fun WsprMap(modifier: Modifier, full: Boolean, version: Int, freq: Long)
         WorldMap(state, if (full) scene else scene.copy(marks = scene.marks.map { it.copy(label = null) }), bottom = if (full) LEGEND else 0, small = !full) { m ->
             val s = shown.heard[m.id]
             val d = scene.home?.let { h -> MapData.distance(h, m.place).let { "  ${Wspr.far(it.first)}  az ${it.second.roundToInt() % 360}" } } ?: ""
-            "${m.id}${s?.let { "  ${WsprText.power(it.dbm)}  ${db(it.snr)}" } ?: ""}${heardMe[m.id]?.let { "  hears you ${db(it.snr)}" } ?: ""}  ${m.place.where}$d"
+            "${m.id}${s?.let { "  ${WsprText.power(it.dbm)}  ${db(it.snr)}" } ?: ""}${heardMe[m.id]?.let { "  hears you ${db(it.snr)}" } ?: ""}  ${m.place.where}${if (m.place.approx) "" else "  " + country(m.id)}$d"
         }
         if (load == MapData.Load.FAILED) Text("The map couldn't be loaded.", color = Amb, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
         if (full) {

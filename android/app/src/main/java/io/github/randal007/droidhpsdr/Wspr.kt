@@ -225,7 +225,7 @@ internal object Wspr {
         if (!on) { AppTx.ask = null; cmd("tx", 0); return }
         val w = WsprText.wrong(me(), grid())
         if (w.isNotEmpty()) { say(w); return }
-        AppTx.ready(::say) { mine(); cmd("tx", opts.value.every) }
+        AppTx.ready(::say, "The beacon: ${WsprText.mw(beacon.value.mw)}") { mine(); cmd("tx", opts.value.every) }
     }
 
     fun tune(hz: Long) = Radio.tune(hz.toDouble(), exact = true)

@@ -307,7 +307,7 @@ internal object Js8 {
         cmd("preview", seq, Js8Text.air(chat.value, text))
     }
 
-    private fun ready(go: () -> Unit) = AppTx.ready(::say, go)
+    private fun ready(go: () -> Unit) = AppTx.ready(::say, go = go)
 
     /** Sends what's typed. False: it isn't right yet, and why is on the screen. */
     fun send() {

@@ -170,6 +170,21 @@ complete it, and then we'll test it"; no picture round, the chat is A6):
   the virtual phone, FT8's was in steps).
 - **The log** takes JS8 QSOs too (ADIF MODE MFSK, SUBMODE JS8), with name, comment, POTA / SOTA.
 
+**WSPR, built 2026-12-23** (Randal: "let's start with WSPR as well now"; no picture round, it looks like FT8 and JS8):
+- **Engine:** OpenX6100's coder and decoder (SP2KMO; the unpacking from WSJT-X), untouched, in `third_party/openx6100-wspr/`;
+  `apps/wspr/` around them: `wspr_app.c` the two-minute slots, `wspr_tx.c` the beacon. Each decode is measured again there
+  (strength, time, frequency): the engine alone read up to 4 dB low; now within 2 dB of WSJT-X's own wsprd on the same recording.
+- **Screen:** List (with the shared waterfall, zoomed in on 1312-1688 Hz), Map, Split. The beacon off or in 1 slot of 10, 5, 3, 2 or every one,
+  by chance within each group; frequency 1405-1595 Hz by tap or slider; bands; clear; export of `wspr_spots.txt`; km or miles.
+- **Power:** 10 mW to 5 W, as the level of WSPR's own sound under the drive, which isn't touched (so nothing to put back); the
+  drive is the most it can be. "The message says" is for an amplifier behind the radio.
+- **Never by itself:** the beacon is off when WSPR opens and closes; PTT, another frequency, SWR over 3 for half a second, a stopped radio
+  switch it off. A TX timeout under 113 s is refused at once with the reason (an over is 110.6 s).
+- **WSPRnet** (off until switched on): spots after each slot, "listening" when there were none; kept for the next slot when it can't be
+  reached. **Who hears me** asks wspr.live every 5 minutes; the switch is the one FT8 and JS8 have for PSK Reporter. The phone does both, in Remote too.
+- **Tests:** `tools/wspr/build.sh` (also against wsprd), host test `wspr`, `./gradlew wsprTest` (a made-up WSPRnet: tests never report
+  to the real one); `tools/wspr/build.sh --band` makes a radio simulator with a WSPR band.
+
 - **The engines (decoders, encoders) come over, the screens are new.** SSTV,
   WeFax, NAVTEX, JTTY, WSPR's decoder and the CW reader have no LVGL in their
   engine folders; DSC, FT8 and JS8 have it in two or three files. The X6100
@@ -194,7 +209,7 @@ complete it, and then we'll test it"; no picture round, the chat is A6):
 1. The Apps box, My station, and the audio path, with **FT8 receiving only**
    (easy to check against WSJT-X on the same signals).
 2. FT8 transmit, the log. **Built 2026-12-21.**
-3. JS8. **Built 2026-12-23.**
+3. JS8. **Built 2026-12-23.** WSPR too (Randal, ahead of the rest).
 4. SSTV and WeFax (the phone's screen shows these off).
 5. The rest, one at a time; SWR scan last.
 

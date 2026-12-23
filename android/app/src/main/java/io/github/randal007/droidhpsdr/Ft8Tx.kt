@@ -109,7 +109,7 @@ internal object Ft8Tx {
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }
 
-    private fun ready(go: () -> Unit) = AppTx.ready(::say, go)
+    private fun ready(go: () -> Unit) = AppTx.ready(::say, go = go)
 
     fun cq() = ready { picked.value = null; cmd("cq") }
     fun halt() { AppTx.ask = null; cmd("halt") }
