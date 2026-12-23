@@ -190,3 +190,8 @@ too. The warning is on the screen as well. If it bites: keep the highest number 
 The drive that belongs to a band's saved TX ATT is kept in memory only (`ps_voice_att.c`, `ref[]`). After a restart the drive of now
 counts as the right one. With drive per band on (Randal's setting) both are saved together; with it off, the first
 over on a band last set at another drive can overload for a second, until the measurement puts it right. If it bites: save the drive with ps_tx_att.
+
+## 28. OneShot: Two Tone switched off between its reset and its resume (same review, round 2, 2026-12-23)
+
+`ps_calibration_timer` (deskHPSDR's) then leaves PureSignal stopped until Restart. `droid_ps_poll()` repairs that, but not with OneShot: there
+a resume would replace a held correction. A 100 ms moment, and OneShot isn't used with Auto att. on voice.

@@ -49,7 +49,7 @@ static double db(double ratio) { return 20 * log10(ratio); }
 void droid_ps_voice_att(int wanted, int off) {
   static int step, on_before, tries, fresh, hits, floor_att, floor_band = -1, floor_drive, band_before = -1;
   static gint ovf;
-  static long long next_us, step_us, quiet_us, hit_us, floor_us;
+  static long long next_us, step_us, quiet_us, hit_us, floor_us, level_us, air_us;
   long long t = g_get_monotonic_time();
   int band = vfo[vfo_get_tx_vfo()].band, mode = vfo_get_tx_mode(), drive = drive_now(), air = radio_is_transmitting();
   if (band < 0 || band >= BANDS + XVTRS) return;
@@ -59,14 +59,27 @@ void droid_ps_voice_att(int wanted, int off) {
   int att = transmitter->attenuation;
 
   if (!on) {                                    /* whatever was begun is ended: never left without PS */
-    if (step == RESUME && !off && transmitter->puresignal && !tune && !gen) tx_ps_resume(transmitter);
-    if (step == HOLD && air) tx_ps_mox(transmitter, 1);
-    /* a reset still due waits for the next over, unless PureSignal starts anew anyway or the band is another */
-    if (step != RESET || !ready || band != band_before) step = IDLE;
+    if (step == HOLD) {
+      if (air) tx_ps_mox(transmitter, 1);
+      step = IDLE;
+    }
     on_before = 0;
   }
-  if (band != band_before && !air) {            /* A<>B and A>B leave the other band's TX ATT in place (vfo.c) */
-    if (ready) vfo_apply_ps_tx_att();
+  /* PureSignal's restart, once begun, doesn't depend on the options: due at the end of an over, it's done in the next one (WDSP
+   * takes the reset only while samples come in). OFF, TUNE, Two Tone, or PureSignal off: they start it anew themselves. */
+  if (!air) air_us = t;
+  if ((step == RESET || step == RESUME) && (!transmitter->puresignal || off || tune || gen)) step = IDLE;
+  if (step == RESET && t - air_us >= 300000 && t >= step_us) {
+    tx_ps_reset(transmitter);
+    step = RESUME;
+    step_us = t + 100000;
+  } else if (step == RESUME && (!air || t >= step_us)) {
+    tx_ps_resume(transmitter);
+    step = IDLE;
+    quiet_us = t + 300000;
+  }
+  if (ready && !air && band != band_before) {   /* A<>B and A>B leave the other band's TX ATT in place (vfo.c) */
+    vfo_apply_ps_tx_att();
     att = transmitter->attenuation;
     band_before = band;
   }
@@ -90,16 +103,7 @@ void droid_ps_voice_att(int wanted, int off) {
     ovf = events;
     tries = info[7];
   }
-  if (on && step == RESET) {
-    tx_ps_reset(transmitter);
-    step = RESUME;
-    return;
-  }
-  if (step == RESUME) {
-    tx_ps_resume(transmitter);
-    step = IDLE;
-    quiet_us = t + 300000;
-  }
+  if (on && (step == RESET || step == RESUME)) return;
   if (step == HOLD && t >= step_us) {
     tx_ps_mox(transmitter, 1);
     step = IDLE;
@@ -120,13 +124,13 @@ void droid_ps_voice_att(int wanted, int off) {
   } else if (on && step == IDLE && t >= quiet_us) {
     if (t - hit_us > 1000000) hits = 0;
     if (flags) { hits += flags; hit_us = t; }
-    if (measured) fresh = 1;
+    if (measured) { fresh = 1; level_us = t; }
     if (measured && level >= GREEN_LO && level <= GREEN_HI) ref[band].right = att + db(level / RIGHT);
     if (measured && (level < GREEN_LO || level > GREEN_HI)) {
       att = in_range(att + (level > CLIPPING ? 9 : level < BAD_LO ? -15 : db(level / RIGHT)));   /* clipped: more than it says */
       if (att < floor_att && t < floor_us && band == floor_band && drive == floor_drive) att = was < floor_att ? was : floor_att;
       why = "level";
-    } else if (hits >= 3 && !(fresh && level < GREEN_LO)) {
+    } else if (hits >= 3 && !(fresh && level < GREEN_LO && t - level_us < 5000000)) {
       att = in_range(att + (fresh ? 3 : 6));
       bad = 1;
       why = "ADC overload";
@@ -145,6 +149,7 @@ void droid_ps_voice_att(int wanted, int off) {
   if (!on) return;
   if (bad) {
     step = RESET;
+    step_us = t + 100000;
   } else {
     if (step != HOLD) tx_ps_mox(transmitter, 0);
     step = HOLD;

@@ -31,7 +31,7 @@ _Atomic int tune;
 volatile gint hl2_adc0_ovf_events;
 atomic_int droid_drive_cap = 100;
 static long long now_us;
-static int want = 1, off, tap, tapped, band_att[BANDS];
+static int due_stop, want = 1, off, tap, tapped, band_att[BANDS];
 static int on_air, mode = modeUSB, resets, stored, ps_mox, ps_auto = 1;
 gint64 g_get_monotonic_time(void) { return now_us; }
 int radio_is_transmitting(void) { return on_air; }
@@ -88,7 +88,7 @@ static struct over talk(double secs, double when, int drive, int flags) {
   tx_ps_mox(&tx_, 1);
   for (long b = 0; b < secs * 48000 / N; b++) {
     double at = (now_us - t0) / 1e6, g = fb0 * pow(10, -tx_.attenuation / 20.0);
-    int clipped = 0;
+    int clipped = 0, before = tx_.attenuation;
     if (when > 0 && at > when) {
       if (drive > 0) { set_drive(drive); r.settled = -1; }
       hl2_adc0_ovf_events += flags;
@@ -116,7 +116,8 @@ static struct over talk(double secs, double when, int drive, int flags) {
     else if (r.settled < 0) r.settled = at;
     now_us += N * 1000000LL / 48000;
     droid_ps_voice_att(want, off);
-    if (tap && !ps_auto) { want = tap = 0; tapped++; }   /* the finger on "Calibrating only", in the middle of a restart */
+    if (tap && !ps_auto) { if (tap == 1) want = 0; else off = 1; tap = 0; tapped++; }   /* a finger on the screen in the middle of a restart */
+    if (due_stop && tx_.attenuation != before) { due_stop = 0; break; }   /* PTT let go right after TX ATT stepped */
     usleep(2600);                               /* four times as fast as life; WDSP calculates in its own thread */
   }
   on_air = 0;
@@ -211,13 +212,50 @@ int main(void) {
   while (now_us < until) talk(4, 1, 0, 4);
   check(tx_.attenuation <= start + 6, "overload flags without end: TX ATT doesn't climb away");
 
-  /* the option switched off, or Two Tone run, in the middle of a restart */
+  /* the option switched off in the middle of a restart; the OFF button there */
   now_us += 70000000;
   tx_.attenuation = -17; receive(1);
   tap = 1;
   talk(5, 0, 0, 0);
   want = 1;
   check(tapped == 1 && ps_auto, "switched to 'Calibrating only' in the middle of a restart: PureSignal goes on");
+
+  tx_.attenuation = -17; receive(1);
+  tap = 2;
+  talk(5, 0, 0, 0);
+  check(tapped == 2 && !ps_auto, "OFF in the middle of a restart: PureSignal stays off");
+  off = 0;
+  tx_ps_resume(&tx_);
+
+  /* a restart due when the over ends, then another band and "Calibrating only": the wrong curve still goes */
+  int due = 0, done = 0, late = 0;
+  for (int k = 0; k < 10; k++) {
+    want = 1; tx_.attenuation = -17; receive(1); tx_.attenuation = -17;
+    due_stop = 1;
+    int r0 = resets;
+    talk(5, 0, 0, 0);
+    if (due_stop) { due_stop = 0; continue; }
+    if (resets == r0) {
+      due++;
+      int full = tx_.attenuation;
+      set_drive(12); receive(1);
+      if (full - tx_.attenuation < 2 || full - tx_.attenuation > 4) late++;   /* half the power: 3 dB less */
+      set_drive(24); receive(1);
+      want = 0;
+      talk(1, 0, 0, 0);
+      if (resets == r0 + 1 && ps_auto) done++;
+      want = 1;
+    }
+  }
+  check(due > 0 && done == due, "a restart due when the over ends: done in the next one, whatever was switched");
+  check(late == 0, "...and meanwhile TX ATT follows the drive");
+
+  /* A<>B with PureSignal off, then on */
+  vfo[0].band = band20; tx_.attenuation = -8; receive(1);
+  tx_.puresignal = 0; vfo[0].band = band40; receive(1);
+  tx_.puresignal = 1; receive(1);
+  check(tx_.attenuation == 3, "A<>B with PureSignal off, then on: the new band's own TX ATT");
+  vfo[0].band = band20; tx_.attenuation = -8; band_att[band20] = -8; receive(1); band_att[band20] = 0;
 
   /* an over that ends between any two steps: never left with PS stopped */
   int stopped = 0;
