@@ -21,6 +21,7 @@
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
+#include <string.h>
 #include <time.h>
 
 #include "radio.h"
@@ -69,7 +70,12 @@ void droid_rx_tap(struct _receiver *r, const float *samples, unsigned frames) {
   if ((!atomic_load(&listening) && !rec_is_on()) || rx != active_receiver || frames == 0) return;
   /* the AF volume out again (receiver.c rx_set_af_gain); TCI's own scale too */
   double v = rx->volume;
-  if (v <= -39.5) { atomic_store(&muted, 1); atomic_store(&need_reset, 1); return; }
+  if (v <= -39.5) {
+    atomic_store(&muted, 1);
+    atomic_store(&need_reset, 1);
+    if (rec_is_on()) { float z[frames]; memset(z, 0, sizeof z); rec_feed(z, (int)frames); }   /* the recording's time goes on */
+    return;
+  }
   atomic_store(&muted, 0);
   double back = 1.0 / ((v > 0 ? 1.0 : pow(10.0, 0.05 * v)) * (rx->tci_rxaudio_scale > 0 ? rx->tci_rxaudio_scale : 1.0));
   if (rec_is_on()) {                      /* the Recorder: all of its bandwidth */

@@ -18,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -92,6 +93,8 @@ internal object Recorder {
     /** When it began (ms, 0: not recording), and how loud it is now, 0..1. */
     val since = MutableStateFlow(0L)
     val level = MutableStateFlow(0f)
+    /** The Recorder's own screen is open. */
+    val open = MutableStateFlow(false)
     val list = MutableStateFlow<List<Rec>>(emptyList())
     val note = MutableStateFlow("" to 0L)
     private lateinit var dir: File
@@ -148,6 +151,8 @@ internal object Recorder {
                 var checked = 0L
                 while (true) {
                     if (!end) {
+                        // in Remote the server's AF volume is in the sound: out again
+                        Native.recGain(if (engine === Native) 1f else Math.pow(10.0, -Radio.volumeDb.value / 20).toFloat())
                         val n = Native.recTake(x)
                         if (n > 0) {
                             level.value = (1 + log10(maxOf(1e-3f, (0 until n).maxOf { abs(x[it].toInt()) } / 32768f)) / 3)
@@ -252,14 +257,15 @@ internal object Recorder {
 private val RecC = Color(0xFFFF4D4D)
 internal fun clock(s: Int) = if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 
-/** On the radio's screen while it records: how long; a tap stops it. */
+/** While it records: how long, on the radio's screen, a tap stops it; over a sheet or an app only a dot, in nobody's way. */
 @Composable
-internal fun RecMark(modifier: Modifier) {
+internal fun BoxScope.RecMark(over: Boolean) {
     val since by Recorder.since.collectAsState()
-    if (since == 0L) return
+    if (since == 0L || Recorder.open.collectAsState().value) return
+    if (over) { Box(Modifier.align(Alignment.TopCenter).padding(top = 3.dp).size(8.dp).clip(CircleShape).background(RecC)); return }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(500) } }
-    Row(modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xD90A0E1A)).border(1.dp, RecC.copy(alpha = 0.6f), RoundedCornerShape(9.dp)).clickable { Recorder.stop() }.padding(horizontal = 12.dp, vertical = 7.dp),
+    Row(Modifier.align(Alignment.TopEnd).padding(top = 84.dp, end = 12.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xD90A0E1A)).border(1.dp, RecC.copy(alpha = 0.6f), RoundedCornerShape(9.dp)).clickable { Recorder.stop() }.padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(RecC.copy(alpha = if (now / 500 % 2 == 0L) 1f else 0.35f)))
         Text("${clock(((now - since) / 1000).toInt().coerceAtLeast(0))} · stop", color = Txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -293,7 +299,7 @@ internal fun RecorderScreen(close: () -> Unit) {
             player[0] = p; on = r; paused = false; at = 0f
         } catch (_: IOException) { p.release(); Recorder.say("It can't be played") }
     }
-    DisposableEffect(Unit) { Recorder.look(); onDispose { player[0]?.release(); player[0] = null } }
+    DisposableEffect(Unit) { Recorder.look(); Recorder.open.value = true; onDispose { Recorder.open.value = false; player[0]?.release(); player[0] = null } }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); player[0]?.let { at = it.currentPosition.toFloat() / maxOf(1, it.duration) }; delay(100) } }
     var out by remember { mutableStateOf<Recorder.Rec?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4")) { uri ->
@@ -317,7 +323,8 @@ internal fun RecorderScreen(close: () -> Unit) {
                 Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF1B202B)).border(2.dp, Color(0x59FFFFFF), CircleShape).clickable { if (since == 0L) { stop(); Recorder.start() } else Recorder.stop() }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(if (since == 0L) 40.dp else 24.dp).clip(if (since == 0L) CircleShape else RoundedCornerShape(5.dp)).background(RecC))
                 }
-                if (since == 0L) Text("Records what you hear, also under other apps and with the screen off. The AF slider doesn't change it.", color = Dim, fontSize = 12.5.sp)
+                if (Radio.volumeDb.collectAsState().value <= -39.5) Text("The AF slider is at its bottom: the receiver is silent, and so is a recording. A little up is enough.", color = Amb, fontSize = 12.5.sp)
+                else if (since == 0L) Text("Records what you hear, also under other apps and with the screen off. How far up the AF slider is doesn't matter.", color = Dim, fontSize = 12.5.sp)
                 else {
                     Text(clock(((now - since) / 1000).toInt().coerceAtLeast(0)), color = Txt, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
                     Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x1AFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f)).background(if (level > 0.97f) RecC else Grn)) }

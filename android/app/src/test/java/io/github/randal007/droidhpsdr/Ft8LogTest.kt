@@ -13,7 +13,13 @@ fun main() {
     val b = q.copy(call = "PJ4/K1ABC", grid = "", rcvd = "", hz = 7_075_000, band = 40)
     ck("written and read again", Adif.read(Adif.head() + l + Adif.line(b)) == listOf(q, b))
     ck("another program's: lower case, no seconds, a field with < in it, one without a call", Adif.read("x<eoh><call:5>W9XYZ<comment:5>a<b>c<qso_date:8>20260102<time_on:4>0304<band:3>40M<mode:3>FT8<eor><band:3>40m<eor>")
-        .let { it.size == 1 && it[0].call == "W9XYZ" && it[0].band == 40 && it[0].began == 1767323040L }, Adif.read("<call:5>W9XYZ<qso_date:8>20260102<time_on:4>0304<eor>"))
+        .let { it.size == 1 && it[0].call == "W9XYZ" && it[0].band == 40 && it[0].began == 1767323040L && it[0].ended == it[0].began }, Adif.read("<call:5>W9XYZ<qso_date:8>20260102<time_on:4>0304<eor>"))
+    val de = "<NAME:%d>J\u00fcrgen M\u00fcller<COMMENT:%d>\u20ac 5 <CALL:5>K1ABC <QSO_DATE:8>20260102 <TIME_ON:4>0304 <EOR>"
+    val (letters, bytes) = listOf(de.format(13, 3), de.format(15, 5)).map { Adif.read(it) }
+    ck("accents, counted in letters or in bytes: the same contact", letters.size == 1 && letters == bytes && letters[0].name == "J\u00fcrgen M\u00fcller" && letters[0].comment == "\u20ac 5", bytes)
+    ck("...go out without the dots", "<NAME:13>Jurgen Muller " in Adif.line(letters[0]))
+    val uhf = "<CALL:5>K1ABC <QSO_DATE:8>20260102 <TIME_ON:4>0304 <BAND:4>70cm <EOR>"
+    ck("a band in centimetres stays", "<BAND:4>70cm " in Adif.line(Adif.read(uhf)[0]) && Adif.line(Adif.read(uhf)[0].copy(hz = 7_075_000, band = 40)).let { "70cm" !in it && "<BAND:3>40m " in it }, Adif.line(Adif.read(uhf)[0]))
     ck("cut short, empty, nonsense: nothing, no crash", Adif.read("").isEmpty() && Adif.read("<CALL:50>K1").isEmpty() && Adif.read("<<<>>><EOR>").isEmpty() && Adif.fromCore("|||", "", "") == null)
     ck("bands", listOf(1_840_000L to 160, 14_074_000L to 20, 50_313_000L to 6, 13_000_000L to 0).all { Adif.band(it.first) == it.second })
     ck("a free spot: nobody there: stay", ft8Clear(emptyList(), 1500) == 1500)

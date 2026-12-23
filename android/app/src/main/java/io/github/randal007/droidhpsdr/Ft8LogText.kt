@@ -30,10 +30,13 @@ internal object Adif {
 
     fun head() = "droidHPSDR's log\n<ADIF_VER:5>3.1.4 <PROGRAMID:10>droidHPSDR <EOH>\n"
 
+    /** Müller: Muller. */
+    private fun ascii(v: String) = (if (v.all { it <= '~' }) v else java.text.Normalizer.normalize(v, java.text.Normalizer.Form.NFD)).filter { it in ' '..'~' }
+
     fun line(q: Qso): String {
         val b = StringBuilder()
         fun f(name: String, v: String) {
-            val t = v.filter { it in ' '..'~' }          // ADIF counts characters: only ASCII, so bytes and characters agree
+            val t = ascii(v)          // ADIF counts characters: only ASCII, so bytes and characters agree
             if (t.isNotEmpty()) b.append("<$name:${t.length}>$t ")
         }
         val a = Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)
@@ -48,7 +51,7 @@ internal object Adif {
         f("NAME", q.name); f("QTH", q.qth); f("COMMENT", q.comment); f("OPERATOR", q.op)
         if (q.myPota.isNotEmpty()) { f("MY_SIG", "POTA"); f("MY_SIG_INFO", q.myPota) }
         f("MY_SOTA_REF", q.mySota)
-        return b.append(q.extra).append("<EOR>\n").toString()
+        return b.append(if (q.band > 0) q.extra.replace(CM, "") else q.extra).append("<EOR>\n").toString()
     }
 
     /** What's in an ADIF text; a record without a call or a time is left out. */
@@ -63,25 +66,36 @@ internal object Adif {
             val tag = text.substring(a + 1, e).split(':')
             val n = (tag.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, text.length - e - 1)
             i = e + 1 + n
+            // with accents in it, many programs count bytes, not letters: the right end is the one with a tag after it
+            if (n > 0 && text.substring(e + 1, i).any { it > '~' } && !tagAt(text, i)) {
+                var k = e + 1
+                var m = 0
+                while (k < text.length && m < n) { val c = text[k++]; m += if (c < '\u0080') 1 else if (c < '\u0800' || c.isSurrogate()) 2 else 3 }
+                if (m == n && tagAt(text, k)) i = k
+            }
             if (tag[0].equals("EOR", true)) { qso(rec)?.let(out::add); rec.clear() } else rec[tag[0].uppercase()] = text.substring(e + 1, i)
         }
         return out
     }
 
+    private fun tagAt(t: String, at: Int): Boolean { var k = at; while (k < t.length && t[k].isWhitespace()) k++; return k == t.length || t[k] == '<' }
+
     private fun qso(r: Map<String, String>): Qso? {
         val on = time(r["QSO_DATE"], r["TIME_ON"]) ?: return null
         val hz = r["FREQ"]?.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
         return Qso(r["CALL"]?.takeIf { it.isNotEmpty() } ?: return null, r["GRIDSQUARE"] ?: "", r["RST_SENT"] ?: "", r["RST_RCVD"] ?: "",
-            on, time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], r["TIME_OFF"]) ?: on, hz,
-            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), (r["SUBMODE"]?.takeIf { it in KIND } ?: r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
+            on, r["TIME_OFF"]?.let { time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], it) } ?: on, hz,
+            metres(r) ?: band(hz), (r["SUBMODE"]?.takeIf { it in KIND } ?: r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
             r["NAME"] ?: "", r["COMMENT"] ?: "", if (r["MY_SIG"] == "POTA") r["MY_SIG_INFO"] ?: "" else "", r["MY_SOTA_REF"] ?: "", r["OPERATOR"] ?: "",
             r["QTH"] ?: "", r["SUBMODE"]?.takeIf { it !in KIND } ?: "", r["STX"]?.toIntOrNull() ?: 0, r["SRX"] ?: "", extra(r))
     }
 
+    private val CM = Regex("<BAND:\\d+>[^<]*")
+    private fun metres(r: Map<String, String>) = r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull()
     private val OURS = ("CALL GRIDSQUARE MODE SUBMODE RST_SENT RST_RCVD STX SRX QSO_DATE TIME_ON QSO_DATE_OFF TIME_OFF BAND FREQ STATION_CALLSIGN MY_GRIDSQUARE NAME QTH COMMENT OPERATOR " +
         "MY_SOTA_REF").split(' ').toSet()
-    private fun extra(r: Map<String, String>) = r.entries.filter { (k, _) -> k !in OURS && !(r["MY_SIG"] == "POTA" && k.startsWith("MY_SIG")) }.joinToString("") { (k, v) ->
-        val t = v.filter { it in ' '..'~' }
+    private fun extra(r: Map<String, String>) = r.entries.filter { (k, _) -> (k !in OURS || k == "BAND" && metres(r) == null) && !(r["MY_SIG"] == "POTA" && k.startsWith("MY_SIG")) }.joinToString("") { (k, v) ->
+        val t = ascii(v)
         if (t.isEmpty()) "" else "<$k:${t.length}>$t "
     }
 

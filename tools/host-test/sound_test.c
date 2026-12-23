@@ -264,6 +264,11 @@ static void recorder(void) {
   int k = 0, r; while ((r = rec_take(o, 4800)) > 0) k += r;
   snprintf(b, sizeof b, "off: %d; 10 s not taken: kept %d, lost %u", m, k, rec_lost());
   ck("...off: nothing; not taken for 10 s: the first 8 are there and it says what's missing", m == 0 && k == 192000 && rec_lost() == 48000, b);
+  rec_on(1); rec_gain(10);
+  for (int i = 0; i < 4800; i++) x[i] = 0.05f;
+  rec_feed(x, 4800); k = rec_take(o, 4800); rec_gain(1);
+  snprintf(b, sizeof b, "%d", o[2000]);
+  ck("...Remote's volume taken out", k == 2400 && abs(o[2000] - 16383) < 20, b);
   rec_on(0);
 }
 

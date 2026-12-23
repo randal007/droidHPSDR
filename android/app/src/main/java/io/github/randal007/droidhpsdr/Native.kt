@@ -51,6 +51,7 @@ object Native : Engine {
     /** The Recorder: 24 kHz mono, what the phone hears in either engine. */
     external fun recOn(on: Boolean)
     external fun recTake(to: ShortArray): Int
+    external fun recGain(g: Float)
     override external fun save()                         // write deskHPSDR's props file
 
     // M5: receive DSP fields, numbered as in dsp.c (Dsp in Radio.kt)

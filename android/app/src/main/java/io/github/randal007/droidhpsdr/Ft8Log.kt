@@ -47,8 +47,10 @@ internal object Ft8Log {
 
     /** Another program's log: what isn't here yet. How many that was. */
     fun import(l: List<Qso>): Int {
-        val have = all.mapTo(HashSet()) { key(it) }
-        val new = l.filter { have.add(key(it)) }
+        // by the minute: many programs keep no seconds
+        fun min(q: Qso) = "${q.call}|${q.band}|${q.began / 60}"
+        val have = all.mapTo(HashSet()) { min(it) }
+        val new = l.filter { min(it) !in have }.distinctBy { key(it) }
         if (new.isEmpty()) return 0
         all.addAll(new)
         sort()
@@ -58,6 +60,7 @@ internal object Ft8Log {
     fun set(old: Qso?, q: Qso) {
         val i = if (old == null) -1 else all.indexOf(old)
         if (i >= 0) all[i] = q else all.add(q)
+        if (old != null && key(old) != key(q)) drop(old)
         sort()
     }
     private fun sort() {
@@ -78,13 +81,17 @@ internal object Ft8Log {
     }
 
     private fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
-    /** Deleted by you: the server says the last hour's again at every connect, and they'd be back (code review). */
+    /** Deleted by you, or corrected: the server says the last hour's again at every connect, and they'd be back (code review). */
     private fun dropped(): Set<String> = prefs?.getStringSet("logDropped", null) ?: emptySet()
+
+    private fun drop(q: Qso) {
+        val since = System.currentTimeMillis() / 1000 - 86400
+        prefs?.edit()?.putStringSet("logDropped", (dropped().filter { (it.substringAfterLast('|').toLongOrNull() ?: 0) > since } + key(q)).toSet())?.apply()
+    }
 
     fun remove(q: Qso) {
         if (!all.remove(q)) return
-        val since = System.currentTimeMillis() / 1000 - 86400
-        prefs?.edit()?.putStringSet("logDropped", (dropped().filter { (it.substringAfterLast('|').toLongOrNull() ?: 0) > since } + key(q)).toSet())?.apply()
+        drop(q)
         count()
         version.intValue++
         save()

@@ -197,8 +197,9 @@ private fun Entry(q: Qso?, close: () -> Unit) {
     var sure by remember { mutableStateOf(false) }
     val plain = { t: String -> t.filter { it in ' '..'~' }.take(60) }
     val t = Adif.typed(at)
-    val hz = mhz.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
-    val bad = when { call.length < 3 -> "a callsign"; t == null -> "a time like 2026-12-23 18:05"; mhz.isNotEmpty() && Adif.band(hz) == 0 -> "a frequency in a ham band, MHz"; mode.isBlank() -> "a mode"; else -> "" }
+    val same = was.hz > 0 && mhz == "%.4f".format(Locale.US, was.hz / 1e6)      // the box shows 100 Hz steps: not touched, it stays to the hertz
+    val hz = if (same) was.hz else mhz.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
+    val bad = when { call.length < 3 -> "a callsign"; t == null -> "a time like 2026-12-23 18:05"; mhz.isNotEmpty() && Adif.band(hz) == 0 && !(same && q != null) -> "a frequency in a ham band, MHz"; mode.isBlank() -> "a mode"; else -> "" }
     Page(if (q == null) "A contact" else "Contact", close, 760, buttons = {
         if (q != null) {
             if (sure) { SmallButton("Keep") { sure = false }; SmallButton("Really delete") { Ft8Log.remove(q); close() } } else SmallButton("Delete") { sure = true }
@@ -218,7 +219,7 @@ private fun Entry(q: Qso?, close: () -> Unit) {
             if (t == null || bad.isNotEmpty()) return@Btn
             // the minute isn't changed: the seconds stay, and with them what makes it that contact
             val began = if (at == Adif.typed(was.began)) was.began else t
-            Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
+            Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0 && !(same && q != null)) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
                 sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim()))
             close()
         }

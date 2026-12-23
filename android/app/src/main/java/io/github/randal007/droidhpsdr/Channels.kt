@@ -79,6 +79,7 @@ data class Channel(val name: String, val hz: Long, val mode: Int, val filter: In
  */
 internal object Channels {
     val list = MutableStateFlow<List<Channel>>(emptyList())
+    var error = ""
     var last: Channel? = null                      // the one tuned last: marked in the list
     private var file: AtomicFile? = null
     private val disk = Executors.newSingleThreadExecutor { Thread(it, "channels").apply { isDaemon = true } }
@@ -86,7 +87,7 @@ internal object Channels {
     fun init(ctx: Context) {
         val f = AtomicFile(File(ctx.filesDir, "channels.json"))
         try { if (f.baseFile.exists()) list.value = read(f.readFully().toString(Charsets.UTF_8)); file = f }
-        catch (e: Exception) { android.util.Log.e("droidHPSDR", "channels.json: $e") }      // broken: it isn't written over
+        catch (e: Exception) { error = "The list can't be read, so nothing is kept: ${e.message}" }      // broken: it isn't written over
     }
     fun set(l: List<Channel>) {
         list.value = l
@@ -101,12 +102,17 @@ internal object Channels {
     /** What the radio is on now. */
     fun now() = Radio.status.value.let { Channel("", Radio.freq.value, it.mode, it.filter, it.filterLow, it.filterHigh, it.agc) }
 
-    fun tune(c: Channel) {
+    /** "" or why not (as a tap on a spot). */
+    fun tune(c: Channel): String {
+        if (Tx.v.value[Tx.ON_AIR] != 0.0) return "Not while transmitting"
+        if (Radio.status.value.locked) return "The VFO is locked"
+        if (!Radio.canTune(c.hz)) return "The radio doesn't go there now"
         last = c
+        Radio.tune(c.hz.toDouble(), exact = true)
         Radio.setMode(c.mode)
         if (c.filter in 0..9) Radio.filterPreset(c.filter) else if (c.hi > c.lo) Radio.setFilter(c.lo, c.hi)
         if (c.agc >= 0) Radio.agc(c.agc)
-        Radio.tune(c.hz.toDouble(), exact = true)
+        return ""
     }
 
     // ---- the X6100's names
@@ -171,7 +177,7 @@ internal fun ChannelsScreen(back: () -> Unit, done: () -> Unit) {
                 Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = back).padding(horizontal = 6.dp))
                 AppIcon("chan")
                 Text("Channels", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(note.ifEmpty { "${all.size}" }, color = if (note.isEmpty()) Dim else Grn, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(note.ifEmpty { Channels.error.ifEmpty { "${all.size}" } }, color = if (note.isNotEmpty()) Grn else if (Channels.error.isNotEmpty()) Amb else Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Search(words) { words = it }
                 SmallButton("Add ${mhz(freq)}") { edit = -1 to Channels.now() }
                 SmallButton("•••") { more = true }
@@ -189,7 +195,7 @@ internal fun ChannelsScreen(back: () -> Unit, done: () -> Unit) {
                     val up = held === c
                     val here = abs(c.hz - freq) < 10
                     Row(Modifier.zIndex(if (up) 1f else 0f).offset { IntOffset(0, if (up) by.roundToInt() else 0) }.fillMaxWidth().height(ROW).clip(RoundedCornerShape(10.dp)).background(if (up) Color(0xFF3A3115) else if (here) Color(0xFF14202F) else Color(0xFF0D1320))
-                        .border(1.dp, if (up) Amb else if (c === Channels.last) ChanC.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { Channels.tune(c); done() }, verticalAlignment = Alignment.CenterVertically) {
+                        .border(1.dp, if (up) Amb else if (c === Channels.last) ChanC.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { val why = Channels.tune(c); if (why.isEmpty()) done() else note = why }, verticalAlignment = Alignment.CenterVertically) {
                         if (words.isEmpty()) Box(Modifier.width(44.dp).fillMaxHeight().pointerInput(c, list) {
                             detectDragGestures(onDragStart = { held = c; by = 0f }, onDragEnd = { held = null; if (order != list) Channels.set(order) }, onDragCancel = { held = null; order = list }) { ch, d ->
                                 ch.consume()

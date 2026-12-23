@@ -193,6 +193,7 @@ JNIEXPORT void JNICALL FN(rit)(JNIEnv *env, jobject self, jboolean on, jlong hz)
   droid_rit(on, hz);
 }
 /* the Recorder (recorder.h) */
+JNIEXPORT void JNICALL FN(recGain)(JNIEnv *env, jobject self, jfloat g) { rec_gain(g); }
 JNIEXPORT void JNICALL FN(recOn)(JNIEnv *env, jobject self, jboolean on) { rec_on(on); }
 JNIEXPORT jint JNICALL FN(recTake)(JNIEnv *env, jobject self, jshortArray to) {
   jshort *p = (*env)->GetShortArrayElements(env, to, NULL);

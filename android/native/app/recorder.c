@@ -13,6 +13,7 @@
 static short ring[RING];
 static atomic_uint in_n, out_n, lost;
 static atomic_int on, afresh;
+static _Atomic float gain = 1;
 static float taps[TAPS], hist[TAPS];
 static int hpos, odd;
 
@@ -33,6 +34,7 @@ void rec_on(int o) {
   if (o && !atomic_load(&on)) { atomic_store(&out_n, atomic_load(&in_n)); atomic_store(&lost, 0); atomic_store(&afresh, 1); }
   atomic_store(&on, o != 0);
 }
+void rec_gain(float g) { atomic_store(&gain, g); }
 int rec_is_on(void) { return atomic_load(&on); }
 unsigned rec_lost(void) { return atomic_load(&lost); }
 
@@ -40,6 +42,7 @@ void rec_feed(const float *x, int n) {
   if (!atomic_load(&on)) return;
   if (atomic_exchange(&afresh, 0)) { for (int i = 0; i < TAPS; i++) hist[i] = 0; hpos = odd = 0; }
   unsigned in = atomic_load(&in_n);
+  float g = atomic_load(&gain) * 32767.f;
   for (int i = 0; i < n; i++) {
     hist[hpos] = x[i];
     hpos = (hpos + 1) % TAPS;
@@ -47,7 +50,7 @@ void rec_feed(const float *x, int n) {
     if (in - atomic_load(&out_n) >= RING) { atomic_fetch_add(&lost, 1); continue; }
     float a = 0;
     for (int k = 0; k < TAPS; k++) a += taps[k] * hist[(hpos + k) % TAPS];
-    a *= 32767.f;
+    a *= g;
     ring[in % RING] = (short)(a > 32767.f ? 32767.f : a < -32768.f ? -32768.f : a);
     in++;
   }
