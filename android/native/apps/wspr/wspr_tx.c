@@ -287,6 +287,9 @@ void droid_wspr_tx_poll(void) {
     } else if ((high_swr_seen && transmitter->swr_protection) || (swr_since > 0 && t - swr_since > SWR_FOR)) {
       stopped(FTS_SWR);
       unkey();
+    } else if (full_mw() <= 0) {               /* or the rest of it, keyed with nothing going out */
+      stopped(FTS_DRIVE);
+      unkey();
     } else if (t >= atomic_load(&gen_t0) + WSPR_TX_LEN / 48000.0 + LEAD + FIFO) {
       unkey();
     }

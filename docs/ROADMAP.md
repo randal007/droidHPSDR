@@ -8,7 +8,9 @@ next, what's waiting on whom. Session history lives in git and in
 
 *2026-12-23, later:* **WSPR is built** (OpenX6100's WSPR app; APPS-PLAN.md "WSPR"): decoder, beacon, WSPRnet, who heard you, on
 the shared map and waterfall. Tested on the PC and the virtual phone with a simulated band; **not on the S26, not on the air
-yet**. LINK_PROTO 12: app and server go together. Then a code review of FT8, JS8 and WSPR together (Randal asked).
+yet**. LINK_PROTO 12: app and server go together. **Code review of FT8, JS8 and WSPR
+together done, rounds 1 and 2 of `5a0098ed..HEAD`**, everything important fixed (one small one: REVIEW-TODO.md 26); round 2's fixes (the last
+commit) are not reviewed. **Next:** install app and server (ask Randal), then his radio test of all three: FT8 transmit, JS8, WSPR, the waterfall.
 
 *2026-12-23:* **JS8 is built** (all of OpenX6100's JS8 app, as a chat; APPS-PLAN.md "JS8"), and **the apps share one smooth
 waterfall**, FT8 too. Tested on the PC and the virtual phone with a simulated band; **not on the S26, not on the air yet**. LINK_PROTO 11: app and server go

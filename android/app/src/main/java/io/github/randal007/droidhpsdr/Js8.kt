@@ -139,7 +139,9 @@ internal object Js8 {
         if (isOpen) return
         isOpen = true
         start()
-        AppRadio.open(also = { GHOSTNET.map { it.hz } + listOf(opts.value.custom).filter { it > 0 } }) { FREQS.map { it.hz } }
+        val own = { listOf(opts.value.custom).filter { it > 0 } }
+        // your own one is gone to only on a band where JS8 has none (60 m, 2 m)
+        AppRadio.open(also = { GHOSTNET.map { it.hz } + own() }) { FREQS.map { it.hz } + own().filter { o -> FREQS.none { abs(it.hz - o) < 1_500_000 } } }
     }
 
     private fun start() {

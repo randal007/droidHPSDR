@@ -157,6 +157,7 @@ int main(void) {
   tx_.drive = 10; droid_wspr_cmd("set\tVE7XYZ\tCN89\t1500\t2000\t-1"); state(); ck("2 W asked, the drive gives 0.5: says 27 dBm", F(3) == 500 && F(4) == 27, st);
   droid_wspr_cmd("set\tVE7XYZ\tCN89\t1500\t200\t50"); state(); ck("with an amplifier: says what you say", F(4) == 50, st);
   tx_.drive = 0; droid_wspr_cmd("tx\t1"); run(1.5); ck("the drive at 0: says so, and is off", !on_air && F(0) == 0 && F(5) == FTS_DRIVE, st);
+  tx_.drive = 100; droid_wspr_cmd("tx\t1"); to_slot(1); int up = on_air; tx_.drive = 0; run(0.3); ck("...and moved to 0 while it sends: stops, off", up && !on_air && F(0) == 0 && F(5) == FTS_DRIVE, st);
   tx_.drive = 100; droid_wspr_cmd("set\tVE7XYZ\tCN89\t1500\t200\t-1");
 
   /* one in five, a day long: once in every five, any of them, never the same row of minutes */

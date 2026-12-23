@@ -179,3 +179,8 @@ none of it is in the real setup (the HL2 on a USB Ethernet adapter on the shack 
 in it, veth, an HL2 reached through a router or a WiFi bridge further on, the kernel routing the stream over
 another interface than discovery's, and the cable pulled with the PC carrying on over WiFi (discovery runs once a
 process). If any of these ever matters: decide from `ip route get` at each start and look inside bridges.
+
+## 26. JS8's three-beep warning while another beep plays (review of the FT8 / JS8 / WSPR fixes, 2026-12-23)
+
+`droid_phone_beep()` drops a request while it is playing one (half a second for one beep), the idle warning's three beeps
+too. The warning is on the screen as well. If it bites: keep the highest number asked for and play it afterwards.

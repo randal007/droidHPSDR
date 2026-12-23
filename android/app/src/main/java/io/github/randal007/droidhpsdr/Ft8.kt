@@ -157,6 +157,9 @@ object Ft8 {
         if (live) bands.note(band, now)
         val t = engine.ft8Take()
         if (t.isNotEmpty()) {
+            // a slot is only a time of day: yesterday's go first, or the same message at the same time would be there twice
+            val old = seen.entries.takeWhile { now - it.value > 12 * 3_600_000L }.map { it.key }.toSet()
+            if (old.isNotEmpty()) { seen.keys.removeAll(old); msgs.removeAll { "${it.slot}|${it.text}" in old } }
             for (line in t.split('\n')) {
                 val f = line.split('\t')
                 if (f.size < 7) continue
@@ -177,8 +180,6 @@ object Ft8 {
                 if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
                 Ft8Stations.add(m, on, Spots.call.value)
             }
-            // a slot is only a time of day: tomorrow's is another one
-            while (seen.isNotEmpty() && now - seen.values.first() > 12 * 3_600_000L) seen.remove(seen.keys.first())
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()

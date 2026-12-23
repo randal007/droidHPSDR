@@ -54,7 +54,7 @@ internal object AppRadio {
     const val WIDE = 2
     const val NARROW = 6
 
-    /** Goes to the nearest of f. near: Hz off one of them, or of also, that's left as it is. */
+    /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one. */
     fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, f: () -> List<Long>) { freqs = f; this.also = also; this.filter = filter; this.near = near; done = false; setUp() }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
@@ -73,7 +73,7 @@ internal object AppRadio {
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
         val f = Radio.freq.value
-        if ((list + also()).none { abs(f - it) < near }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
+        if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
     }
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
