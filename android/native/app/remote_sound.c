@@ -240,6 +240,7 @@ static long long now_ms(void) {
 static aaudio_data_callback_result_t on_data(AAudioStream *s, void *user, void *data, int32_t frames) {
   (void)s; (void)user;
   rs_pull((float *)data, frames, 2);
+  if (rec_playing()) memset(data, 0, sizeof(float) * 2 * (size_t)frames);   /* the Recorder plays one */
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 

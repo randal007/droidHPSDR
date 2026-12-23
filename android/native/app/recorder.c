@@ -12,7 +12,7 @@
 #define TAPS 71
 static short ring[RING];
 static atomic_uint in_n, out_n, lost;
-static atomic_int on, afresh;
+static atomic_int on, afresh, playing;
 static _Atomic float gain = 1;
 static float taps[TAPS], hist[TAPS];
 static int hpos, odd;
@@ -35,6 +35,8 @@ void rec_on(int o) {
   atomic_store(&on, o != 0);
 }
 void rec_gain(float g) { atomic_store(&gain, g); }
+void rec_play(int o) { atomic_store(&playing, o != 0); }
+int rec_playing(void) { return atomic_load(&playing); }
 int rec_is_on(void) { return atomic_load(&on); }
 unsigned rec_lost(void) { return atomic_load(&lost); }
 

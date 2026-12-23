@@ -52,6 +52,8 @@ object Native : Engine {
     external fun recOn(on: Boolean)
     external fun recTake(to: ShortArray): Int
     external fun recGain(g: Float)
+    /** A recording plays: the live sound is silent, here and on the HL2+ (Direct). */
+    external fun recPlay(on: Boolean)
     override external fun save()                         // write deskHPSDR's props file
 
     // M5: receive DSP fields, numbered as in dsp.c (Dsp in Radio.kt)

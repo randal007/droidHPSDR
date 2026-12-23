@@ -149,17 +149,20 @@ internal fun ChannelsScreen(back: () -> Unit, done: () -> Unit) {
     var words by remember { mutableStateOf("") }
     val list = remember(all, words) { val w = words.uppercase(); all.filter { w.isEmpty() || w in it.name.uppercase() || w in mhz(it.hz) } }
     var note by remember { mutableStateOf("") }
+    var no by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<Pair<Int, Channel>?>(null) }      // where (-1: new), what
     var more by remember { mutableStateOf(false) }
     val freq by Radio.freq.collectAsState()
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
+            no = false
             note = try { withContext(Dispatchers.IO) { (ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("no file")).use { it.write(Channels.text(all).toByteArray()) } }; "exported ${all.size}" }
             catch (e: Exception) { "not exported: ${e.message}" }
         }
     }
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
+            no = false
             note = try {
                 val l = withContext(Dispatchers.IO) { Channels.read((ctx.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { it.readBytes() }.toString(Charsets.UTF_8)) }
                 val have = Channels.list.value.mapTo(HashSet()) { it.name to it.hz }
@@ -177,7 +180,7 @@ internal fun ChannelsScreen(back: () -> Unit, done: () -> Unit) {
                 Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = back).padding(horizontal = 6.dp))
                 AppIcon("chan")
                 Text("Channels", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(note.ifEmpty { Channels.error.ifEmpty { "${all.size}" } }, color = if (note.isNotEmpty()) Grn else if (Channels.error.isNotEmpty()) Amb else Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(note.ifEmpty { Channels.error.ifEmpty { "${all.size}" } }, color = if (note.isNotEmpty()) (if (no) Amb else Grn) else if (Channels.error.isNotEmpty()) Amb else Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Search(words) { words = it }
                 SmallButton("Add ${mhz(freq)}") { edit = -1 to Channels.now() }
                 SmallButton("•••") { more = true }
@@ -195,7 +198,7 @@ internal fun ChannelsScreen(back: () -> Unit, done: () -> Unit) {
                     val up = held === c
                     val here = abs(c.hz - freq) < 10
                     Row(Modifier.zIndex(if (up) 1f else 0f).offset { IntOffset(0, if (up) by.roundToInt() else 0) }.fillMaxWidth().height(ROW).clip(RoundedCornerShape(10.dp)).background(if (up) Color(0xFF3A3115) else if (here) Color(0xFF14202F) else Color(0xFF0D1320))
-                        .border(1.dp, if (up) Amb else if (c === Channels.last) ChanC.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { val why = Channels.tune(c); if (why.isEmpty()) done() else note = why }, verticalAlignment = Alignment.CenterVertically) {
+                        .border(1.dp, if (up) Amb else if (c === Channels.last) ChanC.copy(alpha = 0.7f) else Color.Transparent, RoundedCornerShape(10.dp)).clickable { val why = Channels.tune(c); if (why.isEmpty()) done() else { note = why; no = true } }, verticalAlignment = Alignment.CenterVertically) {
                         if (words.isEmpty()) Box(Modifier.width(44.dp).fillMaxHeight().pointerInput(c, list) {
                             detectDragGestures(onDragStart = { held = c; by = 0f }, onDragEnd = { held = null; if (order != list) Channels.set(order) }, onDragCancel = { held = null; order = list }) { ch, d ->
                                 ch.consume()

@@ -25,11 +25,13 @@
 #include <aaudio/AAudio.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
 #include <netinet/in.h>
 #include <gtk/gtk.h>
 
+#include "recorder.h"
 #include "audio.h"
 #include "audio_backend.h"
 #include "message.h"
@@ -49,6 +51,7 @@ static aaudio_data_callback_result_t on_data(AAudioStream *s, void *user, void *
   (void)s;
   out_t *o = user;
   audio_render_local_output(o->rx, (float *)data, (unsigned)frames, 2);
+  if (rec_playing()) memset(data, 0, sizeof(float) * 2 * (size_t)frames);   /* the Recorder plays one */
   return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 

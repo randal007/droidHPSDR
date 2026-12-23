@@ -200,10 +200,19 @@ private fun Entry(q: Qso?, close: () -> Unit) {
     val same = was.hz > 0 && mhz == "%.4f".format(Locale.US, was.hz / 1e6)      // the box shows 100 Hz steps: not touched, it stays to the hertz
     val hz = if (same) was.hz else mhz.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
     val bad = when { call.length < 3 -> "a callsign"; t == null -> "a time like 2026-12-23 18:05"; mhz.isNotEmpty() && Adif.band(hz) == 0 && !(same && q != null) -> "a frequency in a ham band, MHz"; mode.isBlank() -> "a mode"; else -> "" }
+    fun save() {
+        if (t == null || bad.isNotEmpty()) return
+        // the minute isn't changed: the seconds stay, and with them what makes it that contact
+        val began = if (at == Adif.typed(was.began)) was.began else t
+        Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0 && !(same && q != null)) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
+            sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim()))
+        close()
+    }
     Page(if (q == null) "A contact" else "Contact", close, 760, buttons = {
         if (q != null) {
             if (sure) { SmallButton("Keep") { sure = false }; SmallButton("Really delete") { Ft8Log.remove(q); close() } } else SmallButton("Delete") { sure = true }
         }
+        if (bad.isEmpty()) SmallButton("Save", on = true) { save() } else Text("needs $bad", color = Amb, fontSize = 11.5.sp)
     }) {
         @Composable fun Two(a: @Composable () -> Unit, b: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.weight(1f)) { a() }; Box(Modifier.weight(1f)) { b() } }
         Two({ SpotField("Call", call, caps = true, clean = { x -> x.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == '/' }.take(15) }, live = true) { call = it } },
@@ -215,14 +224,6 @@ private fun Entry(q: Qso?, close: () -> Unit) {
         Two({ SpotField("Grid", grid, caps = true, clean = { x -> x.uppercase().filter { it.isLetterOrDigit() }.take(8) }, live = true) { grid = it } }, { SpotField("Comment", comment, clean = plain, live = true) { comment = it } })
         Two({ SpotField("Your park (POTA)", pota, caps = true, clean = { it.uppercase().take(14) }, live = true) { pota = it } }, { SpotField("Your summit (SOTA)", sota, caps = true, clean = { it.uppercase().take(14) }, live = true) { sota = it } })
         if (was.stx > 0 || was.srx.isNotEmpty() || was.sub.isNotEmpty()) Note(listOf(was.sub, if (was.stx > 0) "number sent %03d".format(was.stx) else "", if (was.srx.isNotEmpty()) "received ${was.srx}" else "").filter { it.isNotEmpty() }.joinToString(" · "))
-        Btn(if (bad.isEmpty()) "Save" else "Missing: $bad", LogC, bad.isEmpty(), Modifier.fillMaxWidth()) {
-            if (t == null || bad.isNotEmpty()) return@Btn
-            // the minute isn't changed: the seconds stay, and with them what makes it that contact
-            val began = if (at == Adif.typed(was.began)) was.began else t
-            Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0 && !(same && q != null)) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
-                sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim()))
-            close()
-        }
     }
 }
 

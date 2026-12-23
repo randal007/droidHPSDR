@@ -287,7 +287,7 @@ internal fun RecorderScreen(close: () -> Unit) {
     val player = remember { arrayOfNulls<MediaPlayer>(1) }
     var at by remember { mutableFloatStateOf(0f) }
     var paused by remember { mutableStateOf(false) }
-    fun stop() { player[0]?.release(); player[0] = null; on = null }
+    fun stop() { player[0]?.release(); player[0] = null; on = null; Native.recPlay(false) }
     fun play(r: Recorder.Rec) {
         stop()
         val p = MediaPlayer()
@@ -297,9 +297,10 @@ internal fun RecorderScreen(close: () -> Unit) {
             p.setOnCompletionListener { stop() }
             p.start()
             player[0] = p; on = r; paused = false; at = 0f
+            Native.recPlay(true)
         } catch (_: IOException) { p.release(); Recorder.say("It can't be played") }
     }
-    DisposableEffect(Unit) { Recorder.look(); Recorder.open.value = true; onDispose { Recorder.open.value = false; player[0]?.release(); player[0] = null } }
+    DisposableEffect(Unit) { Recorder.look(); Recorder.open.value = true; onDispose { Recorder.open.value = false; Native.recPlay(false); player[0]?.release(); player[0] = null } }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); player[0]?.let { at = it.currentPosition.toFloat() / maxOf(1, it.duration) }; delay(100) } }
     var out by remember { mutableStateOf<Recorder.Rec?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/mp4")) { uri ->
@@ -336,7 +337,7 @@ internal fun RecorderScreen(close: () -> Unit) {
                 items(list, key = { it.file.name }) { r ->
                     val mine = on?.file == r.file
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (mine) Color(0xFF14202F) else Color(0xFF0D1320))) {
-                        Row(Modifier.fillMaxWidth().height(44.dp).clickable { if (!mine) play(r) else player[0]?.let { if (paused) it.start() else it.pause(); paused = !paused } }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().height(44.dp).clickable { if (!mine) play(r) else player[0]?.let { if (paused) it.start() else it.pause(); paused = !paused; Native.recPlay(!paused) } }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (mine && !paused) "❚❚" else "▶", color = if (mine) Acc else Grn, fontSize = 13.sp, modifier = Modifier.width(34.dp))
                             Text(r.name, color = Txt, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                             var len by remember { mutableStateOf(-1) }

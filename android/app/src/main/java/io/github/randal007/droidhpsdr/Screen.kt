@@ -228,7 +228,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.PS -> PsDrawer(dismiss)
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
-                Sheet.APPS -> AppsBox(dismiss)   // ☰ → Apps (A1 + A2/AP4)
+                Sheet.APPS -> AppsBox(dismiss, done)   // ☰ → Apps (A1 + A2/AP4)
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
             }
@@ -1463,6 +1463,10 @@ private fun AboutSheet() {
     )
     Text(
         "PSK31, RTTY and Olivia: the coders and the contact handling from OpenX6100 by Kris SP2KMO; Olivia is by Pawel Jalocha SP9VRC, PSK31 by Peter Martinez G3PLX. GPLv3 and LGPL 2.1.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
+        "JTTY: the coder, the receiver and the contest rules from OpenX6100 by Kris SP2KMO, GPLv3, after the WSJT-X team's description of their mode.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

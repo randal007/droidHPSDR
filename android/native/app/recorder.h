@@ -13,6 +13,8 @@ int rec_is_on(void);
 void rec_gain(float g);                 /* 1 = as fed */
 void rec_feed(const float *x, int n);   /* 48 kHz mono; one thread at a time */
 int rec_take(short *out, int max);      /* how many there were; another thread */
+void rec_play(int on);                  /* a recording plays on the phone: the live sound is silent meanwhile */
+int rec_playing(void);
 unsigned rec_lost(void);                /* samples nobody took in time, since rec_on(1) */
 #ifdef __cplusplus
 }

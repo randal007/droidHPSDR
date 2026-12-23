@@ -117,8 +117,8 @@ private val APPS = mapOf(
     "psk" to AppCard("PSK31", "keyboard chat", 0xFF9B6BFF, 0xFF5A2FC0, "M2 12c2-6 4-6 6 0s4 6 6 0 M14 12c2 6 4 6 8 0", built = true),
     "rtty" to AppCard("RTTY", "teletype", 0xFFFF9A3D, 0xFFC2571A, "M2 16h4V8h4v8h4V8h4v8h4", built = true),
     "oli" to AppCard("Olivia", "chat in heavy noise", 0xFFB6C93A, 0xFF6C7F12, "M4 18v-3M8 18V9M12 18v-6M16 18V6M20 18v-8", built = true),
-    "jtty" to AppCard("JTTY", "keyboard chat", 0xFFF06BA8, 0xFFA82A6B,
-        "M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M7 11h.01M11 11h.01M15 11h.01M8 14h8"),
+    "jtty" to AppCard("JTTY", "contest messages", 0xFFF06BA8, 0xFFA82A6B,
+        "M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M7 11h.01M11 11h.01M15 11h.01M8 14h8", built = true),
     "wspr" to AppCard("WSPR", "who can hear whom", 0xFF31C7D9, 0xFF0E7386,
         "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8", built = true),
     "sstv" to AppCard("SSTV", "send and get pictures", 0xFFFF5F7A, 0xFFB3213F,
@@ -195,11 +195,11 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, SSTV, LOG, CHANNELS, RECORDER }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, JTTY, SSTV, LOG, CHANNELS, RECORDER }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
-internal fun AppsBox(close: () -> Unit) {
+internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
     var view by remember { mutableStateOf(AppsView.GRID) }
     var note by remember { mutableStateOf("") }
     val webUrl by Station.webUrl.collectAsState()
@@ -209,10 +209,11 @@ internal fun AppsBox(close: () -> Unit) {
     if (view == AppsView.WSPR) { WsprScreen { view = AppsView.GRID }; return }
     if (view == AppsView.PSK) { TextScreen(TextKind.PSK) { view = AppsView.GRID }; return }
     if (view == AppsView.RTTY) { TextScreen(TextKind.RTTY) { view = AppsView.GRID }; return }
-    if (view == AppsView.CHANNELS) { ChannelsScreen({ view = AppsView.GRID }, close); return }
+    if (view == AppsView.CHANNELS) { ChannelsScreen({ view = AppsView.GRID }, done); return }
     if (view == AppsView.RECORDER) { RecorderScreen { view = AppsView.GRID }; return }
     if (view == AppsView.LOG) { LogScreen(map = true) { view = AppsView.GRID }; return }
     if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA) { view = AppsView.GRID }; return }
+    if (view == AppsView.JTTY) { JttyScreen { view = AppsView.GRID }; return }
     if (view == AppsView.SSTV) { SstvScreen { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
@@ -224,6 +225,7 @@ internal fun AppsBox(close: () -> Unit) {
             k == "psk" -> view = AppsView.PSK
             k == "rtty" -> view = AppsView.RTTY
             k == "oli" -> view = AppsView.OLIVIA
+            k == "jtty" -> view = AppsView.JTTY
             k == "sstv" -> view = AppsView.SSTV
             k == "log" -> view = AppsView.LOG
             k == "rec" -> view = AppsView.RECORDER
