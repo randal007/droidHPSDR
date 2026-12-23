@@ -392,6 +392,7 @@ private fun Compose(chat: String, open: (Js8Box) -> Unit) {
         Js8.ask(d.text)
         if (d.text.isNotBlank()) { delay(60_000); Js8.cmd("typing", 0) }  // left there: it's no longer typing
     }
+    DisposableEffect(Unit) { onDispose { Js8.cmd("typing", 0) } }          // the map instead: AUTO goes on
     Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF0A0F1B)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (chat.isNotEmpty() && !chat.startsWith("@")) {
             SmallButton("SNR?") { Js8.query(0, chat) }

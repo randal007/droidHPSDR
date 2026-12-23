@@ -206,16 +206,22 @@ internal object Js8 {
         Ft8Heard.sync(isOpen, band(), me(), "JS8")
     }
 
+    /** What was typed didn't go out: it's still yours to send. */
+    private fun giveBack() {
+        val (c, t) = lastSent
+        if (t.isNotEmpty() && drafts[c]?.text.isNullOrEmpty()) drafts[c] = TextFieldValue(t, TextRange(t.length))
+        lastSent = "" to ""
+    }
+
     private fun news(f: List<String>) {
         fun s(i: Int) = f.getOrElse(i) { "" }
         when (f[0]) {
             "n" -> say(s(1))
             "x" -> {
                 say(AppTx.why(s(1).toIntOrNull() ?: 0, opts.value.hz, "JS8"))
-                val (c, t) = lastSent
-                if (t.isNotEmpty() && drafts[c]?.text.isNullOrEmpty()) drafts[c] = TextFieldValue(t, TextRange(t.length))   // it's still yours to send
-                lastSent = "" to ""
+                if (s(2) != "1") giveBack()                 // 1: something automatic
             }
+            "y" -> if (s(1) == "0") giveBack() else lastSent = "" to ""
             "p" -> if (s(1).toIntOrNull() == seq) preview = Preview(seq, s(2) == "1", s(3).toIntOrNull() ?: 0, s(4).toDoubleOrNull() ?: 0.0, s(5))
             "v" -> insert(s(2))
             "w" -> beep(3, always = true)              // whatever the alerts say (dialog_js8.c)

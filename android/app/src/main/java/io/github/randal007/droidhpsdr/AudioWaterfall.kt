@@ -36,7 +36,7 @@ import kotlin.math.floor
  * and the rest later), so another app shows what was heard before it opened. New rows come about 12 a second; the
  * picture slides between them with every frame of the screen, so it moves evenly (Randal, 2026-12-23).
  */
-class AudioWaterfallState(private val keep: Int = 200) {
+class AudioWaterfallState(private val keep: Int = 320) {
     private val bins = 512
     private val times = DoubleArray(keep)
     private var count = 0L                 // rows ever pushed
@@ -104,7 +104,7 @@ class AudioWaterfallState(private val keep: Int = 200) {
     }
 
     /** Rows for [SECONDS] of time. */
-    internal val rows: Int get() = (SECONDS * perSecond).toInt().coerceIn(20, keep - 3)
+    internal val rows: Int get() = (SECONDS * perSecond).toInt().coerceIn(20, keep - 60)       // the rest: rows that came in and haven't slid in yet
     /** The highest row that shows (it may only partly), and the picture's line it's on. */
     internal val top: Long get() = ceil(shown).toLong() - 1
     internal fun lineOf(row: Long) = keep - 1 - (row % keep).toInt()

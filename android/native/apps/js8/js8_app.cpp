@@ -15,7 +15,7 @@
  *   e call grid last heard heardUs snr reported            a station from the history, this band
  *   t state frame frames next offset speed auto text       transmitting: 0 no, 1 waiting for its slot, 2 on the air
  *   w                              high SWR switched the automatic senders off: three beeps
- *   x why                          sending ended by itself, or couldn't: app_tx.h
+ *   x why auto                     sending ended by itself, or couldn't: app_tx.h
  *   a key=value ...                the switches and what's due
  *   c now drift                    JS8's clock
  *   k ms freq submode level        a decode mark (js8_rx.h JS8_MARK_*)
@@ -26,6 +26,7 @@
  *   l call grid start sent rcvd heard twoway        for the log box ("." = not known)
  *   p seq ok frames seconds text   a preview: as others see it, or what's wrong
  *   v seq text                     macros filled in
+ *   y 0|1                          what was typed: 0 = refused (it goes back in the box), 1 = over with, sent or stopped
  *   ar id rejected gateway         an APRS gateway's receipt
  *   hc call grid first last heardUs snr reported infoMs info statusMs status , hq id band start end lines logged ,
  *   hl qso ms tx snr text , hend call               a station's history
@@ -834,10 +835,11 @@ void tx_done(const std::string &text, bool completed) {
   if (!tx.active) return;
   int why = tx_why.exchange(0);
   if (!completed) {
-    if (why && why != FTS_ENDED) emit("x\t%d", why);
+    if (why && why != FTS_ENDED) emit("x\t%d\t%d", why, tx.automatic);
     if (tx.row) info("TX stopped"); else if (why && why != FTS_ENDED) info("Not sent: %s", tx.preview.c_str());
   }
   if (Row *r = row_of(tx.row)) { r->state = completed ? ROW_DONE : ROW_STOPPED; show(*r); }
+  if (!tx.automatic) emit("y\t1");
   deliver_end(text, completed);
   tx.active = false;
   tx.st = {};
@@ -975,8 +977,7 @@ void switch_off() {
 void retuned() {
   cq_stop("the frequency changed");
   auto_clear();                    // nothing meant for the old frequency goes out here
-  last_tx_text.clear();
-  selected.clear();
+  last_tx_text.clear();            // `selected` stays: the phone still has that chat open
   js8_rx_clear(rx);
   partials_end();
   stations = stations_on(dial);
@@ -1001,7 +1002,8 @@ void dial_tick() {
 
 // ---- the commands ----
 void send_by_hand(const std::string &text) {
-  if (text.find_first_not_of(' ') != std::string::npos) send_at(fill(text, false), cfg.offset, false);
+  bool ok = text.find_first_not_of(' ') != std::string::npos && send_at(fill(text, false), cfg.offset, false);
+  if (!ok) emit("y\t0");
 }
 
 void set(const std::string &k, const std::string &v) {
@@ -1106,14 +1108,14 @@ void command(const std::string &c) {
     hb_paused_until = 0;
     send_heartbeat(false);
   } else if (w == "auto") {
-    if (v && cfg.call.empty()) { emit("x\t%d", FTS_NO_CALL); return; }
+    if (v && cfg.call.empty()) { emit("x\t%d\t1", FTS_NO_CALL); return; }
     sw_auto = v;
     if (!v) replies.clear();
     info("AUTO %s", v ? "on: questions to you are answered by themselves" : "off");
   } else if (w == "hb") {
     if (v == sw_hb) return;
     if (!v) { sw_hb = false; hb_next = hb_paused_until = 0; info("Auto heartbeat off"); }
-    else if (cfg.call.empty()) emit("x\t%d", FTS_NO_CALL);
+    else if (cfg.call.empty()) emit("x\t%d\t1", FTS_NO_CALL);
     else if (!js8_speed_heartbeats(cfg.speed)) notice("No heartbeats in %s, as in desktop JS8Call", js8_speed_name(cfg.speed));
     else {
       hb_paused_until = 0;

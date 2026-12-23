@@ -244,8 +244,10 @@ struct js8_history {
     }
     size_t need = contacts.size() + infos.size() + 1;
     for (auto &[id, q] : qsos) need += 1 + q.lines.size();
-    if (torn || records == 0 || records > 2 * need + 2000) return rewrite();
-    f = fopen(path.c_str(), "a");
+    if (records == 0) return rewrite();
+    if ((torn || records > 2 * need + 2000) && rewrite()) return true;
+    f = fopen(path.c_str(), "a");              // also when it couldn't be made smaller (no space): it's still good
+    if (f && torn) fputc('\n', f);
     return f != nullptr;
   }
 

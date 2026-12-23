@@ -182,8 +182,12 @@ void droid_js8_tx_poll(void) {
   if (why == FTS_BUSY || why == js8_radio_link_quiet()) { waited_for = why; return; }   // for a moment: try on
   if (why) { finish(why); return; }
   swr_since = 0;
-  fresh = 1;
-  keyed = K_ON;                                // before MOX: not one sample of the microphone
+  {
+    std::lock_guard<std::mutex> l(lock);
+    if (!asked) return;                        // stopped meanwhile: play() has gone, nobody would end it
+    fresh = 1;
+    keyed = K_ON;                              // before MOX: not one sample of the microphone
+  }
   js8_radio_mox(1);
   if (!js8_radio_sending()) { keyed = K_OFF; finish(FTS_ENDED); }
 }

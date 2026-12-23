@@ -131,7 +131,7 @@ internal object Js8Text {
         return if (to.isNotEmpty() && b.startsWith("$to ")) b.substring(to.length + 1).trim() else b
     }
 
-    private val SPLIT = Regex("[:> \\t]+")
+    private val SPLIT = Regex("[> \\t:]+")
     private fun strip(t: String) = t.trim { !it.isLetterOrDigit() && it != '@' && it != '/' }
     private fun base(c: String) = c.split('/').maxByOrNull { p -> if (p.any(Char::isDigit)) p.length else 0 } ?: c
 

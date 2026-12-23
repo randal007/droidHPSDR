@@ -25,7 +25,7 @@ def st():
         f=x.split('|')
         if f[0]=='t': T=f
         elif f[0]=='a': A=dict(k.split('=') for k in f[1].split())
-        elif f[0] in 'nxi': said.append(f)
+        elif f[0] in 'nxiy': said.append(f)
         elif f[0]=='m': rows.append(f)
     return int(T[1])
 def why(): st(); return [f[1] for f in said if f[0]=='x'][-1:] or ['']
@@ -57,6 +57,8 @@ try:
     go(); a=on(); f=T; st(); n=int(T[3]); time.sleep(max(0,13.9-into())); b=on(); nxt(1.3); c=on(); st(); ck('several frames: one a slot, receive between',a+b+c=='101' and n>1 and T[2]=='2',(a,b,c,T))
     cmd('jc 0 0 stop'); w(.5); ck('Stop: receive at once',on()=='0' and st()==0,T); nxt(1.3); ck('...and nothing more of it',on()=='0')
     go('K7XYZ HELLO BOB'); st(); r=rows[-1] if rows else []; ck('the list has it, from me and to them: it belongs in their chat',r[8:10]==['VE7XYZ','K7XYZ'] and int(r[6])&1,r)
+    said.clear(); cmd('jc 0 0 send|A SECOND ONE'); w(.5); s=st(); ck('another one while sending: refused, and the phone gets it back',['y','0'] in said and s==2,said)
+    said.clear(); cmd('jc 0 0 stop'); w(.8); st(); ck('...and the first one is over with after Stop',['y','1'] in said and on()=='0',said)
     # --- the operator, and what ends it
     go(); a=on(); cmd('ptt 0 1'); w(.4); b=on(); s=st(); cmd('ptt 0 0'); w(.8); c=on(); ck("PTT meanwhile: it is the operator's, JS8 stops",(a+b+c,s)==('110',0) and why()==['29'],(a,b,c,said[-2:]))
     go(); cmd('txen 0 0'); w(.6); ck('Transmit enabled off: receive, and it says why',on()=='0' and st()==0 and why()==['1'],said[-2:])

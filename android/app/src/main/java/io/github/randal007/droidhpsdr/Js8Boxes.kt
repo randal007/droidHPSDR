@@ -304,7 +304,7 @@ private fun locate(ctx: Context, got: (Location?, String) -> Unit) {
     try {
         lm.getLastKnownLocation(by)?.takeIf { System.currentTimeMillis() - it.time < 60_000 }?.let { got(it, ""); return }
         lm.getCurrentLocation(by, null, ctx.mainExecutor) { l: Location? -> got(l, if (l == null) "No GPS position now: try outside" else "") }
-    } catch (_: SecurityException) { got(null, "The phone's location isn't allowed for droidHPSDR") }
+    } catch (_: SecurityException) { got(null, "Allow the precise location for DroidHPSDR in the phone's settings") }
 }
 
 @Composable
@@ -323,12 +323,12 @@ private fun AprsBox(close: () -> Unit) {
             return
         }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) page = "GPS" else { Js8.say("The phone's location isn't allowed for droidHPSDR"); close() } }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok -> if (ok[Manifest.permission.ACCESS_FINE_LOCATION] == true) page = "GPS" else { Js8.say("Allow the precise location for DroidHPSDR in the phone's settings"); close() } }
     Page("APRS", close, sub = "a JS8Call station with an internet gateway has to hear you") {
         Head("WHERE YOU ARE")
         Chips {
             SmallButton("My grid") { page = "GRID" }
-            SmallButton("My GPS position") { if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) page = "GPS" else ask.launch(Manifest.permission.ACCESS_FINE_LOCATION) }
+            SmallButton("My GPS position") { if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) page = "GPS" else ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
             SmallButton("POTA spot") { page = "POTA" }
             SmallButton("SOTA spot") { page = "SOTA" }
         }
