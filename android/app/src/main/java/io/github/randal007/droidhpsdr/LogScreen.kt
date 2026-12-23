@@ -161,7 +161,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
 }
 
 @Composable
-private fun Search(value: String, set: (String) -> Unit) {
+internal fun Search(value: String, set: (String) -> Unit) {
     val fr = remember { FocusRequester() }
     val focus = LocalFocusManager.current
     Row(Modifier.width(190.dp).height(34.dp).clip(RoundedCornerShape(17.dp)).background(Color(0xFF1B202B)).clickable { fr.requestFocus() }.padding(start = 14.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
