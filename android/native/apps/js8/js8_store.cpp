@@ -227,6 +227,7 @@ struct js8_history {
 
   bool open() {
     bool torn = false;
+    long good = 0;                             // where the last whole line ends
     if (FILE *in = fopen(path.c_str(), "r")) {
       char *s = nullptr;
       size_t cap = 0;
@@ -234,6 +235,7 @@ struct js8_history {
       while ((len = getline(&s, &cap, in)) > 0) {
         torn = s[len - 1] != '\n';
         if (torn) break;                       // the app was killed as it wrote: that one record is lost
+        good += (long)len;
         s[len - 1] = 0;
         read(s);
       }
@@ -246,8 +248,8 @@ struct js8_history {
     for (auto &[id, q] : qsos) need += 1 + q.lines.size();
     if (records == 0) return rewrite();
     if ((torn || records > 2 * need + 2000) && rewrite()) return true;
+    if (torn && truncate(path.c_str(), good) != 0) return false;
     f = fopen(path.c_str(), "a");              // also when it couldn't be made smaller (no space): it's still good
-    if (f && torn) fputc('\n', f);
     return f != nullptr;
   }
 

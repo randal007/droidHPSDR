@@ -78,7 +78,6 @@ internal object Js8 {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var station: List<String> = emptyList()         // your call and grid, as last sent
     private val alerted = HashSet<Int>()
-    private var lastSent = "" to ""                         // chat, text: back in the box if it couldn't go
     private var seq = 0
     private class AprsSent(val id: String, val to: String, val dest: String) { var answered = false }
     private val aprsSent = ArrayDeque<AprsSent>()
@@ -167,6 +166,7 @@ internal object Js8 {
     fun close() {
         if (!isOpen) return
         isOpen = false
+        forget()
         cmd("typing", 0)
         engine.js8On(false)                       // ends what's being sent, and AUTO, heartbeats, auto CQ
         AppTx.ask = null
@@ -180,6 +180,7 @@ internal object Js8 {
         if (engine !== Native) Native.js8On(false)
         main.post {
             AppTx.ask = null
+            forget()
             book.clear()
             alerted.clear()
             called.clear()
@@ -206,11 +207,15 @@ internal object Js8 {
         Ft8Heard.sync(isOpen, band(), me(), "JS8")
     }
 
-    /** What was typed didn't go out: it's still yours to send. */
-    private fun giveBack() {
-        val (c, t) = lastSent
-        if (t.isNotEmpty() && drafts[c]?.text.isNullOrEmpty()) drafts[c] = TextFieldValue(t, TextRange(t.length))
-        lastSent = "" to ""
+    // what was typed and is on its way: by its number, whose chat and the text, until the core says how it went
+    private val onAir = HashMap<Int, Pair<String, String>>()
+    private var sends = 0
+    /** It didn't go out: it's still yours to send. */
+    private fun giveBack(m: Pair<String, String>) { if (drafts[m.first]?.text.isNullOrEmpty()) drafts[m.first] = TextFieldValue(m.second, TextRange(m.second.length)) }
+    /** Nobody will say any more how it went: back in the box if it was still waiting. */
+    private fun forget() {
+        if (book.sending.state != 2) onAir.values.forEach(::giveBack)
+        onAir.clear()
     }
 
     private fun news(f: List<String>) {
@@ -219,9 +224,8 @@ internal object Js8 {
             "n" -> say(s(1))
             "x" -> {
                 say(AppTx.why(s(1).toIntOrNull() ?: 0, opts.value.hz, "JS8"))
-                if (s(2) != "1") giveBack()                 // 1: something automatic
             }
-            "y" -> if (s(1) == "0") giveBack() else lastSent = "" to ""
+            "y" -> onAir.remove(s(1).toIntOrNull())?.let { if (s(2) == "0") giveBack(it) }
             "p" -> if (s(1).toIntOrNull() == seq) preview = Preview(seq, s(2) == "1", s(3).toIntOrNull() ?: 0, s(4).toDoubleOrNull() ?: 0.0, s(5))
             "v" -> insert(s(2))
             "w" -> beep(3, always = true)              // whatever the alerts say (dialog_js8.c)
@@ -310,20 +314,20 @@ internal object Js8 {
         val c = chat.value
         val t = draft(c).text.trim()
         if (t.isEmpty()) return
-        go(Js8Text.air(c, t)) { lastSent = c to t; drafts.remove(c) }
+        go(Js8Text.air(c, t)) { id -> onAir[id] = c to t; drafts.remove(c) }
     }
 
     /** Sends a text as it is; done: once it's on its way to the core. */
-    fun go(text: String, done: () -> Unit = {}) {
+    fun go(text: String, done: (Int) -> Unit = {}) {
         val p = Aprs.prepare(text) { aprsId = if (aprsId == 0) (System.currentTimeMillis() / 1000 % 90).toInt() + 1 else aprsId % 99 + 1; aprsId }
         if (p.error.isNotEmpty()) { say(p.error); return }
         ready {
             if (p.id.isNotEmpty()) { aprsSent.addLast(AprsSent(p.id, p.to, p.dest)); if (aprsSent.size > 16) aprsSent.removeFirst() }
             if (p.pota.isNotEmpty()) set(opts.value.copy(pota = p.pota))
             if (p.sota.isNotEmpty()) set(opts.value.copy(sota = p.sota))
-            lastSent = "" to ""
-            done()
-            cmd("send", p.text)
+            val id = ++sends
+            done(id)
+            cmd("send", p.text, id)
         }
     }
 

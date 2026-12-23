@@ -15,7 +15,7 @@
  *   e call grid last heard heardUs snr reported            a station from the history, this band
  *   t state frame frames next offset speed auto text       transmitting: 0 no, 1 waiting for its slot, 2 on the air
  *   w                              high SWR switched the automatic senders off: three beeps
- *   x why auto                     sending ended by itself, or couldn't: app_tx.h
+ *   x why                          sending ended by itself, or couldn't: app_tx.h
  *   a key=value ...                the switches and what's due
  *   c now drift                    JS8's clock
  *   k ms freq submode level        a decode mark (js8_rx.h JS8_MARK_*)
@@ -26,7 +26,7 @@
  *   l call grid start sent rcvd heard twoway        for the log box ("." = not known)
  *   p seq ok frames seconds text   a preview: as others see it, or what's wrong
  *   v seq text                     macros filled in
- *   y 0|1                          what was typed: 0 = refused (it goes back in the box), 1 = over with, sent or stopped
+ *   y id 0|1                       what was typed (the id "send" came with): 0 = not sent, it goes back in the box
  *   ar id rejected gateway         an APRS gateway's receipt
  *   hc call grid first last heardUs snr reported infoMs info statusMs status , hq id band start end lines logged ,
  *   hl qso ms tx snr text , hend call               a station's history
@@ -213,6 +213,7 @@ int64_t clock_said = 0;
 // the message going out
 struct {
   bool active = false, automatic = false, cq = false;
+  int typed = 0;                 // the phone's id of a typed message
   std::string preview;
   int row = 0;
   jx::Transmitter::Status st;
@@ -235,6 +236,7 @@ struct SlotClock final : jx::Transmitter::Clock {      // tells play() a little 
   }
 } slot_clock;
 std::atomic<bool> tx_stop{false};
+std::atomic<bool> stop_pressed{false};               // the operator's Stop, not the radio's
 std::atomic<int> tx_hz{1500}, tx_width{50};
 std::atomic<long long> tx_dial{0};
 std::atomic<int> tx_late_ms{1500};
@@ -493,6 +495,7 @@ bool send_at(const std::string &text, int offset, bool automatic) {
   offset = std::clamp(offset, jx::TX_MIN_OFFSET_HZ, sp.max_offset_hz());
   std::string why;
   tx_stop = false;
+  stop_pressed = false;
   tx_why = 0;
   tx_hz = offset;
   tx_width = sp.bandwidth_hz();
@@ -507,6 +510,7 @@ bool send_at(const std::string &text, int offset, bool automatic) {
   tx.active = true;
   tx.automatic = automatic;
   tx.cq = false;
+  tx.typed = 0;
   tx.row = 0;
   std::string call;
   if (!automatic && starts_with_call(text, &call)) cq_stop("replying");      // you started a QSO
@@ -835,11 +839,14 @@ void tx_done(const std::string &text, bool completed) {
   if (!tx.active) return;
   int why = tx_why.exchange(0);
   if (!completed) {
-    if (why && why != FTS_ENDED) emit("x\t%d\t%d", why, tx.automatic);
+    if (why && why != FTS_ENDED) emit("x\t%d", why);
     if (tx.row) info("TX stopped"); else if (why && why != FTS_ENDED) info("Not sent: %s", tx.preview.c_str());
   }
   if (Row *r = row_of(tx.row)) { r->state = completed ? ROW_DONE : ROW_STOPPED; show(*r); }
-  if (!tx.automatic) emit("y\t1");
+  if (tx.typed) {
+    if (!completed && !stop_pressed && !tx.row && (!why || why == FTS_ENDED)) notice("Not sent: the radio stopped");
+    emit("y\t%d\t%d", tx.typed, completed || stop_pressed);
+  }
   deliver_end(text, completed);
   tx.active = false;
   tx.st = {};
@@ -1001,9 +1008,9 @@ void dial_tick() {
 }
 
 // ---- the commands ----
-void send_by_hand(const std::string &text) {
+void send_by_hand(const std::string &text, int id) {
   bool ok = text.find_first_not_of(' ') != std::string::npos && send_at(fill(text, false), cfg.offset, false);
-  if (!ok) emit("y\t0");
+  if (ok) tx.typed = id; else if (id) emit("y\t%d\t0", id);
 }
 
 void set(const std::string &k, const std::string &v) {
@@ -1067,11 +1074,12 @@ void command(const std::string &c) {
     else emit("v\t%s\t%s", a.c_str(), FLD(fill(b, true).c_str()));
   } else if (w == "stop") {
     cq_stop("you stopped it");
+    stop_pressed = true;
     replies.clear();
     stop_sending();
   } else if (!on) {
     return;                                      // what follows needs the radio's sound
-  } else if (w == "send") send_by_hand(a);
+  } else if (w == "send") send_by_hand(a, atoi(b.c_str()));
   else if (w == "query") {                       // js8_query_t, call
     js8_station_t s{};
     bool have = find_station(b, &s);
@@ -1108,14 +1116,14 @@ void command(const std::string &c) {
     hb_paused_until = 0;
     send_heartbeat(false);
   } else if (w == "auto") {
-    if (v && cfg.call.empty()) { emit("x\t%d\t1", FTS_NO_CALL); return; }
+    if (v && cfg.call.empty()) { emit("x\t%d", FTS_NO_CALL); return; }
     sw_auto = v;
     if (!v) replies.clear();
     info("AUTO %s", v ? "on: questions to you are answered by themselves" : "off");
   } else if (w == "hb") {
     if (v == sw_hb) return;
     if (!v) { sw_hb = false; hb_next = hb_paused_until = 0; info("Auto heartbeat off"); }
-    else if (cfg.call.empty()) emit("x\t%d\t1", FTS_NO_CALL);
+    else if (cfg.call.empty()) emit("x\t%d", FTS_NO_CALL);
     else if (!js8_speed_heartbeats(cfg.speed)) notice("No heartbeats in %s, as in desktop JS8Call", js8_speed_name(cfg.speed));
     else {
       hb_paused_until = 0;
@@ -1265,7 +1273,7 @@ void droid_js8_on(int v) {
 
 void droid_js8_cmd(const char *cmd) {
   std::string c = cmd;
-  if (c == "stop") tx_stop = true;
+  if (c == "stop") stop_pressed = tx_stop = true;
   post([c] { command(c); });
 }
 
