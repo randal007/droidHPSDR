@@ -123,7 +123,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 SmallButton("•••") { more = true }
             }
             if (onMap) LogMap(list, Modifier.weight(1f).fillMaxWidth()) else {
-                val w = listOf(138, 100, 110, 58, 64, 50, 46, 46, 72)
+                val w = if (list.any { it.stx > 0 || it.srx.isNotEmpty() }) listOf(138, 100, 96, 58, 64, 50, 64, 72, 72) else listOf(138, 100, 110, 58, 64, 50, 46, 46, 72)      // a contest's numbers
                 Row(Modifier.padding(horizontal = 22.dp, vertical = 5.dp)) {
                     listOf("UTC", "CALL", "NAME", "GRID", "MODE", "BAND", "SENT", "GOT", "MHz", "PLACE, COMMENT").forEachIndexed { i, t -> Text(t, color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, modifier = if (i < w.size) Modifier.width(w[i].dp) else Modifier.weight(1f)) }
                 }
@@ -131,7 +131,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     items(list) { q ->
                         Row(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x0DFFFFFF)).clickable { edit = q }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(Adif.typed(q.began).replace(" ", "  "), q.call, q.name, q.grid.take(6), q.mode, if (q.band > 0) "${q.band} m" else "", q.sent.replace('-', '−'), q.rcvd.replace('-', '−'),
+                            listOf(Adif.typed(q.began).replace(" ", "  "), q.call, q.name, q.grid.take(6), q.mode, if (q.band > 0) "${q.band} m" else "", q.sent.replace('-', '−') + (if (q.stx > 0) " %03d".format(q.stx) else ""), q.rcvd.replace('-', '−') + (if (q.srx.isNotEmpty()) " ${q.srx}" else ""),
                                 if (q.hz > 0) "%.4f".format(Locale.US, q.hz / 1e6) else "", listOf(q.qth, q.comment).filter { it.isNotEmpty() }.joinToString(" · ")).forEachIndexed { i, t ->
                                 Text(t, color = if (i == 1) Acc else if (i == 9) Dim else Txt, fontSize = 12.5.sp, fontWeight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = (if (i < w.size) Modifier.width(w[i].dp) else Modifier.weight(1f)).padding(end = 4.dp))
