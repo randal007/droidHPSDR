@@ -574,6 +574,7 @@ JNIEXPORT void JNICALL FN(netCheck)(JNIEnv *env, jobject self, jdoubleArray out)
 #include "audio_wf.h"
 #include "ft8_tx.h"
 #include "js8_app.h"
+#include "wspr_app.h"
 
 /* the JS8 app (apps/js8/js8_app.h): commands and events as text */
 JNIEXPORT void JNICALL FN(js8Dir)(JNIEnv *env, jobject self, jstring dir) {
@@ -584,25 +585,29 @@ JNIEXPORT void JNICALL FN(js8Dir)(JNIEnv *env, jobject self, jstring dir) {
   (*env)->ReleaseStringUTFChars(env, dir, d);
 }
 JNIEXPORT void JNICALL FN(js8On)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_js8_on(on); }
-JNIEXPORT void JNICALL FN(js8Cmd)(JNIEnv *env, jobject self, jbyteArray cmd) {   /* UTF-8 bytes: Java's own strings aren't */
-  (void)self;
+static void app_cmd(JNIEnv *env, jbyteArray cmd, void (*to)(const char *)) {   /* UTF-8 bytes: Java's own strings aren't */
   jsize n = (*env)->GetArrayLength(env, cmd);
   char *b = malloc((size_t)n + 1);
   if (!b) return;
   (*env)->GetByteArrayRegion(env, cmd, 0, n, (jbyte *)b);
   b[n] = 0;
-  droid_js8_cmd(b);
+  to(b);
   free(b);
 }
-JNIEXPORT jbyteArray JNICALL FN(js8Events)(JNIEnv *env, jobject self) {
-  (void)self;
-  char *t = droid_js8_take();
+static jbyteArray app_events(JNIEnv *env, char *t) {
   jsize n = t ? (jsize)strlen(t) : 0;
   jbyteArray a = (*env)->NewByteArray(env, n);
   if (a && n) (*env)->SetByteArrayRegion(env, a, 0, n, (const jbyte *)t);
   free(t);
   return a;
 }
+JNIEXPORT void JNICALL FN(js8Cmd)(JNIEnv *env, jobject self, jbyteArray cmd) { (void)self; app_cmd(env, cmd, droid_js8_cmd); }
+JNIEXPORT jbyteArray JNICALL FN(js8Events)(JNIEnv *env, jobject self) { (void)self; return app_events(env, droid_js8_take()); }
+
+/* the WSPR app (apps/wspr/wspr_app.h), the same way */
+JNIEXPORT void JNICALL FN(wsprOn)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_wspr_on(on); }
+JNIEXPORT void JNICALL FN(wsprCmd)(JNIEnv *env, jobject self, jbyteArray cmd) { (void)self; app_cmd(env, cmd, droid_wspr_cmd); }
+JNIEXPORT jbyteArray JNICALL FN(wsprEvents)(JNIEnv *env, jobject self) { (void)self; return app_events(env, droid_wspr_take()); }
 
 JNIEXPORT void JNICALL FN(ft8Cmd)(JNIEnv *env, jobject self, jstring cmd) {
   (void)self;

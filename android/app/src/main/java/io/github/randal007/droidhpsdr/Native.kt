@@ -159,6 +159,12 @@ object Native : Engine {
     private external fun js8Events(): ByteArray
     override fun js8Cmd(cmd: String) = js8Cmd(cmd.toByteArray())
     override fun js8Take(): String = String(js8Events())
+    // WSPR (apps/wspr/wspr_app.h)
+    override external fun wsprOn(on: Boolean)
+    private external fun wsprCmd(cmd: ByteArray)
+    private external fun wsprEvents(): ByteArray
+    override fun wsprCmd(cmd: String) = wsprCmd(cmd.toByteArray())
+    override fun wsprTake(): String = String(wsprEvents())
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String
     external fun hl2Mac(a: Int, b: Int): String

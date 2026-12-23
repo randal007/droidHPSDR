@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import base64, hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 11
+PROTO = 12
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -63,6 +63,7 @@ class Link:
         self.dsp = self.tx = self.cat = self.tci = self.net = None
         self.spots, self.gone, self.changed = '', None, threading.Condition()
         self.js8 = ''
+        self.wspr = ''
         self.ft8, self.ft8s, self.ft8t, self.awf = '', '', '', []   # the FT8 app (link 9): decodes, status, waterfall rows (time, levels)
         threading.Thread(target=self._reader, daemon=True).start()
         threading.Thread(target=self._pinger, daemon=True).start()
@@ -102,6 +103,7 @@ class Link:
                     elif k == 'spots': self.spots += dec(w[1])
                     elif k == 'ft8': self.ft8 += dec(w[1])
                     elif k == 'js8': self.js8 += dec(w[1]) + '\n'   # link 11: the JS8 app's events
+                    elif k == 'wspr': self.wspr += dec(w[1]) + '\n'   # link 12: the WSPR app's
                     elif k == 'ft8s': self.ft8s = w[1]
                     elif k == 'ft8t': self.ft8t = dec(w[1])   # link 10: the FT8 transmitter
                     elif k == 'awf':

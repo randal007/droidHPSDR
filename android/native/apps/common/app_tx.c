@@ -14,13 +14,14 @@
 #include "droid_app.h"
 #include "ft8_tx.h"
 #include "js8_app.h"
+#include "wspr_app.h"
 
-void app_tx_poll(void) { droid_ft8_tx_poll(); droid_js8_tx_poll(); }
-void app_tx_end(int why) { droid_ft8_tx_end(why); droid_js8_tx_end(why); }
-void app_tx_stop(void) { droid_ft8_tx_stop(); droid_js8_tx_stop(); }
-void app_tx_operator(void) { droid_ft8_operator(); droid_js8_operator(); }
-int app_tx_keyed(void) { return droid_ft8_keyed() || droid_js8_keyed(); }
-int app_tx_mic(double *sample) { return droid_ft8_mic(sample) || droid_js8_mic(sample); }
+void app_tx_poll(void) { droid_ft8_tx_poll(); droid_js8_tx_poll(); droid_wspr_tx_poll(); }
+void app_tx_end(int why) { droid_ft8_tx_end(why); droid_js8_tx_end(why); droid_wspr_tx_end(why); }
+void app_tx_stop(void) { droid_ft8_tx_stop(); droid_js8_tx_stop(); droid_wspr_tx_stop(); }
+void app_tx_operator(void) { droid_ft8_operator(); droid_js8_operator(); droid_wspr_operator(); }
+int app_tx_keyed(void) { return droid_ft8_keyed() || droid_js8_keyed() || droid_wspr_keyed(); }
+int app_tx_mic(double *sample) { return droid_ft8_mic(sample) || droid_js8_mic(sample) || droid_wspr_mic(sample); }
 
 long long app_heard_on(void) {
   if (!active_receiver) return 0;

@@ -9,7 +9,7 @@
  * app was switched on, or the sound had stopped). Called from the receiver's thread: don't block. */
 typedef void (*app_sound_fn)(const float *x, int n, double t0, int fresh);
 
-enum { TAP_FT8, TAP_JS8, TAP_APPS };
+enum { TAP_FT8, TAP_JS8, TAP_WSPR, TAP_APPS };
 /* fn: from the next block; NULL: no more, and none is still running when this returns */
 void app_tap(int app, app_sound_fn fn);
 /* the AF slider is at its bottom (-39.5 dB and under): the receiver gives silence, nothing to decode */

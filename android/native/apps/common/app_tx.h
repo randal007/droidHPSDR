@@ -1,6 +1,6 @@
 /*
  * app_tx.h — the apps' way to the transmitter: transmit.c, cat.c, midi_app.c, tci_app.c and radio_core.c call these,
- * and they go to each app's own transmitter (apps/ft8/ft8_tx.c, apps/js8/js8_tx.c). An app keys through transmit.c
+ * and they go to each app's own transmitter (apps/ft8/ft8_tx.c, apps/js8/js8_key.cpp, apps/wspr/wspr_tx.c). An app keys through transmit.c
  * like PTT, so Transmit enabled, the band edges, TX inhibit, the TX timeout and, on the remote server, the phone's
  * silence all apply. GPL v3 or later.
  */
@@ -11,7 +11,7 @@ extern "C" {
 
 /* why it stopped or wouldn't start: transmit.c's TXR_* below 20, and these. In step with AppTx.kt */
 enum { FTS_DONE = 20, FTS_NO_ANSWER, FTS_WATCHDOG, FTS_MODE, FTS_SPLIT, FTS_FILTER, FTS_MESSAGE, FTS_MOVED, FTS_SWR,
-       FTS_OPERATOR, FTS_ENDED, FTS_NO_CALL, FTS_BUSY };
+       FTS_OPERATOR, FTS_ENDED, FTS_NO_CALL, FTS_BUSY, FTS_TIME, FTS_CLOCK };
 
 void app_tx_poll(void);          /* loop thread, every round */
 void app_tx_end(int why);        /* loop thread: disarm (transmit.c is already back in receive, or about to be) */

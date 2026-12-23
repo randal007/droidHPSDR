@@ -20,6 +20,7 @@ get_filename_component(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
 set(DEPS ${REPO}/build-android/${ANDROID_ABI})
 set(UPSTREAM ${REPO}/src)
 set(FT8Q ${REPO}/third_party/ft8-qmx)   # the FT8 decoder, kept as it came
+set(OXWSPR ${REPO}/third_party/openx6100-wspr)   # kept as it came
 set(WDSP_DIR wdsp-2.20)   # the WDSP deskHPSDR builds (its Makefile's WDSP_DIR); build-deps.sh and tools/host-test/build.sh too
 
 # deskHPSDR files compiled unchanged (see docs/PORTING-NOTES.md).
@@ -130,6 +131,10 @@ add_library(droidhpsdr SHARED
   apps/js8/js8_radio.c
   apps/js8/js8_store.cpp         #     the station history
   apps/js8/js8_port.cpp          #     FFTW's one lock
+  apps/wspr/wspr_app.c           # the WSPR app: two-minute slots, decoded
+  apps/wspr/wspr_tx.c            #     its beacon, keyed through transmit.c
+  ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c   # third_party/openx6100-wspr, untouched
+  ${OXWSPR}/wsprd/nhash.c ${OXWSPR}/wsprd/wsprd_utils.c
   ${FT8Q}/main/ft8_wsjtx.c       #     third_party/ft8-qmx: WSJT-X's FT8 decoder in C, untouched
   ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c ${FT8Q}/components/ft8_lib/ft8/constants.c
   ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c ${FT8Q}/components/ft8_lib/ft8/ldpc.c
@@ -140,6 +145,7 @@ set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c ${FT8Q}/components/ft8_lib/
   ${FT8Q}/components/ft8_lib/ft8/constants.c ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c
   ${FT8Q}/components/ft8_lib/ft8/ldpc.c ${FT8Q}/components/ft8_lib/ft8/osd.c ${FT8Q}/components/ft8_lib/ft8/js8_tables.c
   ${FT8Q}/components/ft8_lib/fft/kiss_fft.c ${FT8Q}/components/ft8_lib/fft/kiss_fftr.c
+  ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c ${OXWSPR}/wsprd/nhash.c ${OXWSPR}/wsprd/wsprd_utils.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2")
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
@@ -162,7 +168,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/common ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both

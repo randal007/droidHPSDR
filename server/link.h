@@ -10,12 +10,12 @@
 #include <stdint.h>
 
 /* Changes whenever the messages change; the phone and the server must agree (RemoteEngine.kt PROTO). */
-#define LINK_PROTO 11
+#define LINK_PROTO 12
 
 /* the mic the connected phone picked: 1 its own (by the network, the default), 0 the HL2+ jack (link 8) */
 int link_phone_mic(void);
 /* server.conf ft8_test: the FT8 app stays on (main.c) */
-extern int link_ft8_keep;   /* 2: the phone's "here" (section 6); 3: signed lines and hi (7a); 4: TX spectrum rows; 5: hl2set; 6: serverLog; 7: psDisp (PureSignal in Remote); 8: the HL2+ jack; 9: the FT8 app (ft8, ft8s, awf); 10: FT8 transmit; 11: the JS8 app (js8) */
+extern int link_ft8_keep;   /* 2: the phone's "here" (section 6); 3: signed lines and hi (7a); 4: TX spectrum rows; 5: hl2set; 6: serverLog; 7: psDisp (PureSignal in Remote); 8: the HL2+ jack; 9: the FT8 app (ft8, ft8s, awf); 10: FT8 transmit; 11: the JS8 app (js8); 12: the WSPR app (wspr) and its narrow waterfall rows */
 #define LINK_PORT 50100
 
 /* The pairing key: made once, kept in <data>/pairing.key. new_key: make a new one (the old phone is

@@ -326,14 +326,14 @@ internal fun MapButtons(state: WorldMapState, open: Boolean, layers: () -> Unit)
 
 /** What shows on the map: what every app has, and [own]. */
 @Composable
-internal fun BoxScope.MapSwitches(close: () -> Unit, own: @Composable () -> Unit) {
+internal fun BoxScope.MapSwitches(close: () -> Unit, who: String = "PSK Reporter", own: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().padding(bottom = LEGEND.dp).pointerInput(Unit) { detectTapGestures { close() } })
     val l = MapLook.layers
     val psk by Ft8Heard.on.collectAsState()
     Column(Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = (LEGEND + 6).dp).width(270.dp).glass(14).background(Color(0xE60A0E1A))
         .pointerInput(Unit) { detectTapGestures { } }.padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         val wide = Modifier.fillMaxWidth()
-        Toggle("Who hears me", psk, wide, sub = "PSK Reporter") { Ft8Heard.setOn(it) }
+        Toggle("Who hears me", psk, wide, sub = who) { Ft8Heard.setOn(it) }
         Toggle("Heat map", l.heat, wide, sub = "where signals come from") { MapLook.set(l.copy(heat = it)) }
         own()
         Toggle("Signal columns", l.columns, wide, sub = "in 3D") { MapLook.set(l.copy(columns = it)) }

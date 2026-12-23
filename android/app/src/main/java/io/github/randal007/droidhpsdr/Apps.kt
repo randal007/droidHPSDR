@@ -113,7 +113,7 @@ private val APPS = mapOf(
     "jtty" to AppCard("JTTY", "keyboard chat", 0xFFF06BA8, 0xFFA82A6B,
         "M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M7 11h.01M11 11h.01M15 11h.01M8 14h8"),
     "wspr" to AppCard("WSPR", "who can hear whom", 0xFF31C7D9, 0xFF0E7386,
-        "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"),
+        "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8", built = true),
     "sstv" to AppCard("SSTV", "send and get pictures", 0xFFFF5F7A, 0xFFB3213F,
         "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6.9 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0 M4 18l5.5-5 3.5 3 3-2.5 4 4"),
     "fax" to AppCard("WeFax", "weather maps", 0xFF5C9DFF, 0xFF2B4FA8, "M7 17a4 4 0 0 1 .6-7.9 5.2 5.2 0 0 1 10 1.4A3.4 3.4 0 0 1 17.4 17z"),
@@ -184,7 +184,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8 }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -195,12 +195,14 @@ internal fun AppsBox(close: () -> Unit) {
     if (view == AppsView.WEB && webUrl.isNotEmpty()) { WebPage { view = AppsView.GRID }; return }
     if (view == AppsView.FT8) { Ft8Screen { view = AppsView.GRID }; return }
     if (view == AppsView.JS8) { Js8Screen { view = AppsView.GRID }; return }
+    if (view == AppsView.WSPR) { WsprScreen { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
         when {
             k == "web" -> view = if (webUrl.isEmpty()) AppsView.STATION else AppsView.WEB
             k == "ft8" -> view = AppsView.FT8
             k == "js8" -> view = AppsView.JS8
+            k == "wspr" -> view = AppsView.WSPR
             else -> note = "${APPS.getValue(k).name} isn't built yet"
         }
     }

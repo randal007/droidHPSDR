@@ -1444,12 +1444,16 @@ private fun AboutSheet() {
     Text(
         "The apps' map: the Earth by day and by night from NASA's Earth Observatory (Blue Marble, Black Marble); relief, land " +
             "and borders from Natural Earth (public domain); countries from AD1C's cty.dat (country-files.com, MIT); map code " +
-            "from OpenX6100. Who hears you: PSK Reporter (pskreporter.info).",
+            "from OpenX6100. Who hears you: PSK Reporter (pskreporter.info); for WSPR, WSPRnet (wsprnet.org) through wspr.live.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
         "JS8: the modem from JS8Call-improved (js8core), after JS8Call by Jordan Sherer KN4CRD, itself from WSJT-X by Joe Taylor K1JT and " +
             "the WSJT team; the app's engine from OpenX6100 by Randal Warren VE7NHW. GPLv3.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
+        "WSPR: the coder and decoder from OpenX6100 by Kris SP2KMO, with parts of WSJT-X's wsprd by Steven Franke K9AN and Joe Taylor K1JT. GPLv3.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

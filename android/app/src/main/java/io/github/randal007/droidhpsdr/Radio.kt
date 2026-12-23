@@ -240,6 +240,7 @@ object Radio {
         Station.init(ctx)
         Ft8.init(ctx)
         Js8.init(ctx)
+        Wspr.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         askedSpan = span.value

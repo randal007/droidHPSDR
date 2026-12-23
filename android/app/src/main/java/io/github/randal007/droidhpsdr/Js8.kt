@@ -367,7 +367,8 @@ internal object Js8 {
 internal fun appsEngineChanged() {
     Ft8.engineChanged()
     Js8.engineChanged()
-    android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AppRadio.engineChanged() }
+    Wspr.engineChanged()
+    android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 
 internal val Js8C = Color(0xFF22C98A)

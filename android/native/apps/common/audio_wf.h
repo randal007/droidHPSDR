@@ -1,7 +1,7 @@
 /*
  * audio_wf.h — the apps' audio waterfall (docs/APPS-PLAN.md): the receiver's sound at 12 kHz, 0..3000 Hz, one row
- * every 80 ms, 512 bins of 5.86 Hz. Shared by the apps that show the audio passband (FT8, JS8;
- * PSK and the rest later): app_tap.c feeds it, the screen (Direct) or the link (Remote) takes the rows.
+ * every 80 ms, 512 bins of 5.86 Hz; or, zoomed in, the 375 Hz around 1500 Hz in 512 bins of 0.73 Hz (WSPR). Shared by the
+ * apps that show the audio passband (FT8, JS8, WSPR; PSK and the rest later): app_tap.c feeds it, the screen (Direct) or the link (Remote) takes the rows.
  * GPL v3 or later.
  */
 #pragma once
@@ -14,6 +14,9 @@
 
 /* forget what came before (a gap, another app) */
 void awf_reset(void);
+/* from the next row on: 1 = the narrow ones, 1312.5 .. 1687.5 Hz; 0 = 0 .. 3000 Hz. A narrow row says so: its time is negative */
+void awf_zoom(int v);
+#define AWF_ZOOM_LOW 1312.5
 /* n samples at 12 kHz; t0 = the wall-clock time (UTC seconds) of x[0] */
 void awf_push(const float *x, int n, double t0);
 /* The rows after `after` (0 = all kept), at most max: each AWF_BINS bytes into out (0.5 dB a step, 0 = -120 dB) and

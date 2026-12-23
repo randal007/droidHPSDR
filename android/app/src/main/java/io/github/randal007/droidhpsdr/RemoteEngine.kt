@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 11   // server/link.h LINK_PROTO
+        const val PROTO = 12   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -260,6 +260,7 @@ class RemoteEngine private constructor(
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
                     "js8" -> synchronized(js8Lines) { if (js8Lines.length < 4_000_000) js8Lines.append(dec(w.getOrElse(1) { "" })).append('\n') }
+                    "wspr" -> synchronized(wsprLines) { if (wsprLines.length < 1_000_000) wsprLines.append(dec(w.getOrElse(1) { "" })).append('\n') }
                     "ft8t" -> ft8Tx = dec(w.getOrElse(1) { "" })
                     "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
                     "awf" -> synchronized(awfBuf) {
@@ -708,6 +709,11 @@ class RemoteEngine private constructor(
     override fun js8On(on: Boolean) { send("js8On", on) }
     override fun js8Cmd(cmd: String) { send("js8Cmd", enc(cmd)) }
     override fun js8Take(): String = synchronized(js8Lines) { js8Lines.toString().also { js8Lines.setLength(0) } }
+    // the WSPR app (link 12): on the server too
+    private val wsprLines = StringBuilder()
+    override fun wsprOn(on: Boolean) { send("wsprOn", on) }
+    override fun wsprCmd(cmd: String) { send("wsprCmd", enc(cmd)) }
+    override fun wsprTake(): String = synchronized(wsprLines) { wsprLines.toString().also { wsprLines.setLength(0) } }
     override fun awfTake(): ByteArray = synchronized(awfBuf) { awfBuf.toByteArray().also { awfBuf.reset() } }
 
     override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =

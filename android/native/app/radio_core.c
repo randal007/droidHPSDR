@@ -533,7 +533,7 @@ static void *loop(void *arg) {
     droid_midi_poll();            /* the MIDI controllers */
     droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
-    app_tx_poll();                /* the apps' overs (FT8, JS8) */
+    app_tx_poll();                /* the apps' overs (FT8, JS8, WSPR) */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     droid_hl2_poll();             /* the IO board's detection, for the SDR Device sheet and the server's page */
     usleep(4000);

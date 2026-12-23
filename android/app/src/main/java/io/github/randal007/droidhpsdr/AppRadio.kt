@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 
 /**
- * The radio while one of the apps that work with its sound is open (FT8, JS8): USB-D (DIGU, deskHPSDR's 0-3000 Hz
- * filter), no noise blanker, on one of the app's frequencies; deskHPSDR itself keeps NR, SNB and ANF out of the
+ * The radio while one of the apps that work with its sound is open (FT8, JS8, WSPR): USB-D (DIGU, deskHPSDR's 0-3000 Hz
+ * filter; for WSPR 1000-2000), no noise blanker, on one of the app's frequencies; deskHPSDR itself keeps NR, SNB and ANF out of the
  * digital modes. Closing the app puts back the frequency, mode, filter and noise blanker it found. That's done on the
  * radio that's running: again when the radio starts, and on the new engine when Remote connects or goes (code review),
  * each time only once the radio's own status has come (Radio.liveStatus); what was found on one engine is only ever put
@@ -40,6 +40,8 @@ internal object AppRadio {
     private var saved: Saved? = null               // what the app found, to put back
     private var savedOn = ""                       // on which engine: "direct" or "remote"
     private var freqs: (() -> List<Long>)? = null  // the open app's
+    private var filter = WIDE
+    private var near = 3000
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private fun engineKey() = if (engine === Native) "direct" else "remote"
@@ -47,7 +49,12 @@ internal object AppRadio {
     /** The radio is running and its own status has come (Radio.liveStatus): only then are its values real. */
     fun live() = Radio.running && Radio.liveStatus >= 10
 
-    fun open(f: () -> List<Long>) { freqs = f; done = false; setUp() }
+    /** deskHPSDR's DIGU filters: "3.0k" 0..3000 Hz, "1.0k" 1000..2000. */
+    const val WIDE = 2
+    const val NARROW = 6
+
+    /** near: Hz off one of them that's left as it is. */
+    fun open(filter: Int = WIDE, near: Int = 3000, f: () -> List<Long>) { freqs = f; this.filter = filter; this.near = near; done = false; setUp() }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
      *  user's own). Only on a live radio: the app's poll and radioLive() call it again. */
@@ -62,10 +69,10 @@ internal object AppRadio {
             savedOn = engineKey()
         }
         if (st.mode != Modes.DIGU) Radio.setMode(Modes.DIGU)
-        Radio.filterPreset(2)                       // DIGU "3.0k": 0..3000 Hz
+        Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
         val f = Radio.freq.value
-        if (list.none { abs(f - it) < 3000 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
+        if (list.none { abs(f - it) < near }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
     }
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
@@ -119,6 +126,8 @@ internal object AppTx {
         30 -> "Stopped"
         31 -> "Your callsign is missing: Apps → My station"
         32 -> "Something else is transmitting: waiting"
+        33 -> "Not sent: the TX timeout is shorter than $app's transmission (☰ → TX)"
+        34 -> "Not sent: the server computer's clock isn't set by the internet"
         else -> Tx.refusalOf(w)
     }
 }

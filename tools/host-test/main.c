@@ -10,17 +10,48 @@
 #include "ft8_app.h"
 #include "ft8_tx.h"
 #include "js8_app.h"
+#include "wspr_app.h"
+#include "wspr_demod.h"
 extern int cw_key_down, pa_enabled, mox;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
 /* what goes to the radio while transmitting (run.sh wraps old_protocol.c's function): kept for "cap 0 0", which decodes it as
  * FT8 at the clock's slot and says what it was, how loud, and when it began and ended */
+static char cap_text[200];
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 #define CAPN (48000 * 20)
 static float cap[CAPN]; static volatile int cap_on; static int cap_n; static double cap_t0, cap_peak;
 void __real_old_protocol_iq_audio_samples(int i, int q, int l, int r);
+/* a WSPR over is too long for that: at 12 kHz, whole. WSPR's clock here is the real one and what "wjump" put on it, so a
+ * test needn't wait two minutes for every slot */
+static double wspr_skew;
+double wspr_wall(void) { return wall() + wspr_skew; }
+static float wcap[120 * 12000]; static long wcap_n; static double wcap_t0, wcap_from, wcap_to, wcap_peak;
+static void wcap_put(double i, double q) {
+  static double a;
+  double m = hypot(i, q);
+  if (!wcap_n) wcap_t0 = wspr_wall();
+  double t = wcap_t0 + wcap_n / 48000.0;
+  if (m > 0.001) { if (!wcap_from) wcap_from = t; wcap_to = t; }
+  if (m > wcap_peak) wcap_peak = m;
+  a += i;
+  if (++wcap_n % 4 == 0) { if (wcap_n / 4 <= 120 * 12000) wcap[wcap_n / 4 - 1] = (float)(a / 4); a = 0; }
+}
+static void wcap_got(const wspr_candidate_t *c, const char *call, const char *grid, int dbm, int e, void *x) {
+  (void)e; (void)x; size_t n = strlen(cap_text); snprintf(cap_text + n, sizeof cap_text - n, "%s%s %s %d|%.1f", n ? "~" : "", call, grid, dbm, c->freq_hz);
+}
+static void wcap_say(void) {
+  static float re[120 * 375], im[120 * 375]; static wspr_bb_t bb;
+  double slot = floor(wcap_from / 120) * 120;
+  long n = wcap_n / 4 < 120 * 12000 ? wcap_n / 4 : 120 * 12000;
+  wspr_bb_init(&bb, 1500); cap_text[0] = 0;
+  n = wspr_bb_process(&bb, wcap, n, re, im, 120 * 375);
+  wspr_demod_decode_all(re, im, n, 1500, 110, 20, wcap_got, NULL, NULL);
+  printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", wcap_peak, wcap_from - slot, wcap_to - slot, cap_text); fflush(stdout);
+}
 void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
-  if (cap_on && cap_n < CAPN) {
+  if (cap_on == 2) wcap_put(i / 8388608.0, q / 8388608.0);
+  else if (cap_on == 1 && cap_n < CAPN) {
     if (!cap_n) cap_t0 = wall();
     double m = hypot(i, q) / 8388608.0;
     if (m > cap_peak) cap_peak = m;
@@ -28,7 +59,6 @@ void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
   }
   __real_old_protocol_iq_audio_samples(i, q, l, r);
 }
-static char cap_text[200];
 static void cap_got(void *c, const ft8d_msg *m) { size_t n = strlen(cap_text); snprintf(cap_text + n, sizeof cap_text - n, "%s%s|%.1f|%.2f", n ? "~" : "", m->text, m->freq, m->dt); }
 static void cap_say(void) {
   static int16_t w[FT8D_SLOT_SAMPLES];
@@ -130,6 +160,15 @@ int main(int c, char **v) {
     else if (!strcmp(k, "jc")) droid_js8_cmd(rest());
     else if (!strcmp(k, "jget")) { char *l = droid_js8_take(); for (char *c = l; c && *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|';
       printf("@@ %s\n", l ? l : ""); free(l); fflush(stdout); }
+    /* WSPR: "wspr 1 0"; "wc 0 0" + a command; wget: its lines, as jget's; wcap 1/0: what goes to the radio, decoded, and when it
+     * began and ended; "wjump 0 s": WSPR's clock on to s seconds before the next slot; wclock: where in the slot it is */
+    else if (!strcmp(k, "wspr")) droid_wspr_on(f);
+    else if (!strcmp(k, "wc")) droid_wspr_cmd(rest());
+    else if (!strcmp(k, "wget")) { char *l = droid_wspr_take(); for (char *c = l; c && *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|';
+      printf("@@ %s\n", l ? l : ""); free(l); fflush(stdout); }
+    else if (!strcmp(k, "wcap")) { if (f) { wcap_n = 0; wcap_from = wcap_to = wcap_peak = 0; cap_on = 2; } else { cap_on = 0; usleep(50000); wcap_say(); } }
+    else if (!strcmp(k, "wjump")) wspr_skew += (floor(wspr_wall() / 120) + 1) * 120 - x - wspr_wall();
+    else if (!strcmp(k, "wclock")) { printf("@@ %.2f\n", wspr_wall() - floor(wspr_wall() / 120) * 120); fflush(stdout); }
     else if (!strcmp(k, "tcimox")) { extern int droid_tci_mox(void *); g_idle_add(droid_tci_mox, GINT_TO_POINTER(f)); }   /* a TCI program's TX */
     else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }

@@ -130,7 +130,7 @@ atomic_int droid_tx_time_cap = 0;
 atomic_int droid_link_silent = 0;
 
 /* the TX timeout that applies: the TX page's, within the server's limit */
-static int time_limit(void) {
+int droid_tx_time_limit(void) {
   int l = atomic_load(&tx_timeout_s), cap = atomic_load(&droid_tx_time_cap);
   return cap > 0 && (l <= 0 || l > cap) ? cap : l;
 }
@@ -1351,7 +1351,7 @@ void droid_tx_apply(int field, double v) {
 void droid_tx_get(double *o) {
   memset(o, 0, sizeof(double) * TX_COUNT);
   o[TX_ENABLED] = atomic_load(&tx_enabled);
-  o[TX_TIMEOUT] = time_limit();   /* what applies: the remote server's limit shows on the phone */
+  o[TX_TIMEOUT] = droid_tx_time_limit();   /* what applies: the remote server's limit shows on the phone */
   if (transmitter == NULL || !can_transmit) return;
   TRANSMITTER *tx = transmitter;
   o[TX_PTT] = mox;
@@ -1462,7 +1462,7 @@ void droid_tx_poll(void) {
     atomic_store(&ptt_screen, 0);
     screen_ptt_off();
   }
-  int limit = time_limit();
+  int limit = droid_tx_time_limit();
   if (limit > 0 && t - tx_since_us > (long long)limit * 1000000) {
     droid_log("TX timeout (%d s): back to receive", limit);
     droid_cw_timeout();   /* in CW the radio's keyer may still be keying: disarm it (before the count: the UI's note) */

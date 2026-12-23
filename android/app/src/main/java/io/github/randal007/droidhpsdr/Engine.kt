@@ -80,7 +80,10 @@ interface Engine {
     fun js8On(on: Boolean)
     fun js8Cmd(cmd: String)            // the JS8 app (apps/js8/js8_app.cpp, command()): words between tabs
     fun js8Take(): String              // its events since the last call, a line each (js8_app.cpp's list)
-    fun awfTake(): ByteArray           // new audio waterfall rows: each 8 bytes time (LE double) + 512 levels
+    fun wsprOn(on: Boolean)
+    fun wsprCmd(cmd: String)           // the WSPR app (apps/wspr/wspr_tx.c, droid_wspr_cmd): words between tabs
+    fun wsprTake(): String             // its events since the last call, a line each (wspr_app.h's list)
+    fun awfTake(): ByteArray           // new audio waterfall rows: each 8 bytes time (LE double; negative = WSPR's narrow ones) + 512 levels
 }
 
 /** Which engine the screens use. Direct (Native) until the Remote page switches it (section 2c). */

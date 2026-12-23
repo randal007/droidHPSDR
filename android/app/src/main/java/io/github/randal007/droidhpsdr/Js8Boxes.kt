@@ -55,9 +55,9 @@ import kotlin.math.abs
 private val DAY = DateTimeFormatter.ofPattern("MMM d  HH:mm", Locale.US)
 private fun day(ms: Long) = if (ms <= 0) "–" else DAY.format(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC))
 
-/** The box all of JS8's pages are in: a title, buttons at its right, Close. */
+/** The box JS8's and WSPR's pages are in: a title, buttons at its right, Close. */
 @Composable
-private fun Page(title: String, close: () -> Unit, width: Int = 700, sub: String = "", buttons: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, close: () -> Unit, width: Int = 700, sub: String = "", buttons: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = close)
     HideKeyboard()
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close).imePadding(), contentAlignment = Alignment.Center) {
@@ -83,10 +83,10 @@ private fun Line(t: String, sub: String = "", c: Color = Txt, on: Boolean = fals
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+internal fun Chips(content: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 
 @Composable
-private fun Note(t: String) = Text(t, color = Dim, fontSize = 11.sp, lineHeight = 15.sp)
+internal fun Note(t: String) = Text(t, color = Dim, fontSize = 11.sp, lineHeight = 15.sp)
 
 @Composable
 internal fun Js8Boxes(box: Js8Box, version: Int, now: Long, open: (Js8Box) -> Unit) {

@@ -1,6 +1,7 @@
 /*
  * audio_wf.c — the apps' audio waterfall (audio_wf.h). A 2048-point Hann FFT every 960 samples (80 ms) of the
- * 12 kHz sound; each row the first 512 bins in dB. kiss_fftr comes with ft8_lib (third_party/ft8-qmx).
+ * 12 kHz sound; each row the first 512 bins in dB. Zoomed in: 8192 samples (0.68 s, a WSPR tone's
+ * length) in a 16384-point FFT, its bins from 1312.5 Hz up. kiss_fftr comes with ft8_lib (third_party/ft8-qmx).
  * GPL v3 or later.
  */
 #include "audio_wf.h"
@@ -12,28 +13,38 @@
 #include "fft/kiss_fftr.h"
 
 #define N 2048
+#define ZN 16384
+#define ZLEN 8192
+#define ZFIRST 1792               /* 1312.5 Hz */
 #define HOP 960                   /* 12.5 rows a second (it was 6: too coarse, Randal 2026-12-23); the screen slides between them */
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static float buf[N];
+static float buf[ZLEN];
 static int have;              /* samples in buf */
 static double buf_t0;         /* time of buf[0] */
-static float win[N];
-static double wsum;
-static kiss_fftr_cfg cfg;
-static kiss_fft_cpx spec[N / 2 + 1];
+static int zoom;              /* the narrow rows */
+static struct { kiss_fftr_cfg cfg; float win[ZLEN]; double wsum; } way[2];   /* [zoom] */
+static kiss_fft_cpx spec[ZN / 2 + 1];
 static uint8_t rows[AWF_KEEP][AWF_BINS];
 static double row_t[AWF_KEEP];
 static uint64_t made;         /* rows ever made */
 
+static int len(void) { return zoom ? ZLEN : N; }
+
 static void setup(void) {
-  if (cfg) return;
-  cfg = kiss_fftr_alloc(N, 0, NULL, NULL);
-  wsum = 0;
-  for (int i = 0; i < N; i++) {
-    win[i] = (float)(0.5 - 0.5 * cos(2 * M_PI * i / N));
-    wsum += win[i] * win[i];
+  if (way[zoom].cfg) return;
+  way[zoom].cfg = kiss_fftr_alloc(zoom ? ZN : N, 0, NULL, NULL);
+  way[zoom].wsum = 0;
+  for (int i = 0; i < len(); i++) {
+    way[zoom].win[i] = (float)(0.5 - 0.5 * cos(2 * M_PI * i / len()));
+    way[zoom].wsum += way[zoom].win[i] * way[zoom].win[i];
   }
+}
+
+void awf_zoom(int v) {
+  pthread_mutex_lock(&lock);
+  if (zoom != !!v) { zoom = !!v; have = 0; }
+  pthread_mutex_unlock(&lock);
 }
 
 void awf_reset(void) {
@@ -43,31 +54,34 @@ void awf_reset(void) {
 }
 
 static void one_row(void) {
-  static float x[N];
-  for (int i = 0; i < N; i++) x[i] = buf[i] * win[i];
-  kiss_fftr(cfg, x, spec);
+  static float x[ZN];           /* the end of it stays 0 */
+  int l = len(), first = zoom ? ZFIRST : 0;
+  for (int i = 0; i < l; i++) x[i] = buf[i] * way[zoom].win[i];
+  kiss_fftr(way[zoom].cfg, x, spec);
   uint8_t *r = rows[made % AWF_KEEP];
   for (int b = 0; b < AWF_BINS; b++) {
-    double p = (double)spec[b].r * spec[b].r + (double)spec[b].i * spec[b].i;
-    double db = 10 * log10(p / (wsum * N) + 1e-30);   /* a full-scale sine's bin about 0 dB */
+    double p = (double)spec[first + b].r * spec[first + b].r + (double)spec[first + b].i * spec[first + b].i;
+    double db = 10 * log10(p / (way[zoom].wsum * l) + 1e-30);   /* a full-scale sine's bin about 0 dB */
     double v = (db + 120) * 2;
     r[b] = v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v;
   }
-  row_t[made % AWF_KEEP] = buf_t0 + N / 2.0 / AWF_RATE;   /* the middle of what it looked at */
+  double t = buf_t0 + l / 2.0 / AWF_RATE;   /* the middle of what it looked at */
+  row_t[made % AWF_KEEP] = zoom ? -t : t;
   made++;
 }
 
 void awf_push(const float *x, int n, double t0) {
   pthread_mutex_lock(&lock);
   setup();
-  if (cfg) {
+  if (way[zoom].cfg) {
+    int l = len();
     for (int i = 0; i < n; i++) {
       if (have == 0) buf_t0 = t0 + (double)i / AWF_RATE;
       buf[have++] = x[i];
-      if (have == N) {
+      if (have == l) {
         one_row();
-        memmove(buf, buf + HOP, (N - HOP) * sizeof buf[0]);
-        have = N - HOP;
+        memmove(buf, buf + HOP, (size_t)(l - HOP) * sizeof buf[0]);
+        have = l - HOP;
         buf_t0 += (double)HOP / AWF_RATE;
       }
     }

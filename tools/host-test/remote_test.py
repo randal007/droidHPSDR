@@ -192,6 +192,12 @@ try:
     n0 = len(L.awf); L.call('js8Cmd', rc.enc('preview\t7\tW1ABC HELLO')); ck('...a preview, there and back', L.wait(lambda: 'p\t7\t1\t' in L.js8 and 'W1ABC HELLO' in L.js8, 3), L.js8[-200:])
     ck('...the same waterfall', L.wait(lambda: len(L.awf) > n0 + 5, 3))
     L.call('js8On', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1); ck('JS8 off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
+    # the WSPR app (link 12): its lines, and its own narrow waterfall (times negative); nothing on the air
+    L.call('wsprOn', 1); L.call('wsprCmd', rc.enc('set\tVE7XYZ\tCN89\t1500\t200\t-1')); L.wspr = ''; n0 = len(L.awf)
+    ck('WSPR on: the beacon is off, and says what it would send', L.wait(lambda: 't\t0\t0\t0\t200\t23\t0\t' in L.wspr, 3), L.wspr[-200:])
+    ck('...narrow waterfall rows', L.wait(lambda: len(L.awf) > n0 + 12, 4) and all(t < 0 for t, _ in L.awf[n0 + 2:]) and abs(-L.awf[-1][0] - time.time()) < 3, L.awf[-1][0])
+    L.call('wsprCmd', rc.enc('tx\t1')); ck('...the beacon on: receive only, so it goes off again and says so', L.wait(lambda: any(l.startswith('t\t0\t0\t') and l.split('\t')[6:8] == ['1', '1'] for l in L.wspr.split('\n')), 4), L.wspr[-200:])
+    L.call('wsprOn', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1); ck('WSPR off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
     ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')
     L.call('setPhoneAudio', 0); time.sleep(.5); n0 = L.sound[-1][0]; time.sleep(1)
     ck('PHONE off: no more sound', L.sound[-1][0] - n0 <= 1, L.sound[-1][0] - n0)

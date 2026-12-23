@@ -33,10 +33,13 @@ import kotlin.math.floor
 
 /**
  * The apps' waterfall of the receiver's sound, 0..3000 Hz (apps/common/audio_wf.c): one for all of them (FT8, JS8; PSK
- * and the rest later), so another app shows what was heard before it opened. New rows come about 12 a second; the
+ * and the rest later; WSPR has a narrow one, [narrow]), so another app shows what was heard before it opened. New rows come about 12 a second; the
  * picture slides between them with every frame of the screen, so it moves evenly (Randal, 2026-12-23).
  */
-class AudioWaterfallState(private val keep: Int = 320) {
+class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.4, private val narrow: Boolean = false) {
+    /** The audio frequencies at its two sides. */
+    val low = if (narrow) 1312.5f else 0f
+    val high = if (narrow) 1687.5f else 3000f
     private val bins = 512
     private val times = DoubleArray(keep)
     private var count = 0L                 // rows ever pushed
@@ -50,13 +53,15 @@ class AudioWaterfallState(private val keep: Int = 320) {
     private var perSecond = 12.5           // rows, as they come
     private var last = 0L
 
-    /** Rows as Engine.awfTake() gives them: 8 bytes of time (little-endian double), then 512 levels (0.5 dB a step). */
+    /** Rows as Engine.awfTake() gives them: 8 bytes of time (little-endian double), then 512 levels (0.5 dB a step).
+     *  A narrow row's time is negative; the other kind isn't for us. */
     fun push(packed: ByteArray) {
         val per = 8 + bins
         val bb = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
         var o = 0
         while (o + per <= packed.size) {
-            val t = bb.getDouble(o)
+            val t = abs(bb.getDouble(o))
+            if ((bb.getDouble(o) < 0) != narrow) { o += per; continue }
             if (count > 0) {
                 val d = t - times[((count - 1) % keep).toInt()]
                 if (d in 0.02..0.5) perSecond += 0.05 * (1 / d - perSecond)
@@ -103,16 +108,14 @@ class AudioWaterfallState(private val keep: Int = 320) {
         version.intValue++
     }
 
-    /** Rows for [SECONDS] of time. */
-    internal val rows: Int get() = (SECONDS * perSecond).toInt().coerceIn(20, keep - 60)       // the rest: rows that came in and haven't slid in yet
+    /** Rows for [seconds] of time. */
+    internal val rows: Int get() = (seconds * perSecond).toInt().coerceIn(20, keep - 60)       // the rest: rows that came in and haven't slid in yet
     /** The highest row that shows (it may only partly), and the picture's line it's on. */
     internal val top: Long get() = ceil(shown).toLong() - 1
     internal fun lineOf(row: Long) = keep - 1 - (row % keep).toInt()
     internal fun timeOf(row: Long): Double? = if (row < 0 || row >= count || row < count - keep) null else times[(row % keep).toInt()]
 
     companion object {
-        /** From the top to the bottom, s. */
-        const val SECONDS = 15.4
         private const val DARK = 0xFF04103E.toInt()
         // the X6100's waterfall colours (the mock-ups' FT8 waterfall)
         private val PAL = intArrayOf(0x04103E, 0x071A6E, 0x0D2F9E, 0x1747C8, 0x1FA84A, 0xCFD52A, 0xF2862A, 0xFF2D24)
@@ -127,6 +130,8 @@ class AudioWaterfallState(private val keep: Int = 320) {
 
         /** The one all the apps show. */
         val shared by lazy { AudioWaterfallState() }
+        /** WSPR's 375 Hz, half a minute of them. */
+        val wspr by lazy { AudioWaterfallState(460, 30.0, true) }
     }
 }
 
@@ -134,11 +139,11 @@ class AudioWaterfallState(private val keep: Int = 320) {
 class WaterfallMark(val time: Double, val hz: Int, val width: Int, val color: Color)
 
 /** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap or a long press gives the audio
- *  frequency. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). */
+ *  frequency. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
-    axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(),
+    axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(), edges: List<Int> = emptyList(),
     onHold: ((Int) -> Unit)? = null, onTap: ((Int) -> Unit)? = null,
 ) {
     val text = rememberTextMeasurer()
@@ -147,7 +152,7 @@ fun AudioWaterfall(
     val src = remember { android.graphics.Rect() }
     val dst = remember { android.graphics.RectF() }
     val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
-    val labels = remember(axis) { if (!axis) emptyList() else (500 until 3000 step 500).map { it to text.measure("$it", TextStyle(Color(0xC0DCE6F5), 9.5.sp)) } }
+    val labels = remember(axis, state) { if (!axis) emptyList() else (if (state.high < 3000) 1350..1650 step 50 else 500 until 3000 step 500).map { it to text.measure("$it", TextStyle(Color(0xC0DCE6F5), 9.5.sp)) } }
     LaunchedEffect(state) {
         var asked = 0L
         while (true) withFrameNanos { t ->
@@ -156,8 +161,8 @@ fun AudioWaterfall(
         }
     }
     Canvas(
-        modifier.clipToBounds().then(if (onTap == null) Modifier else Modifier.pointerInput(Unit) {
-            fun hz(p: Offset) = (p.x / size.width * 3000).toInt().coerceIn(0, 3000)
+        modifier.clipToBounds().then(if (onTap == null) Modifier else Modifier.pointerInput(state) {
+            fun hz(p: Offset) = (state.low + p.x / size.width * (state.high - state.low)).toInt().coerceIn(state.low.toInt(), state.high.toInt())
             detectTapGestures(onLongPress = { hold?.invoke(hz(it)) }) { tap?.invoke(hz(it)) }
         }),
     ) {
@@ -173,7 +178,9 @@ fun AudioWaterfall(
             dst.set(0f, y(top), size.width, y(top) + (rows + 1) * h)
             drawIntoCanvas { it.nativeCanvas.drawBitmap(state.bitmap, src, dst, paint) }
         } else drawRect(Color(0xFF04103E))
-        fun x(hz: Int) = hz / 3000f * size.width
+        fun wide(hz: Int) = hz / (state.high - state.low) * size.width
+        fun x(hz: Int) = (hz - state.low) / (state.high - state.low) * size.width
+        for (e in edges) drawLine(Color(0x55FFFFFF), Offset(x(e), 0f), Offset(x(e), size.height), 2f)
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))
         var was = state.timeOf(top)
         for (r in top - 1 downTo top - rows) {
@@ -185,14 +192,14 @@ fun AudioWaterfall(
         if (marks.isNotEmpty()) state.timeOf(top)?.let { t0 ->
             for (m in marks) {
                 val back = t0 - m.time
-                if (back > AudioWaterfallState.SECONDS || back < -1) continue
-                val yy = y(top) + (back * rows / AudioWaterfallState.SECONDS).toFloat() * h
-                drawRect(m.color, Offset(x(m.hz), yy), Size(x(m.width), 5f))
+                if (back > state.seconds || back < -1) continue
+                val yy = y(top) + (back * rows / state.seconds).toFloat() * h
+                drawRect(m.color, Offset(x(m.hz), yy), Size(wide(m.width), 5f))
             }
         }
-        if (rxHz >= 0) drawRect(Color(0x2E3FD0FF), Offset(x(rxHz), 0f), Size(x(width), size.height))
-        if (rxHz >= 0) drawRect(Color(0xFF3FD0FF), Offset(x(rxHz), 0f), Size(x(width), size.height), style = Stroke(2f))
-        if (txHz >= 0) drawRect(Color(0xFFFF4D4D), Offset(x(txHz), 1f), Size(x(width), size.height - 2f), style = Stroke(3f))
+        if (rxHz >= 0) drawRect(Color(0x2E3FD0FF), Offset(x(rxHz), 0f), Size(wide(width), size.height))
+        if (rxHz >= 0) drawRect(Color(0xFF3FD0FF), Offset(x(rxHz), 0f), Size(wide(width), size.height), style = Stroke(2f))
+        if (txHz >= 0) drawRect(Color(0xFFFF4D4D), Offset(x(txHz), 1f), Size(wide(width), size.height - 2f), style = Stroke(3f))
         for ((f, t) in labels) drawText(t, topLeft = Offset(x(f) + 3f, 2f))
     }
 }

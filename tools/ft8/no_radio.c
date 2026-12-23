@@ -8,6 +8,7 @@
 #include "vfo.h"
 #include "droid_app.h"
 #include "js8_app.h"
+#include "wspr_app.h"
 
 RECEIVER *active_receiver;
 TRANSMITTER *transmitter;
@@ -28,4 +29,12 @@ void droid_js8_tx_stop(void) {}
 void droid_js8_operator(void) {}
 int droid_js8_keyed(void) { return 0; }
 int droid_js8_mic(double *s) { (void)s; return 0; }
+/* nor WSPR, unless the test has it */
+#define NO __attribute__((weak))
+NO void droid_wspr_tx_poll(void) {}
+NO void droid_wspr_tx_end(int why) { (void)why; }
+NO void droid_wspr_tx_stop(void) {}
+NO void droid_wspr_operator(void) {}
+NO int droid_wspr_keyed(void) { return 0; }
+NO int droid_wspr_mic(double *s) { (void)s; return 0; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
