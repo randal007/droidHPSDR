@@ -1459,6 +1459,9 @@ private fun AboutSheet() {
     )
     Text(
         "Channels and the recorder: after OpenX6100's, by Hany El Imam and Oleg Belousov R1CBU.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "PSK31, RTTY and Olivia: the coders and the contact handling from OpenX6100 by Kris SP2KMO; Olivia is by Pawel Jalocha SP9VRC, PSK31 by Peter Martinez G3PLX. GPLv3 and LGPL 2.1.",
         color = Dim, fontSize = 10.5.sp,
     )
