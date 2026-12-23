@@ -446,7 +446,7 @@ static void unkey(const char *why) {
   if (!owner) return;
   owner = 0;
   droid_log("CAT: %s: back to receive", why);
-  droid_tx_off_now();
+  droid_tx_program_off();
 }
 
 void droid_cat_apply(int field, double v) {

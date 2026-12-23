@@ -197,7 +197,7 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { MapData.load(ctx) }              // the distances need it too
     val list = remember(version, by, Js8.ever, load, o.miles, Js8.me(), Js8.grid()) { Js8Stations.sorted(by) }
-    val groups = remember(o.groups) { listOf("@ALLCALL") + o.groups.split(' ', ',').filter { it.startsWith("@") } }
+    val groups = remember(o.groups) { (listOf("@ALLCALL") + o.groups.split(' ', ',').filter { it.length > 1 && it.startsWith("@") }).distinct() }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().height(26.dp).clickable(onClick = sort).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Head("${list.count { it.s.now }.let { if (it == 1) "1 STATION" else "$it STATIONS" }}${if (Js8.ever) " · ALL TIME" else ""}")

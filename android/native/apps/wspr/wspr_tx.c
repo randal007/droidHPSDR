@@ -235,7 +235,8 @@ static int why_not(void) {
   int limit = droid_tx_time_limit();
   if (limit > 0 && limit < 113) return FTS_TIME;
   if (!clock_set()) return FTS_CLOCK;
-  return app_tx_why_not(tx_hz - 3, tx_hz + 3);
+  int why = app_tx_why_not(tx_hz - 3, tx_hz + 3);
+  return why || full_mw() > 0 ? why : FTS_DRIVE;   /* keyed for two minutes with nothing to send */
 }
 static int passes(int why) { return why == FTS_BUSY || why == TXR_LINK || why == TXR_KEY; }
 

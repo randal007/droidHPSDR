@@ -466,7 +466,7 @@ private fun SettingsBox(version: Int, close: () -> Unit) {
         SpotField("INFO", o.info, caps = true, clean = Js8Text::clean) { t -> set { it.copy(info = t) } }
         SpotField("STATUS", o.status, caps = true, clean = Js8Text::clean) { t -> set { it.copy(status = t) } }
         SpotField("Your groups (@…)", o.groups, caps = true, clean = { t -> t.uppercase().filter { it.isLetterOrDigit() || it in "@ /" }.take(120) }) { t ->
-            set { x -> x.copy(groups = t.split(' ').filter { it.isNotBlank() }.joinToString(" ") { g -> if (g.startsWith("@")) g else "@$g" }) } }
+            set { x -> x.copy(groups = t.split(' ').map { "@" + it.trimStart('@') }.filter { it.length > 1 && it != "@ALLCALL" }.distinct().joinToString(" ")) } }
         Toggle("Relay", o.relay, wide, sub = "pass messages on, and hold them for others") { v -> set { it.copy(relay = v) } }
         Head("DECODING")
         Toggle("All speeds at once", o.allSpeeds, wide, sub = "off: only the speed you send in") { v -> set { it.copy(allSpeeds = v) } }

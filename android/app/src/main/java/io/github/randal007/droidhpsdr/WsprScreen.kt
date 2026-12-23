@@ -303,7 +303,7 @@ private fun BeaconBox(o: Wspr.Opts, close: () -> Unit) = Page("Beacon", close, 7
     Head("POWER FROM THE RADIO")
     Chips { WsprText.POWERS.forEach { p -> SmallButton(WsprText.mw(p.toDouble()), on = o.mw == p) { Wspr.set(o.copy(mw = p)) } } }
     val d = Tx.v.collectAsState().value[Tx.DRIVE]
-    Note((if (b.mw > 0 && b.mw < o.mw - 0.5) "The drive gives no more than ${WsprText.mw(b.mw)}: that's what goes out. " else "") + "The drive (now ${Tx.driveLabel(d, false)}) is the most it can be, and isn't changed.")
+    Note((if (AppRadio.live() && d <= 0) "The drive is at 0: nothing goes out. " else if (b.mw > 0 && b.mw < o.mw - 0.5) "The drive gives no more than ${WsprText.mw(b.mw)}: that's what goes out. " else "") + "The drive (now ${Tx.driveLabel(d, false)}) is the most it can be, and isn't changed.")
     Head("THE MESSAGE SAYS")
     Chips {
         SmallButton("what the radio gives", on = o.report < 0) { Wspr.set(o.copy(report = -1)) }

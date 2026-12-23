@@ -170,6 +170,8 @@ object Native : Engine {
     external fun hl2Mac(a: Int, b: Int): String
 
     // GL thread only
+    /** 1 to 3 beeps on the phone (phone_beep.c). */
+    external fun phoneBeep(n: Int)
     external fun glInit()
     external fun glResize(w: Int, h: Int)
     external fun glDraw(

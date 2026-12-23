@@ -166,9 +166,9 @@ void droid_tci_rtty_mox(int state) {   /* rtty_engine.c's radio_set_mox(1), on t
   radio_mox_update(1);
 }
 
-/* rtty_engine.c's radio_set_mox_immediate(0), when it is done or aborted: not if the operator has taken over */
+/* rtty_engine.c's radio_set_mox_immediate(0), when it is done or aborted: not if the operator or an app has taken over */
 void droid_tci_rtty_off(int state) {
-  if (state || (!droid_tx_operator_ptt() && !tune)) radio_set_mox_immediate(state);
+  if (state || (!droid_tx_operator_ptt() && !tune && !app_tx_keyed())) radio_set_mox_immediate(state);
 }
 
 static int rtty_ok(void) { return may_key() && !is_held() && droid_tx_refuse_reason() == 0; }
@@ -322,7 +322,7 @@ static void unkey(const char *why) {
   if (rtty_engine_is_active()) rtty_engine_abort();
   if (!atomic_exchange(&keyed, 0)) return;
   droid_log("TCI: %s: back to receive", why);
-  droid_tx_off_now();
+  droid_tx_program_off();
 }
 
 static void server_off(void) {

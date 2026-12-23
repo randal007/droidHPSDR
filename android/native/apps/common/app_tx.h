@@ -11,7 +11,7 @@ extern "C" {
 
 /* why it stopped or wouldn't start: transmit.c's TXR_* below 20, and these. In step with AppTx.kt */
 enum { FTS_DONE = 20, FTS_NO_ANSWER, FTS_WATCHDOG, FTS_MODE, FTS_SPLIT, FTS_FILTER, FTS_MESSAGE, FTS_MOVED, FTS_SWR,
-       FTS_OPERATOR, FTS_ENDED, FTS_NO_CALL, FTS_BUSY, FTS_TIME, FTS_CLOCK };
+       FTS_OPERATOR, FTS_ENDED, FTS_NO_CALL, FTS_BUSY, FTS_TIME, FTS_CLOCK, FTS_DRIVE };
 
 void app_tx_poll(void);          /* loop thread, every round */
 void app_tx_end(int why);        /* loop thread: disarm (transmit.c is already back in receive, or about to be) */

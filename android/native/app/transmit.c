@@ -1000,11 +1000,11 @@ void droid_tx_save(void) {
 
 /* Back to receive now, whatever is transmitting (loop thread, or with the
  * loop thread stopped). */
-void droid_tx_off_now(void) {
+static void off_now(int apps_too) {
   if (!can_transmit || transmitter == NULL) return;
   atomic_store(&ptt_screen, 0);
   droid_midi_tx_off();
-  app_tx_end(TXR_DISABLED);
+  if (apps_too) app_tx_end(TXR_DISABLED);
   droid_ps_generators_off();   /* PureSignal's Two Tone / Noise end with it */
   if (tune) {
     radio_tune_update(0);
@@ -1014,6 +1014,9 @@ void droid_tx_off_now(void) {
   vox_enabled = 0;
   droid_cw_off();   /* after TUNE ended (it restores the keyer bit): the radio's keyer off until the poll allows it */
 }
+void droid_tx_off_now(void) { off_now(1); }
+/* A CAT or TCI program left while it transmitted: a beacon or QSO waiting its turn isn't its to end, nor is an app's over. */
+void droid_tx_program_off(void) { if (!app_tx_keyed()) off_now(0); }
 
 /* Back to receive, and neither the finger still on PTT nor a program's repeated TX starts the next one. */
 void droid_tx_off_hold(int why) {

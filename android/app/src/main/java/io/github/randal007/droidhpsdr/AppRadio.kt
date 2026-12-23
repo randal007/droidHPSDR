@@ -42,6 +42,7 @@ internal object AppRadio {
     private var freqs: (() -> List<Long>)? = null  // the open app's
     private var filter = WIDE
     private var near = 3000
+    private var also: () -> List<Long> = { emptyList() }
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private fun engineKey() = if (engine === Native) "direct" else "remote"
@@ -53,8 +54,8 @@ internal object AppRadio {
     const val WIDE = 2
     const val NARROW = 6
 
-    /** near: Hz off one of them that's left as it is. */
-    fun open(filter: Int = WIDE, near: Int = 3000, f: () -> List<Long>) { freqs = f; this.filter = filter; this.near = near; done = false; setUp() }
+    /** Goes to the nearest of f. near: Hz off one of them, or of also, that's left as it is. */
+    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, f: () -> List<Long>) { freqs = f; this.also = also; this.filter = filter; this.near = near; done = false; setUp() }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
      *  user's own). Only on a live radio: the app's poll and radioLive() call it again. */
@@ -72,7 +73,7 @@ internal object AppRadio {
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
         val f = Radio.freq.value
-        if (list.none { abs(f - it) < near }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
+        if ((list + also()).none { abs(f - it) < near }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
     }
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
@@ -133,6 +134,7 @@ internal object AppTx {
         32 -> "Something else is transmitting: waiting"
         33 -> "Not sent: the TX timeout is shorter than $app's transmission (☰ → TX)"
         34 -> "Not sent: the server computer's clock isn't set by the internet"
+        35 -> "Not sent: the drive is at 0"
         else -> Tx.refusalOf(w)
     }
 }

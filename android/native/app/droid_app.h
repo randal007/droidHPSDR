@@ -377,6 +377,8 @@ void droid_tx_get(double *out);                /* TX_COUNT values */
 void droid_tx_create(int pixels);              /* radio_core.c start: upstream's transmitter */
 void droid_tx_save(void);                      /* radio_core.c save: its props */
 void droid_tx_off_now(void);                   /* back to receive, now */
+void droid_tx_program_off(void);               /* the same for a program's own over (CAT, TCI): the apps' waiting ones stay */
+void droid_phone_beep(int n);                  /* phone_beep.c: 1-3 beeps on the phone */
 void droid_tx_off_hold(int why);               /* ...and what holds PTT has to let go first (TXR_TIMEOUT, TXR_BAND, TXR_MOVED, TXR_LINK) */
 /* The remote server's limits (remote section 6; the app leaves them as they are): the highest drive in %, and the
  * longest transmission in s (0: none; the TX page's timeout can't go over it, and its "off" becomes it). */

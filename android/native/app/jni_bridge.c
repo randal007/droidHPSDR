@@ -647,6 +647,10 @@ JNIEXPORT jstring JNICALL FN(ft8Status)(JNIEnv *env, jobject self) {
   droid_ft8_status(b, sizeof b);
   return (*env)->NewStringUTF(env, b);
 }
+JNIEXPORT void JNICALL FN(phoneBeep)(JNIEnv *env, jobject self, jint n) {
+  (void)env; (void)self;
+  droid_phone_beep(n);
+}
 /* the audio waterfall's rows since the last call */
 JNIEXPORT jbyteArray JNICALL FN(awfTake)(JNIEnv *env, jobject self) {
   (void)self;

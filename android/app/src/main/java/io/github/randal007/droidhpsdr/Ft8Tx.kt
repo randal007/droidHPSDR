@@ -256,8 +256,9 @@ internal fun Ft8TxBox(close: () -> Unit) {
                             if (on) Text("next", color = Acc, fontSize = 10.sp)
                         }
                     }
-                    SpotField("Free text, 13 characters", free, caps = true, clean = { t -> t.uppercase().filter { it in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-./?" }.take(13) }) { free = it; Ft8Tx.text(it) }
-                    if (s.step == Ft8Tx.TEXT) Text("“${s.next}” is next: Enable TX sends it once", color = Acc, fontSize = 11.sp)
+                    SpotField("Free text, 13 characters", free, caps = true, clean = { t -> t.uppercase().filter { it in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 +-./?" }.take(13) },
+                        leave = { !Ft8Tx.state.value.armed }) { free = it; Ft8Tx.text(it) }     // sending already: only Done, not a half-typed one
+                    if (s.step == Ft8Tx.TEXT) Text("“${s.next}” is next: ${if (s.armed) "goes out once" else "Enable TX sends it once"}", color = Acc, fontSize = 11.sp)
                 }
                 Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Head("YOUR FREQUENCY")

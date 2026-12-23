@@ -588,14 +588,15 @@ private fun SpotsSetup(back: () -> Unit) {
     }
 }
 
-/** A text setting, taken over when done typing, not at every letter (each change connects anew). */
+/** A text setting, taken over when done typing, not at every letter (each change connects anew). leave: also by leaving
+ *  it without Done. */
 @Composable
-internal fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, set: (String) -> Unit) {
+internal fun SpotField(label: String, value: String, number: Boolean = false, caps: Boolean = false, clean: (String) -> String, leave: () -> Boolean = { true }, set: (String) -> Unit) {
     var text by remember(value) { mutableStateOf(value) }
     val focus = LocalFocusManager.current
     // what wasn't taken (a port that isn't one) goes back to what it was; a change comes back as a new value
-    val apply by rememberUpdatedState { if (text != value) { set(text); text = value } }
-    DisposableEffect(Unit) { onDispose { apply() } }
+    val apply by rememberUpdatedState { done: Boolean -> if (text != value) { if (done || leave()) set(text); text = value } }
+    DisposableEffect(Unit) { onDispose { apply(false) } }
     // a tap anywhere on the row types (Randal, 2026-12-15: only the text line took taps, a thin strip when empty)
     val fr = remember { FocusRequester() }
     val kb = LocalSoftwareKeyboardController.current
@@ -613,8 +614,8 @@ internal fun SpotField(label: String, value: String, number: Boolean = false, ca
                 capitalization = if (caps) KeyboardCapitalization.Characters else KeyboardCapitalization.None, autoCorrectEnabled = false,
                 keyboardType = if (number) KeyboardType.Number else if (caps) KeyboardType.Text else KeyboardType.Uri, imeAction = ImeAction.Done,
             ),
-            keyboardActions = KeyboardActions(onDone = { apply(); focus.clearFocus() }),
-            modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(fr).onFocusChanged { if (!it.isFocused) apply() },
+            keyboardActions = KeyboardActions(onDone = { apply(true); focus.clearFocus() }),
+            modifier = Modifier.weight(1f).fillMaxHeight().focusRequester(fr).onFocusChanged { if (!it.isFocused) apply(false) },
             decorationBox = { field ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                     if (text.isEmpty()) Text("tap to type", color = Dim.copy(alpha = 0.5f), fontSize = 13.sp)

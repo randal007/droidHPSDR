@@ -1,6 +1,6 @@
 """The WSPR beacon on this PC, against the simulated radio: when it keys, how strong, what ends it, what it refuses. (Decoding
 and when it sends: tools/wspr/build.sh.) Run by tools/host-test/run.sh; WSPR's clock jumps from slot to slot, about 4 minutes."""
-import subprocess,time,os,shutil,sys,threading,queue
+import subprocess,socket,time,os,shutil,sys,threading,queue
 S=sys.argv[1]; P=S+'/props-wspr'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
 # the simulator with a matched antenna and a WSPR band (the plain one's SWR is 7: the beacon would stop)
 BAND=os.path.abspath('build-android/wspr/bandsim')
@@ -60,6 +60,9 @@ try:
         cmd(do); w(1.2); cmd('wc 0 0 tx|1'); w(1.6); st(); ck(f'{what}: says so at once, and is off',on()=='0' and T[0]=='0' and T[5]==y,T); cmd(undo); w(1.2)
     # --- PTT held when its slot begins: left out, and it goes on
     cmd('wc 0 0 tx|1'); w(.8); cmd('ptt 0 1'); w(.5); st(); ck('PTT while it waits: off (you have the radio)',T[0]=='0' and T[5]=='29',T); cmd('ptt 0 0'); w(.6)
+    # --- a CAT program transmits while it waits, and is gone: that ends the program's own, the beacon goes on waiting
+    cmd('cat 0 1','cat 3 1'); w(1); k=socket.create_connection(('127.0.0.1',19090),3); cmd('wc 0 0 tx|60'); w(1.5); k.sendall(b'TX;'); w(.5); a=on(); k.close(); w(1.2); b=on(); st()
+    ck('a CAT program goes away while it transmits: receive, and the waiting beacon is still on',a+b=='10' and T[0]=='60',(a,b,T)); cmd('wc 0 0 tx|0','cat 0 0'); w(.5)
 finally:
     for p in (app,sim):
         try: p.kill()

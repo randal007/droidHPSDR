@@ -73,7 +73,7 @@ object Ft8 {
     val msgs = mutableStateListOf<Msg>()           // oldest first, at most KEEP
     private const val KEEP = 600
     val sent = mutableStateListOf<Msg>()           // what went out
-    private val seen = HashSet<String>()           // slot|text: a decode seen again (Remote reconnects) isn't added
+    private val seen = LinkedHashMap<String, Long>()   // slot|text, when: a decode seen again (Remote reconnects) isn't added
     val status = MutableStateFlow("0,0,0,0,-200,0")
     private val bands = BandLog()
     val rxHz = MutableStateFlow(1500)
@@ -172,11 +172,13 @@ object Ft8 {
                     if (sent.size > 100) sent.removeAt(0)
                     continue
                 }
-                if (!seen.add("${m.slot}|${m.text}")) continue
+                if (seen.putIfAbsent("${m.slot}|${m.text}", now) != null) continue
                 val on = bands.of(m.slot, now) ?: band
                 if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
                 Ft8Stations.add(m, on, Spots.call.value)
             }
+            // a slot is only a time of day: tomorrow's is another one
+            while (seen.isNotEmpty() && now - seen.values.first() > 12 * 3_600_000L) seen.remove(seen.keys.first())
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()

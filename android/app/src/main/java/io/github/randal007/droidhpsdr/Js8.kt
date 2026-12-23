@@ -3,8 +3,6 @@ package io.github.randal007.droidhpsdr
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.media.AudioManager
-import android.media.ToneGenerator
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,7 +139,7 @@ internal object Js8 {
         if (isOpen) return
         isOpen = true
         start()
-        AppRadio.open { FREQS.map { it.hz } + GHOSTNET.map { it.hz } + listOf(opts.value.custom).filter { it > 0 } }
+        AppRadio.open(also = { GHOSTNET.map { it.hz } + listOf(opts.value.custom).filter { it > 0 } }) { FREQS.map { it.hz } }
     }
 
     private fun start() {
@@ -262,16 +260,12 @@ internal object Js8 {
         if (opts.value.alerts and INBOX != 0) beep(2)
     }
 
-    private var beeper: ToneGenerator? = null
     private var beeped = 0L
     fun beep(n: Int, always: Boolean = false) {
         val t = SystemClock.elapsedRealtime()
-        if (!always && (opts.value.alerts and BEEP == 0 || t - beeped < 3000 || book.sending.state == 2)) return
+        if (!always && (opts.value.alerts and BEEP == 0 || t - beeped < 3000 || book.sending.state == 2 || Tx.v.value[Tx.ON_AIR] != 0.0)) return   // not into an open mic
         beeped = t
-        try {
-            val g = beeper ?: ToneGenerator(AudioManager.STREAM_MUSIC, 60).also { beeper = it }
-            g.startTone(if (n > 2) ToneGenerator.TONE_CDMA_ABBR_ALERT else if (n > 1) ToneGenerator.TONE_PROP_BEEP2 else ToneGenerator.TONE_PROP_BEEP)
-        } catch (_: RuntimeException) { beeper = null }      // the phone has no tone to give now
+        Native.phoneBeep(n)
     }
 
     // ---- the chats

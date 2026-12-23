@@ -106,6 +106,7 @@ add_library(droidhpsdr SHARED
   app/oc.c                       #     oc_menu.c: the OC outputs
   app/midi_app.c                 #     the controllers' messages, "MIDI may transmit"
   app/audio_aaudio.c
+  app/phone_beep.c
   app/autogain.c
   app/demo.c
   app/dsp.c
