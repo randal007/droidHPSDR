@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "recorder.h"
 #include "remote_sound.h"
 
 #define RING (48000 * 2)         /* 2 s */
@@ -76,6 +77,7 @@ void rs_mute(int on) { atomic_store(&muted, on); }
 void rs_monitor(int on) { atomic_store(&monitor, on); }
 
 static void push(const float *v, int n) {
+  rec_feed(v, n);                               /* the Recorder, if it's on */
   unsigned in = atomic_load_explicit(&in_pt, memory_order_relaxed);
   unsigned out = atomic_load_explicit(&out_pt, memory_order_acquire);
   if (in - out + (unsigned)n > RING - 4) { atomic_fetch_add(&st_over, 1); return; }   /* nobody plays it */

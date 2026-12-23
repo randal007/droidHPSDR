@@ -232,6 +232,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
             }
+            RecMark(Modifier.align(Alignment.TopEnd).padding(top = 84.dp, end = 12.dp))
             // over the sheets: AmpView keys the radio and covers the middle of the screen (code review)
             TxWarnings(Modifier.align(Alignment.Center).padding(bottom = 40.dp))
             PsZeroAttWarning()   // M7 step 4: PureSignal on with TX ATT 0 dB (deskHPSDR's warning)

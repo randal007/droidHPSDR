@@ -127,6 +127,7 @@ add_library(droidhpsdr SHARED
   apps/ft8/ft8_decode.c          #     the decoder's interface
   apps/ft8/ft8_qso.c             #     the auto sequence: which message is next
   apps/ft8/ft8_tx.c              #     its tones, keyed through transmit.c
+  app/recorder.c                 # the Recorder app's sound
   apps/common/app_tap.c          # the receiver's sound for the apps (shared)
   apps/common/app_tx.c           # the apps' way to the transmitter (shared)
   apps/common/audio_wf.c         # the apps' audio waterfall (shared)

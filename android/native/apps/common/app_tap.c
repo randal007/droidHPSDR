@@ -15,6 +15,7 @@
  */
 #include "app_tap.h"
 #include "audio_wf.h"
+#include "recorder.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -60,17 +61,24 @@ static double wall(void) {
   return t.tv_sec + t.tv_nsec * 1e-9;
 }
 
-int droid_rx_tap_on(void) { return atomic_load(&listening) || tci_audio_is_active(); }
+int droid_rx_tap_on(void) { return atomic_load(&listening) || rec_is_on() || tci_audio_is_active(); }
 
 void droid_rx_tap(struct _receiver *r, const float *samples, unsigned frames) {
   RECEIVER *rx = (RECEIVER *)r;
   if (tci_audio_is_active()) tci_audio_rx_block(rx, samples, frames);
-  if (!atomic_load(&listening) || rx != active_receiver || frames == 0) return;
+  if ((!atomic_load(&listening) && !rec_is_on()) || rx != active_receiver || frames == 0) return;
   /* the AF volume out again (receiver.c rx_set_af_gain); TCI's own scale too */
   double v = rx->volume;
   if (v <= -39.5) { atomic_store(&muted, 1); atomic_store(&need_reset, 1); return; }
   atomic_store(&muted, 0);
   double back = 1.0 / ((v > 0 ? 1.0 : pow(10.0, 0.05 * v)) * (rx->tci_rxaudio_scale > 0 ? rx->tci_rxaudio_scale : 1.0));
+  if (rec_is_on()) {                      /* the Recorder: all of its bandwidth */
+    float m[frames];
+    int c = rx->audio_channel;
+    for (unsigned i = 0; i < frames; i++) m[i] = (float)(back * (c == LEFT ? samples[2 * i] : c == RIGHT ? samples[2 * i + 1] : 0.5f * (samples[2 * i] + samples[2 * i + 1])));
+    rec_feed(m, (int)frames);
+    if (!atomic_load(&listening)) { atomic_store(&need_reset, 1); return; }
+  }
   float out[frames / 4 + 2];
   int ch = rx->audio_channel;
   int n = 0;

@@ -17,7 +17,7 @@ gcc -o "$OUT/cattest" $(ls "$OUT"/o/*.o | grep -v '/wspr_[a-z]*\.o$') "$OUT"/wsp
 tools/ft8/build.sh --robot >/dev/null 2>&1   # the radio simulator with FT8 stations that answer
 tools/wspr/build.sh --band >/dev/null      # ...and with a WSPR band
 tools/apps/build.sh; tools/text/build.sh -b 2>/dev/null   # ...and one that plays a sound file, for the newer apps
-gcc -O2 -Iandroid/native/app tools/host-test/sound_test.c android/native/app/remote_sound.c -lopus -lm -pthread -o "$OUT/soundtest"
+gcc -O2 -Iandroid/native/app tools/host-test/sound_test.c android/native/app/remote_sound.c android/native/app/recorder.c -lopus -lm -pthread -o "$OUT/soundtest"
 export WISDOM="$OUT/"
 [ -f "$OUT/wdspWisdom01" ] || "$OUT/cattest" > /dev/null
 # The tests, all at once: each in its own folder and its own private network (they use the same ports), with no root

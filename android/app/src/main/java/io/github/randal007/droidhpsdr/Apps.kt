@@ -129,7 +129,7 @@ private val APPS = mapOf(
     "cw" to AppCard("CW reader", "Morse to text", 0xFFFFC93D, 0xFFC08A10, "M3 12h1M8 12h7M19 12h1"),
     "swr" to AppCard("SWR scan", "antenna check", 0xFFFF7A4D, 0xFFB53A1C, "M4 5c3 0 4 13 8 13S17 5 20 5 M3 20h18"),
     "rec" to AppCard("Recorder", "record what you hear", 0xFFFF4D4D, 0xFF9C1D1D, "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0",
-        fill = "M8.6 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0"),
+        fill = "M8.6 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0", built = true),
     "chan" to AppCard("Channels", "saved frequencies", 0xFF8D7BFF, 0xFF4A3CB0, "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", built = true),
     "log" to AppCard("Log", "all your contacts", 0xFFA8845C, 0xFF654626, "M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M9 9h6M9 13h6", built = true),
     "web" to AppCard("Web page", "", 0xFF5B6B85, 0xFF2C374B,
@@ -195,7 +195,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, LOG, CHANNELS }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, LOG, CHANNELS, RECORDER }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -210,6 +210,7 @@ internal fun AppsBox(close: () -> Unit) {
     if (view == AppsView.PSK) { TextScreen(TextKind.PSK) { view = AppsView.GRID }; return }
     if (view == AppsView.RTTY) { TextScreen(TextKind.RTTY) { view = AppsView.GRID }; return }
     if (view == AppsView.CHANNELS) { ChannelsScreen({ view = AppsView.GRID }, close); return }
+    if (view == AppsView.RECORDER) { RecorderScreen { view = AppsView.GRID }; return }
     if (view == AppsView.LOG) { LogScreen(map = true) { view = AppsView.GRID }; return }
     if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA) { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
@@ -223,6 +224,7 @@ internal fun AppsBox(close: () -> Unit) {
             k == "rtty" -> view = AppsView.RTTY
             k == "oli" -> view = AppsView.OLIVIA
             k == "log" -> view = AppsView.LOG
+            k == "rec" -> view = AppsView.RECORDER
             k == "chan" -> view = AppsView.CHANNELS
             else -> note = "${APPS.getValue(k).name} isn't built yet"
         }

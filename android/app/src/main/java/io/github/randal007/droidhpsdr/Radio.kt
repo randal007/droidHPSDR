@@ -243,6 +243,7 @@ object Radio {
         Wspr.init(ctx)
         Digi.init(ctx)
         Channels.init(ctx)
+        Recorder.init(ctx)
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         askedSpan = span.value

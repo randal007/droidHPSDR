@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "remote_sound.h"
+#include "recorder.h"
 
 static int pass, fail;
 static void ck(const char *name, int ok, const char *info) {
@@ -238,7 +239,36 @@ static void mon(float *on, float *off) {
   opus_encoder_destroy(enc);
 }
 
+/* the Recorder: 48 to 24 kHz, nothing made up, nothing lost unless nobody takes it */
+static double rec_tone(double hz, int *n) {
+  short o[24000];
+  float x[1024];
+  double ph = 0, p = 0;
+  int got = 0, k;
+  rec_on(1);
+  for (int b = 0; b < 47; b++) { for (int i = 0; i < 1024; i++) { x[i] = 0.5f * (float)sin(ph); ph += 2 * M_PI * hz / 48000; } rec_feed(x, 1024); while ((k = rec_take(o, 500)) > 0) { for (int i = 0; i < k; i++) if (got + i > 100) p += o[i] * (double)o[i]; got += k; } }
+  *n = got;
+  rec_on(0);
+  return sqrt(p / (got - 101)) * M_SQRT2 / 32767;
+}
+static void recorder(void) {
+  char b[96];
+  int n, m;
+  float x[4800] = {0};
+  short o[4800];
+  double a = rec_tone(1000, &n), c = rec_tone(9000, &m), d = rec_tone(15000, &m);
+  snprintf(b, sizeof b, "%d of 24064, 1 kHz %.3f, 9 kHz %.3f, 15 kHz %.5f", n, a, c, d);
+  ck("recorder: all of it, half the rate, level kept, nothing folded back", n == 24064 && a > 0.495 && a < 0.505 && c > 0.48 && d < 0.0005, b);
+  rec_feed(x, 4800); m = rec_take(o, 4800); rec_on(1);
+  for (int i = 0; i < 100; i++) rec_feed(x, 4800);
+  int k = 0, r; while ((r = rec_take(o, 4800)) > 0) k += r;
+  snprintf(b, sizeof b, "off: %d; 10 s not taken: kept %d, lost %u", m, k, rec_lost());
+  ck("...off: nothing; not taken for 10 s: the first 8 are there and it says what's missing", m == 0 && k == 192000 && rec_lost() == 48000, b);
+  rec_on(0);
+}
+
 int main(void) {
+  recorder();
   {
     char b[120];
     int f;

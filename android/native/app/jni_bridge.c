@@ -14,6 +14,7 @@
 #include <string.h>
 #include <android/log.h>
 
+#include "recorder.h"
 #include "droid_app.h"
 #include "remote_sound.h"
 #include "remote_mic.h"
@@ -190,6 +191,15 @@ CALL1(agc, droid_agc, jint)
 JNIEXPORT void JNICALL FN(rit)(JNIEnv *env, jobject self, jboolean on, jlong hz) {
   (void)env; (void)self;
   droid_rit(on, hz);
+}
+/* the Recorder (recorder.h) */
+JNIEXPORT void JNICALL FN(recOn)(JNIEnv *env, jobject self, jboolean on) { rec_on(on); }
+JNIEXPORT jint JNICALL FN(recTake)(JNIEnv *env, jobject self, jshortArray to) {
+  jshort *p = (*env)->GetShortArrayElements(env, to, NULL);
+  if (!p) return 0;
+  int n = rec_take(p, (*env)->GetArrayLength(env, to));
+  (*env)->ReleaseShortArrayElements(env, to, p, 0);
+  return n;
 }
 JNIEXPORT void JNICALL FN(memory)(JNIEnv *env, jobject self, jboolean store, jint slot) {
   (void)env; (void)self;
