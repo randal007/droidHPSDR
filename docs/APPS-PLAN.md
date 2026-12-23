@@ -198,6 +198,15 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
 - **Not in it:** QPSK31 and PSK63 (not in OpenX6100 either).
 - **Tests:** `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 
+**Log, Channels and Recorder, built 2026-12-23:**
+- **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
+  know are kept), the map. The same screen opens from inside the apps, without the map.
+- **Channels** (`Channels.kt`): OpenX6100's list, as long as you like: name, frequency, mode, and here the filter and AGC too. A tap tunes and closes; the
+  handle on the left moves one; search, sort. The X6100's `channels.json` goes in and out. deskHPSDR's own M0-M9 stay in the Band sheet.
+- **Recorder** (`Recorder.kt`, native `app/recorder.c`): the receiver's sound as .m4a, 24 kHz, 48 kbit/s (22 MB an hour), without the AF volume; goes on under other
+  apps and with the screen off. In Remote it records what the phone gets, so PHONE has to be on. An .aac while it records, so a crash loses nothing.
+  Play, jump about, rename, share (`Share.kt`), save a copy, delete. **Not in it:** the X6100 can play a recording on its speaker; here it plays on the phone only.
+
 **SWR scan: researched 2026-12-23, not built; Randal decides** (they're wary of it for the radio's sake, and "we might just delete that app"):
 - **What it is:** a carrier stepped across the band into whatever is connected: 50 steps, round and round while it runs. OpenX6100 does it at 5 W and leaves the stepping to the
   X6100's own firmware, which was built for it. The HL2 has nothing like it: we would step the frequency while transmitting.

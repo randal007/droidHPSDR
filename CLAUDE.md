@@ -512,6 +512,7 @@ every step, then report. Nothing may live only in this conversation.
   NB off and the app's frequency while it's open, all put back after; "Transmit is off" question), `AudioWaterfall.kt`,
   `WorldMap.kt`, `Ft8Log.kt` (one log).
 - **A new app: read docs/BUILDING-AN-APP.md first** (where things go, the native frame `apps/common/apps.h`, the lab, the nevers).
+- **Log, Channels, Recorder:** Kotlin only (`LogScreen.kt`, `Channels.kt`, `Recorder.kt`) but for `app/recorder.c`, fed by app_tap.c (Direct) and remote_sound.c (Remote).
 - **PSK31, RTTY, Olivia:** native `apps/text/` (commands and lines: `text_app.h`), Kotlin `TextQso.kt` (no Android in it), `TextApp.kt`, `TextScreen.kt`. Tests:
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
