@@ -86,7 +86,7 @@ int memory_tune = 0;
 int full_tune = 0;
 int OCfull_tune_time = 2800; // ms
 int high_swr_seen = 0;
-int pa_power = PA_5W;        /* droidHPSDR: upstream PA_1W; the HL2's own meter is 5 W (M7 picture M7) */
+int pa_power = PA_5W;        /* droidHPSDR: only compute_power's table; the reading is the HL2's own at any value */
 const int pa_power_list[] = {1, 5, 10, 15, 20, 25, 30, 50, 75, 100, 125, 200, 500, 1000};
 double pa_trim[11];
 double drive_max = 100.0;
@@ -944,7 +944,6 @@ void droid_tx_create(int pixels) {
   pa_wanted = 1;    /* radio.c's default; the props file decides */
   GetPropI0("pa_enabled", pa_wanted);
   pa_enabled = 0;   /* droid_tx_pa_allow() switches it on once transmitting is allowed */
-  GetPropI0("pa_power", pa_power);
   GetPropI0("mic_boost", mic_boost);
   GetPropI0("tx_filter_low", tx_filter_low);
   GetPropI0("tx_filter_high", tx_filter_high);
@@ -956,7 +955,6 @@ void droid_tx_create(int pixels) {
   GetPropF0("vox_hang", vox_hang);
   int split_saved = 0;
   GetPropI0("split", split_saved);   /* radio.c restores it; applied once the transmitter exists */
-  if (pa_power < PA_1W || pa_power > PA_5W + 12) pa_power = PA_5W;
   transmitter = tx_create_transmitter(CHANNEL_TX, pixels, pixels, 200);
   can_transmit = 1;
   transmitter->x = 0;
@@ -984,7 +982,6 @@ void droid_tx_save(void) {
   droid_ps_save();
   droid_cw_save();
   SetPropI0("pa_enabled", pa_wanted);
-  SetPropI0("pa_power", pa_power);
   SetPropI0("mic_boost", mic_boost);
   SetPropI0("tx_filter_low", tx_filter_low);
   SetPropI0("tx_filter_high", tx_filter_high);
@@ -1311,7 +1308,7 @@ void droid_tx_apply(int field, double v) {
   case TX_OUT_OF_BAND: tx_out_of_band_allowed = v != 0; break;
   case TX_MUTE_RX: mute_rx_while_transmitting = v != 0; break;
   case TX_PA: pa_wanted = v != 0; droid_tx_pa_allow(pa_allowed); break;
-  case TX_PA_POWER: pa_power = (int)clampd(v, 0, 13); reassign_pa_trim(); break;
+  case TX_PA_POWER: break;   /* older phones send it: the meter has one scale */
   /* radio_menu.c toggle_cb on enable_tx_inhibit; off again: the input no longer holds TX off
    * (old_protocol.c then clears the hardware source itself) */
   case TX_INHIBIT_EN: enable_tx_inhibit = v != 0; break;
@@ -1391,7 +1388,7 @@ void droid_tx_get(double *o) {
   o[TXS_UNDERRUN] = tx_fifo_underrun;
   o[TXS_OVERRUN] = tx_fifo_overrun;
   o[TXS_OUT_OF_BAND] = tx->out_of_band;
-  o[TXS_MAX_W] = pa_power_list[pa_power < 0 || pa_power > 13 ? 1 : pa_power];
+  o[TXS_MAX_W] = 8;   /* the bar's end, no choice (Randal, 2026-12-23): the HL2 is rated 5 W, Randal's gives 7 on 20 m */
   /* the flag, not hl2_pico_is_present(): that queues a VFO update each call, and this runs on every poll (the
    * server's settings page twice a second): with the radio stopped nothing empties the queue, and after a minute
    * every g_idle_add was dropped */
@@ -1449,11 +1446,13 @@ void droid_tx_poll(void) {
     unsigned fr = droid_mic_frames();
     float pk = droid_mic_peak();
     double secs = (t - log_us) / 1e6;
-    droid_log("TX %s: fwd %.2f W, SWR %.2f, ALC %.1f dB, WDSP mic %.1f dB, %s mic%s, drive %d (level %d), PA %s",
+    char ps[160];
+    droid_ps_line(ps, sizeof ps);
+    droid_log("TX %s: fwd %.2f W, SWR %.2f, ALC %.1f dB, WDSP mic %.1f dB, %s mic%s, drive %d (level %d), PA %s%s",
               tune ? "TUNE" : mox ? "MOX" : "VOX", transmitter->fwd, transmitter->swr, transmitter->alc,
               GetTXAMeter(transmitter->id, TXA_MIC_PK),
               transmitter->local_microphone ? "phone" : "HL2+", "", transmitter->drive, transmitter->drive_level,
-              pa_enabled ? "on" : "OFF");
+              pa_enabled ? "on" : "OFF", ps);
     if (transmitter->local_microphone)
       droid_log("TX phone mic: %.0f frames/s, peak %.3f", (fr - frames_then) / secs, pk);
     frames_then = fr;

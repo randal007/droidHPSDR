@@ -449,7 +449,7 @@ Which milestone each section belongs to: docs/ROADMAP.md.
 ### Pa menu (`src/pa_menu.c`)
 
 - [ ] Reset
-- [ ] MAX Power
+- [ ] MAX Power (not doing: no choice of scales; the TX meter shows the HL2's own reading, its bar is 0-8 W. Randal, 2026-12-23)
 - [ ] 1W  _(choice)_
 - [ ] 5W  _(choice)_
 - [ ] 10W  _(choice)_

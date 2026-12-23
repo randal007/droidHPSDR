@@ -202,8 +202,8 @@ internal fun PsDrawer(close: () -> Unit) {
             Seg(listOf("Calibrating only", "Also on voice"), if (voice) 1 else 0, k && auto) { setOn(Tx.PS_VOICE_ATT, it == 1) }
             Text(
                 if (!auto) "Turn Auto att. on to use this."
-                else if (voice) "As Thetis: also adjusts TX ATT while you talk, when the feedback leaves 128-181 or the ADC " +
-                    "overloads. PureSignal restarts for a moment each time. Not with OneShot or in CW."
+                else if (voice) "Also adjusts TX ATT while you talk, when the feedback leaves 128-181 or the ADC overloads, " +
+                    "and moves it along with the drive. Not with OneShot or in CW."
                 else "As deskHPSDR: adjusts TX ATT only during Two Tone or Noise. Run one again after changing band or drive.",
                 color = Dim, fontSize = 10.sp,
             )

@@ -85,6 +85,8 @@ static void store_tx_att_for_current_band(void) {
   }
 }
 
+void droid_ps_store_att(void) { store_tx_att_for_current_band(); }
+
 //
 // This is called periodically while a PS calibration source
 // (Two Tone or Noise) is active. If running PURESIGNAL
@@ -339,89 +341,14 @@ void droid_ps_generators_off(void) {
   }
 }
 
-/* droidHPSDR: Auto Attenuate on voice too. deskHPSDR's runs only with Two Tone / Noise
- * (ps_calibration_timer above), so after a change of drive the feedback stayed at 260-270 and the ADC
- * overloaded until the next Two Tone (Randal, 2026-12-06: an option, as Thetis does it). Same steps, but
- * only outside ps_menu.c's green range (128..181) so it doesn't hunt, on a new feedback level or an ADC
- * overload; after an overload it doesn't lower TX ATT below that for a minute (same band and drive), or the two
- * would chase each other. Not with OneShot (it would lose the held correction). Loop thread, as the timer. */
-static void voice_auto_att(void) {
-  static long long next_us, quiet_until_us;   /* the next step; no overload counted before */
-  static int step;                            /* 0 watching, 1 PS reset due, 2 PS resume due */
-  static int tries, ovf_att, ovf_drive, ovf_band;
-  static long long ovf_until_us;
-  static gint ovf;
-  static int was_on;
-  long long t = g_get_monotonic_time();
-  int mode = vfo_get_tx_mode();
-  int on = voice_att && !ps_off_by_user && !transmitter->ps_oneshot &&
-           transmitter->puresignal && transmitter->auto_on && radio_is_transmitting() && !tune &&
-           !transmitter->twotone && !transmitter->noise && mode != modeCWU && mode != modeCWL;
-  if (!on) {
-    if (step == 2 && transmitter->puresignal && !ps_off_by_user && !transmitter->twotone && !transmitter->noise && !tune)
-      tx_ps_resume(transmitter);              /* the over ended between reset and resume */
-    step = 0;
-    was_on = 0;
-    return;
-  }
+/* for transmit.c's line once a second on the air: how PureSignal does */
+void droid_ps_line(char *buf, int size) {
+  buf[0] = 0;
+  if (!transmitter->puresignal) return;
   int info[INFO_SIZE];
-  if (!was_on) {                              /* the gain is still the receiver's for a moment */
-    was_on = 1;
-    quiet_until_us = t + 500000;
-    next_us = t;
-    tx_ps_getinfo(transmitter, info);
-    tries = info[7];
-  }
-  if (t < next_us) return;
-  next_us = t + 100000;
-  if (step == 1) {
-    tx_ps_reset(transmitter);
-    step = 2;
-    return;
-  }
-  if (step == 2) {
-    tx_ps_resume(transmitter);
-    step = 0;
-    quiet_until_us = t + 500000;
-  }
   tx_ps_getinfo(transmitter, info);
-  gint events = g_atomic_int_get(&hl2_adc0_ovf_events);
-  if (t < quiet_until_us) {
-    ovf = events;
-    tries = info[7];
-    return;
-  }
-  int delta = 0;
-  if (events != ovf) {
-    delta = 6;
-    /* info[7] counts every calibration tried (info[5] only those that worked, which a level far off may never
-     * give); info[0] bit 0: that one didn't measure the level (code review) */
-  } else if (info[7] != tries && !(info[0] & 1) && (info[4] > 181 || info[4] < 128)) {
-    if (info[4] > 275) delta = 15;
-    else if (info[4] < 25) delta = -15;
-    else delta = (int)lround(20.0 * log10((double)info[4] / 152.293));
-  }
-  int overload = events != ovf;
-  ovf = events;
-  tries = info[7];
-  int band = vfo[vfo_get_tx_vfo()].band;
-  int att = transmitter->attenuation + delta;
-  att = att < -29 ? -29 : att > 31 ? 31 : att;   /* the HL2's range */
-  if (overload) {
-    ovf_att = att;
-    ovf_drive = transmitter->drive;
-    ovf_band = band;
-    ovf_until_us = t + 60000000;
-  } else if (delta < 0 && t < ovf_until_us && band == ovf_band && transmitter->drive == ovf_drive && att < ovf_att) {
-    att = transmitter->attenuation < ovf_att ? transmitter->attenuation : ovf_att;
-  }
-  if (att == transmitter->attenuation) return;
-  droid_log("PS auto att. on voice: feedback %d, TX ATT %d -> %d dB", info[4], transmitter->attenuation, att);
-  transmitter->attenuation = att;
-  store_tx_att_for_current_band();
-  schedule_high_priority();
-  schedule_transmit_specific();
-  step = 1;
+  snprintf(buf, (size_t)size, ", PS feedback %d, TX ATT %d dB, %s, %d calibrations (%d good), ADC overloads %d", info[4], transmitter->attenuation,
+           info[14] ? "correcting" : "NOT correcting", info[7], info[5], g_atomic_int_get(&hl2_adc0_ovf_events));
 }
 
 void droid_ps_refused(void) { atomic_fetch_add(&gen_refused, 1); }
@@ -431,7 +358,7 @@ void droid_ps_refused(void) { atomic_fetch_add(&gen_refused, 1); }
 void droid_ps_poll(void) {
   droid_netcheck_poll();
   if (transmitter == NULL || !can_transmit) return;
-  voice_auto_att();
+  droid_ps_voice_att(voice_att && !ps_off_by_user);   /* ps_voice_att.c */
   if (!transmitter->twotone && !transmitter->noise) return;
   if (radio_is_transmitting()) {
     gen_keyed = 1;

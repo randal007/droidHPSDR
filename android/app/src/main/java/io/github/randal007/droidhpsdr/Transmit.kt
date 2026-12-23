@@ -121,15 +121,13 @@ object Tx {
     /** deskHPSDR's band numbers (band.h) of the HL2's HF bands, for the PA page */
     val PA_BANDS = listOf("160m" to 2, "80m" to 3, "60m" to 4, "40m" to 5, "30m" to 6, "20m" to 7, "17m" to 8,
         "15m" to 9, "12m" to 10, "10m" to 11, "6m" to 13)
-    /** pa_power_list[] (radio.c) and the indexes the PA page offers */
-    val METER_SCALES = listOf("1 W" to 0, "5 W" to 1, "10 W" to 2, "100 W" to 9)
     val TIMEOUTS_MIN = listOf(1, 2, 3, 5, 10, 0)
     val MIC_SOURCES = listOf("HL2+ jack", "Phone", "Bluetooth")
 
     val v = MutableStateFlow(DoubleArray(COUNT).also {
         it[TIMEOUT] = 120.0; it[DRIVE] = 50.0; it[TUNE_DRIVE] = 2.0; it[DRIVE_PER_BAND] = 1.0; it[SWR_ALARM] = 3.0
         it[FILTER_LOW] = 100.0; it[FILTER_HIGH] = 2900.0; it[MUTE_RX] = 1.0; it[PA] = 1.0; it[PA_POWER] = 1.0
-        it[MAX_W] = 5.0; it[SWR] = 1.0; it[ALC] = -100.0; it[MIC] = -100.0; it[VOX_HANG] = 250.0; it[VOX_THRESH] = 0.001
+        it[MAX_W] = 8.0; it[SWR] = 1.0; it[ALC] = -100.0; it[MIC] = -100.0; it[VOX_HANG] = 250.0; it[VOX_THRESH] = 0.001
         it[MON_GAIN] = -6.0; it[MON_POST] = 1.0
         it[PS_TOLERANCE] = 2.0; it[PS_DELAY] = 150.0; it[PS_SETPK] = 0.24; it[PS_ZERO_WARN] = 1.0
         // radio.c's CW defaults
@@ -529,15 +527,14 @@ internal fun TxMeterCard(modifier: Modifier) {
         .padding(horizontal = 11.dp, vertical = 9.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(if (fwd < 10) "%.1f W".format(fwd) else "%.0f W".format(fwd), color = Txt, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            Text("HL2 out · ${maxW.roundToInt()} W scale", color = Dim, fontSize = 10.5.sp)
+            Text("HL2 out", color = Dim, fontSize = 10.5.sp)
         }
         Spacer(Modifier.height(4.dp))
         SegBar(fwd / maxW, 15, 24) { p -> if (p < 0.8) Grn else if (p < 0.92) Amb else Red }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (i in 0..5) {
-                val w = maxW * i / 5
-                val t = if (maxW < 5) "%.1f".format(w) else "%.0f".format(w)
-                Text(if (i == 5) "$t W" else t, color = Dim, fontSize = 8.5.sp)
+            for (i in 0..4) {
+                val t = "%.0f".format(maxW * i / 4)
+                Text(if (i == 4) "$t W" else t, color = Dim, fontSize = 8.5.sp)
             }
         }
         val swr = v[Tx.SWR]
@@ -771,7 +768,7 @@ internal fun PaSheet() {
     Text("deskHPSDR's PA menu", color = Dim, fontSize = 11.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1.4f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Label("PA CALIBRATION PER BAND (dB · 38.8 = full 5 W)")
+            Label("PA CALIBRATION PER BAND (dB · 38.8 = full power)")
             Tx.PA_BANDS.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     pair.forEach { (name, b) ->
@@ -784,10 +781,7 @@ internal fun PaSheet() {
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label("METER FULL SCALE")
-            val sel = Tx.METER_SCALES.indexOfFirst { it.second == v[Tx.PA_POWER].toInt() }.coerceAtLeast(0)
-            Seg(Tx.METER_SCALES.map { it.first }, sel, h = 30) { Tx.set(Tx.PA_POWER, Tx.METER_SCALES[it].second.toDouble()) }
-            Text("The HL2 measures its own output (the XPA125B's input), so 5 W. The amplifier shows its own power and SWR.",
+            Text("The TX meter shows what the HL2 measures at its own output (about 5-7 W at full drive). An amplifier shows its own power and SWR.",
                 color = Dim, fontSize = 10.5.sp)
             SmallButton("Reset to 38.8", Modifier.fillMaxWidth()) { Tx.PA_BANDS.forEach { (_, b) -> Tx.set(Tx.PA_CAL0 + b, 38.8) } }
             // pa_menu.c Save / Import with band.c's own file (pa_calibration_<radio>.props, in the app's folder)

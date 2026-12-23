@@ -120,7 +120,7 @@ the monitor/sidetone audio through `old_protocol_iq_audio_samples()`.
 | Enable external TxInhibit / AutoTune input | IO board inputs that block TX / start a tune | **build** |
 | HL2 5W PA enable (`pa_enabled`) | the HL2's own PA on; off = only the low-level exciter output | **build**, off until the first low-drive test |
 | PA calibration per band | dB, minimum 38.8 = full 5 W on the HL2 | **build** (PA page) |
-| MAX Power (1 W ... 1 kW) | the watt meter's full scale only | **build**: 5 W, or 100 W with the XPA125B |
+| MAX Power (1 W ... 1 kW) | the watt meter's full scale only | not doing (Randal, 2026-12-23): no choice, the bar is always 0-8 W, the HL2's own output (it reported 7.0 W on 20 m) |
 | Watt meter calibrate | user-measured pairs, interpolated (`compute_power`) | **build** |
 | Transmit out of band | turns off both out-of-band locks (above) | **build**, off |
 | SWR protection, SWR alarm at | warning above the alarm; with protection, drive → 0 (not while tuning) | **build**, protection on by default |

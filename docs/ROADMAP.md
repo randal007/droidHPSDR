@@ -6,6 +6,15 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-23, evening:* **"Auto att. on voice" is improved** (Randal: "Let's review puresignal and our auto att on voice"; its own file now,
+`app/ps_voice_att.c`, which says how it decides). Found in the server's log of 12-19: Two Tone at drive 4-8, then voice at 22-24 is 5-7 dB
+stronger, so the ADC overloaded and TX ATT climbed in blind 6 dB steps, each dropping the correction. Now TX ATT moves with the drive
+at once, a stray overload flag is ignored, small steps keep the correction, and the once-a-second TX log line has the feedback, TX ATT,
+correcting or not, and the overloads. Tested on the PC with WDSP's real PureSignal, a made-up voice and amplifier (`tools/ps/build.sh`, 16 checks); **not on the
+radio**. **The TX meter's scale choice is gone** (Randal: it should show what the radio really puts out): always 0-8 W, the HL2's
+own reading (7.0 W reported on 20 m in TUNE, 12-19). **Next:** install with the three apps below (ask Randal), then **radio test: Two Tone at
+drive 5, then talk at 24; stay on the air and move the drive; then read the log** (`journalctl --user -u droidhpsdr-server | grep -E "PS auto|TX MOX"`).
+
 *2026-12-23, later:* **WSPR is built** (OpenX6100's WSPR app; APPS-PLAN.md "WSPR"): decoder, beacon, WSPRnet, who heard you, on
 the shared map and waterfall. Tested on the PC and the virtual phone with a simulated band; **not on the S26, not on the air
 yet**. LINK_PROTO 12: app and server go together. **Code review of FT8, JS8 and WSPR
@@ -125,7 +134,7 @@ now, waiting for his checks.
     Two Tone timer and our "on voice" one; the overload steps; a drive change between Two Tone and voice made it hunt
     on 2026-12-19), how well the correction does (AmpView, the TX shoulders with MON, Two Tone IMD), and anything else
     PureSignal could do better. WDSP's calcc and deskHPSDR's src/ stay as upstream has them: what we can change is our
-    own code (puresignal.c's voice auto att.) and the settings deskHPSDR offers (Ints/Spi, delays, Set Pk, tolerance).
+    own code (ps_voice_att.c, improved 2026-12-23, see "Now") and the settings deskHPSDR offers (Ints/Spi, delays, Set Pk, tolerance).
 
 *Offload 2026-12-15 (night).* Branch `m3-app`, pushed, tree clean; `master` is still at M1.
 

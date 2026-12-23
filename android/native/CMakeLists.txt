@@ -90,6 +90,7 @@ add_library(droidhpsdr SHARED
   ${UPSTREAM}/vox.c
   ${UPSTREAM}/sintab.c
   app/transmit.c                 #     radio.c's transmit functions + droidHPSDR's safety
+  app/ps_voice_att.c
   app/puresignal.c               #     ps_menu.c: PureSignal (M7 step 4)
   app/cw.c                       #     cw_menu.c: CW, the HL2+'s keyer (M7 step 3)
   ${UPSTREAM}/rigctl.c           # M8: deskHPSDR's CAT server, unchanged

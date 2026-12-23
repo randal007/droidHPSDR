@@ -410,6 +410,9 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   `adb shell screenrecord --time-limit 40 /sdcard/Download/x.mp4`.
   Randal on Remote Control: send pictures with SendUserFile as JPEG.
 
+**PureSignal's Auto att. on voice** is ours: `app/ps_voice_att.c`; after a change run `tools/ps/build.sh` (WDSP's real PureSignal, a made-up voice and
+amplifier, 40 s). `ps_calibration_timer` (Two Tone / Noise) stays deskHPSDR's copy.
+
 **Test without a phone or radio:** `tools/host-test/run.sh` builds the native
 side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX,
 XVTR, PS, the remote server (remote, sound) and its transmit safety (txsafe) at once (about 2 minutes; `TESTS="tx xvtr"` picks, `JOBS=1` shows
