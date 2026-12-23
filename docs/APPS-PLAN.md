@@ -199,7 +199,7 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
 - **Tests:** `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 
 **SWR scan: researched 2026-12-23, not built; Randal decides** (they're wary of it for the radio's sake, and "we might just delete that app"):
-- **What it is:** a carrier stepped across the band into whatever is connected, 50 to 100 steps. OpenX6100 does it at 5 W and leaves the stepping to the
+- **What it is:** a carrier stepped across the band into whatever is connected: 50 steps, round and round while it runs. OpenX6100 does it at 5 W and leaves the stepping to the
   X6100's own firmware, which was built for it. The HL2 has nothing like it: we would step the frequency while transmitting.
 - **The risk is real but not measured by anyone:** in the HL2 group (Aug 2025) one owner's HL2, fine with 7 W, "smelled burnt" after a mismatch while
   tuning a loop and gave 1.8 W afterwards; what broke isn't in the thread. Nobody, the designer included, gives a safe power or time into a bad SWR, and neither the
