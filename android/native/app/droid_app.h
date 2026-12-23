@@ -248,7 +248,7 @@ void droid_ps_save(void);
 void droid_ps_sample_rate(int rate);           /* the receivers' rate changed (stream stopped) */
 void droid_ps_started(void);                   /* loop thread, after a start: PS back on if it was */
 void droid_ps_refused(void);                   /* the screen shows why (TXS_REFUSED) */
-void droid_ps_voice_att(int wanted);           /* ps_voice_att.c, from droid_ps_poll */
+void droid_ps_voice_att(int wanted, int off);         /* ps_voice_att.c, from droid_ps_poll */
 void droid_ps_store_att(void);                 /* TX ATT into the band's settings */
 void droid_ps_line(char *buf, int size);       /* for the log, once a second on the air; empty with PS off */
 void droid_ps_poll(void);                      /* loop thread: Two Tone / Noise end with the transmission */

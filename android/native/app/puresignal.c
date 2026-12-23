@@ -358,7 +358,12 @@ void droid_ps_refused(void) { atomic_fetch_add(&gen_refused, 1); }
 void droid_ps_poll(void) {
   droid_netcheck_poll();
   if (transmitter == NULL || !can_transmit) return;
-  droid_ps_voice_att(voice_att && !ps_off_by_user);   /* ps_voice_att.c */
+  /* switched off between its reset and its resume, ps_calibration_timer leaves PureSignal stopped (code review) */
+  static int gen_before;
+  int gen = transmitter->twotone || transmitter->noise;
+  if (gen_before && !gen && transmitter->puresignal && !transmitter->ps_oneshot && !ps_off_by_user && !tune) tx_ps_resume(transmitter);
+  gen_before = gen;
+  droid_ps_voice_att(voice_att, ps_off_by_user);   /* ps_voice_att.c */
   if (!transmitter->twotone && !transmitter->noise) return;
   if (radio_is_transmitting()) {
     gen_keyed = 1;

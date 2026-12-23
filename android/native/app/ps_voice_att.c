@@ -9,7 +9,8 @@
  *     amplifier that isn't quite linear is put right by the next measurement.
  *   - A level outside ps_menu.c's green range (128..181): TX ATT by what is missing. Inside it nothing, so it doesn't hunt.
  *   - Overload flags: one or two are ignored. More: +6 dB when the level isn't known yet; +3 dB when it was right, and
- *     then not lower than that for a minute (same band and drive), or the two would chase each other.
+ *     then not lower than that for a minute (same band and drive), or the two would chase each other. Flags that go on
+ *     with a feedback already too weak aren't about TX ATT: ignored.
  *   - A clipped or hardly heard feedback taught PureSignal a wrong curve: it starts again. Else the correction stays, and only the
  *     samples collected across the step are thrown away: PS is told "receive" for a moment (SetPSMox), as at the end of an over.
  * Not in CW or TUNE, nor with OneShot (it would lose the held correction). Loop thread. Test: tools/ps/build.sh.
@@ -44,23 +45,30 @@ static int drive_now(void) {
 static int in_range(double att) { return att < -29 ? -29 : att > 31 ? 31 : (int)lround(att); }   /* the HL2's */
 static double db(double ratio) { return 20 * log10(ratio); }
 
-void droid_ps_voice_att(int wanted) {
-  static int step, on_before, tries, fresh, hits, floor_att, floor_band = -1, floor_drive;
+/* wanted: the option "Also on voice"; off: PureSignal's OFF button was pressed */
+void droid_ps_voice_att(int wanted, int off) {
+  static int step, on_before, tries, fresh, hits, floor_att, floor_band = -1, floor_drive, band_before = -1;
   static gint ovf;
   static long long next_us, step_us, quiet_us, hit_us, floor_us;
   long long t = g_get_monotonic_time();
   int band = vfo[vfo_get_tx_vfo()].band, mode = vfo_get_tx_mode(), drive = drive_now(), air = radio_is_transmitting();
   if (band < 0 || band >= BANDS + XVTRS) return;
   int gen = transmitter->twotone || transmitter->noise;
-  int ready = wanted && transmitter->puresignal && transmitter->auto_on && !transmitter->ps_oneshot && !tune && !gen;
+  int ready = wanted && !off && transmitter->puresignal && transmitter->auto_on && !transmitter->ps_oneshot && !tune && !gen;
   int on = ready && air && mode != modeCWU && mode != modeCWL;
   int att = transmitter->attenuation;
 
   if (!on) {                                    /* whatever was begun is ended: never left without PS */
-    if (step == RESUME && wanted && transmitter->puresignal && !tune && !gen) tx_ps_resume(transmitter);
+    if (step == RESUME && !off && transmitter->puresignal && !tune && !gen) tx_ps_resume(transmitter);
     if (step == HOLD && air) tx_ps_mox(transmitter, 1);
-    if (step != RESET) step = IDLE;             /* a reset still due waits for the next over */
+    /* a reset still due waits for the next over, unless PureSignal starts anew anyway or the band is another */
+    if (step != RESET || !ready || band != band_before) step = IDLE;
     on_before = 0;
+  }
+  if (band != band_before && !air) {            /* A<>B and A>B leave the other band's TX ATT in place (vfo.c) */
+    if (ready) vfo_apply_ps_tx_att();
+    att = transmitter->attenuation;
+    band_before = band;
   }
   /* set by Two Tone, by hand, or first seen: right for the drive of now */
   if ((gen && transmitter->puresignal && transmitter->auto_on) || ref[band].drive <= 0 || ref[band].att != att) {
@@ -118,7 +126,7 @@ void droid_ps_voice_att(int wanted) {
       att = in_range(att + (level > CLIPPING ? 9 : level < BAD_LO ? -15 : db(level / RIGHT)));   /* clipped: more than it says */
       if (att < floor_att && t < floor_us && band == floor_band && drive == floor_drive) att = was < floor_att ? was : floor_att;
       why = "level";
-    } else if (hits >= 3) {
+    } else if (hits >= 3 && !(fresh && level < GREEN_LO)) {
       att = in_range(att + (fresh ? 3 : 6));
       bad = 1;
       why = "ADC overload";

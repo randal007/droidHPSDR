@@ -31,12 +31,14 @@ _Atomic int tune;
 volatile gint hl2_adc0_ovf_events;
 atomic_int droid_drive_cap = 100;
 static long long now_us;
+static int want = 1, off, tap, tapped, band_att[BANDS];
 static int on_air, mode = modeUSB, resets, stored, ps_mox, ps_auto = 1;
 gint64 g_get_monotonic_time(void) { return now_us; }
 int radio_is_transmitting(void) { return on_air; }
 int vfo_get_tx_mode(void) { return mode; }
 int vfo_get_tx_vfo(void) { return 0; }
 void droid_ps_store_att(void) { stored = tx_.attenuation; }
+void vfo_apply_ps_tx_att(void) { if (band_att[vfo[0].band]) tx_.attenuation = band_att[vfo[0].band]; }
 void schedule_high_priority(void) {}
 void schedule_transmit_specific(void) {}
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); printf("    %6.2f s  ", now_us / 1e6); vprintf(f, a); puts(""); va_end(a); }
@@ -113,14 +115,15 @@ static struct over talk(double secs, double when, int drive, int flags) {
     if (fabs(tx_.attenuation - ideal()) > 2) r.settled = -1;
     else if (r.settled < 0) r.settled = at;
     now_us += N * 1000000LL / 48000;
-    droid_ps_voice_att(1);
+    droid_ps_voice_att(want, off);
+    if (tap && !ps_auto) { want = tap = 0; tapped++; }   /* the finger on "Calibrating only", in the middle of a restart */
     usleep(2600);                               /* four times as fast as life; WDSP calculates in its own thread */
   }
   on_air = 0;
   tx_ps_mox(&tx_, 0);
   memset(txs, 0, sizeof txs);
   for (int i = 0; i < 20; i++) pscc(CH, 1024, txs, txs);
-  for (int i = 0; i < 30; i++) { now_us += 100000; droid_ps_voice_att(1); }
+  for (int i = 0; i < 30; i++) { now_us += 100000; droid_ps_voice_att(want, off); }
   r.resets = resets - r0;
   printf("    settled %.1f s, clipping %.1f s, uncorrected %.1f s, %d restarts, TX ATT %d (right: %.1f)\n", r.settled, r.clip, r.uncorrected,
          r.resets, tx_.attenuation, ideal());
@@ -128,7 +131,7 @@ static struct over talk(double secs, double when, int drive, int flags) {
 }
 static int bad, count;
 static void check(int ok, const char *what) { count++; if (!ok) bad++; printf("%s  %s\n", ok ? "ok  " : "FAIL", what); fflush(stdout); }
-static void receive(double secs) { for (int i = 0; i < secs * 10; i++) { now_us += 100000; droid_ps_voice_att(1); } }
+static void receive(double secs) { for (int i = 0; i < secs * 10; i++) { now_us += 100000; droid_ps_voice_att(want, off); } }
 static int right(void) { return fabs(tx_.attenuation - ideal()) <= 2; }
 
 int main(void) {
@@ -195,6 +198,26 @@ int main(void) {
   tx_.auto_on = 1; mode = modeCWU; on_air = 1; receive(2);
   check(tx_.attenuation == att, "keyed in CW: nothing");
   on_air = 0; mode = modeUSB; receive(1);
+
+  /* A<>B: the other band's TX ATT is still set, its own is saved */
+  band_att[band40] = 3; tx_.attenuation = -8; set_drive(24); receive(1);
+  vfo[0].band = band40; receive(1); set_drive(12); receive(1);
+  check(tx_.attenuation == 0, "A<>B, then the drive: from the new band's own TX ATT");
+  vfo[0].band = band20; set_drive(24); tx_.attenuation = -8; receive(1);
+
+  /* flags without end that TX ATT doesn't cure */
+  talk(8, 0, 0, 0);
+  long long until = now_us + 60000000; int start = tx_.attenuation;
+  while (now_us < until) talk(4, 1, 0, 4);
+  check(tx_.attenuation <= start + 6, "overload flags without end: TX ATT doesn't climb away");
+
+  /* the option switched off, or Two Tone run, in the middle of a restart */
+  now_us += 70000000;
+  tx_.attenuation = -17; receive(1);
+  tap = 1;
+  talk(5, 0, 0, 0);
+  want = 1;
+  check(tapped == 1 && ps_auto, "switched to 'Calibrating only' in the middle of a restart: PureSignal goes on");
 
   /* an over that ends between any two steps: never left with PS stopped */
   int stopped = 0;

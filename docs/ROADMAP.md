@@ -10,7 +10,7 @@ next, what's waiting on whom. Session history lives in git and in
 `app/ps_voice_att.c`, which says how it decides). Found in the server's log of 12-19: Two Tone at drive 4-8, then voice at 22-24 is 5-7 dB
 stronger, so the ADC overloaded and TX ATT climbed in blind 6 dB steps, each dropping the correction. Now TX ATT moves with the drive
 at once, a stray overload flag is ignored, small steps keep the correction, and the once-a-second TX log line has the feedback, TX ATT,
-correcting or not, and the overloads. Tested on the PC with WDSP's real PureSignal, a made-up voice and amplifier (`tools/ps/build.sh`, 16 checks); **not on the
+correcting or not, and the overloads. Tested on the PC with WDSP's real PureSignal, a made-up voice and amplifier (`tools/ps/build.sh`, 19 checks); **not on the
 radio**. **The TX meter's scale choice is gone** (Randal: it should show what the radio really puts out): always 0-8 W, the HL2's
 own reading (7.0 W reported on 20 m in TUNE, 12-19). **Next:** install with the three apps below (ask Randal), then **radio test: Two Tone at
 drive 5, then talk at 24; stay on the air and move the drive; then read the log** (`journalctl --user -u droidhpsdr-server | grep -E "PS auto|TX MOX"`).

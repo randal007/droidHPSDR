@@ -184,3 +184,9 @@ process). If any of these ever matters: decide from `ip route get` at each start
 
 `droid_phone_beep()` drops a request while it is playing one (half a second for one beep), the idle warning's three beeps
 too. The warning is on the screen as well. If it bites: keep the highest number asked for and play it afterwards.
+
+## 27. TX ATT after a restart with "drive per band" off (review of Auto att. on voice, 2026-12-23)
+
+The drive that belongs to a band's saved TX ATT is kept in memory only (`ps_voice_att.c`, `ref[]`). After a restart the drive of now
+counts as the right one. With drive per band on (Randal's setting) both are saved together; with it off, the first
+over on a band last set at another drive can overload for a second, until the measurement puts it right. If it bites: save the drive with ps_tx_att.
