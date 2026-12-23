@@ -60,9 +60,13 @@ try:
     ck('...and it ends whole: as received, and cleaned',until(lambda: (get(),whole(id,'r') and whole(id,'c'))[1],60),[x[7] for x in of('f')])
     _,_,sc=scene('r36'); a,b=whole(id,'r'),whole(id,'c'); open(S+'/got.ppm','wb').write(b'P6 320 240 255\n'+(a or b'')); ck('...the picture that was sent',a and b and psnr(a,sc)>17 and psnr(b,sc)>17,'%.1f dB, cleaned %.1f'%(psnr(a,sc),psnr(b,sc)))
     ck('...from K1ABC, by its FSK ID',until(lambda: (get(),[id,'K1ABC'] in [x[1:] for x in of('i')])[1],10),of('i'))
-    cmd('app 0 0 sstv'); w(.5); cmd('app 1 0 sstv'); new(); cmd('ac 0 0 sstv all',f'ac 0 0 sstv get|{id}'); ck('...closed and opened again: still to be had',until(lambda: (get(),whole(id,'r'))[1],10) and [id] in [x[1:] for x in of('h')],of('h'))
+    cmd('app 0 0 sstv'); w(.5); cmd('app 1 0 sstv'); new(); cmd('ac 0 0 sstv all',f'ac 0 0 sstv get|{id}'); ck('...closed and opened again: still to be had',until(lambda: (get(),whole(id,'r'))[1],10) and [id,'1'] in [x[1:] for x in of('h')],of('h'))
+    # --- a send that's refused while one comes in; the dial turned while it's being decoded
+    _,_,pic=scene('r8'); new(); cmd('txen 0 0'); until(lambda: (get(),len(of('l')))[1]>60,90); id=of('p')[-1][1]; cmd(*up('a0','r8',pic),go('a0')); w(1.5); get(); n=len(of('l')); ck('a send refused while a picture comes in: says so, nothing keyed',on()=='0' and of('e')==[['e','1']],of('e'))
+    until(lambda: st()[4]!='0' or of('f'),60); cmd('freq 0 14233000'); ck('...and the picture goes on to its end, whole',until(lambda: (get(),whole(id,'r'))[1],60) and len({x[2] for x in of('l') if x[1]==id})>=230 and len(of('l'))>n and psnr(whole(id,'r'),sc)>17,(n,len(of('l')),'%.1f dB'%psnr(whole(id,'r') or b'\0',sc)))
+    ck('...with the frequency it began on, though the dial has moved',[x[9] for x in of('f') if x[1]==id][:1]==['14230000'],[x[9] for x in of('f')]); cmd('freq 0 14230000','txen 0 1'); w(1.2)
     # --- send
-    _,_,pic=scene('r8'); new(); cmd('fcap 1 0 '+C,*up('a1','r8',pic),go('a1')); w(2.5); a=on(); s=st(); ck('a picture goes out',a=='1' and s[6]=='2',(a,s))
+    new(); cmd('fcap 1 0 '+C,*up('a1','r8',pic),go('a1')); w(2.5); a=on(); s=st(); ck('a picture goes out',a=='1' and s[6]=='2' and s[2]=='r8',(a,s)); ck('...once all its lines were there, by its own word',of('a')[-1]==['a','a1','120'],of('a')[-1:])
     ck('...with how far it is, and ends by itself',until(lambda: (get(),of('e'))[1],30) and of('e')==[['e','20']] and on()=='0' and any(300<int(x[7])<900 for x in of('s')),of('e')); cmd('fcap 0 0 x'); c=line()
     t=subprocess.run([TT,'read',C],capture_output=True,text=True).stdout; ck('...on the air: the same picture, and our call',t.startswith('r8 header') and float(t.split(' dB')[0].split()[-1])>20 and 'VE7XYZ' in t,(c,t.strip()))
     w(2); get(); ck("...our own isn't taken for one that came in",not [x for x in of('p') if x[2]=='r8'],of('p'))

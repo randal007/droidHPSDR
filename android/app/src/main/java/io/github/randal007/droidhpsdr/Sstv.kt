@@ -71,12 +71,11 @@ internal object Sstv {
     val words = MutableStateFlow<List<SstvWords>>(emptyList())
     /** Pictures taken from the phone lately, the newest first. */
     val mine = MutableStateFlow<List<File>>(emptyList())
-    /** On its way out. */
-    var going: Bitmap? = null; private set
+    /** On its way out: from the tap on Send until it's over. */
+    var sending by mutableStateOf<Going?>(null); private set
 
     // the contact
-    data class Contact(val dx: String = "", val name: String = "", val sent: String = "595", val rcvd: String = "595", val began: Long = 0, val logged: Boolean = false, val last: String = "")
-    val qso = MutableStateFlow(Contact())
+    val qso = MutableStateFlow(SstvContact())
 
     var open = false; private set
     private lateinit var prefs: SharedPreferences
@@ -156,7 +155,7 @@ internal object Sstv {
         open = false
         engine.appOn("sstv", false)
         state = State()
-        live = null; liveId = ""; going = null
+        live = null; liveId = ""
         sending = null
         AppTx.ask = null
         AppRadio.close()
@@ -164,14 +163,14 @@ internal object Sstv {
     /** Remote connected or gone (any thread). */
     fun engineChanged() {
         if (engine !== Native) Native.appOn(null, false)
-        main.post { if (open) { AppTx.ask = null; sending = null; going = null; live = null; liveId = ""; begin() } }
+        main.post { if (open) { AppTx.ask = null; sending = null; live = null; liveId = ""; begin() } }
     }
 
     fun now(m: SstvMode?) = cmd("now", m?.key ?: "auto")
     fun end(keep: Boolean) = cmd(if (keep) "keep" else "drop")
 
     // ---- what comes in
-    private class Coming(val id: String, val mode: SstvMode, val w: Int, val h: Int, val joined: Boolean, val utc: Long, val kind: Char, val crc: String) { val rows = SstvRows(w, h); var again = false }
+    private class Coming(val id: String, val mode: SstvMode, val w: Int, val h: Int, val joined: Boolean, val utc: Long, val kind: Char, val crc: String, val hz: Long) { val rows = SstvRows(w, h); var again = false }
     private val rows = HashMap<String, Coming>()
     private val called = HashMap<String, String>()             // an FSK ID that came before its picture was whole
     private fun seen() = prefs.getString("seen", "")!!.split(' ')
@@ -179,7 +178,7 @@ internal object Sstv {
     fun poll() {
         AppRadio.setUp()
         follow()
-        if (sending != null && state.tx == 0 && System.currentTimeMillis() / 1000 - sending!!.began > 30) { sending = null; going = null; say("Not sent: no answer from the radio's side") }
+        sending?.let { g -> if (state.tx == 0 && g.way.stuck(System.currentTimeMillis())) { cmd("halt"); sending = null; say("Not sent: no answer from the radio's side") } }
         for (l in engine.appTake("sstv").split('\n')) if (l.isNotEmpty()) {
             val f = l.split('\t')
             fun s(i: Int) = f.getOrElse(i) { "" }
@@ -197,14 +196,16 @@ internal object Sstv {
                 "f" -> { val m = SstvMode.of(s(2)) ?: continue
                     val k = s(1) + s(7)
                     val twice = rows[k]?.again == true
-                    rows[k] = Coming(s(1), m, n(3).coerceIn(1, 320), n(4).coerceIn(1, 256), s(5) == "j", s(6).toLongOrNull() ?: 0, s(7).firstOrNull() ?: 'r', s(8)).apply { again = twice } }
+                    rows[k] = Coming(s(1), m, n(3).coerceIn(1, 320), n(4).coerceIn(1, 256), s(5) == "j", s(6).toLongOrNull() ?: 0, s(7).firstOrNull() ?: 'r', s(8), s(9).toLongOrNull() ?: Radio.freq.value).apply { again = twice } }
                 "g" -> rows[s(1) + s(2)]?.let { c -> c.rows.put(n(3), s(4)); if (n(3) == c.h - 1) finished(c) }
                 "x" -> { if (s(1) == liveId) { live = null; liveId = ""; liveVersion.intValue++ }; say("Nothing came of that one") }
-                "h" -> if (s(1) !in seen() && pics.value.none { it.id == s(1) }) cmd("get", s(1))
+                // not one that was deleted here; again when the link went before its cleaned version came
+                "h" -> { val p = pics.value.firstOrNull { it.id == s(1) }; if (if (p == null) s(1) !in seen() else p.clean == null && n(2) == 1) cmd("get", s(1)) }
+                "a" -> sending?.let { g -> if (g.way.ack(s(1), n(2), System.currentTimeMillis())) cmd("go", g.way.key, g.ident) }
                 "i" -> who(s(1), s(2))
                 "u" -> say("${s(1)} on the air: that mode isn't received")
                 "n" -> { val a = SstvMode.of(s(2))?.title ?: ""; when (s(1)) { "none" -> say("No picture found in 10 seconds"); "nosync" -> say("No $a lines found: the picture may be wrong"); "looks" -> say("It looks like $a, taken as ${SstvMode.of(s(3))?.title}") } }
-                "q" -> { say("Not sent: a part of the picture got lost on its way to the server"); sending = null; going = null }
+                "q" -> { say("Not sent: a part of the picture got lost on its way to the server"); sending = null }
                 "e" -> ended(n(1))
             }
         }
@@ -221,7 +222,6 @@ internal object Sstv {
     private fun finished(c: Coming) {
         rows.remove(c.id + c.kind)
         if (!c.rows.whole(c.crc)) { if (!c.again) { cmd("get", c.id); rows[c.id + c.kind] = c.apply { again = true } }; return }      // a piece is missing: once more
-        val hz = Radio.freq.value
         disk.execute {
             val b = Bitmap.createBitmap(c.w, c.h, Bitmap.Config.ARGB_8888)
             val p = IntArray(c.w)
@@ -233,7 +233,7 @@ internal object Sstv {
                 cache.put(f.path, b)
                 val was = pics.value.firstOrNull { it.id == c.id }
                 val n = was?.let { if (c.kind == 'r') it.copy(raw = f) else it.copy(clean = f) }
-                    ?: Pic(c.id, c.mode, c.w, c.h, c.joined, c.utc, hz, called.remove(c.id) ?: "", false, f.takeIf { c.kind == 'r' }, f.takeIf { c.kind != 'r' })
+                    ?: Pic(c.id, c.mode, c.w, c.h, c.joined, c.utc, c.hz, called.remove(c.id) ?: "", false, f.takeIf { c.kind == 'r' }, f.takeIf { c.kind != 'r' })
                 keep(n)
                 if (was == null) { prefs.edit().putString("seen", (seen() + c.id).takeLast(30).joinToString(" ")).apply(); if (note.value.second < System.currentTimeMillis() - 4000) say("${c.mode.title} picture saved") }
                 if (c.id == liveId) { live = null; liveId = ""; liveVersion.intValue++ }                             // now the finished one shows
@@ -405,8 +405,8 @@ internal object Sstv {
         return src.width * k to src.height * k
     }
 
-    private class Going(val b: Bitmap, val d: Draft, val dx: String, val began: Long)
-    private var sending: Going? = null
+    /** way: how much of it the core has. */
+    class Going(val b: Bitmap, val d: Draft, val dx: String, val began: Long, val ident: String, val way: SstvHandover) { val secs = SstvText.seconds(d.mode, ident) }
     private var halted = false
     private var last: Going? = null
     val canRepeat get() = last != null
@@ -420,35 +420,36 @@ internal object Sstv {
     /** True: it's on its way (or the question whether transmit may be switched on is on the screen). */
     fun send(b: Bitmap, d: Draft): Boolean {
         SstvText.fill(d.words, tokens()).second?.let { say(hint(it)); return false }
-        return go(Going(b, d, if ("<CALL>" in d.words.top + d.words.mid + d.words.bottom) qso.value.dx else "", 0))
+        return go(b, d, if ("<CALL>" in d.words.top + d.words.mid + d.words.bottom) qso.value.dx else "")
     }
-    fun repeat() { last?.let { go(it) } }
-    private fun go(g: Going): Boolean {
-        val m = g.d.mode
+    fun repeat() { last?.let { go(it.b, it.d, it.dx) } }
+    private fun go(b: Bitmap, d: Draft, dx: String): Boolean {
+        val m = d.mode
         if (state.tx != 0 || sending != null) { say("Stop sending first"); return false }
         val limit = Tx.v.value[Tx.TIMEOUT]
         if (!SstvText.fits(m, ident(), limit)) { say("${m.title} takes ${SstvText.time(SstvText.seconds(m, ident()))}, longer than the TX timeout: a quicker mode, or ☰ → TX"); return false }
         AppTx.ready(::say) {
             if (!open || sending != null) return@ready
             val p = IntArray(m.w * m.h)
-            g.b.getPixels(p, 0, m.w, 0, 0, m.w, m.h)
+            b.getPixels(p, 0, m.w, 0, 0, m.w, m.h)
             val rgb = ByteArray(p.size * 3)
             for (i in p.indices) { rgb[3 * i] = (p[i] shr 16).toByte(); rgb[3 * i + 1] = (p[i] shr 8).toByte(); rgb[3 * i + 2] = p[i].toByte() }
             val key = (System.currentTimeMillis() % 100_000_000).toString(36)
-            for (c in SstvText.upload(key, m, rgb)) engine.appCmd("sstv", c)
-            cmd("go", key, ident())
-            sending = Going(g.b, g.d, g.dx, System.currentTimeMillis() / 1000)
-            going = g.b
+            val now = System.currentTimeMillis()
             halted = false
+            sending = Going(b, d, dx, now / 1000, ident(), SstvHandover(key, m.h, now))
+            for (c in SstvText.upload(key, m, rgb)) engine.appCmd("sstv", c)          // "go" when all of it is there: poll()
         }
         return true
     }
-    fun halt() { halted = true; cmd("halt") }
+    fun halt() {
+        cmd("halt")
+        if (sending?.way?.went == false) { sending = null; say("Stopped") } else halted = true       // "go" was never sent
+    }
 
     private fun ended(why: Int) {
         val g = sending
         sending = null
-        going = null
         if (why != 20 || halted) {
             say(when { halted -> "Stopped"; why == 23 -> "Not sent: the radio is neither in USB-D nor LSB-D"; why == 25 -> "Not sent: 1100 to 2300 Hz doesn't fit the TX filter (☰ → TX)"; why == 32 -> "Not sent: something else is transmitting"; else -> AppTx.why(why, 0, "the picture") })
             return
@@ -463,19 +464,20 @@ internal object Sstv {
             if (png(g.b, f)) main.post { cache.put(f.path, g.b); keep(Pic(id, g.d.mode, g.d.mode.w, g.d.mode.h, false, g.began, hz, g.dx, true, f, null)) }
         }
         if (g.dx.isNotEmpty() && g.dx == qso.value.dx) {
-            qso.value = qso.value.copy(last = g.d.words.name)
+            val t = g.d.words.top + g.d.words.mid + g.d.words.bottom
+            if ("<RST>" in t || qso.value.sent.isNotEmpty() && qso.value.sent in t) qso.value = qso.value.copy(reported = true)
             if (g.d.words.name == "73" && opts.value.autoLog && !qso.value.logged) logNow()
         }
     }
 
     // ---- the contact
+    /** Somebody new: a picture's FSK ID, or Reply. */
     fun work(call: String) {
         val c = SstvText.call(call)
         if (c == qso.value.dx) return
-        qso.value = Contact(c, began = System.currentTimeMillis() / 1000)
+        qso.value = SstvContact(c, began = System.currentTimeMillis() / 1000)
     }
-    /** What comes next in it. */
-    fun next(): SstvWords = SstvText.WORDS.let { w -> val q = qso.value; if (q.dx.isEmpty() || q.logged) w[0] else if (q.last.isEmpty()) w[2] else w.first { it.name == "73" } }
+    fun typed(call: String) { qso.value = qso.value.typed(SstvText.call(call), System.currentTimeMillis() / 1000) }
     fun logNow() {
         val q = qso.value
         if (q.dx.isEmpty()) { say("No station to log yet"); return }

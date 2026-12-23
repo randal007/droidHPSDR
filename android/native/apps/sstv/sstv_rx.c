@@ -456,6 +456,7 @@ void sstv_rx_open(const sstv_out *o) {
   sstv_rx_reset();
 }
 void sstv_rx_reset(void) {
+  if (cap.on) sstv_rx_end(1);                  /* its places are counted from here: it can't go on over a reset */
   hn = 0;
   h0 = total = floor_ = scan = 0;
   memset(cands, 0, sizeof cands);

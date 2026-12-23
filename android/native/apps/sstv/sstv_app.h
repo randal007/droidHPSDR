@@ -12,20 +12,21 @@
  *   keep / drop                  end the one coming in: decode what's here / forget it
  *   up <key> <mode> <crc>        a picture to send starts coming (RGB, the mode's size) ...
  *   ur <key> <row> <base64>      ... its rows, any number in one ...
- *   go <key> <text>              ... all there and right: transmit it, then text as MMSSTV's FSK ID (empty: none)
+ *   go <key> <text>              ... all there and right (after "a" has said so): transmit it, then text as MMSSTV's FSK ID (empty: none)
  *   halt                         stop sending
  * What it says:
  *   s  <state> <mode> <permille> <work> <permille> <tx> <permille> <muted> <Hz off> <ppm> <syncs %>     state: 0 listening, 1 receiving, 2 looking
  *      for a picture (now); work: 0 no, 1 decoding, 2 cleaning; tx: 0 no, 1 asked for, 2 on the air
  *   p  <id> <mode> <w> <h> <how> <UTC> a picture has started; how: v its header, j joined under way. id: also in what follows
  *   l  <id> <row> <base64>        a line of it (RGB)
- *   f  <id> <mode> <w> <h> <how> <UTC> <kind> <crc>    it's finished, kind r as received, c cleaned; its lines follow ...
+ *   f  <id> <mode> <w> <h> <how> <UTC> <kind> <crc> <Hz>    it's finished, kind r as received, c cleaned; Hz: the dial when it began; its lines follow ...
  *   g  <id> <kind> <row> <base64>    ... and the last one completes it
  *   x  <id>                       nothing came of it
  *   i  <id> <call>                who sent it (its FSK ID)
- *   h  <id>                       a finished one is still here (after "all")
+ *   h  <id> <cleaned>             a finished one is still here (after "all"); cleaned 1: there's a cleaned one of it too
  *   u  <name>                     a mode that isn't received has been heard
  *   n  <what> <mode> <mode>       a note: none (no picture found), nosync (not found as this mode), looks (like another mode)
+ *   a  <key> <rows>               so many lines of the picture to send are here
  *   q  <why>                      not sent: lines (some are missing)
  *   e  <why>                      the end of sending: app_tx.h's FTS_*, transmit.c's TXR_*
  */
@@ -54,6 +55,7 @@ int sstv_tx_next(float *x, int n);             /* fewer than n: that was all */
 typedef struct {
   char id[16];                                 /* when it started: seconds, base 36, and a count */
   double utc;
+  long long hz;                                /* the dial when it began (sstv_app.c) */
   const sstv_kind *kind;
   int joined, forced;
   int rows;                                    /* lines that came in; a joined one is only as high */

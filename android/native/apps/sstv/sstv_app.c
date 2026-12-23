@@ -90,7 +90,7 @@ static int outn;
 static void say_p(const sstv_pic *p) { app_say("p\t%s\t%s\t%d\t%d\t%c\t%.0f", p->id, p->kind->key, p->kind->w, p->kind->h, p->joined ? 'j' : 'v', p->utc); }
 static void say_l(int row) { char b[1284]; enc64(live + (size_t)row * cur.kind->w * 3, cur.kind->w * 3, b); app_say("l\t%s\t%d\t%s", cur.id, row, b); }
 
-static void start(const sstv_pic *p) { cur = *p; coming = 1; memset(have, 0, sizeof have); say_p(p); }
+static void start(const sstv_pic *p) { cur = *p; cur.hz = app_heard_on(); coming = 1; memset(have, 0, sizeof have); say_p(p); }
 static void row(const sstv_pic *p, int r, const uint8_t *rgb) {
   if (r > 255) return;
   memcpy(live + (size_t)r * p->kind->w * 3, rgb, (size_t)p->kind->w * 3);
@@ -104,6 +104,7 @@ static void finish(sstv_pic *p, float *x, long n) {
   sstv_pic *c = malloc(sizeof *c);
   if (!j || !c) { free(j); free(c); free(x); app_say("x\t%s", p->id); return; }
   *c = *p;
+  c->hz = cur.hz;                              /* where it began: the dial may have moved since */
   *j = (job){ NULL, c, x, n, clean, 0 };
   pthread_mutex_lock(&lock);
   pthread_t t;
@@ -155,7 +156,7 @@ static void send_lines(void) {
     int h = p ? height(p) : 0, w = p ? p->kind->w : 0;
     if (!rgb || outq[0].row >= h) { memmove(outq, outq + 1, sizeof outq[0] * (size_t)--outn); continue; }
     if (outq[0].row < 0) {
-      app_say("f\t%s\t%s\t%d\t%d\t%c\t%.0f\t%c\t%08x", p->id, p->kind->key, w, h, p->joined ? 'j' : 'v', p->utc, outq[0].kind, crc(rgb, (size_t)w * h * 3));
+      app_say("f\t%s\t%s\t%d\t%d\t%c\t%.0f\t%c\t%08x\t%lld", p->id, p->kind->key, w, h, p->joined ? 'j' : 'v', p->utc, outq[0].kind, crc(rgb, (size_t)w * h * 3), p->hz);
       outq[0].row = 0;
       continue;
     }
@@ -195,7 +196,7 @@ static void status(void) {
   int w = atomic_load(&working), tx = app_on_air() ? 2 : app_sending() ? 1 : 0;
   double part = tx == 2 && on_at > 0 ? fmin(1, (mono() - on_at) / tx_s) : 0;
   char b[160];
-  snprintf(b, sizeof b, "s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.0f\t%.0f\t%.0f", tx == 2 ? 0 : r.state, r.kind->key, (int)(r.part * 1000), w, w == 2 && sstv_dnn_progress > 0 ? sstv_dnn_progress : 0,
+  snprintf(b, sizeof b, "s\t%d\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%.0f\t%.0f\t%.0f", tx == 2 ? 0 : r.state, tx == 2 && up.k ? up.k->key : r.kind->key, (int)(r.part * 1000), w, w == 2 && sstv_dnn_progress > 0 ? sstv_dnn_progress : 0,
            tx, (int)(part * 1000), app_tap_muted(), r.off, r.ppm, 10 * floor(r.syncs * 10 + 0.5));
   if (strcmp(b, last)) { strcpy(last, b); app_say("%s", b); }
 }
@@ -208,7 +209,7 @@ static void tick(void) {
     sstv_rx_end(1);
   }
   if (app_on_air()) deaf = 5; else if (deaf > 0 && --deaf == 0) sstv_rx_reset();
-  if (coming && mono() - sound_at > 15) { sstv_rx_end(1); sstv_rx_reset(); }     /* the radio was stopped, or the AF turned all the way down */
+  if (coming && mono() - sound_at > 15) sstv_rx_reset();     /* the radio was stopped, or the AF turned all the way down */
   finished();
   if (!app_on_air()) send_lines();
   if (++n & 1) status();
@@ -221,7 +222,7 @@ static void audio(const float *x, int n, double t0, int fresh) {
     if (coming && gap > -0.5 && gap < 10) {
       static const float zero[256];
       for (long m = lround(gap * SR); m > 0; m -= 256) sstv_rx_feed(zero, m < 256 ? (int)m : 256, t0);
-    } else { if (coming) sstv_rx_end(1); sstv_rx_reset(); }
+    } else sstv_rx_reset();
   }
   sound_at = mono();
   t_end = t0 + (double)n / SR;
@@ -233,7 +234,7 @@ static void cmd(int n, char **w) {
   const char *c = w[0];
   if (!strcmp(c, "all")) {
     *last = 0;
-    for (int i = 0; i < KEPT; i++) if (kept[i]) app_say("h\t%s", kept[i]->id);
+    for (int i = 0; i < KEPT; i++) if (kept[i]) app_say("h\t%s\t%d", kept[i]->id, kept[i]->clean != NULL);
     if (coming) { say_p(&cur); for (int i = 0; i < 256; i++) if (have[i]) say_l(i); }
   } else if (!strcmp(c, "get")) { for (int i = 0; i < KEPT; i++) if (kept[i] && !strcmp(kept[i]->id, w[1])) queue_all(kept[i]); }
   else if (!strcmp(c, "set")) {
@@ -257,6 +258,9 @@ static void cmd(int n, char **w) {
     if (!*up.key || strcmp(up.key, w[1]) || r < 0 || r >= up.k->h) return;
     int m = dec64(w[3], rgb_up + (size_t)r * up.k->w * 3, (up.k->h - r) * up.k->w * 3);
     for (int i = 0; i < m / (up.k->w * 3); i++) up.got[r + i] = 1;
+    int in = 0;
+    for (int i = 0; i < up.k->h; i++) in += up.got[i];
+    app_say("a\t%s\t%d", up.key, in);
   } else if (!strcmp(c, "go")) go(w[1], w[2]);
   else if (!strcmp(c, "halt")) app_send_cut();
 }
@@ -274,6 +278,6 @@ static void close_(void) {                     /* what came in so far waits for 
   free(rgb_up);
   rgb_up = NULL;
 }
-static void tx_end(int why) { app_say("e\t%d", why); on_at = 0; deaf = 5; }
+static void tx_end(int why) { app_say("e\t%d", why); if (on_at > 0) deaf = 5; on_at = 0; }     /* refused: a picture coming in goes on */
 
 const droid_app app_sstv = { .id = "sstv", .open = open_, .close = close_, .cmd = cmd, .audio = audio, .tick = tick, .tx = sstv_tx_next, .tx_end = tx_end, .lsb = 1 };

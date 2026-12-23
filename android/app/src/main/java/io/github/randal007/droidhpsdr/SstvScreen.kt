@@ -113,7 +113,10 @@ internal fun SstvScreen(close: () -> Unit) {
     val make = { w: SstvWords -> Sstv.set(Sstv.draft.value.copy(words = w)); view = SstvView.SEND }
     val back = { if (view == SstvView.MAIN) close() else view = if (view == SstvView.PICTURE) from else SstvView.MAIN }
     BackHandler { back() }
-    ProvideTextStyle(TextStyle(lineHeight = 1.25.em)) { Box(Modifier.fillMaxSize()) {
+    ProvideTextStyle(TextStyle(lineHeight = 1.25.em)) { Column(Modifier.fillMaxSize()) {
+      // the front page has its own Stop
+      if (onItsWay() && (view != SstvView.MAIN || box != SstvBox.NONE || big != null)) OnAir()
+      Box(Modifier.weight(1f).fillMaxWidth()) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         })
@@ -123,8 +126,8 @@ internal fun SstvScreen(close: () -> Unit) {
                 SstvView.SEND -> Compose(now, back) { view = SstvView.MAIN }
                 SstvView.PICS -> Pictures(now, back, look)
                 SstvView.PICTURE -> Picture(pic, now, back, { pic = it }, { big = it }) { p, w ->
-                    if (SstvText.looksCall(p.call)) Sstv.work(p.call)
-                    if (w == null) { p.file(false)?.let { Sstv.source(it.path) }; make(SstvText.WORDS.last()) } else { SstvTheirs.id = p.id; make(w) }
+                    if (w == null) { p.file(false)?.let { Sstv.source(it.path) }; make(SstvText.WORDS.last()) }
+                    else { if (SstvText.looksCall(p.call)) Sstv.work(p.call); SstvTheirs.id = p.id; make(w) }
                 }
             }
         }
@@ -138,7 +141,28 @@ internal fun SstvScreen(close: () -> Unit) {
         }
         big?.let { f -> Big(f) { big = null } }
         AppAsk()
+      }
     } }
+}
+
+private fun onItsWay() = Sstv.state.tx != 0 || Sstv.sending != null
+/** What's on its way out, by the core's word when it's on the air (this phone may have connected in the middle): mode, how much is out, seconds to go. */
+private fun sentMode() = (if (Sstv.state.tx == 2) Sstv.state.mode else null) ?: Sstv.sending?.d?.mode
+private fun sentSecs() = Sstv.sending?.secs ?: sentMode()?.let { SstvText.seconds(it, Sstv.ident()) } ?: 0.0
+private fun sentWhat(): String { val s = Sstv.state; val g = Sstv.sending
+    return if (s.tx == 2) "Sending ${sentMode()?.title ?: "a picture"}" else if (g != null && !g.way.went && g.way.part > 0) "Handing the picture over: ${(g.way.part * 100).roundToInt()} %" else "Getting ready to send" }
+private fun sentLeft() = if (Sstv.state.tx == 2) SstvText.time(sentSecs() * (1 - Sstv.state.txPart)) + " to go" else ""
+
+/** Over every page but the front one while a picture is on its way out: that it is, and Stop. */
+@Composable
+private fun OnAir() = Row(Modifier.fillMaxWidth().height(42.dp).background(if (Sstv.state.tx == 2) Color(0xFF4A1016) else Color(0xFF2A1218)).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val tx = Tx.v.collectAsState().value
+    Text("▲ ${sentWhat()}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    Text(sentLeft(), color = Txt, fontSize = 12.sp, maxLines = 1)
+    if (Sstv.state.tx == 2) Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x1AFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(if (Sstv.state.tx == 2) Sstv.state.txPart.coerceIn(0f, 1f) else 0f).background(Red)) }
+    Btn("Stop", Red, true, Modifier.width(110.dp)) { Sstv.halt() }
 }
 
 /** The picture that goes back small in the corner: the one you replied to, else the last one that came. */
@@ -227,7 +251,8 @@ private fun Main(now: Long, close: () -> Unit, open: (SstvBox) -> Unit, look: (S
         // ---- the picture
         val last = got.firstOrNull()
         val version by Sstv.liveVersion
-        val out = Sstv.going
+        val going = Sstv.sending
+        val out = going?.b
         val live = Sstv.live
         BoxWithConstraints(Modifier.fillMaxHeight().aspectRatio(1.25f).background(Color.Black).clickable(enabled = out == null && (live != null || last != null)) { if (live != null) big() else last?.let(look) }) {
             val high = maxHeight
@@ -236,7 +261,7 @@ private fun Main(now: Long, close: () -> Unit, open: (SstvBox) -> Unit, look: (S
                 Shown(b, version, Modifier.fillMaxSize())
                 val k = minOf(maxWidth / b.width, maxHeight / b.height)
                 val top = (high - k * b.height) / 2
-                val at = if (out != null) s.txPart * b.height * Sstv.draft.value.let { d -> SstvText.seconds(d.mode, Sstv.ident()) / d.mode.secs }.toFloat() else if (live != null) Sstv.liveLine.toFloat() else -1f
+                val at = if (going != null) s.txPart * b.height * (going.secs / going.d.mode.secs).toFloat() else if (live != null) Sstv.liveLine.toFloat() else -1f
                 if (at in 0f..b.height.toFloat()) {
                     if (out != null) Box(Modifier.offset(y = top + k * at).fillMaxWidth().height(maxOf(0.dp, k * (b.height - at))).background(Color(0x8C05070C)))          // still to be sent
                     Box(Modifier.offset(y = top + k * at).fillMaxWidth().height(2.dp).background(if (out != null) Red else Acc))
@@ -271,11 +296,11 @@ private fun Main(now: Long, close: () -> Unit, open: (SstvBox) -> Unit, look: (S
             else -> if (s.tx == 0) SmallButton("Start now") { open(SstvBox.NOW) }
         }
         Spacer(Modifier.weight(1f))
-        if (s.tx != 0 || Sstv.going != null) Btn("Stop", Red, true, Modifier.width(110.dp)) { Sstv.halt() }
+        if (onItsWay()) Btn("Stop", Red, true, Modifier.width(110.dp)) { Sstv.halt() }
         else {
             if (Sstv.canRepeat) SmallButton("Repeat") { Sstv.repeat() }
             SmallButton("CQ") { make(SstvText.WORDS[0]) }
-            val next = Sstv.next()
+            val next = q.next()
             if (q.dx.isEmpty() || q.logged) Btn("Send a picture", SstvC, true) { make(Sstv.draft.value.words) }
             else Btn("${next.name} to ${q.dx}", SstvC, true) { make(next) }
         }
@@ -289,18 +314,17 @@ private fun Step(t: String, tap: () -> Unit) = Text(t, color = Acc, fontSize = 1
 /** What the receiver is doing, in a line or two, with how far it is. */
 @Composable
 private fun Doing(s: Sstv.State, now: Long, open: (SstvBox) -> Unit) {
-    val sent = Sstv.draft.collectAsState().value.mode
     val m = s.mode
     val (what, part) = when {
-        s.tx == 2 -> "Sending ${sent.title}" to s.txPart
-        s.tx == 1 || Sstv.going != null -> "Getting ready to send" to 0f
+        s.tx == 2 -> sentWhat() to s.txPart
+        onItsWay() -> sentWhat() to 0f
         s.rx == 1 && m != null -> "Receiving ${m.title}" to s.part
         s.work == 1 -> "Decoding the whole picture" to 0f
         s.work == 2 -> "Cleaning the picture" to s.workPart
         s.rx == 2 -> (if (m == null) "Looking for a picture" else "Looking for ${m.title}") to 0f
         else -> "Listening" to 0f
     }
-    val left = when { s.tx == 2 -> SstvText.time(SstvText.seconds(sent, Sstv.ident()) * (1 - part)) + " to go"; s.rx == 1 && m != null && Sstv.liveJoined -> "line ${Sstv.liveLine} · it was already under way"; s.rx == 1 && m != null -> "line ${(part * m.h).roundToInt()} of ${m.h} · " + SstvText.time(m.secs * (1 - part)) + " to go"; else -> "" }
+    val left = when { s.tx == 2 -> sentLeft(); s.rx == 1 && m != null && Sstv.liveJoined -> "line ${Sstv.liveLine} · it was already under way"; s.rx == 1 && m != null -> "line ${(part * m.h).roundToInt()} of ${m.h} · " + SstvText.time(m.secs * (1 - part)) + " to go"; else -> "" }
     Column(Modifier.fillMaxWidth().clickable(enabled = s.rx == 0 && s.tx == 0) { open(SstvBox.NOW) }.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(if (s.tx != 0) Red else if (s.rx == 1) Grn else if (s.rx == 2 || s.work != 0) Amb else Color(0xFF51607A)))
@@ -325,7 +349,7 @@ private fun Thumb(p: Sstv.Pic, on: Boolean = false, tap: () -> Unit) {
 
 /** The contact, or what's going on. A tap opens the contact. */
 @Composable
-private fun Strip(s: Sstv.State, q: Sstv.Contact, now: Long, open: () -> Unit) {
+private fun Strip(s: Sstv.State, q: SstvContact, now: Long, open: () -> Unit) {
     val note by Sstv.note.collectAsState()
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.tx == 2) Color(0xFF4A1016) else Color(0xFF0B101C)).clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -390,7 +414,7 @@ private fun Compose(now: Long, back: () -> Unit, sent: () -> Unit) = Column(Modi
                 (SstvText.WORDS + own).forEach { w -> SmallButton(w.name, on = d.words == w) { Sstv.set(d.copy(words = w)) } }
             }
             if ("<CALL>" in d.words.top + d.words.mid + d.words.bottom || q.dx.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Column(Modifier.weight(1f)) { SpotField("To", q.dx, caps = true, clean = SstvText::call, live = true) { Sstv.work(it) } }
+                Column(Modifier.weight(1f)) { SpotField("To", q.dx, caps = true, clean = SstvText::call, live = true) { Sstv.typed(it) } }
                 Column(Modifier.weight(1f)) { SpotField("Report", q.sent, number = true, clean = { t -> t.filter { it in '0'..'9' }.take(3) }, live = true) { Sstv.qso.value = Sstv.qso.value.copy(sent = it) } }
             }
             val clean = { t: String -> t.filter { it in ' '..'~' }.take(60) }
@@ -542,11 +566,11 @@ private fun NowBox(close: () -> Unit) = Page("A picture is on the air now", clos
 }
 
 @Composable
-private fun QsoBox(log: () -> Unit, close: () -> Unit) = Page("QSO", close, 700, buttons = { SmallButton("Log") { log() }; SmallButton("New") { Sstv.qso.value = Sstv.Contact() } }) {
+private fun QsoBox(log: () -> Unit, close: () -> Unit) = Page("QSO", close, 700, buttons = { SmallButton("Log") { log() }; SmallButton("New") { Sstv.qso.value = SstvContact() } }) {
     val q by Sstv.qso.collectAsState()
     val o by Sstv.opts.collectAsState()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.weight(1f)) { SpotField("Call", q.dx, caps = true, clean = SstvText::call) { Sstv.work(it) } }
+        Column(Modifier.weight(1f)) { SpotField("Call", q.dx, caps = true, clean = SstvText::call) { Sstv.typed(it) } }
         Column(Modifier.weight(1f)) { SpotField("Name", q.name, clean = { it.take(31) }) { Sstv.qso.value = Sstv.qso.value.copy(name = it) } }
     }
     val r = { t: String -> t.filter { it in '0'..'9' }.take(3) }

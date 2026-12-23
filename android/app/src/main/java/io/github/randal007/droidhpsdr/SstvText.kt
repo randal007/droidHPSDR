@@ -24,6 +24,30 @@ internal data class SstvWords(val name: String, val top: String = "", val mid: S
 /** The colours of the three. */
 internal class SstvInk(val top: Int, val mid: Int, val bottom: Int)
 
+/** The contact. reported: they've had their report from us. */
+internal data class SstvContact(val dx: String = "", val name: String = "", val sent: String = "595", val rcvd: String = "595", val began: Long = 0, val logged: Boolean = false, val reported: Boolean = false) {
+    /** Their call typed by hand, letter by letter: the rest of it stays; once it's logged it's somebody new. now: seconds. */
+    fun typed(call: String, now: Long) = if (call == dx) this else if (logged) SstvContact(call, began = now) else copy(dx = call, began = if (began == 0L) now else began)
+    /** What comes next. */
+    fun next(): SstvWords = SstvText.WORDS.first { it.name == if (dx.isEmpty() || logged) "CQ" else if (reported) "73" else "Report" }
+}
+
+/** A picture to send on its way to the core: "go" only once all of it is there, so when it's given up nothing can be keyed later. Times: ms. */
+internal class SstvHandover(val key: String, private val rows: Int, private var at: Long) {
+    var got = 0; private set
+    var went = false; private set
+    /** So many of its lines are there. True: that's all of them, send "go" (once). */
+    fun ack(k: String, n: Int, now: Long): Boolean {
+        if (k != key || n <= got) return false
+        got = n; at = now
+        if (n < rows || went) return false
+        went = true
+        return true
+    }
+    fun stuck(now: Long) = now - at > 30_000
+    val part get() = got.toFloat() / rows
+}
+
 internal object SstvText {
     val WORDS = listOf(
         SstvWords("CQ", "CQ CQ SSTV", "", "<MYCALL>"), SstvWords("Answer", "<CALL>", "", "DE <MYCALL>"), SstvWords("Report", "<CALL>", "UR <RST>", "DE <MYCALL>"),

@@ -37,6 +37,19 @@ fun main() {
     val r = SstvRows(320, 2)
     check(!r.put(2, "") && !r.put(0, "AAAA") && !r.put(0, "???") && !r.whole("00000000"), "lines that aren't")
 
+    // the contact: typed by hand, letter by letter, and what comes next
+    val c0 = SstvContact("K1AB", "John", "575", "585", 100, reported = true)
+    check(c0.typed("K1ABC", 200) == c0.copy(dx = "K1ABC"), "a call put right: name, reports, start and how far it got stay")
+    check(SstvContact(name = "John").typed("K", 200).typed("K1", 201) == SstvContact("K1", "John", began = 200), "it begins with the first letter")
+    check(c0.copy(logged = true).typed("W1XYZ", 300) == SstvContact("W1XYZ", began = 300) && c0.copy(logged = true).let { it.typed("K1AB", 300) == it }, "after a logged one: somebody new")
+    check(SstvContact().next().name == "CQ" && SstvContact("K1ABC").next().name == "Report" && c0.next().name == "73" && c0.copy(logged = true).next().name == "CQ", "what's next: 73 only after a report")
+
+    // a picture to send, on a slow link
+    val h = SstvHandover("k1", 240, 0)
+    check((1..11).all { !h.ack("k1", it * 20, it * 20_000L) && !h.stuck(it * 20_000L + 19_000) }, "slow, but it moves: not given up")
+    check(!h.ack("k2", 240, 221_000) && !h.ack("k1", 220, 249_000) && !h.went && h.stuck(250_001), "nothing for 30 s: given up, and \"go\" was never said")
+    check(h.ack("k1", 240, 260_000) && h.went && !h.ack("k1", 240, 260_100) && !h.stuck(289_000) && h.stuck(290_001), "all there: \"go\" once, and 30 s for its answer")
+
     val q = Qso("K1ABC", "", "595", "585", 1_760_000_000, 1_760_000_300, 14_230_000, 20, "SSTV", "VE7XYZ", "CN89", name = "John")
     val b = Adif.read(Adif.head() + Adif.line(q))
     check("<MODE:4>SSTV" in Adif.line(q) && b == listOf(q), "the log: ${Adif.line(q)}")
