@@ -10,11 +10,12 @@ import kotlin.math.abs
 
 /** One contact. Times: UTC, seconds. hz: the frequency it was sent on; band: metres, 0 = not a band. The rest is what
  *  JS8's log box asks: myPota / mySota: the park or summit you're at; op: the operator, if it isn't your call; and the keyboard
- *  modes': qth, their place; sub: ADIF's name for the variant, "OLIVIA 32/1000"; stx, srx: contest numbers (0, "": none). */
+ *  modes': qth, their place; sub: ADIF's name for the variant, "OLIVIA 32/1000"; stx, srx: contest numbers (0, "": none). extra: what another program's log had
+ *  besides, as ADIF, so that it goes out again. */
 data class Qso(val call: String, val grid: String, val sent: String, val rcvd: String, val began: Long, val ended: Long,
                val hz: Long, val band: Int, val mode: String = "FT8", val me: String = "", val myGrid: String = "",
                val name: String = "", val comment: String = "", val myPota: String = "", val mySota: String = "", val op: String = "",
-               val qth: String = "", val sub: String = "", val stx: Int = 0, val srx: String = "")
+               val qth: String = "", val sub: String = "", val stx: Int = 0, val srx: String = "", val extra: String = "")
 
 /** The log as ADIF, which it's also kept in. Nothing of Android in here: tested on the PC (./gradlew ft8Test). */
 internal object Adif {
@@ -47,13 +48,13 @@ internal object Adif {
         f("NAME", q.name); f("QTH", q.qth); f("COMMENT", q.comment); f("OPERATOR", q.op)
         if (q.myPota.isNotEmpty()) { f("MY_SIG", "POTA"); f("MY_SIG_INFO", q.myPota) }
         f("MY_SOTA_REF", q.mySota)
-        return b.append("<EOR>\n").toString()
+        return b.append(q.extra).append("<EOR>\n").toString()
     }
 
     /** What's in an ADIF text; a record without a call or a time is left out. */
     fun read(text: String): List<Qso> {
         val out = ArrayList<Qso>()
-        val rec = HashMap<String, String>()
+        val rec = LinkedHashMap<String, String>()
         var i = Regex("<EOH>", RegexOption.IGNORE_CASE).find(text)?.let { it.range.last + 1 } ?: 0
         while (true) {
             val a = text.indexOf('<', i)
@@ -74,7 +75,26 @@ internal object Adif {
             on, time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], r["TIME_OFF"]) ?: on, hz,
             r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), (r["SUBMODE"]?.takeIf { it in KIND } ?: r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
             r["NAME"] ?: "", r["COMMENT"] ?: "", if (r["MY_SIG"] == "POTA") r["MY_SIG_INFO"] ?: "" else "", r["MY_SOTA_REF"] ?: "", r["OPERATOR"] ?: "",
-            r["QTH"] ?: "", r["SUBMODE"]?.takeIf { it !in KIND } ?: "", r["STX"]?.toIntOrNull() ?: 0, r["SRX"] ?: "")
+            r["QTH"] ?: "", r["SUBMODE"]?.takeIf { it !in KIND } ?: "", r["STX"]?.toIntOrNull() ?: 0, r["SRX"] ?: "", extra(r))
+    }
+
+    private val OURS = ("CALL GRIDSQUARE MODE SUBMODE RST_SENT RST_RCVD STX SRX QSO_DATE TIME_ON QSO_DATE_OFF TIME_OFF BAND FREQ STATION_CALLSIGN MY_GRIDSQUARE NAME QTH COMMENT OPERATOR " +
+        "MY_SOTA_REF").split(' ').toSet()
+    private fun extra(r: Map<String, String>) = r.entries.filter { (k, _) -> k !in OURS && !(r["MY_SIG"] == "POTA" && k.startsWith("MY_SIG")) }.joinToString("") { (k, v) ->
+        val t = v.filter { it in ' '..'~' }
+        if (t.isEmpty()) "" else "<$k:${t.length}>$t "
+    }
+
+    private val TYPED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
+    fun typed(at: Long): String = TYPED.format(Instant.ofEpochSecond(at).atZone(ZoneOffset.UTC))
+    /** "2026-12-23 18:05", UTC; null: it isn't a time. */
+    fun typed(t: String): Long? = try { LocalDateTime.parse(t.trim(), TYPED).toEpochSecond(ZoneOffset.UTC) } catch (_: java.time.format.DateTimeParseException) { null }
+
+    /** What a search finds: every word of it in the call, name, place, grid, comment, park or summit; mode "" and band 0: all. */
+    fun find(l: List<Qso>, words: String, mode: String, band: Int): List<Qso> {
+        val w = words.uppercase().split(' ').filter { it.isNotEmpty() }
+        return l.filter { q -> (mode.isEmpty() || q.mode == mode) && (band == 0 || q.band == band) &&
+            (w.isEmpty() || "${q.call} ${q.name} ${q.qth} ${q.grid} ${q.comment} ${q.myPota} ${q.mySota}".uppercase().let { t -> w.all { it in t } }) }
     }
 
     private fun time(d: String?, t: String?): Long? = try {

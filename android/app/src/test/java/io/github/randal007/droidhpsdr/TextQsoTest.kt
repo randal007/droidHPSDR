@@ -63,6 +63,10 @@ fun main() {
     check("<MODE:3>PSK <SUBMODE:5>PSK31 " in Adif.line(p) && "STX" !in Adif.line(p), "ADIF: ${Adif.line(p)}")
     val r = o.copy(mode = "RTTY", sub = "")
     check(Adif.read(Adif.head() + Adif.line(o) + Adif.line(p) + Adif.line(r)) == listOf(o, p, r), "read back: ${Adif.read(Adif.head() + Adif.line(o) + Adif.line(p) + Adif.line(r))}")
+    val x = Adif.read("<CALL:5>W9XYZ <QSO_DATE:8>20261201<TIME_ON:4>0102<MODE:3>SSB<BAND:3>40m<DXCC:3>291 <LOTW_QSL_RCVD:1>Y <MY_SIG:3>WCA<MY_SIG_INFO:3>abc<eor>").single()
+    check(x.extra == "<DXCC:3>291 <LOTW_QSL_RCVD:1>Y <MY_SIG:3>WCA <MY_SIG_INFO:3>abc " && Adif.read(Adif.line(x)).single() == x, "another program's fields stay: ${x.extra}")
+    check(Adif.typed("2026-12-23 18:05") == 1798049100L && Adif.typed(1798049100L) == "2026-12-23 18:05" && Adif.typed("yesterday") == null, "a typed time: ${Adif.typed("2026-12-23 18:05")}")
+    check(Adif.find(listOf(o, p, r, x), "john bos", "", 0).size == 3 && Adif.find(listOf(o, p, r, x), "", "RTTY", 0) == listOf(r) && Adif.find(listOf(o, p, x), "w9", "", 40) == listOf(x) && Adif.find(listOf(x), "", "", 20).isEmpty(), "searching the log")
     println("text modes: ${all - bad} of $all")
     if (bad > 0) kotlin.system.exitProcess(1)
 }
