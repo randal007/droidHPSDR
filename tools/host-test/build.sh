@@ -20,7 +20,7 @@ if [ ! -f "$OUT/libwdsp.a" ] || [ "$(cat "$OUT/libwdsp.dir" 2>/dev/null)" != "$W
   rm -f "$OUT/libwdsp.a"; ar rcs "$OUT/libwdsp.a" "$OUT"/w/*.o
   echo "$W" > "$OUT/libwdsp.dir"
 fi
-CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Iandroid/native/apps/ft8 -Iandroid/native/apps/common -Iandroid/native/apps/js8 -Iandroid/native/apps/wspr -Ithird_party/openx6100-wspr -Iandroid/native/apps/text -Ithird_party/openx6100-text -Ithird_party/ft8-qmx/main -Ithird_party/ft8-qmx/components/ft8_lib -Isrc -I$W -I$LWS/include -pthread"
+CF="-std=gnu17 -O1 -g -w -D_GNU_SOURCE -DAUDIO_RINGBUFFER -DMINIAUDIO -Itools/host-test/inc -Iandroid/native/compat -Iandroid/native/headless -Iandroid/native/app -Iandroid/native/apps/ft8 -Iandroid/native/apps/common -Iandroid/native/apps/js8 -Iandroid/native/apps/wspr -Ithird_party/openx6100-wspr -Iandroid/native/apps/text -Ithird_party/openx6100-text -Iandroid/native/apps/sstv -Ithird_party/openx6100-sstv -DSSTV_MODEL=$PWD/third_party/openx6100-sstv/sstv_dnn.bin -Ithird_party/ft8-qmx/main -Ithird_party/ft8-qmx/components/ft8_lib -Isrc -I$W -I$LWS/include -pthread"
 renames() { grep -A2 "set_source_files_properties(\${UPSTREAM}/$1 PROPERTIES COMPILE_DEFINITIONS" android/native/CMakeLists.txt | grep -oE '[a-z_]+=droid_[a-z_]+' | sort -u | sed 's/^/-D/'; }
 # all files at once, on every core
 one() {
@@ -28,6 +28,7 @@ one() {
     u:*) f=${1#u:}; x=; [ "$f" = rigctl ] && x="-include android/native/app/cat_recv.h"; [ "$f" = vfo ] && x="-include android/native/headless/xvtr_band.h"; [ "$f" = old_protocol ] && x="-include android/native/headless/xvtr_view.h"
          gcc $CF $(renames "$f.c") $x -c "src/$f.c" -o "$OUT/o/u_$f.o" ;;
     third_party/openx6100-text/*) gcc -iquote android/native/apps/text/standin -Iandroid/native/apps/text/standin $CF -O2 -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;
+    third_party/openx6100-sstv/*) gcc -include android/native/apps/sstv/standin/quiet.h -Iandroid/native/apps/sstv/standin $CF -O2 -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;
     third_party/*) gcc $CF -O2 -DFT8_DECODER_WSJTX -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;   # the FT8 and WSPR decoders, kept as they came
     *) gcc $CF -c "$1" -o "$OUT/o/$(basename "$1" .c).o" ;;
   esac
@@ -38,11 +39,11 @@ UP="old_protocol old_discovery discovered message nw_toolset band mode filter re
     midi3 actions"
 APP="compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr headless/xvtr_band app/transmit \
      app/puresignal app/ps_voice_att app/cw app/cat app/tci_app app/midi_app app/oc app/xvtr app/autogain app/demo app/dsp \
-     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf app/recorder apps/common/app_tap apps/common/app_tx apps/js8/js8_radio apps/wspr/wspr_app apps/wspr/wspr_tx apps/common/apps apps/common/apps_list $(cd android/native; ls apps/text/*.c | sed s/.c$//)"
+     app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf app/recorder apps/common/app_tap apps/common/app_tx apps/js8/js8_radio apps/wspr/wspr_app apps/wspr/wspr_tx apps/common/apps apps/common/apps_list $(cd android/native; ls apps/text/*.c apps/sstv/*.c | sed s/.c$//)"
 FT8Q="third_party/ft8-qmx/main/ft8_wsjtx.c $(printf 'third_party/ft8-qmx/components/ft8_lib/ft8/%s.c ' message text constants crc encode ldpc osd js8_tables) third_party/ft8-qmx/components/ft8_lib/fft/kiss_fft.c third_party/ft8-qmx/components/ft8_lib/fft/kiss_fftr.c"
 WSPR=$(printf 'third_party/openx6100-wspr/%s.c ' wspr_encode wspr_demod wspr_fano wsprd/nhash wsprd/wsprd_utils)
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
-{ printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; printf '%s\n' $FT8Q $WSPR third_party/openx6100-text/*.c; echo "$OUT/stub.c"; echo sim; } |
+{ printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; printf '%s\n' $FT8Q $WSPR third_party/openx6100-text/*.c third_party/openx6100-sstv/*.c; echo "$OUT/stub.c"; echo sim; } |
   xargs -P"$(nproc)" -I{} bash -c 'if [ {} = sim ]; then gcc -O2 -w -D_GNU_SOURCE -o "$OUT/hpsdrsim" src/hpsdrsim.c src/newhpsdrsim.c -lm; else one {}; fi'
 # JS8 (C++): js8core and OpenX6100's JS8 as they came (compiled again only when changed: jsc_map.cpp is a big one), and ours
 JC=third_party/js8core JX=third_party/openx6100-js8

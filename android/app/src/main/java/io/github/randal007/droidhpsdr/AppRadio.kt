@@ -43,6 +43,7 @@ internal object AppRadio {
     private var filter = WIDE
     private var near = 3000
     private var also: () -> List<Long> = { emptyList() }
+    private var mode: (Long) -> Int = { Modes.DIGU }
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private fun engineKey() = if (engine === Native) "direct" else "remote"
@@ -54,8 +55,9 @@ internal object AppRadio {
     const val WIDE = 2
     const val NARROW = 6
 
-    /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one. */
-    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, f: () -> List<Long>) { freqs = f; this.also = also; this.filter = filter; this.near = near; done = false; setUp() }
+    /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one.
+     *  mode: which for a frequency: USB-D, but SSTV's is LSB-D below 10 MHz (their filters have the same numbers). */
+    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, f: () -> List<Long>) { freqs = f; this.also = also; this.mode = mode; this.filter = filter; this.near = near; done = false; setUp() }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
      *  user's own). Only on a live radio: the app's poll and radioLive() call it again. */
@@ -69,11 +71,13 @@ internal object AppRadio {
             saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB])
             savedOn = engineKey()
         }
-        if (st.mode != Modes.DIGU) Radio.setMode(Modes.DIGU)
+        val f = Radio.freq.value
+        val to = if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 } else null
+        val m = mode(to ?: f)
+        if (st.mode != m) Radio.setMode(m)
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
-        val f = Radio.freq.value
-        if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 }?.let { Radio.tune(it.toDouble(), exact = true) }
+        if (to != null) Radio.tune(to.toDouble(), exact = true)
     }
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that

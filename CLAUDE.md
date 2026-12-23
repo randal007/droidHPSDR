@@ -515,6 +515,8 @@ every step, then report. Nothing may live only in this conversation.
 - **Log, Channels, Recorder:** Kotlin only (`LogScreen.kt`, `Channels.kt`, `Recorder.kt`) but for `app/recorder.c`, fed by app_tap.c (Direct) and remote_sound.c (Remote).
 - **PSK31, RTTY, Olivia:** native `apps/text/` (commands and lines: `text_app.h`), Kotlin `TextQso.kt` (no Android in it), `TextApp.kt`, `TextScreen.kt`. Tests:
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
+- **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),
+  `Sstv.kt`, `SstvScreen.kt`. The only app that may send in LSB-D (`droid_app.lsb`). Tests: `tools/sstv/build.sh`, host test `sstv`, `./gradlew sstvTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).
@@ -527,7 +529,7 @@ every step, then report. Nothing may live only in this conversation.
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
-  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-map` (the map).
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ). **Never take anything from `sdroxide-deepcw`** — it is
   AGPL-3.0-only and linked, which would put AGPL section 13 obligations on the

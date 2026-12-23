@@ -198,6 +198,19 @@ should come here"; no pictures, SWR scan last and only researched). How they're 
 - **Not in it:** QPSK31 and PSK63 (not in OpenX6100 either).
 - **Tests:** `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 
+**SSTV, built 2026-12-23** (pictures sent and received; `Sstv.kt`, `SstvScreen.kt`):
+- **Engine:** OpenX6100's decoder and its two noise cleaners, untouched (`third_party/openx6100-sstv/`, by Hany El Imam); `apps/sstv/` around them. Modes, both ways:
+  Robot 8, 36, 72, Martin M1, M2, Scottie S1, S2, DX. Pictures start from their header, or are found when they're already under way (after 2-7 s, DX 13 s).
+  Ours: the tuning error is measured and taken out before decoding (OpenX6100 measures it but doesn't use it: 60 Hz off costs 4-9 dB there), Robot 36 shows in colour as it comes,
+  the sound that's sent (OpenX6100 can't send Scottie DX) and the FSK ID after it, MMSSTV's: who a picture is from, and your call after yours (a switch).
+- **Screen:** the picture big at the left, line by line (a tap: the whole screen), the waterfall with sync, black and white marked, the last pictures. Sending is a page of its own that shows exactly
+  what goes out: a photo from the phone, the camera or a received picture, moved and pinched under the words; the words (CQ, answer, report, 73 ..., your own) with your call and theirs filled in,
+  20 colour sets, their picture small in the corner. LSB-D below 10 MHz, USB-D above, by the band; a tap changes it. Pictures are kept on the phone, as received and cleaned: share, save to the phone's gallery, delete.
+- **By itself:** it receives and keeps pictures while it's open; it sends nothing. The QSO is logged when the 73 picture has gone out (a switch).
+- **A mode longer than the TX timeout is greyed and refused** beforehand (Scottie DX is 4:30; ☰ → TX). A picture to send goes to the core in pieces with a checksum: nothing is keyed unless all of it is there.
+- **Not in it:** modes OpenX6100 doesn't have (PD, Robot 12 and 24, Wraase, Pasokon ...): their names are shown when one is heard.
+- **Tests:** `tools/sstv/build.sh` (pictures through noise, a slanted clock, off tune, from the middle; ten minutes of noise and other modes: none), host test `sstv`, `./gradlew sstvTest`.
+
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.

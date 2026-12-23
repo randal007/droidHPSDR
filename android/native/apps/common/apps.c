@@ -154,6 +154,7 @@ static double done_at, swr_since;              /* the loop's */
 static long long dial;
 static int lo, hi;
 static double secs_max;
+static int allow_lsb;
 static _Atomic double want_at;
 
 int app_sending(void) { return atomic_load(&busy); }
@@ -187,6 +188,7 @@ int app_send(int low_hz, int high_hz, double secs) {
   lo = low_hz;
   hi = high_hz;
   secs_max = secs;
+  allow_lsb = cur->lsb;
   fill(cur);
   atomic_store(&want_at, mono());
   atomic_store(&state, S_WANT);
@@ -246,7 +248,7 @@ void apps_tx_poll(void) {
     int limit = droid_tx_time_limit(), why;
     if (atomic_load(&cut)) why = FTS_DONE;
     else if (limit > 0 && secs_max > limit - 1) why = FTS_TIME;
-    else if (!(why = app_tx_why_not(lo, hi)) && transmitter->drive <= 0) why = FTS_DRIVE;
+    else if (!(why = app_tx_why_not_in(lo, hi, allow_lsb)) && transmitter->drive <= 0) why = FTS_DRIVE;
     if (why) { if (atomic_compare_exchange_strong(&state, &s, S_IDLE)) ended(why); return; }
     dial = app_heard_on();
     done_at = swr_since = 0;

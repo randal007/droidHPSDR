@@ -80,7 +80,7 @@ static void cap_say(void) {
   ft8d_decode_slot(w, FT8D_SLOT_SAMPLES, &o, cap_got, NULL);
   printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", cap_peak, cap_lo < 0 ? -1 : cap_t0 - slot + cap_lo / 48000.0, cap_t0 - slot + cap_hi / 48000.0, cap_text); fflush(stdout);
 }
-static char *rest(void) { static char b[256]; if (scanf("%255[^\n]", b) != 1) b[0] = 0; for (char *c = b; *c; c++) if (*c == '|') *c = '\t'; return b[0] == ' ' ? b + 1 : b; }
+static char *rest(void) { static char b[8192]; if (scanf("%8191[^\n]", b) != 1) b[0] = 0; for (char *c = b; *c; c++) if (*c == '|') *c = '\t'; return b[0] == ' ' ? b + 1 : b; }
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
 int main(int c, char **v) {
   if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
@@ -144,6 +144,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "save")) droid_save();
     else if (!strcmp(k, "freq")) droid_set_frequency((long long)x);
     else if (!strcmp(k, "mode")) droid_set_mode(f);
+    else if (!strcmp(k, "fpre")) droid_filter_preset(f);   /* the filter buttons: 2 in DIGU and DIGL is 3.0k */
     else if (!strcmp(k, "txen")) droid_tx_set(TX_ENABLED, x);
     else if (!strcmp(k, "timeout")) droid_tx_set(TX_TIMEOUT, x);
     else if (!strcmp(k, "ptt")) droid_tx_set(TX_PTT, x);

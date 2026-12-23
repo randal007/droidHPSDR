@@ -1466,6 +1466,10 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "SSTV: the decoder, the noise cleaners and the pictures' words from OpenX6100 by Hany El Imam. LGPL 2.1.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

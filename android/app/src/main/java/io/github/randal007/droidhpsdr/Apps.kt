@@ -122,7 +122,7 @@ private val APPS = mapOf(
     "wspr" to AppCard("WSPR", "who can hear whom", 0xFF31C7D9, 0xFF0E7386,
         "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8", built = true),
     "sstv" to AppCard("SSTV", "send and get pictures", 0xFFFF5F7A, 0xFFB3213F,
-        "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6.9 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0 M4 18l5.5-5 3.5 3 3-2.5 4 4"),
+        "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6.9 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0 M4 18l5.5-5 3.5 3 3-2.5 4 4", built = true),
     "fax" to AppCard("WeFax", "weather maps", 0xFF5C9DFF, 0xFF2B4FA8, "M7 17a4 4 0 0 1 .6-7.9 5.2 5.2 0 0 1 10 1.4A3.4 3.4 0 0 1 17.4 17z"),
     "nav" to AppCard("NAVTEX", "sea warnings", 0xFF2FB5A6, 0xFF136A66, "M10 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 7v13M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6"),
     "dsc" to AppCard("DSC", "ship calls", 0xFF7F93B5, 0xFF3F506F, "M3 16h18l-2.5 4h-13z M6 16v-5h9l3 5M9 11V6h3v5"),
@@ -195,7 +195,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, LOG, CHANNELS, RECORDER }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, SSTV, LOG, CHANNELS, RECORDER }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -213,6 +213,7 @@ internal fun AppsBox(close: () -> Unit) {
     if (view == AppsView.RECORDER) { RecorderScreen { view = AppsView.GRID }; return }
     if (view == AppsView.LOG) { LogScreen(map = true) { view = AppsView.GRID }; return }
     if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA) { view = AppsView.GRID }; return }
+    if (view == AppsView.SSTV) { SstvScreen { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
         when {
@@ -223,6 +224,7 @@ internal fun AppsBox(close: () -> Unit) {
             k == "psk" -> view = AppsView.PSK
             k == "rtty" -> view = AppsView.RTTY
             k == "oli" -> view = AppsView.OLIVIA
+            k == "sstv" -> view = AppsView.SSTV
             k == "log" -> view = AppsView.LOG
             k == "rec" -> view = AppsView.RECORDER
             k == "chan" -> view = AppsView.CHANNELS

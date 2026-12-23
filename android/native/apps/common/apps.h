@@ -24,6 +24,7 @@ typedef struct droid_app {
    * Called about half a second ahead of the air. */
   int (*tx)(float *x, int n);
   void (*tx_end)(int why);                                      /* back in receive: FTS_DONE, or why (app_tx.h) */
+  int lsb;                                                      /* 1: it may be sent in LSB-D too (SSTV below 10 MHz); 0: USB-D only */
 } droid_app;
 
 /* ---- for the screen (any thread) ---- */

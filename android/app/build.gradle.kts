@@ -76,13 +76,13 @@ tasks.register<JavaExec>("ft8Test") {
     mainClass = "io.github.randal007.droidhpsdr.Ft8TextTestKt"
 }
 // The log (Ft8LogText.kt), the world map's sums (MapMath.kt), and PSK Reporter's feed with a made-up server (PskFeed.kt): ./gradlew mapTest pskTest;
-// JS8's words (Js8Text.kt): js8Test; WSPR's and WSPRnet: wsprTest; the keyboard modes' contact and macros: textTest
-for ((name, cls) in listOf("ft8LogTest" to "Ft8LogTestKt", "js8Test" to "Js8TextTestKt", "mapTest" to "MapMathTestKt", "pskTest" to "PskFeedTestKt", "wsprTest" to "WsprTestKt", "textTest" to "TextQsoTestKt")) tasks.register<JavaExec>(name) {
+// JS8's words (Js8Text.kt): js8Test; WSPR's and WSPRnet: wsprTest; the keyboard modes' contact and macros: textTest; SSTV's words and lines: sstvTest
+for ((name, cls) in listOf("ft8LogTest" to "Ft8LogTestKt", "js8Test" to "Js8TextTestKt", "mapTest" to "MapMathTestKt", "pskTest" to "PskFeedTestKt", "wsprTest" to "WsprTestKt", "textTest" to "TextQsoTestKt", "sstvTest" to "SstvTextTestKt")) tasks.register<JavaExec>(name) {
     val unit = tasks.named<Test>("testDebugUnitTest")
     classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })
     mainClass = "io.github.randal007.droidhpsdr.$cls"
 }
-tasks.named("check") { dependsOn("spotTest", "ft8Test", "ft8LogTest", "js8Test", "mapTest", "pskTest", "wsprTest", "textTest") }
+tasks.named("check") { dependsOn("spotTest", "ft8Test", "ft8LogTest", "js8Test", "mapTest", "pskTest", "wsprTest", "textTest", "sstvTest") }
 // The remote engine's PC test runs inside the host test's own network (tools/host-test/remote_test.py),
 // so it needs the classpath written down: ./gradlew remoteTestClasspath
 tasks.register("remoteTestClasspath") {

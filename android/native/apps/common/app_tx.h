@@ -22,6 +22,7 @@ int app_tx_mic(double *sample);  /* the protocol thread, each TX sample: 1 = an 
 
 /* for the apps, on the loop thread. why an over on these audio frequencies can't go out now; 0 = it can */
 int app_tx_why_not(int low_hz, int high_hz);
+int app_tx_why_not_in(int low_hz, int high_hz, int lsb);   /* lsb: LSB-D is right too */
 long long app_heard_on(void);    /* the dial as it's heard (CTUN, RIT) */
 #ifdef __cplusplus
 }

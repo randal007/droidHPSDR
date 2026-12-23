@@ -21,6 +21,8 @@ set(DEPS ${REPO}/build-android/${ANDROID_ABI})
 set(UPSTREAM ${REPO}/src)
 set(FT8Q ${REPO}/third_party/ft8-qmx)   # the FT8 decoder, kept as it came
 set(OXWSPR ${REPO}/third_party/openx6100-wspr)   # kept as it came
+set(OXSSTV_DIR ${REPO}/third_party/openx6100-sstv)   # the same
+file(GLOB OXSSTV ${OXSSTV_DIR}/*.c)
 set(OXTEXT_DIR ${REPO}/third_party/openx6100-text)   # the same
 file(GLOB OXTEXT ${OXTEXT_DIR}/*.c)
 set(WDSP_DIR wdsp-2.20)   # the WDSP deskHPSDR builds (its Makefile's WDSP_DIR); build-deps.sh and tools/host-test/build.sh too
@@ -140,6 +142,9 @@ add_library(droidhpsdr SHARED
   apps/text/text_app.c           # PSK31, RTTY and Olivia: what they share
   apps/text/psk_mode.c apps/text/rtty_mode.c apps/text/olivia_mode.c apps/text/olivia_sync.c
   ${OXTEXT}                      # third_party/openx6100-text, untouched
+  apps/sstv/sstv_app.c           # SSTV: its commands, a picture finished and sent
+  apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c
+  ${OXSSTV}                      # third_party/openx6100-sstv, untouched
   apps/wspr/wspr_app.c           # the WSPR app: two-minute slots, decoded
   apps/wspr/wspr_tx.c            #     its beacon, keyed through transmit.c
   ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c   # third_party/openx6100-wspr, untouched
@@ -159,6 +164,10 @@ set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c ${FT8Q}/components/ft8_lib/
 # apps/text/standin: headers in place of OpenX6100's own, for its files only
 set_source_files_properties(${OXTEXT} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-iquote;${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin")
 set_source_files_properties(apps/text/olivia_sync.c apps/text/rtty_mode.c PROPERTIES COMPILE_OPTIONS "-O2")   # quick enough in a debug build too
+# apps/sstv/standin: no libsndfile, nothing on stderr; quick enough in a debug build too. The neural denoiser's network is built in.
+set_source_files_properties(${OXSSTV} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O3;-include;${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin/quiet.h;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin")
+set_source_files_properties(apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(apps/sstv/sstv_work.c PROPERTIES COMPILE_DEFINITIONS "SSTV_MODEL=${OXSSTV_DIR}/sstv_dnn.bin" OBJECT_DEPENDS ${OXSSTV_DIR}/sstv_dnn.bin)
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
@@ -180,7 +189,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both
