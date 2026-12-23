@@ -237,7 +237,7 @@ tools/host-test/  the native side on this PC: build.sh, run.sh, the tests
 server/           droidhpsdr-server, the remote server (main.c, build.sh)
 docs/             ROADMAP.md (status), RADIO-TEST.md (the test before M7),
                   FEATURES.md, PORTING-NOTES.md, HARDWARE.md,
-                  M4-M7-INVENTORY.md, APPS-PLAN.md (the Apps box), REMOTE-PLAN.md
+                  M4-M7-INVENTORY.md, APPS-PLAN.md (the Apps box), BUILDING-AN-APP.md, REMOTE-PLAN.md
                   (remote operation), M1-PLAN.md (history)
 build-android/    build output, ignored
 ```
@@ -433,7 +433,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(12 since 2026-12-23: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(13 since 2026-12-23: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -511,6 +511,9 @@ every step, then report. Nothing may live only in this conversation.
   into the transmitter and keying, through `droid_mox_request`), `audio_wf` (waterfall rows), `map/`. Kotlin: `AppRadio.kt` (USB-D, 3.0k,
   NB off and the app's frequency while it's open, all put back after; "Transmit is off" question), `AudioWaterfall.kt`,
   `WorldMap.kt`, `Ft8Log.kt` (one log).
+- **A new app: read docs/BUILDING-AN-APP.md first** (where things go, the native frame `apps/common/apps.h`, the lab, the nevers).
+- **PSK31, RTTY, Olivia:** native `apps/text/` (commands and lines: `text_app.h`), Kotlin `TextQso.kt` (no Android in it), `TextApp.kt`, `TextScreen.kt`. Tests:
+  `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).
@@ -523,7 +526,7 @@ every step, then report. Nothing may live only in this conversation.
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
-  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-map` (the map).
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ). **Never take anything from `sdroxide-deepcw`** — it is
   AGPL-3.0-only and linked, which would put AGPL section 13 obligations on the

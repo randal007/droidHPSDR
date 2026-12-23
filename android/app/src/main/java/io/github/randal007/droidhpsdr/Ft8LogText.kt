@@ -9,13 +9,17 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** One contact. Times: UTC, seconds. hz: the frequency it was sent on; band: metres, 0 = not a band. The rest is what
- *  JS8's log box asks: myPota / mySota: the park or summit you're at; op: the operator, if it isn't your call. */
+ *  JS8's log box asks: myPota / mySota: the park or summit you're at; op: the operator, if it isn't your call; and the keyboard
+ *  modes': qth, their place; sub: ADIF's name for the variant, "OLIVIA 32/1000"; stx, srx: contest numbers (0, "": none). */
 data class Qso(val call: String, val grid: String, val sent: String, val rcvd: String, val began: Long, val ended: Long,
                val hz: Long, val band: Int, val mode: String = "FT8", val me: String = "", val myGrid: String = "",
-               val name: String = "", val comment: String = "", val myPota: String = "", val mySota: String = "", val op: String = "")
+               val name: String = "", val comment: String = "", val myPota: String = "", val mySota: String = "", val op: String = "",
+               val qth: String = "", val sub: String = "", val stx: Int = 0, val srx: String = "")
 
 /** The log as ADIF, which it's also kept in. Nothing of Android in here: tested on the PC (./gradlew ft8Test). */
 internal object Adif {
+    /** The modes ADIF has as a kind of another. */
+    private val KIND = mapOf("JS8" to "MFSK", "FT4" to "MFSK", "FT2" to "MFSK", "PSK31" to "PSK")
     private val DAY = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
     private val TIME = DateTimeFormatter.ofPattern("HHmmss", Locale.US)
     private val BANDS = listOf(160 to 1_800..2_000, 80 to 3_500..4_000, 60 to 5_060..5_450, 40 to 7_000..7_300, 30 to 10_100..10_150,
@@ -33,13 +37,14 @@ internal object Adif {
         }
         val a = Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)
         val e = Instant.ofEpochSecond(q.ended).atZone(ZoneOffset.UTC)
-        f("CALL", q.call); f("GRIDSQUARE", q.grid); if (q.mode == "JS8") { f("MODE", "MFSK"); f("SUBMODE", "JS8") } else f("MODE", q.mode)     // ADIF has JS8 as a kind of MFSK
+        f("CALL", q.call); f("GRIDSQUARE", q.grid); KIND[q.mode]?.let { f("MODE", it); f("SUBMODE", q.mode) } ?: run { f("MODE", q.mode); f("SUBMODE", q.sub) }
         f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
+        if (q.stx > 0) f("STX", "${q.stx}"); f("SRX", q.srx)
         f("QSO_DATE", DAY.format(a)); f("TIME_ON", TIME.format(a)); f("QSO_DATE_OFF", DAY.format(e)); f("TIME_OFF", TIME.format(e))
         if (q.band > 0) f("BAND", "${q.band}m")
         if (q.hz > 0) f("FREQ", String.format(Locale.US, "%.6f", q.hz / 1e6))
         f("STATION_CALLSIGN", q.me); f("MY_GRIDSQUARE", q.myGrid)
-        f("NAME", q.name); f("COMMENT", q.comment); f("OPERATOR", q.op)
+        f("NAME", q.name); f("QTH", q.qth); f("COMMENT", q.comment); f("OPERATOR", q.op)
         if (q.myPota.isNotEmpty()) { f("MY_SIG", "POTA"); f("MY_SIG_INFO", q.myPota) }
         f("MY_SOTA_REF", q.mySota)
         return b.append("<EOR>\n").toString()
@@ -67,8 +72,9 @@ internal object Adif {
         val hz = r["FREQ"]?.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
         return Qso(r["CALL"]?.takeIf { it.isNotEmpty() } ?: return null, r["GRIDSQUARE"] ?: "", r["RST_SENT"] ?: "", r["RST_RCVD"] ?: "",
             on, time(r["QSO_DATE_OFF"] ?: r["QSO_DATE"], r["TIME_OFF"]) ?: on, hz,
-            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), (if (r["SUBMODE"] == "JS8") "JS8" else r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
-            r["NAME"] ?: "", r["COMMENT"] ?: "", if (r["MY_SIG"] == "POTA") r["MY_SIG_INFO"] ?: "" else "", r["MY_SOTA_REF"] ?: "", r["OPERATOR"] ?: "")
+            r["BAND"]?.lowercase()?.removeSuffix("m")?.toIntOrNull() ?: band(hz), (r["SUBMODE"]?.takeIf { it in KIND } ?: r["MODE"]) ?: "FT8", r["STATION_CALLSIGN"] ?: "", r["MY_GRIDSQUARE"] ?: "",
+            r["NAME"] ?: "", r["COMMENT"] ?: "", if (r["MY_SIG"] == "POTA") r["MY_SIG_INFO"] ?: "" else "", r["MY_SOTA_REF"] ?: "", r["OPERATOR"] ?: "",
+            r["QTH"] ?: "", r["SUBMODE"]?.takeIf { it !in KIND } ?: "", r["STX"]?.toIntOrNull() ?: 0, r["SRX"] ?: "")
     }
 
     private fun time(d: String?, t: String?): Long? = try {

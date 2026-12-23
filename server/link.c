@@ -42,6 +42,7 @@
  *                               numbered), its status line, the audio waterfall's new rows (audio_wf.h awf_pack)
  *   js8 <lines%>                while the JS8 app is on (link 11): its events (apps/js8/js8_app.cpp)
  *   wspr <lines%>               while the WSPR app is on (link 12): its events (apps/wspr/wspr_app.h)
+ *   app <id> <lines%>           the same for every newer app (link 13; apps/common/apps.h): appOn <id> <0|1>, appCmd <id> <words%>
  *   ft8t <state%>               when it changes: the FT8 transmitter (link 10; ft8_tx.h droid_ft8_tx_state)
  *   ping                        every 2 s; the phone sends "ping" too, answered "pong" (the delay
  *                               shown on the phone). 10 s of nothing = gone.
@@ -117,6 +118,7 @@
 #include "ft8_tx.h"
 #include "js8_app.h"
 #include "wspr_app.h"
+#include "apps.h"
 #include "audio_wf.h"
 
 /* ---- small helpers ---- */
@@ -445,6 +447,7 @@ static void phone_gone(conn *c, const char *why) {
     if (!link_ft8_keep) droid_ft8_on(0);   /* the FT8 app stops with the phone (server.conf ft8_test keeps it) */
     droid_js8_on(0);                       /* and JS8, with everything automatic in it */
     droid_wspr_on(0);                      /* and WSPR, with its beacon */
+    droid_app_on(NULL, 0);                 /* and whichever of the newer ones is open */
     mic_net_reset("the phone went");
     udp_forget();
     sound_wanted = 0;
@@ -773,6 +776,8 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "js8Cmd")) { NEED(1); dec(a[0]); droid_js8_cmd(a[0]); }   /* js8_app.cpp; transmit.c decides */
   else if (!strcmp(name, "wsprOn")) { NEED(1); droid_wspr_on(I(a, 0)); }
   else if (!strcmp(name, "wsprCmd")) { NEED(1); dec(a[0]); droid_wspr_cmd(a[0]); }   /* wspr_tx.c; transmit.c decides */
+  else if (!strcmp(name, "appOn")) { NEED(2); droid_app_on(a[0], I(a, 1)); }
+  else if (!strcmp(name, "appCmd")) { NEED(2); dec(a[1]); droid_app_cmd(a[0], a[1]); }
   else if (!strcmp(name, "xvtrSet")) {
     NEED(9);
     dec(a[1]);
@@ -1012,6 +1017,9 @@ static void send_changes(conn *c) {
   send_ft8(c);
   send_events(c, "js8", droid_js8_take());
   send_events(c, "wspr", droid_wspr_take());
+  char id[16], app[24];
+  char *t = droid_app_take_any(id);
+  if (t) { snprintf(app, sizeof app, "app %s", id); send_events(c, app, t); }
   send_awf(c);
   char line[4096];
   char words[256];

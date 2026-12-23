@@ -46,7 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
-        const val PROTO = 12   // server/link.h LINK_PROTO
+        const val PROTO = 13   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -261,6 +261,10 @@ class RemoteEngine private constructor(
                     "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
                     "js8" -> synchronized(js8Lines) { if (js8Lines.length < 4_000_000) js8Lines.append(dec(w.getOrElse(1) { "" })).append('\n') }
                     "wspr" -> synchronized(wsprLines) { if (wsprLines.length < 1_000_000) wsprLines.append(dec(w.getOrElse(1) { "" })).append('\n') }
+                    "app" -> synchronized(appLines) {
+                        if (w.getOrElse(1) { "" } != appOf) { appOf = w.getOrElse(1) { "" }; appLines.setLength(0) }
+                        if (appLines.length < 4_000_000) appLines.append(dec(w.getOrElse(2) { "" })).append('\n')
+                    }
                     "ft8t" -> ft8Tx = dec(w.getOrElse(1) { "" })
                     "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
                     "awf" -> synchronized(awfBuf) {
@@ -714,6 +718,12 @@ class RemoteEngine private constructor(
     override fun wsprOn(on: Boolean) { send("wsprOn", on) }
     override fun wsprCmd(cmd: String) { send("wsprCmd", enc(cmd)) }
     override fun wsprTake(): String = synchronized(wsprLines) { wsprLines.toString().also { wsprLines.setLength(0) } }
+    // the newer apps (link 13)
+    private val appLines = StringBuilder()
+    private var appOf = ""
+    override fun appOn(id: String?, on: Boolean) { send("appOn", id ?: return, on) }   // the server closes it by itself when we go
+    override fun appCmd(id: String, cmd: String) { send("appCmd", id, enc(cmd)) }
+    override fun appTake(id: String): String = synchronized(appLines) { if (id == appOf) appLines.toString().also { appLines.setLength(0) } else "" }
     override fun awfTake(): ByteArray = synchronized(awfBuf) { awfBuf.toByteArray().also { awfBuf.reset() } }
 
     override fun xvtrSet(slot: Int, title: String, min: Long, max: Long, lo: Long, error: Long, gain: Int, disablePa: Boolean, paCal: Double): Boolean =

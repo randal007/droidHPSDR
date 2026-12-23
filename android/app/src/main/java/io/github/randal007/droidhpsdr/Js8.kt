@@ -364,6 +364,7 @@ internal fun appsEngineChanged() {
     Ft8.engineChanged()
     Js8.engineChanged()
     Wspr.engineChanged()
+    Digi.engineChanged()
     android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 

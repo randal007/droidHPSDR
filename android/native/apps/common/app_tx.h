@@ -1,6 +1,6 @@
 /*
  * app_tx.h — the apps' way to the transmitter: transmit.c, cat.c, midi_app.c, tci_app.c and radio_core.c call these,
- * and they go to each app's own transmitter (apps/ft8/ft8_tx.c, apps/js8/js8_key.cpp, apps/wspr/wspr_tx.c). An app keys through transmit.c
+ * and they go to each app's own transmitter (apps/ft8/ft8_tx.c, apps/js8/js8_key.cpp, apps/wspr/wspr_tx.c; the newer ones' is apps.c). An app keys through transmit.c
  * like PTT, so Transmit enabled, the band edges, TX inhibit, the TX timeout and, on the remote server, the phone's
  * silence all apply. GPL v3 or later.
  */

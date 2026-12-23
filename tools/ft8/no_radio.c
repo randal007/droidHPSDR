@@ -37,4 +37,11 @@ NO void droid_wspr_tx_stop(void) {}
 NO void droid_wspr_operator(void) {}
 NO int droid_wspr_keyed(void) { return 0; }
 NO int droid_wspr_mic(double *s) { (void)s; return 0; }
+/* nor the newer apps' frame */
+NO void apps_tx_poll(void) {}
+NO void apps_tx_end(int why) { (void)why; }
+NO void apps_tx_stop(void) {}
+NO void apps_operator(void) {}
+NO int apps_keyed(void) { return 0; }
+NO int apps_mic(double *s) { (void)s; return 0; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }

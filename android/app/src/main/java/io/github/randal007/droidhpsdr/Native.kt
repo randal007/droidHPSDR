@@ -165,6 +165,13 @@ object Native : Engine {
     private external fun wsprEvents(): ByteArray
     override fun wsprCmd(cmd: String) = wsprCmd(cmd.toByteArray())
     override fun wsprTake(): String = String(wsprEvents())
+
+    // the newer apps (apps/common/apps.h)
+    external override fun appOn(id: String?, on: Boolean)
+    private external fun appCmd(id: String, cmd: ByteArray)
+    private external fun appEvents(id: String): ByteArray
+    override fun appCmd(id: String, cmd: String) = appCmd(id, cmd.toByteArray())
+    override fun appTake(id: String): String = String(appEvents(id))
     external fun hl2Reboot(): String
     external fun hl2Dhcp(): String
     external fun hl2Mac(a: Int, b: Int): String

@@ -1457,6 +1457,10 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "PSK31, RTTY and Olivia: the coders and the contact handling from OpenX6100 by Kris SP2KMO; Olivia is by Pawel Jalocha SP9VRC, PSK31 by Peter Martinez G3PLX. LGPL 2.1 or later.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

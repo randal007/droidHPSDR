@@ -112,6 +112,10 @@ fun main(args: Array<String>) {
         e.wsprOn(true); e.wsprCmd("set\tVE7XYZ\tCN89\t1500\t500\t-1")
         ck("WSPR: what it says comes over", until(3000) { ws.append(e.wsprTake()); "t\t0\t0\t0\t500\t27\t" in ws }, ws)
         e.wsprOn(false)
+        val ap = StringBuilder()
+        e.appOn("psk", true); e.appCmd("psk", "hz\t1234")
+        ck("a newer app: what it says comes over", until(3000) { ap.append(e.appTake("psk")); "s\t0\t1234\t" in ap }, ap)
+        e.appOn("psk", false)
 
         // remote voice (7d): PTT held for a second goes out as signed mic packets (a stand-in mic: 1-byte Opus
         // frames every 20 ms); the remote test checks the server took them, saw PTT and the release (receive only:

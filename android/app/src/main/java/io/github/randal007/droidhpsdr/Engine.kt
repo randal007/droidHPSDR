@@ -83,6 +83,9 @@ interface Engine {
     fun wsprOn(on: Boolean)
     fun wsprCmd(cmd: String)           // the WSPR app (apps/wspr/wspr_tx.c, droid_wspr_cmd): words between tabs
     fun wsprTake(): String             // its events since the last call, a line each (wspr_app.h's list)
+    fun appOn(id: String?, on: Boolean) // the newer apps (apps/common/apps.h): one open at a time; null, false: closes it
+    fun appCmd(id: String, cmd: String)
+    fun appTake(id: String): String
     fun awfTake(): ByteArray           // new audio waterfall rows: each 8 bytes time (LE double; negative = WSPR's narrow ones) + 512 levels
 }
 

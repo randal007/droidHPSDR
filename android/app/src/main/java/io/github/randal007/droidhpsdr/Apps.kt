@@ -65,6 +65,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 internal object Station {
     private lateinit var prefs: SharedPreferences
     val grid = MutableStateFlow("")
+    /** For the keyboard modes' macros: <MYNAME>, <MYQTH>. */
+    val name = MutableStateFlow("")
+    val qth = MutableStateFlow("")
     val webName = MutableStateFlow("")
     val webUrl = MutableStateFlow("")
 
@@ -72,6 +75,8 @@ internal object Station {
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("station", Context.MODE_PRIVATE)
         grid.value = prefs.getString("grid", "") ?: ""
+        name.value = prefs.getString("name", "") ?: ""
+        qth.value = prefs.getString("qth", "") ?: ""
         webName.value = prefs.getString("webName", "") ?: ""
         webUrl.value = prefs.getString("webUrl", "") ?: ""
     }
@@ -83,6 +88,8 @@ internal object Station {
     }
     /** Maidenhead: AA00 or AA00aa; anything else isn't taken */
     fun setGrid(v: String) { if (v.isEmpty() || GRID.matches(v)) put(grid, "grid", v) }
+    fun setName(v: String) = put(name, "name", v.trim())
+    fun setQth(v: String) = put(qth, "qth", v.trim())
     fun setWebName(v: String) = put(webName, "webName", v.trim())
     fun setWebUrl(v: String) = put(webUrl, "webUrl", webAddress(v))
 
@@ -107,9 +114,9 @@ private class AppCard(val name: String, val what: String, val c1: Long, val c2: 
 private val APPS = mapOf(
     "ft8" to AppCard("FT8", "FT8, FT4 and FT2", 0xFF1FA2FF, 0xFF1152C4, "", built = true),
     "js8" to AppCard("JS8", "keyboard chat, weak signals", 0xFF22C98A, 0xFF0A7A5E, "M4 5h16v11H10l-4 4v-4H4z M8 9h8M8 12.3h5", built = true),
-    "psk" to AppCard("PSK31", "keyboard chat", 0xFF9B6BFF, 0xFF5A2FC0, "M2 12c2-6 4-6 6 0s4 6 6 0 M14 12c2 6 4 6 8 0"),
-    "rtty" to AppCard("RTTY", "teletype", 0xFFFF9A3D, 0xFFC2571A, "M2 16h4V8h4v8h4V8h4v8h4"),
-    "oli" to AppCard("Olivia", "chat in heavy noise", 0xFFB6C93A, 0xFF6C7F12, "M4 18v-3M8 18V9M12 18v-6M16 18V6M20 18v-8"),
+    "psk" to AppCard("PSK31", "keyboard chat", 0xFF9B6BFF, 0xFF5A2FC0, "M2 12c2-6 4-6 6 0s4 6 6 0 M14 12c2 6 4 6 8 0", built = true),
+    "rtty" to AppCard("RTTY", "teletype", 0xFFFF9A3D, 0xFFC2571A, "M2 16h4V8h4v8h4V8h4v8h4", built = true),
+    "oli" to AppCard("Olivia", "chat in heavy noise", 0xFFB6C93A, 0xFF6C7F12, "M4 18v-3M8 18V9M12 18v-6M16 18V6M20 18v-8", built = true),
     "jtty" to AppCard("JTTY", "keyboard chat", 0xFFF06BA8, 0xFFA82A6B,
         "M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M7 11h.01M11 11h.01M15 11h.01M8 14h8"),
     "wspr" to AppCard("WSPR", "who can hear whom", 0xFF31C7D9, 0xFF0E7386,
@@ -156,6 +163,10 @@ private fun AppTile(app: AppCard, size: Dp, radius: Dp) {
     }
 }
 
+/** The same, small, in an app's top bar. */
+@Composable
+internal fun AppIcon(key: String) = AppTile(APPS.getValue(key), 28.dp, 8.dp)
+
 /** A card in the box (A2): tile, name, what it's for; not built yet: a SOON badge in the corner (AP4). */
 @Composable
 private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (String) -> Unit) {
@@ -184,7 +195,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA }
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -196,6 +207,9 @@ internal fun AppsBox(close: () -> Unit) {
     if (view == AppsView.FT8) { Ft8Screen { view = AppsView.GRID }; return }
     if (view == AppsView.JS8) { Js8Screen { view = AppsView.GRID }; return }
     if (view == AppsView.WSPR) { WsprScreen { view = AppsView.GRID }; return }
+    if (view == AppsView.PSK) { TextScreen(TextKind.PSK) { view = AppsView.GRID }; return }
+    if (view == AppsView.RTTY) { TextScreen(TextKind.RTTY) { view = AppsView.GRID }; return }
+    if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA) { view = AppsView.GRID }; return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
         when {
@@ -203,6 +217,9 @@ internal fun AppsBox(close: () -> Unit) {
             k == "ft8" -> view = AppsView.FT8
             k == "js8" -> view = AppsView.JS8
             k == "wspr" -> view = AppsView.WSPR
+            k == "psk" -> view = AppsView.PSK
+            k == "rtty" -> view = AppsView.RTTY
+            k == "oli" -> view = AppsView.OLIVIA
             else -> note = "${APPS.getValue(k).name} isn't built yet"
         }
     }
@@ -300,6 +317,12 @@ private fun StationSetup(back: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 SpotField("Grid (e.g. CN89 or CN89ab)", grid, caps = true, clean = Station::gridClean) { Station.setGrid(it) }
             }
+        }
+        val name by Station.name.collectAsState()
+        val qth by Station.qth.collectAsState()
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) { SpotField("Name (PSK31, RTTY, Olivia say it)", name, clean = { it.take(31) }) { Station.setName(it) } }
+            Column(Modifier.weight(1f)) { SpotField("Place", qth, clean = { it.take(31) }) { Station.setQth(it) } }
         }
         Text("The callsign is the same one Spots uses. A grid that isn't 4 or 6 characters (two letters, two digits, two letters) isn't kept.",
             color = Dim, fontSize = 10.5.sp)

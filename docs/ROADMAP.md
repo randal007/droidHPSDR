@@ -6,6 +6,11 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-23, night:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
+he decides). Done: **PSK31, RTTY, Olivia** (APPS-PLAN.md). To do, in this order: JTTY, SSTV, WeFax, NAVTEX, DSC, CW reader, Recorder, Channels, Log,
+FT8's FT4 / FT2, then the SWR scan research. Each by an agent with a clean head (Randal's idea) from docs/BUILDING-AN-APP.md. LINK_PROTO 13: app and server go
+together. Nothing of this is installed or on the air yet.
+
 *2026-12-23, evening:* **"Auto att. on voice" is improved** (Randal: "Let's review puresignal and our auto att on voice"; its own file now,
 `app/ps_voice_att.c`, which says how it decides). Found in the server's log of 12-19: Two Tone at drive 4-8, then voice at 22-24 is 5-7 dB
 stronger, so the ADC overloaded and TX ATT climbed in blind 6 dB steps, each dropping the correction. Now TX ATT moves with the drive

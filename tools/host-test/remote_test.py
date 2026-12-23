@@ -198,6 +198,11 @@ try:
     ck('...narrow waterfall rows', L.wait(lambda: len(L.awf) > n0 + 12, 4) and all(t < 0 for t, _ in L.awf[n0 + 2:]) and abs(-L.awf[-1][0] - time.time()) < 3, L.awf[-1][0])
     L.call('wsprCmd', rc.enc('tx\t1')); ck('...the beacon on: receive only, so it goes off again and says so', L.wait(lambda: any(l.startswith('t\t0\t0\t') and l.split('\t')[6:8] == ['1', '1'] for l in L.wspr.split('\n')), 4), L.wspr[-200:])
     L.call('wsprOn', 0); time.sleep(.6); n0 = len(L.awf); time.sleep(1); ck('WSPR off: no more rows', len(L.awf) - n0 <= 1, len(L.awf) - n0)
+    # the newer apps (link 13): one line for all of them, 'app ID'
+    L.call('appOn', rc.enc('psk'), 1); L.call('appCmd', rc.enc('psk'), rc.enc('hz\t1234')); L.app = {}
+    ck('PSK31 on, and where it was put', L.wait(lambda: 's\t0\t1234\t' in L.app.get('psk', ''), 3), L.app)
+    L.call('appCmd', rc.enc('psk'), rc.enc('send\tTEST')); ck('...sending: receive only, so it is refused and says so', L.wait(lambda: any(l == 'e\t1' for l in L.app.get('psk', '').split('\n')), 4), L.app)
+    L.call('appOn', rc.enc('psk'), 0); time.sleep(.6); L.app = {}; time.sleep(1); ck('PSK31 off: silent', not L.app.get('psk'), L.app)
     ck('the shack speaker: off and on taken', L.call('shackSpeaker', 1) == '' and L.call('shackSpeaker', 0) == '')
     L.call('setPhoneAudio', 0); time.sleep(.5); n0 = L.sound[-1][0]; time.sleep(1)
     ck('PHONE off: no more sound', L.sound[-1][0] - n0 <= 1, L.sound[-1][0] - n0)

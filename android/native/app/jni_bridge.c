@@ -609,6 +609,35 @@ JNIEXPORT void JNICALL FN(wsprOn)(JNIEnv *env, jobject self, jboolean on) { (voi
 JNIEXPORT void JNICALL FN(wsprCmd)(JNIEnv *env, jobject self, jbyteArray cmd) { (void)self; app_cmd(env, cmd, droid_wspr_cmd); }
 JNIEXPORT jbyteArray JNICALL FN(wsprEvents)(JNIEnv *env, jobject self) { (void)self; return app_events(env, droid_wspr_take()); }
 
+/* the newer apps (apps/common/apps.h), by their id; NULL and off: whichever is open */
+#include "apps.h"
+JNIEXPORT void JNICALL FN(appOn)(JNIEnv *env, jobject self, jstring id, jboolean on) {
+  (void)self;
+  const char *a = id ? (*env)->GetStringUTFChars(env, id, NULL) : NULL;
+  droid_app_on(a, on);
+  if (a) (*env)->ReleaseStringUTFChars(env, id, a);
+}
+JNIEXPORT void JNICALL FN(appCmd)(JNIEnv *env, jobject self, jstring id, jbyteArray cmd) {
+  (void)self;
+  const char *a = (*env)->GetStringUTFChars(env, id, NULL);
+  jsize n = (*env)->GetArrayLength(env, cmd);
+  char *b = malloc((size_t)n + 1);
+  if (a && b) {
+    (*env)->GetByteArrayRegion(env, cmd, 0, n, (jbyte *)b);
+    b[n] = 0;
+    droid_app_cmd(a, b);
+  }
+  free(b);
+  if (a) (*env)->ReleaseStringUTFChars(env, id, a);
+}
+JNIEXPORT jbyteArray JNICALL FN(appEvents)(JNIEnv *env, jobject self, jstring id) {
+  (void)self;
+  const char *a = (*env)->GetStringUTFChars(env, id, NULL);
+  char *t = a ? droid_app_take(a) : NULL;
+  if (a) (*env)->ReleaseStringUTFChars(env, id, a);
+  return app_events(env, t);
+}
+
 JNIEXPORT void JNICALL FN(ft8Cmd)(JNIEnv *env, jobject self, jstring cmd) {
   (void)self;
   const char *c = (*env)->GetStringUTFChars(env, cmd, NULL);

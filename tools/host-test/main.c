@@ -12,6 +12,7 @@
 #include "js8_app.h"
 #include "wspr_app.h"
 #include "wspr_demod.h"
+#include "apps.h"
 extern int cw_key_down, pa_enabled, mox;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
@@ -37,6 +38,7 @@ static void wcap_put(double i, double q) {
   a += i;
   if (++wcap_n % 4 == 0) { if (wcap_n / 4 <= 120 * 12000) wcap[wcap_n / 4 - 1] = (float)(a / 4); a = 0; }
 }
+static FILE *fcap; static long fcap_n, fcap_loud;   /* "fcap 1 0 file": all of it into a file, 48 kHz floats */
 static void wcap_got(const wspr_candidate_t *c, const char *call, const char *grid, int dbm, int e, void *x) {
   (void)e; (void)x; size_t n = strlen(cap_text); snprintf(cap_text + n, sizeof cap_text - n, "%s%s %s %d|%.1f", n ? "~" : "", call, grid, dbm, c->freq_hz);
 }
@@ -50,7 +52,8 @@ static void wcap_say(void) {
   printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", wcap_peak, wcap_from - slot, wcap_to - slot, cap_text); fflush(stdout);
 }
 void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
-  if (cap_on == 2) wcap_put(i / 8388608.0, q / 8388608.0);
+  if (cap_on == 3) { float s = i / 8388608.f; double m = hypot(i, q) / 8388608.0; if (m > cap_peak) cap_peak = m; if (m > 0.0001) fcap_loud++; fwrite(&s, 4, 1, fcap); fcap_n++; }
+  else if (cap_on == 2) wcap_put(i / 8388608.0, q / 8388608.0);
   else if (cap_on == 1 && cap_n < CAPN) {
     if (!cap_n) cap_t0 = wall();
     double m = hypot(i, q) / 8388608.0;
@@ -160,6 +163,14 @@ int main(int c, char **v) {
     else if (!strcmp(k, "jc")) droid_js8_cmd(rest());
     else if (!strcmp(k, "jget")) { char *l = droid_js8_take(); for (char *c = l; c && *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|';
       printf("@@ %s\n", l ? l : ""); free(l); fflush(stdout); }
+    else if (!strcmp(k, "fcap")) { char *l = rest(); if (f) { fcap = fopen(l, "wb"); fcap_n = fcap_loud = 0; cap_peak = 0; cap_on = 3; }
+      else { cap_on = 0; usleep(50000); fclose(fcap); printf("@@ peak=%.4f s=%.2f loud=%.2f\n", cap_peak, fcap_n / 48000.0, fcap_loud / 48000.0); fflush(stdout); } }
+    /* the newer apps: "app 1 0 psk"; "ac 0 0 psk" + a command, | for tab; "aget 0 0 psk": its lines, as jget's */
+    else if (!strcmp(k, "app") || !strcmp(k, "ac") || !strcmp(k, "aget")) {
+      char id[16], *l = rest(); int at = 0; sscanf(l, "%15s %n", id, &at); l += at;
+      if (k[2] == 'p') droid_app_on(id, f); else if (k[1] == 'c') droid_app_cmd(id, l);
+      else { l = droid_app_take(id); for (char *c = l; c && *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|'; printf("@@ %s\n", l ? l : ""); free(l); fflush(stdout); }
+    }
     /* WSPR: "wspr 1 0"; "wc 0 0" + a command; wget: its lines, as jget's; wcap 1/0: what goes to the radio, decoded, and when it
      * began and ended; "wjump 0 s": WSPR's clock on to s seconds before the next slot; wclock: where in the slot it is */
     else if (!strcmp(k, "wspr")) droid_wspr_on(f);
