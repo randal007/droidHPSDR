@@ -215,9 +215,12 @@ private fun Main(now: Long, close: () -> Unit, open: (FaxBox) -> Unit, look: (St
         SmallButton("Stations") { open(FaxBox.STATIONS) }
         SmallButton("Charts${if (charts.isEmpty()) "" else " ${charts.size}"}") { all() }
         val book = Wefax.books.collectAsState().value.firstOrNull()
-        if (book != null) Text("${clock(book.utc * 1000)} to ${WefaxText.khz(book.hz)}: ${book.name}", color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (book != null) SmallButton("Don't") { Wefax.unbook(book) }
-        Spacer(Modifier.weight(0.01f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (book != null) {
+                Text("${clock(book.utc * 1000)} to ${WefaxText.khz(book.hz)}: ${book.name}", color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                SmallButton("Don't") { Wefax.unbook(book) }
+            }
+        }
         if (live != null) {
             SmallButton("Drop it") { Wefax.end(false) }
             SmallButton("End and keep") { Wefax.end(true) }
