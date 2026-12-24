@@ -244,6 +244,7 @@ object Radio {
         Digi.init(ctx)
         Sstv.init(ctx)
         Jtty.init(ctx)
+        Wefax.init(ctx)
         Channels.init(ctx)
         Recorder.init(ctx)
         // Screen → Save zoom level: off starts at the default span

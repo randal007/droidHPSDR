@@ -24,6 +24,7 @@ set(OXWSPR ${REPO}/third_party/openx6100-wspr)   # kept as it came
 set(OXSSTV_DIR ${REPO}/third_party/openx6100-sstv)   # the same
 file(GLOB OXSSTV ${OXSSTV_DIR}/*.c)
 set(OXJTTY_DIR ${REPO}/third_party/openx6100-jtty)   # the same
+set(OXWEFAX_DIR ${REPO}/third_party/openx6100-wefax)   # the same
 set(OXTEXT_DIR ${REPO}/third_party/openx6100-text)   # the same
 file(GLOB OXTEXT ${OXTEXT_DIR}/*.c)
 set(WDSP_DIR wdsp-2.20)   # the WDSP deskHPSDR builds (its Makefile's WDSP_DIR); build-deps.sh and tools/host-test/build.sh too
@@ -145,6 +146,9 @@ add_library(droidhpsdr SHARED
   ${OXTEXT}                      # third_party/openx6100-text, untouched
   apps/jtty/jtty_app.c apps/jtty/jtty_hear.c   # JTTY: its commands and the sound sent; what the receiver lacked
   ${OXJTTY_DIR}/jtty_demod.c ${OXJTTY_DIR}/jtty_fec.c ${OXJTTY_DIR}/jtty_pack.c ${OXJTTY_DIR}/jtty_proto.c ${OXJTTY_DIR}/jtty_rx.c ${OXJTTY_DIR}/jtty_source.c   # untouched
+  apps/wefax/wefax_app.c         # WeFax: its commands
+  apps/wefax/wefax_rx.c apps/wefax/wefax_image.c apps/wefax/wefax_jni.c   # the receiver; a chart straightened and cleaned; for Kotlin
+  ${OXWEFAX_DIR}/wefax_pp.c      # untouched: the cleaning network
   apps/sstv/sstv_app.c           # SSTV: its commands, a picture finished and sent
   apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c
   ${OXSSTV}                      # third_party/openx6100-sstv, untouched
@@ -170,6 +174,10 @@ set_source_files_properties(apps/text/olivia_sync.c apps/text/rtty_mode.c PROPER
 # jtty_rx.c asks ours, which asks jtty_demod.c (apps/jtty/jtty_hear.c); quick enough in a debug build too
 set_source_files_properties(${OXJTTY_DIR}/jtty_demod.c ${OXJTTY_DIR}/jtty_fec.c ${OXJTTY_DIR}/jtty_rx.c apps/jtty/jtty_hear.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(${OXJTTY_DIR}/jtty_rx.c PROPERTIES COMPILE_DEFINITIONS "jtty_demod_search=jtty_hear_search;jtty_demod_try=jtty_hear_try;jtty_demod_ghost=jtty_hear_ghost")
+# the same for WeFax: its network (1.2 MB) built in, nothing on stderr
+set_source_files_properties(${OXWEFAX_DIR}/wefax_pp.c PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O3;-include;${CMAKE_CURRENT_SOURCE_DIR}/apps/wefax/standin/quiet.h")
+set_source_files_properties(apps/wefax/wefax_rx.c apps/wefax/wefax_image.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(apps/wefax/wefax_image.c PROPERTIES COMPILE_DEFINITIONS "WEFAX_MODEL=${OXWEFAX_DIR}/wefax_pp.bin" OBJECT_DEPENDS ${OXWEFAX_DIR}/wefax_pp.bin)
 # apps/sstv/standin: no libsndfile, nothing on stderr; quick enough in a debug build too. The neural denoiser's network is built in.
 set_source_files_properties(${OXSSTV} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O3;-include;${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin/quiet.h;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin")
 set_source_files_properties(apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c PROPERTIES COMPILE_OPTIONS "-O2")
@@ -195,7 +203,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both

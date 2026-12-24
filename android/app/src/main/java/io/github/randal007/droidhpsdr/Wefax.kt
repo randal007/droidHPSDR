@@ -314,6 +314,7 @@ internal object Wefax {
         if (live === v) live = null
         asking = 0
         if (v.lines.rows >= 40 && v.id !in seen()) save(Coming(named(WefaxChart(v.id, v.utc, v.hz, v.lpm, v.ioc, v.how, v.lines.rows, v.shift, v.slant, v.sure, "", "", "", 'q', mine = v.mine)), v.lines))
+        else if (v.id !in seen() && open) say("Too little of it came to keep")
     }
 
     // ---- the charts kept: <id>-r.gz the points as they came, <id>-c.gz cleaned, <id>-t.png small, <id>.txt what's known
@@ -454,4 +455,4 @@ internal object Wefax {
     }
 }
 
-internal val WefaxC = Color(0xFF5FB8E8)
+internal val WefaxC = Color(0xFF5C9DFF)

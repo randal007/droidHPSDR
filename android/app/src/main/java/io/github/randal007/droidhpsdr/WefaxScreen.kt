@@ -166,7 +166,7 @@ private fun Main(now: Long, close: () -> Unit, open: (FaxBox) -> Unit, look: (St
     val at = remember(list, freq, minute) { WefaxText.at(list, freq, minute) }
     Bar {
         Back(close)
-        AppIcon("wefax")
+        AppIcon("fax")
         Text("WeFax", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Tag(if (at == null) "no station here" else "${at.second.call.ifEmpty { at.first.place }}  ${at.second.khz} kHz", if (at == null) Dim else Acc, Modifier.clickable { open(FaxBox.STATIONS) })
         if (at != null) Text(at.first.place, color = Dim, fontSize = 11.5.sp, maxLines = 1)
@@ -338,7 +338,7 @@ private fun Charts(now: Long, back: () -> Unit, look: (String) -> Unit) = Column
     val size by produceState(0L, charts) { value = withContext(Dispatchers.IO) { Wefax.size() } }
     Bar {
         Back(back)
-        AppIcon("wefax")
+        AppIcon("fax")
         Text("Charts", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Text("${l.size}${if (size > 0) " · ${maxOf(1, size / 1_000_000)} MB" else ""}", color = Dim, fontSize = 11.5.sp, maxLines = 1)
         if (calls.size > 1 && !picking) for ((c, n) in calls.take(5)) SmallButton("$c $n", on = c == of) { of = if (of == c) "" else c; picked = emptySet() }
@@ -434,7 +434,7 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
     Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize()) {
         if (!plain || fixing) Bar {
             Back { if (fixing) { shift = undo.first; slant = undo.second; if (live != null) Wefax.straighten(shift, slant); fixing = false } else back() }
-            AppIcon("wefax")
+            AppIcon("fax")
             if (fixing) Text("Straighten", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             else Column(Modifier.weight(1f, fill = false)) {
                 Text(if (live != null) "Coming in" else c!!.title.ifEmpty { "Chart" }, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -367,6 +367,7 @@ internal fun appsEngineChanged() {
     Digi.engineChanged()
     Sstv.engineChanged()
     Jtty.engineChanged()
+    Wefax.engineChanged()
     android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 

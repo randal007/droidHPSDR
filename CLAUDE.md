@@ -520,6 +520,8 @@ every step, then report. Nothing may live only in this conversation.
 - **JTTY:** native `apps/jtty/` (commands and lines: `jtty_app.h`; `jtty_hear.c` what the receiver lacked, put between `jtty_rx.c` and `jtty_demod.c` by renaming calls in all
   three builds), Kotlin `JttyText.kt` (no Android in it: who's who, Next, numbers), `Jtty.kt`, `JttyScreen.kt`. Tests: `tools/jtty/build.sh` (`quick`; `OX=1` the engine as it came),
   host test `jtty`, `./gradlew jttyTest`.
+- **WeFax:** native `apps/wefax/` (commands and lines: `wefax_app.h`; `wefax_rx.c` the receiver, ours; `wefax_image.c` a chart straightened and cleaned, also for the phone through `wefax_jni.c`), Kotlin `WefaxText.kt` (no
+  Android in it), `Wefax.kt`, `WefaxScreen.kt`; the stations' list is made by `tools/wefax/stations.py`. It never transmits. Tests: `tools/wefax/build.sh` (`quick`), host test `wefax`, `./gradlew wefaxTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).
@@ -532,7 +534,7 @@ every step, then report. Nothing may live only in this conversation.
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
-  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-map` (the map).
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ).
 - **AGPL-3.0 code and weights may be used** (Randal, 2026-12-23; the September ban on `sdroxide-deepcw` is lifted). GPLv3 section 13

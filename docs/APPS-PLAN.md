@@ -224,6 +224,19 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
   exchanges than 599 and a number as keys (type them), calls with a stroke in the keys (JTTY's packing hasn't got them; typed text has).
 - **Tests:** `tools/jtty/build.sh`, host test `jtty`, `./gradlew jttyTest`.
 
+**WeFax, built 2026-12-23** (weather charts by shortwave, receive only; `Wefax.kt`, `WefaxScreen.kt`):
+- **Engine:** the receiver is ours (`apps/wefax/wefax_rx.c`). OpenX6100's (Hany El Imam) knows one speed and one size, needs the start tone, and took none of five recordings off the air by
+  itself; it's the yardstick in our test now. From his app: the network that cleans a chart and the stations' list (`third_party/openx6100-wefax/`). Ours: 60, 90, 120 and 240 lines a minute, IOC 576 and 288 by
+  the start tone, start by the tone or the phasing lines, **or in the middle of a chart** (after 14 s), up to 300 Hz off tune (measured and shown), the end by the stop tone or when the
+  signal is gone. Two charts with a lost stop tone between are two charts.
+- **Where the lines begin and how they lean are only two numbers beside a chart**: measured from the phasing lines, else from what stands upright in the picture, else what that station's last one had; changed by
+  finger or by itself at any time, also years later, without loss.
+- **Screen:** the chart big at the left, line by line; while there's none, what the station sends today with its times. Stations: 26 (80 frequencies), the nearest first (My station's grid), what's on now; a tap on a later
+  chart tunes there in time while WeFax is open. The charts are kept as received and cleaned, named by the schedule: pinch, turn, negative, mirror, share, save to the phone's gallery (Pictures/WeFax). A list of your own can be brought in (OpenX6100's format).
+- **The stations' list** is OpenX6100's (after weatherfax.com) with NOAA's corrections; `tools/wefax/stations.py` makes it and says what's uncertain. The US weather service proposed in June 2026 to end its shortwave charts.
+- **Not in it:** a jump in the sound (a lost WiFi packet in Direct) moves the lines after it a little and isn't put right by itself.
+- **Tests:** `tools/wefax/build.sh` (made-up charts through noise, fading, clocks, off tune, from the middle; 12 minutes each of noise, Morse, RTTY, speech, music, FT8: no chart), host test `wefax`, `./gradlew wefaxTest`.
+
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.

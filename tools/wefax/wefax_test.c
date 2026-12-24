@@ -124,6 +124,7 @@ int main(int c, char **v) {
       long n;
       float *x = sound(&k, 0, &n);
       for (long i = (long)(arg(c, v, "cut", 0) * SR); i + 1 < n; i++) for (int u = 0; u < up; u++) { float s = x[i] + (x[i + 1] - x[i]) * (float)u / (float)up; fwrite(&s, 4, 1, f); }
+      for (int i = 4; i < c; i++) if (!strncmp(v[i], "pic=", 4)) pgm(v[i] + 4, g, h);
       free(x); free(g);
     }
     return fclose(f);
