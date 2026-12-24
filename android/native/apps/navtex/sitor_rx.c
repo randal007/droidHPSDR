@@ -41,6 +41,8 @@ struct sitor_rx {
   int zp;
   float rc[NB + NG][20], rs[NB + NG][20];
   int half;
+  float yr[200], yi[200], far;                  /* the last 100 ms; the noise further out, only for the dB: a strong station spoils what's right beside it */
+  int yp;
   /* per millisecond */
   int64_t now;                                  /* ms heard */
   float e[RING][NB], g[RING];                   /* power of each tone over the 10 ms from here; noise beside them */
@@ -61,7 +63,7 @@ struct sitor_rx {
   int64_t next;                                 /* where its next character starts */
   int nheld;                                    /* lost ones, only said when something follows them */
   struct { int c; int64_t t; } held[64];
-  float db, off;
+  float db, off, tones[NH];                     /* tones: how strong the two tones of each frequency are, on average */
   float sgn[WORDS][8];
   int8_t rot[WORDS];                            /* idle read at another bit */
 };
@@ -72,7 +74,6 @@ static float ln_i0(float x) {                   /* ln of the Bessel function I0 
   return x - 0.5f * logf(x) + logf(0.39894228f + t * (0.01328592f + t * (0.00225319f - t * 0.00157565f)));
 }
 
-/* the levels each 50 ms, from the last two seconds and a half */
 static float nth(float *v, int n, int k) {      /* the k-th smallest */
   int l = 0, r = n - 1;
   while (l < r) {
@@ -88,7 +89,27 @@ static float nth(float *v, int n, int k) {      /* the k-th smallest */
   }
   return v[k];
 }
+static void noise_far(sitor_rx *s) {
+  float v[8];
+  for (int f = 0; f < 8; f++) {
+    float A = 0, B = 0, w = (float)(2 * M_PI / FS * (f & 1 ? 1 : -1) * (330 + 50 * (f / 2)));
+    for (int k = 0; k < 200; k++) {
+      int j = s->yp + k < 200 ? s->yp + k : s->yp + k - 200;
+      float h = 0.5f - 0.5f * cosf((float)(2 * M_PI / 200) * (float)k), c = h * cosf(w * (float)k), d = h * sinf(w * (float)k);
+      A += s->yr[j] * c + s->yi[j] * d;
+      B += s->yi[j] * c - s->yr[j] * d;
+    }
+    v[f] = (A * A + B * B) * 20 / 75;           /* as the 10 ms of a tone would have it */
+  }
+  float m = nth(v, 8, 3) / 0.55f;
+  if (s->now < 200) return;
+  if (!s->far) s->far = m;
+  s->far += (s->now < 1000 ? 0.2f : 0.04f) * (fminf(m, 4 * s->far) - s->far);
+}
+
+/* the levels each 50 ms, from the last two seconds and a half */
 static void levels(sitor_rx *s) {
+  noise_far(s);
   int n = s->now < 2560 ? (int)(s->now / 10) : 256;
   float v[256];
   if (n < 16) return;
@@ -178,6 +199,7 @@ static void steer(sitor_rx *s) {
   for (int k = 0; k < 5; k++) {
     int h = s->bh + DH[k], w;
     float sum = k ? -1 : 0;
+    if (DH[k] && DH[k] * (s->off - 10 * (s->bh - NH / 2)) > 6) sum += 1.5f;      /* a strong one reads as well beside its frequency: nearer to where its tones are */
     if (h < 0 || h >= NH) continue;
     for (int64_t t = s->next + DT[k] - 3 * PAIR; t <= s->next + DT[k] + 6 * PAIR; t += PAIR) if (t >= 0 && t + REP + 7 * BIT <= s->done) sum += weigh(s, h, t, NULL, &w);
     if (!k || sum > most) { most = sum; to = k; }
@@ -254,6 +276,8 @@ static void millisecond(sitor_rx *s) {          /* now has gone up by one */
       s->next = s->from[s->bh][bt];
       if (s->next < s->now - RING + 3000) s->next += PAIR * ((s->now - RING + 3000 - s->next) / PAIR + 1);
       s->locked = 1;
+      s->off = 10.0f * (s->bh - NH / 2);
+      memset(s->tones, 0, sizeof s->tones);
       s->idle = s->figs = s->odd = s->nheld = 0;
       s->doubt = 1;
       s->cb(s->u, SITOR_ON, 0, (int)(s->now - s->next));
@@ -279,11 +303,19 @@ static void millisecond(sitor_rx *s) {          /* now has gone up by one */
     s->bh = h1;
     s->next += d1;
     if (top <= 0) { gone(s); return; }
-    s->off += 0.1f * (10.0f * (s->bh - NH / 2) - s->off);
     int64_t k = s->next;
+    int best = 0;
+    for (int i = 0; i < NH; i++) {
+      float p = s->sum[M(k + LOOK)][i + 17] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][i + 17] + s->sum[M(k + LOOK)][i] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][i];
+      s->tones[i] += 0.08f * (p - s->tones[i]);
+      if (s->tones[i] > s->tones[best]) best = i;
+    }
+    float l = best ? s->tones[best - 1] : 0, u = best < NH - 1 ? s->tones[best + 1] : 0, c = s->tones[best], at = 10.0f * (best - NH / 2);
+    if (l > 0 && u > 0 && 2 * c - l - u > 0) at += 5 * (u - l) / (2 * c - l - u);
+    s->off += 0.1f * (at - s->off);
     float hi = (s->sum[M(k + LOOK)][s->bh + 17] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][s->bh + 17]), lo = (s->sum[M(k + LOOK)][s->bh] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][s->bh]);
     int n = s->cnt[M(k + LOOK)] - s->cnt[M(k - LOOK > 0 ? k - LOOK : 0)];
-    if (n > 60) { float no = s->quiet, a = (hi + lo) / n - 2 * no; if (a > 0.02f * no) s->db += 0.1f * (10 * log10f(a / no) - 14 - s->db); }
+    if (n > 60) { float no = s->far, a = (hi + lo) / n - 2 * no; if (a > 0.02f * no) s->db += 0.1f * (10 * log10f(a / no) - 14 - s->db); }
   }
   while (s->locked && s->next + REP + 7 * BIT + LAG <= s->done) {
     steer(s);
@@ -309,6 +341,9 @@ void sitor_hear(sitor_rx *s, const float *x, int n) {
     s->zr[s->zp] = a;
     s->zi[s->zp] = b;
     if (++s->zp == 20) s->zp = 0;
+    s->yr[s->yp] = a;
+    s->yi[s->yp] = b;
+    if (++s->yp == 200) s->yp = 0;
     if ((s->half ^= 1)) continue;
     /* each tone's power over the last 10 ms: what started 10 ms ago */
     float v[NB + NG];
@@ -349,7 +384,7 @@ void sitor_reset(sitor_rx *s) {
   forget(s);
   s->locked = s->nheld = s->over = 0;
   s->now = s->done = 0;
-  s->quiet = 0;
+  s->quiet = s->far = 0;
   s->runs = 0;
   memset(s->run, 0, sizeof s->run);
   memset(s->sum[0], 0, sizeof s->sum[0]);

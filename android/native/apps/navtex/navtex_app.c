@@ -85,8 +85,9 @@ static void nav_close(void) {
 }
 static void nav_cmd(int n, char **w) {
   if (strcmp(w[0], "all") || !ring) return;
-  long long r = n > 1 ? strtoll(w[1], NULL, 16) : 0, i = n > 2 ? atoll(w[2]) : 0;
-  if (r != run || i < 0 || i > made) i = 0;
+  long long i = 0;
+  for (int k = 1; k + 1 < n; k += 2) if (strtoll(w[k], NULL, 16) == run) i = atoll(w[k + 1]);
+  if (i < 0 || i > made) i = 0;
   if (i < made - KEPT) i = made - KEPT;
   for (; i < made; i++) say_piece(i);
   app_say("n\t%llx\t%lld", run, made);

@@ -273,6 +273,21 @@ static void nothing(double minutes) {
 
 /* ---- the app ---- */
 static int count(const char *s, const char *f) { int n = 0; for (; (s = strstr(s, f)); s++) n++; return n; }
+static void off_tune(void) {                    /* where it says a station is */
+  for (int k = 0; k < 9; k++) {
+    static const int HZ[9] = { 0, 0, 0, 25, 25, -40, -40, 55, 55 }, DB[9] = { 25, 10, -5, 25, -3, 20, 0, 20, 0 };
+    int db = 0, hz = 0, st = 0, s, d, h;
+    seed(k);
+    noise(60, 1);
+    station(MSG, (sim_tx){ .hz = CTR + HZ[k], .at = 2, .db = DB[k] });
+    app_navtex.open();
+    on = 0; out[0] = 0;
+    run(band, 12000 * 25);
+    for (char *l = out; *l; l = strchr(l, '\n') + 1) if (sscanf(l, "s\t%d\t%d\t%d", &s, &d, &h) == 3) { st = s; db = d; hz = h; }
+    app_navtex.close();
+    ok(st && abs(hz - HZ[k]) <= 8 && (DB[k] > 12 || abs(db - DB[k]) <= 3), "a station %d Hz off at %d dB: it says %d Hz, %d dB", HZ[k], DB[k], hz, db);
+  }
+}
 static void app(void) {
   static char A[] = "\nZCZC DE01\n231430 UTC DEC 26\nWEATHER DIXON ENTRANCE. WIND SOUTHEAST 25 TO 35 KNOTS.\nNNNN\n", B[] = "\nZCZC DA17\n230830 UTC DEC 26\nTRIPLE ISLAND LIGHT UNRELIABLE.\nNNNN\n";
   char both[800];
@@ -346,6 +361,7 @@ int main(int c, char **v) {
     puts(text);
     return 0;
   }
+  if (c > 1 && !strcmp(v[1], "off")) { off_tune(); return pass != all; }
   if (c > 4 && !strcmp(v[1], "one")) {          /* one KIND(0..) DB SEED: how that one reads */
     seed(atoi(v[4]));
     make(&BAND[atoi(v[2]) % 13], atof(v[3]));
@@ -355,6 +371,7 @@ int main(int c, char **v) {
   }
   int quick = c > 1 && !strcmp(v[1], "quick");
   app();
+  off_tune();
   nothing(quick ? 1 : 10);
   levels(quick ? 2 : 12);
   printf("%d of %d; %.1f %% of one of this PC's cores\n", pass, all, 100 * spent / listened);

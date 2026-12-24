@@ -7,7 +7,7 @@
  * (the link in Remote was gone) asks for them from where it was, and has nothing missing and nothing twice.
  *
  * The screen's commands (words separated by tabs):
- *   all <run> <number>    say the pieces again from this one on; another run (or none): all there are
+ *   all [<run> <number>]...   say the pieces again from this one on, by the pair of this run; none of this run: all there are
  * What it says:
  *   s  <state> <dB> <Hz off> <near> <muted> <Hz> <secs>     twice a second. state: 0 nothing, 1 a station's rhythm; dB in 2500 Hz, -99 none; Hz off:
  *                         the station against the frequency; near: 0..100, how near to finding one; Hz: the frequency listened to (halfway

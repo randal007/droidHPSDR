@@ -1478,6 +1478,10 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "NAVTEX: what a message, a position and mended figures look like after OpenX6100 by Hany El Imam, LGPL 2.1; the stations and their times from Alan Gale G4TMV's World NAVTEX and NBDP databases (ndblist.info).",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

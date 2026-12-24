@@ -237,6 +237,20 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 - **Not in it:** a jump in the sound (a lost WiFi packet in Direct) moves the lines after it a little and isn't put right by itself.
 - **Tests:** `tools/wefax/build.sh` (made-up charts through noise, fading, clocks, off tune, from the middle; 12 minutes each of noise, Morse, RTTY, speech, music, FT8: no chart), host test `wefax`, `./gradlew wefaxTest`.
 
+**NAVTEX, built 2026-12-23** (sea warnings and weather in SITOR-B, receive only; `Navtex.kt`, `NavtexScreen.kt`):
+- **Engine:** the receiver is ours (`apps/navtex/sitor_rx.c`); OpenX6100's (Hany El Imam) is the yardstick in its test. Ours finds a station up to 60 Hz off tune by its rhythm, follows its drift and clock, uses both
+  times each character is sent, and says for each how sure it is. A carrier beside the station doesn't stop it. Text is kept in numbered pieces on the server, so a screen that was gone misses nothing and gets nothing twice.
+- **Messages** (`NavtexText.kt`): from ZCZC to NNNN, by station (B1), kind (B2) and number; without a frame (HF) by their dates. One that comes again is put together with the first: what one hearing lost, the other
+  fills in. Doubtful, lost, mended figures and positions are coloured. The last 500 are kept on the phone, search and rescue and kept texts longest; share, save all as text, delete. What shows: by kind and by station
+  (A, B, D and L always); what's hidden is kept.
+- **Text:** all that comes in, as it comes. **Map:** the stations of your area on this frequency, whose turn it is, which were heard today, and the places the messages name. **Timetable:** every station's times,
+  the next one first, for your NAVAREA (by My station's grid) or another; a tap goes there.
+- **Search:** over the frequencies you pick; it stays to the end of what a station sends and goes on, or stops there. It stops when you turn the dial.
+- **The stations** (259 NAVTEX, 84 HF frequencies): after Alan Gale G4TMV's World NAVTEX Database (October 2026) and NBDP Database (2024), checked beside the ITU's list of 2017; western Canada (D Digby Island, H Amphitrite Point, both
+  518 kHz only) beside the Canadian Coast Guard's Radio Aids 2026. Not checked off the air.
+- **Not in it:** 518 and 490 kHz at the same time (it takes a second receiver); Japan's 424 and China's 486 kHz (other letters).
+- **Tests:** `tools/navtex/build.sh` (`quick`; `OX=<OpenX6100's src/navtex>` its receiver beside ours), host test `navtex`, `./gradlew navtexTest`.
+
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.

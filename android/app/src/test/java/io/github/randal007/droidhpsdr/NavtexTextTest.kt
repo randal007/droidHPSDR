@@ -53,7 +53,7 @@ fun main() {
     new(); hear("190730 UTC JUN 26\nSECURITE\nSEA AREA NORTH. WIND NE 6. ROUGH SEAS EXPECTED\n\n190800 UTC JUN 26\nSEA AREA SOUTH. WIND NE 4. MODERATE SEAS. GOOD\n\n"); mk.tick(now + 25_000)
     check(got.size == 2 && got.all { it.plain && !it.noStart && !it.noEnd && it.code == "" }, "SITOR-B without ZCZC, by the dates: $got")
     new(); hear("ZCZC HA42\n231410 UTC DEC 26\nSTRAIT OF GEO"); check(got.isEmpty() && mk.now()?.text == "231410 UTC DEC 26\nSTRAIT OF GEO", "coming in: ${mk.now()}"); mk.tick(now + 5000); check(got.isEmpty(), "it may fade for a while")
-    now += 9000; hear("RGIA IS CLOSED\nNNNN\n"); check(got.size == 1 && got[0].text.endsWith("STRAIT OF GEORGIA IS CLOSED"), "back within 20 s: the same message")
+    now += 9000; hear("RGIA IS CLOSED\nNNNN\n"); check(got.size == 1 && got[0].text.endsWith("STRAIT OF GEO${"*".repeat(64)}RGIA IS CLOSED") && got[0].lost > 40, "back within 20 s: the same message, and it says what's missing: ${got.map { it.text }}")
     new(); hear("ZCZC HA42\n231410 UTC DEC 26\nSTRAIT OF GEO"); mk.tick(now + 21_000); check(got.size == 1 && got[0].noEnd && !got[0].noStart, "gone: what there was, the end missing")
     new(); hear("ZCZC HA42\nSTRAIT OF GEO", off = false); hear("CKAGE ON 490\n", hz = 490_000, on = false); check(got.size == 1 && got[0].hz == 518_000L && "490" !in got[0].text, "another frequency ends it: $got")
     new(); hear("ZCZC HA42\n"); mk.tick(now + 21_000); check(got.isEmpty(), "a header and nothing else")

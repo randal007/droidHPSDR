@@ -55,8 +55,10 @@ internal object Navtex {
     private var last = NavtexText.INTERNATIONAL    // the station's frequency it was on
     private var want = 0L                          // where to go once the radio is live
     private var sent = 0L                          // where it was last told to go
-    private var seen: Pair<String, Long>? = null   // the last piece of text
-    private var from: Pair<String, Long>? = null   // where to go on from after the app was gone
+    private val next = LinkedHashMap<String, Long>()   // by who counted them (a server, this phone; since it started): the first piece of text not seen yet
+    private var caughtUp = false                   // all from before has come
+    private var stateAt = 0L                       // when the receiver last said how it stands
+    private var lastAt = 0L; private var lastCame = 0L   // the last piece: when it was sent by its clock, when it came by ours
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val disk = Executors.newSingleThreadExecutor()
     private val maker = NavtexMaker(::done)
@@ -69,7 +71,7 @@ internal object Navtex {
         opts.value = Opts((p.getString("kinds", "") ?: "").toSet() - NavtexText.ALWAYS.toSet(), set("stations") ?: emptySet(), set("scan")?.mapNotNull { it.toLongOrNull() }?.toSet() ?: Opts().scan, p.getBoolean("coast", false), p.getBoolean("stay", false), p.getInt("area", 0), p.getBoolean("small", false))
         view.value = View.entries.getOrElse(p.getInt("view", 0)) { View.LIST }
         last = p.getLong("hz", last)
-        from = p.getString("run", null)?.let { it to p.getLong("piece", 0) }
+        for (r in (p.getString("runs", "") ?: "").split(',')) r.split(':').let { if (it.size == 2) next[it[0]] = it[1].toLongOrNull() ?: 0 }
     }
     fun set(o: Opts) {
         opts.value = o
@@ -78,10 +80,8 @@ internal object Navtex {
     }
     fun setView(v: View) { view.value = v; prefs?.edit()?.putInt("view", v.ordinal)?.apply() }
     private fun keepPlace() {
-        val r = maker.resume() ?: return
-        if (r == from) return
-        from = r
-        prefs?.edit()?.putString("run", r.first)?.putLong("piece", r.second)?.apply()
+        val r = maker.resume()                                     // a message that's coming in is had again from its start
+        prefs?.edit()?.putString("runs", next.entries.joinToString(",") { "${it.key}:${if (it.key == r?.first) r.second else it.value}" })?.apply()
     }
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }
@@ -107,9 +107,9 @@ internal object Navtex {
     private fun here(): Long = Radio.freq.value.let { f -> (NavtexText.MAIN.map { it.first } + NavtexText.SAFETY).firstOrNull { abs(f + NavtexText.CENTRE - it) <= 60 || abs(f - it) <= 60 } ?: 0 }
     private fun begin() {
         state = State()
+        caughtUp = false
         engine.appOn(ID, true)
-        val f = seen?.let { it.first to it.second + 1 } ?: from
-        engine.appCmd(ID, if (f == null) "all" else "all\t${f.first}\t${f.second}")
+        engine.appCmd(ID, "all" + next.entries.joinToString("") { "\t${it.key}\t${it.value}" })
     }
     fun close() {
         if (!isOpen) return
@@ -133,7 +133,7 @@ internal object Navtex {
         val now = System.currentTimeMillis()
         if (want > 0 && AppRadio.live()) { val w = want; want = 0; if (abs(Radio.freq.value + NavtexText.CENTRE - w) > 5) go(w) }
         for (l in engine.appTake(ID).split('\n')) if (l.isNotEmpty()) line(l.split('\t'), now)
-        if (!state.there) maker.tick(now)
+        if (!state.there && caughtUp && now - stateAt < 3000) maker.tick(lastAt + (now - lastCame))   // not while the link is down; the two clocks needn't agree
         if (ended) { ended = false; keepPlace() }
     }
 
@@ -142,6 +142,7 @@ internal object Navtex {
         fun n(i: Int) = s(i).toDoubleOrNull() ?: 0.0
         when (f[0]) {
             "s" -> {
+                stateAt = now
                 state = State(n(1) > 0, n(2).toInt(), n(3).toInt(), n(4).toInt(), n(5) > 0, n(6).toLong(), n(7))
                 val c = scan
                 if (c != null) {
@@ -155,14 +156,16 @@ internal object Navtex {
             }
             "t" -> {
                 val p = NavPiece(s(1), n(2).toLong(), n(3).toLong(), n(4).toLong(), s(5).firstOrNull() ?: '=', s(6), s(7))
-                if (p.run == seen?.first && p.nr <= (seen?.second ?: -1)) return
-                seen = p.run to p.nr
+                if (p.nr < (next[p.run] ?: 0)) return
+                next.remove(p.run); next[p.run] = p.nr + 1
+                while (next.size > 7) next.remove(next.keys.first())
+                lastAt = p.at; lastCame = now
                 maker.piece(p)
                 live(p)
-                if (now - p.at < 10_000 && abs(p.hz - (scan?.hz ?: 0)) < 100) scan?.characters(p.sure.count { it > '3' })
+                if (caughtUp && abs(p.hz - (scan?.hz ?: 0)) < 100) scan?.characters(p.sure.count { it > '3' })
                 changed()
             }
-            "n" -> { if (s(1) != from?.first) from = null; keepPlace() }
+            "n" -> { caughtUp = true; keepPlace() }
         }
     }
     /** The message that's coming in, as far as it is. */

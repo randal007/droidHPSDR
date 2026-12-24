@@ -522,6 +522,8 @@ every step, then report. Nothing may live only in this conversation.
   host test `jtty`, `./gradlew jttyTest`.
 - **WeFax:** native `apps/wefax/` (commands and lines: `wefax_app.h`; `wefax_rx.c` the receiver, ours; `wefax_image.c` a chart straightened and cleaned, also for the phone through `wefax_jni.c`), Kotlin `WefaxText.kt` (no
   Android in it), `Wefax.kt`, `WefaxScreen.kt`; the stations' list is made by `tools/wefax/stations.py`. It never transmits. Tests: `tools/wefax/build.sh` (`quick`), host test `wefax`, `./gradlew wefaxTest`.
+- **NAVTEX:** native `apps/navtex/` (commands and lines: `navtex_app.h`; `sitor_rx.c` the receiver, ours), Kotlin `NavtexText.kt` (no Android in it: messages, repeats, positions, stations, the search), `NavtexStations.kt` (the
+  list), `Navtex.kt`, `NavtexScreen.kt`. It never transmits. Tests: `tools/navtex/build.sh` (`quick`), host test `navtex`, `./gradlew navtexTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).

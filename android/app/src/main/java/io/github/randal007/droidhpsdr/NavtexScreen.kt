@@ -234,7 +234,7 @@ private fun Messages(version: Int, o: Navtex.Opts, picked: String, pick: (String
     val grid by Station.grid.collectAsState()
     val rows = remember(version, o, grid) { val h = Navtex.home(); Navtex.messages.map { NavRow(it, NavtexText.station(it, h), NavtexText.summary(it)) }.filter { Navtex.shown(it.m, o, it.st?.first) } }
     val coming = remember(version, Navtex.state.there) { Navtex.now() }
-    val at = rows.indexOfFirst { it.m.id == picked }
+    val at = rows.indexOfFirst { it.m.id == picked }.let { if (it < 0 && coming == null) 0 else it }
     val row = rows.getOrNull(at)
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.width(346.dp).fillMaxHeight().padding(start = 6.dp)) {
@@ -242,7 +242,7 @@ private fun Messages(version: Int, o: Navtex.Opts, picked: String, pick: (String
                 color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
             LazyColumn(Modifier.fillMaxSize(), state = atTop(rows.firstOrNull()?.m?.id ?: ""), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (coming != null) item("coming") { Coming(coming, row == null) { pick("") } }
-                items(rows, key = { it.m.id }) { r -> Card(r, r.m.id == picked) { pick(r.m.id); Navtex.read(r.m) } }
+                items(rows, key = { it.m.id }) { r -> Card(r, r === row) { pick(r.m.id); Navtex.read(r.m) } }
             }
         }
         Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x14FFFFFF)))
@@ -250,7 +250,6 @@ private fun Messages(version: Int, o: Navtex.Opts, picked: String, pick: (String
             when {
                 row != null -> key(row.m.id) { Read(row, o, rows.getOrNull(at - 1)?.m, rows.getOrNull(at + 1)?.m, { pick(it.id); Navtex.read(it) }, map) { rows.getOrNull(at + 1)?.m?.let { n -> pick(n.id) } ?: pick(""); Navtex.delete(setOf(row.m.id)) } }
                 coming != null -> Page(coming, o, "Coming in" + if (coming.code.isEmpty()) "" else ": ${coming.code}, ${title(coming).lowercase()}")
-                rows.isNotEmpty() -> Text("Tap a message to read it.", color = Dim, fontSize = 12.sp, modifier = Modifier.align(Alignment.Center))
             }
         }
     }

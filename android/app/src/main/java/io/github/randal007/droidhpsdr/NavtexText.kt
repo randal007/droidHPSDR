@@ -358,7 +358,11 @@ internal class NavtexMaker(private val done: (NavMsg) -> Unit) {
         run = p.run; nr = p.nr
         if (hz != 0L && abs(p.hz - hz) > 20 || heard != 0L && p.at - heard > SILENCE || gone != 0L && p.at - gone > GONE) flush()
         hz = p.hz
-        if (p.what == '+') gone = 0
+        if (p.what == '+') {
+            // it was away in the middle of a message: say so, as long as it was
+            if (gone != 0L && !idle()) { val n = ((p.at - gone) / 140).toInt().coerceIn(1, 143); line.append("*".repeat(n)); lineSure.append("0".repeat(n)) }
+            gone = 0
+        }
         heard = p.at
         for (i in p.text.indices) {
             val c = if (p.text[i] == '~') '\n' else p.text[i]
