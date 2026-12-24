@@ -20,7 +20,7 @@ internal class CwStation(val key: String, val id: Int) {
     /** The end of it, as signs and how sure. */
     fun end(n: Int): Pair<String, String> {
         val t = StringBuilder(tail); val q = StringBuilder(tailSure)
-        for (l in lines.asReversed()) { if (t.length >= n) break; if (t.isNotEmpty() && t[0] != ' ') { t.insert(0, ' '); q.insert(0, '1') }; t.insert(0, l.text); q.insert(0, l.sure) }
+        for ((i, l) in lines.asReversed().withIndex()) { if (t.length >= n) break; if (i > 0 && t.isNotEmpty() && t[0] != ' ') { t.insert(0, ' '); q.insert(0, '1') }; t.insert(0, l.text); q.insert(0, l.sure) }
         return t.takeLast(n).toString() to q.takeLast(n).toString()
     }
 }
@@ -147,7 +147,7 @@ internal object CwText {
             var before = ""; var before2 = ""
             var at = 0
             for (w in l.text.toString().split(' ')) {
-                val c = if (w.endsWith('/')) null else callIn(w)
+                val c = if (w.endsWith('/') || l === lines.last() && at + w.length == l.text.length) null else callIn(w)      // the last word may go on
                 if (c != null && l.sure.substring(at, at + w.length).count { it == '1' } * 2 > w.length) {
                     seen[c] = (seen[c] ?: 0) + 1
                     if (before == "DE" || before == "CQ" || before == "TEST" && before2 == "CQ" || w.startsWith("DE") && c != w) by = c

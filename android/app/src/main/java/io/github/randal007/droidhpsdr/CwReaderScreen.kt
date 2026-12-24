@@ -240,7 +240,7 @@ private fun Stations(on: CwStation?, version: Int, modifier: Modifier, call: (St
 /** The end of a text on one line: the newest at the right always shows. */
 @Composable
 private fun Last(t: String, q: String, size: Int, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().clipToBounds()) {
-    Text(remember(t, q) { words(t, q, "", "", "", {}).let { a -> buildAnnotatedString { append(a.text); a.spanStyles.forEach { addStyle(it.item, it.start, it.end) } } } }, fontSize = size.sp, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().wrapContentWidth(if (t.length < 30) Alignment.Start else Alignment.End, unbounded = true))
+    Text(remember(t, q) { words(t.dropLast(1), q.dropLast(1), t.takeLast(1), q.takeLast(1), "", {}).let { a -> buildAnnotatedString { append(a.text); a.spanStyles.forEach { addStyle(it.item, it.start, it.end) } } } }, fontSize = size.sp, maxLines = 1, softWrap = false, modifier = Modifier.fillMaxWidth().wrapContentWidth(if (t.length < 30) Alignment.Start else Alignment.End, unbounded = true))
 }
 
 /** A notice, what a tapped word means, or how it stands. */

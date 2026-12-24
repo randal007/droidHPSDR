@@ -20,12 +20,13 @@ fun main() {
     say("n\ta\t2"); check(st.stations.single().lines.single().text.toString() == "CQ CQ DE ", "in order: ${st.stations.map { it.lines.map { l -> "${l.text}" } }}")
     say("s\t0\t0\t3\t7030000\t0\t0\t1,1,0,700.4,22,9,1"); say("l\t1\tK1ABC \t111110")
     val a = st.stations.single()
+    check(a.end(30).first == "CQ CQ DE K1ABC ", "its end: '${a.end(30)}'")
     check(a.live && a.main && a.wpm == 22 && a.hz == 7030700L && a.tail == "K1ABC ", "the state and the tail: ${a.hz} ${a.tail}")
     say(t("a", 2, 1, "K1ABC ")); check(a.tail == "" && a.call == "K1ABC", "what settles leaves the tail; who it is: ${a.call}")
     check(a.end(9).first == "DE K1ABC ", "its end: '${a.end(9)}'")
     say(t("a", 2, 1, "K1ABC ")); check(a.size == 15, "nothing twice")
     // a piece got lost on the link
-    asked.clear(); say(t("a", 5, 1, "K")); check(asked == listOf("all\ta\t3") && a.size == 15, "a gap: asked again $asked")
+    asked.clear(); say(t("a", 5, 1, "K")); check(asked == listOf("all\ta\t3") && a.size == 15, "a gap: asked again $asked"); check(a.tail == "", "...")
     say(t("a", 3, 1, "K1ABC ")); say(t("a", 4, 1, "K1ABC ")); say(t("a", 5, 1, "K")); say("n\ta\t6"); check(a.lines.last().text.toString() == "CQ CQ DE K1ABC K1ABC K1ABC K", "...and mended: ${a.lines.last().text}")
     check("$new" == "CQ CQ DE K1ABC K1ABC K1ABC K", "for the file, once: $new")
     // a pause: a new line. Another program (the server started again, or the phone's own) counts anew
@@ -38,11 +39,12 @@ fun main() {
     say("s"); say("t\tx"); say("l"); say("t\tb\t1\tq"); say("s\t0\t0\t0\t0\t0\t0\t,,;x;9,1"); say("n"); say("zz\t1"); check(true, "nonsense")
     st.clear(); check(st.stations.all { it.lines.isEmpty() }, "cleared")
 
-    fun who(vararg t: String) = CwText.sender(t.map { CwLine(0, 0, 0, StringBuilder(it), StringBuilder("1".repeat(it.length))) })
+    fun who(vararg t: String) = CwText.sender(t.map { CwLine(0, 0, 0, StringBuilder("$it "), StringBuilder("1".repeat(it.length + 1))) })
     check(who("CQ CQ DE K1ABC K1ABC K") == "K1ABC", "CQ"); check(who("K1ABC DE VE7XYZ = GM ES TNX") == "VE7XYZ", "DE")
     check(who("K1ABC DE VE7XYZ n", "VE7XYZ DE K1ABC = R R") == "K1ABC", "the last one"); check(who("TU 5NN 73 UR5NN 5NN TEST") == null, "none: ${who("TU 5NN 73 UR5NN 5NN TEST")}")
     check(who("CQ TEST W1XYZ") == "W1XYZ", "contest"); check(who("DEVE7XYZ K") == "VE7XYZ", "without the space"); check(who("RIG IC7300 PWR 100W") == null, "a rig: ${who("RIG IC7300 PWR 100W")}")
     check(who("CQ TEST W1XYZ W1XYZ TEST VE3XYZ 5NN 04 TU W1XYZ TEST") == "W1XYZ", "contest, with a caller"); check(who("CQ DE G4XYZ G4XYZ G4XY Z + K") == "G4XYZ", "a gap in it"); check(who("W1XYZ TEST W1XYZ TEST VE3XYZ") == "W1XYZ", "the one sent more")
+    check(CwText.sender(listOf(CwLine(0, 0, 0, StringBuilder("CQ DE G4XY"), StringBuilder("1111111111")))) == null, "half a call so far")
     check(CwText.whole("G4XY", listOf(CwLine(0, 0, 0, StringBuilder("G4XYZ G4XY Z G4XYZ"), StringBuilder()))) == "G4XYZ", "tapped, a gap in it")
     check(who("DL/K1ABC/P DE 9A3XX/QRP") == "9A3XX/QRP", "strokes")
     for (c in listOf("K1ABC", "VE7XYZ", "9A3XX", "S55NF", "2E0ABC", "OY1CT", "3X1VT", "IK2J/QRP", "K1M", "YL2025X")) check(CwText.callIn(c) == c, "a call: $c")
