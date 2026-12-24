@@ -111,7 +111,6 @@ static const rsid_code RSID[] = {
   { 77, FND_OTHER, "PAX2" },
   { 78, FND_OTHER, "DominoF" },
   { 79, FND_OTHER, "FAX" },
-  { 81, FND_OTHER, "SSTV" },
   { 84, FND_DOMINO, "4" },
   { 85, FND_DOMINO, "5" },
   { 86, FND_DOMINO, "8" },

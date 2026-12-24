@@ -19,6 +19,7 @@
 #define WRATE 6000                             /* a wide cell's own sample rate: 1650 Hz to each side is clean */
 #define NRATE 2000                             /* a narrow one's: 540 Hz */
 #define WSECS 16
+#define SAID 600                               /* how long an RSID's name holds at most, seconds */
 #define NSECS 8
 
 struct finder {
@@ -154,62 +155,79 @@ static int grouped(int m) { return m == FND_FT8 || m == FND_FT4 || m == FND_FT2 
 /* speech makes something like these now and then, but not twice at the same place */
 static int tones(int m) { return m == FND_OLIVIA || m == FND_DOMINO; }
 static int broad(int m, double lo, double hi) { return m == FND_VARA || m == FND_RADE || m == FND_SSTV || m == FND_JTTY || (m == FND_OLIVIA && hi - lo > 700); }
+static int narrow(const fnd_sig *s) { return !s->said && !grouped(s->mode) && !broad(s->mode, s->lo, s->hi); }
+static void forget(finder *f, int i) { f->sig[i] = f->sig[--f->nsig]; }
+/* what fills a voice's width, or JTTY's, isn't something narrow besides */
+static void clear(finder *f, double lo, double hi) { for (int i = 0; i < f->nsig; i++) if (narrow(&f->sig[i]) && f->sig[i].hz > lo && f->sig[i].hz < hi) forget(f, i--); }
+
+static void add(finder *f, int mode, const char *kind, double lo, double hi, double hz, float score) {
+  if (f->nsig == KEEP) return;
+  fnd_sig *s = &f->sig[f->nsig++];
+  *s = (fnd_sig){ .mode = mode, .lo = lo, .hi = hi, .hz = grouped(mode) ? lo : hz, .score = score, .nlo = lo, .nhi = hi, .since = f->now, .seen = f->now, .said = f->said ? f->now + 1 : 0, .once = tones(mode) && !f->said, .first = f->now };
+  snprintf(s->kind, sizeof s->kind, "%s", kind);
+}
+/* s has grown: what it reaches now is part of it */
+static void swallow(finder *f, fnd_sig *s, double near) {
+  for (int j = 0; j < f->nsig; j++) {
+    fnd_sig *o = &f->sig[j];
+    if (o == s || o->mode != s->mode || o->said || o->lo > s->hi + near || o->hi < s->lo - near) continue;
+    s->lo = fmin(s->lo, o->lo); s->hi = fmax(s->hi, o->hi); s->nlo = fmin(s->nlo, o->nlo); s->nhi = fmax(s->nhi, o->nhi);
+    forget(f, j);
+    if (s == &f->sig[f->nsig]) s = o;
+    j = -1;
+  }
+}
 void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, double hz, float score) {
-  int said = f->said;
   int group = grouped(mode);
-  /* what a station said of itself holds while anything is heard there; only it can say something else */
+  /* what a station said of itself holds while anything is heard there, ten minutes at most; only it can say something else */
   for (int i = 0; i < f->nsig; i++) {
     fnd_sig *s = &f->sig[i];
     if (!s->said || hz < s->lo - 30 || hz > s->hi + 30) continue;
-    if (!said) { s->seen = f->now; return; }
-    *s = f->sig[--f->nsig]; i--;               /* a new burst */
+    if (!f->said && f->now - s->said < SAID) { s->seen = f->now; return; }
+    forget(f, i--);
   }
-  if (said) for (int i = 0; i < f->nsig; i++) if (!grouped(f->sig[i].mode) && f->sig[i].hz > lo && f->sig[i].hz < hi) { f->sig[i] = f->sig[--f->nsig]; i--; }
-  /* what fills a voice's width, or JTTY's, isn't something narrow besides */
-  if (broad(mode, lo, hi)) { for (int i = 0; i < f->nsig; i++) { fnd_sig *s = &f->sig[i]; if (!s->said && !grouped(s->mode) && !broad(s->mode, s->lo, s->hi) && s->hz > lo && s->hz < hi) { *s = f->sig[--f->nsig]; i--; } } }
-  else if (!group && !said) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (broad(s->mode, s->lo, s->hi) && !s->once && f->now - s->seen < 30 && hz > s->lo && hz < s->hi) return; }
-  double near = mode == FND_WSPR ? 200 : group ? 1000 : mode == FND_VARA || mode == FND_RADE || mode == FND_SSTV ? 300 : 25;
+  if (f->said) {
+    for (int i = 0; i < f->nsig; i++) if (!grouped(f->sig[i].mode) && f->sig[i].hz > lo && f->sig[i].hz < hi) forget(f, i--);
+    add(f, mode, kind, lo, hi, hz, score);
+    return;
+  }
+  if (!group && !broad(mode, lo, hi)) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (broad(s->mode, s->lo, s->hi) && !s->once && f->now - s->seen < 30 && hz > s->lo && hz < s->hi) return; }
+  /* links side by side, on the air at once, look like one wide one when they aren't looked at one by one */
+  if (mode == FND_VARA && hi - lo > 700) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (s->mode == mode && s->hi - s->lo <= 700 && f->now - s->seen < 60 && s->hz > lo && s->hz < hi) return; }
+  double near = mode == FND_WSPR ? 200 : group ? 1000 : 25;
   for (int i = 0; i < f->nsig; i++) {
     fnd_sig *s = &f->sig[i];
     int psk = mode >= FND_PSK31 && mode <= FND_PSK125 && s->mode >= FND_PSK31 && s->mode <= FND_PSK125;
-    if (tones(mode) && !said && s->once && s->mode == mode && fabs(s->hz - hz) < 100 && (fabs(s->hz - hz) > 45 || strcmp(s->kind, kind))) { *s = f->sig[--f->nsig]; i--; continue; }     /* not the same thing twice */
-    if ((s->mode != mode && !psk) || lo > s->hi + near || hi < s->lo - near) continue;
+    if (s->said || (s->mode != mode && !psk) || lo > s->hi + near || hi < s->lo - near) continue;
+    if (s->once && (fabs(s->hz - hz) > fmax(45, 0.12 * (s->hi - s->lo)) || strcmp(s->kind, kind))) { forget(f, i--); continue; }       /* not the same thing twice: begin again */
     /* Olivia: a part of it in a fade looks like half of it */
-    if (mode == FND_OLIVIA && s->mode == mode && hi - lo < 0.7 * (s->hi - s->lo) && f->now - s->seen < 40) return;
+    if (mode == FND_OLIVIA && hi - lo < 0.7 * (s->hi - s->lo) && f->now - s->seen < 40) return;
     if (group) {
       /* a group's edges are where it was heard in the last minute or two, not ever */
       if (f->now - s->since > 60) { s->lo = s->nlo; s->hi = s->nhi; s->nlo = lo; s->nhi = hi; s->since = f->now; }
-      if (lo < s->nlo) s->nlo = lo;
-      if (hi > s->nhi) s->nhi = hi;
-      if (lo < s->lo) s->lo = lo;
-      if (hi > s->hi) s->hi = hi;
-      s->hz = s->lo; if (score > s->score) s->score = score;
-    } else if (mode == FND_VARA && s->mode == mode && fmax(hi, s->hi) - fmin(lo, s->lo) < 2850) {
-      /* a control frame doesn't touch both its edges every time */
-      if (hi - lo > s->hi - s->lo) snprintf(s->kind, sizeof s->kind, "%s", kind);
-      s->lo = fmin(lo, s->lo); s->hi = fmax(hi, s->hi); s->hz = (s->lo + s->hi) / 2; s->score = score;
-    } else { s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score; }
+      s->nlo = fmin(s->nlo, lo); s->nhi = fmax(s->nhi, hi); s->lo = fmin(s->lo, lo); s->hi = fmax(s->hi, hi);
+      if (score > s->score) s->score = score;
+      swallow(f, s, near);
+      for (int j = 0; j < f->nsig; j++) if (f->sig[j].mode == mode) f->sig[j].hz = f->sig[j].lo;
+      for (int j = 0; j < f->nsig; j++) if (f->sig[j].mode == mode && lo >= f->sig[j].lo && hi <= f->sig[j].hi) f->sig[j].seen = f->now;
+      return;
+    }
+    if (mode == FND_VARA && fmax(hi, s->hi) - fmin(lo, s->lo) < 2850) {          /* a control frame doesn't touch both its edges every time */
+      lo = fmin(lo, s->lo); hi = fmax(hi, s->hi); hz = (lo + hi) / 2;
+      kind = fnd_vara(hi - lo);
+    }
+    s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score;
     if (s->once && f->now - s->first >= 4.5) s->once = 0;
     s->seen = f->now;
-    if (group) for (int j = 0; j < f->nsig; j++) {       /* it may reach another part of the group now */
-      fnd_sig *o = &f->sig[j];
-      if (o == s || o->mode != mode || o->lo > s->hi + near || o->hi < s->lo - near) continue;
-      if (o->lo < s->lo) s->lo = s->hz = o->lo;
-      if (o->hi > s->hi) s->hi = o->hi;
-      if (o->nlo < s->nlo) s->nlo = o->nlo;
-      if (o->nhi > s->nhi) s->nhi = o->nhi;
-      *o = f->sig[--f->nsig];
-      if (s == &f->sig[f->nsig]) s = o;
-      j = -1;
-    }
+    if (broad(mode, lo, hi) && !s->once) clear(f, lo, hi);
+    if (mode == FND_VARA) for (i = 0; i < f->nsig; i++) if (f->sig[i].mode == mode && f->sig[i].hz == hz) { swallow(f, &f->sig[i], 0); break; }
     return;
   }
-  if (f->nsig == KEEP) return;
-  fnd_sig *s = &f->sig[f->nsig++];
-  *s = (fnd_sig){ .mode = mode, .lo = lo, .hi = hi, .hz = group ? lo : hz, .score = score, .nlo = lo, .nhi = hi, .since = f->now, .seen = f->now, .said = said ? f->now + 1 : 0, .once = tones(mode) && !said, .first = f->now };
-  snprintf(s->kind, sizeof s->kind, "%s", kind);
+  if (broad(mode, lo, hi) && !tones(mode)) clear(f, lo, hi);
+  add(f, mode, kind, lo, hi, hz, score);
 }
-static int inside(const finder *f, double hz) {  /* in a group: no other mode is looked for there */
+/* in a group: no other mode is looked for there */
+int fnd_inside(const finder *f, double hz) {
   for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (grouped(s->mode) && hz > s->lo - 20 && hz < s->hi + 20) return 1; }
   return 0;
 }
@@ -244,7 +262,7 @@ int fnd_list(finder *f, fnd_sig *o, int max) {
   for (int i = 0; i < f->nsig; i++) {
     fnd_sig *s = &f->sig[i];
     /* one that named itself, maybe in a mode nothing here knows: still there while something is, ten minutes at most */
-    if (s->said && f->now - s->said < 600 && f->looks > 6 && fabs(s->hz - f->hz) < f->rate * 0.47 && occupied(f, s->lo, s->hi, noise_at(f, s->hz)) > 3) s->seen = f->now;
+    if (s->said && f->now - s->said < SAID && f->looks > 6 && fabs(s->hz - f->hz) < f->rate * 0.47 && occupied(f, s->lo, s->hi, noise_at(f, s->hz)) > 3) s->seen = f->now;
     if (f->now - s->seen <= LIFE) f->sig[n++] = *s;
   }
   f->nsig = n;
@@ -675,7 +693,7 @@ static void narrow_look(finder *f, const cpx *x, int n, double hz) {
     for (int i = at + 1, g = 0; i < B && g < 6; i++) if (s[i] > edge) { r = i; g = 0; } else g++;
     double w = 0, u = 0; for (int i = l; i <= r; i++) { w += s[i]; u += s[i] * HZ(i); }
     double mid = u / w, wide = HZ(r) - HZ(l) + 2;
-    int here = mid >= -NCELL / 2 && mid < NCELL / 2 && !inside(f, hz + mid);
+    int here = mid >= -NCELL / 2 && mid < NCELL / 2 && !fnd_inside(f, hz + mid);
     if (here && wide > 20 && wide < 330) {
       float best = 0; double where = mid; int which = 0;
       for (int q = 0; q < 3; q++) { double m = mid; float v = psk(x, n, mid, PSK[q], big, a, b, &m); if (v > best) { best = v; where = m; which = q; } }
@@ -737,18 +755,18 @@ int fnd_work(finder *f) {
     int rate = wide ? WRATE : NRATE, secs = wide ? WSECS : NSECS;
     cpx *y = malloc((size_t)rate * (size_t)secs * sizeof(cpx));
     if (!y) return 0;
-    int n; n = piece(f, mid, rate, secs, y);
+    int n = piece(f, mid, rate, secs, y);
     if (!wide) narrow_look(f, y, n, mid);
     else {
       sync_look(f, y, n, mid);
       if (f->utc > 0) fnd_wspr(f, y, n, mid, f->utc + f->now);
-      fnd_hopping(f, y, n, mid, WCELL);
       f->said = 1; fnd_rsid(f, y, n, mid); f->said = 0;
       cpx *x = malloc((size_t)XRATE * WSECS * sizeof(cpx));
       int m = 0;
       if (x) m = piece(f, mid, XRATE, WSECS, x);
       if (m) fnd_voicewide(f, x, m, mid, WCELL);
       free(x);
+      fnd_hopping(f, y, n, mid, WCELL);          /* after that: weaker ones, but without telling one from another as well */
     }
     free(y);
     return 1;

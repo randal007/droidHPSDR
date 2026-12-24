@@ -4,6 +4,8 @@
 #include "fft/kiss_fft.h"
 typedef kiss_fft_cpx cpx;
 
+int fnd_inside(const finder *f, double hz);    /* in a group (FT8, FT4, FT2, JS8, WSPR): no other mode is looked for there */
+const char *fnd_vara(double wide);              /* its kind */
 void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, double hz, float score);
 /* y: n samples at 6000 a second, clean to 1650 Hz to each side of hz; utc: when the last one was heard, seconds, 0 = not known */
 void fnd_wspr(finder *f, const cpx *y, int n, double hz, double utc);

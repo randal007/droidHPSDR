@@ -279,6 +279,13 @@ modes:;
   n = run(l, 256, NULL);
   ck("carriers, AM, other tones: nothing", n == 0, say(l, n));
   if (vn) { band(120, 1); for (int i = 0; i < 12; i++) voice(14090000 + 4000 * i, 10 + 2 * i); n = run(l, 256, NULL); snprintf(b, sizeof b, "; highest: FT8 %.2f FT4 %.2f JS8 %.2f %.2f %.2f (%.0f), FT2 %.2f, RTTY %.2f, PSK %.2f, Hell %.2f, tones %.2f", fnd_best[0], fnd_best[1], fnd_best[3], fnd_best[4], fnd_best[5], 0.0, fnd_best[2], fnd_best[7], fnd_best[8], fnd_best[9], fnd_best[10]); say(l, n); strcat(txt, b); ck("voice: nothing", n == 0, txt); }
+  band(60, 1); for (int i = 0; i < 3; i++) hopmod(14071000 + 750 * i, 5, 460, .8, 3 + i); hopmod(14080000 - 900, 5, 460, .8, 4); hopmod(14080000 + 700, 5, 460, .8, 5); hopmod(14095000, 8, 2200, .8, 4);
+  n = run(l, 256, NULL); right = 0; for (int i = 0; i < 3; i++) right += has(l, n, FND_VARA, 14071000 + 750 * i, 60); right += has(l, n, FND_VARA, 14079100, 60) + has(l, n, FND_VARA, 14080700, 60) + has(l, n, FND_VARA, 14095000, 200);
+  ck("VARA links side by side: each for itself", right == 6 && n == 6, say(l, n));
+  band(60, 1); for (int i = 0; i < 45; i++) { double hz = 14074200 + 2700 * uni(), db = -12 + 22 * uni(); for (int q = i & 1; q < 4; q += 2) ft8(hz, db, .5 + 15 * q, 0); } for (int i = 0; i < 30; i++) { double hz = 14080200 + 2500 * uni(), db = -8 + 18 * uni(); for (int q = i & 1; q < 8; q += 2) ft4(hz, db, .5 + 7.5 * q, .048); }
+  n = run(l, 256, NULL); ck("a crowded FT8 and FT4 segment: that and nothing else", n == 2 && has(l, n, FND_FT8, l[0].hz, 1) && has(l, n, FND_FT4, l[1].hz, 1), say(l, n));
+  band(60, 1); pskmod(14070950, 8, 31.25); pskmod(14071060, 8, 31.25); rsid(14070950, 14, 1, 20);
+  n = run(l, 256, NULL); ck("an RSID beside a neighbour: both stay", n == 2 && has(l, n, FND_PSK31, 14070950, 8) && has(l, n, FND_PSK31, 14071060, 4), say(l, n));
   fs = 384000; band(30, 1); for (int i = 0; i < 40; i++) pskmod(13905000 + 8600 * i, 5, 31.25); n = run(l, 256, NULL); right = 0; for (int i = 0; i < 40; i++) right += has(l, n, FND_PSK31, 13905000 + 8600 * i, 3);
   snprintf(b, sizeof b, "%d of 40, %d named; %.1f %% of a core, %.0f ms at once", right, n, 100 * cpu / 30, slowest * 1000);
   ck("384 kHz with 40 signals", right >= 38 && n == right, b);

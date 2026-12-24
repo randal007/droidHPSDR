@@ -34,7 +34,7 @@ def split(n):
     if n=='CW': return 'FND_CW',''
     if n=='HELL_80' or n=='HELL_FELD' or n=='FELD_HELL': return 'FND_HELL',''
     return 'FND_OTHER',n.replace('_',' ')[:19]
-SKIP={'NONE','NONE2','EOT','ESCAPE','ESCAPE2','VOICE','CALL_ID','DTMF'}
+SKIP={'NONE','NONE2','EOT','ESCAPE','ESCAPE2','VOICE','CALL_ID','DTMF','SSTV'}       # SSTV: its line sync is what says where its dial is
 print('''/*
  * rsid_codes.h: made by tools/finder/rsid_codes.py from fldigi's src/rsid/rsid_defs.cxx, not by hand.
  * The numbers and what they stand for: Copyright (C) 2008-2012 Dave Freese, W1HKJ; 2009-2012 Stelios Bounanos, M0GLD;

@@ -177,15 +177,17 @@ static float ofdm(const cpx *x, int n, int L, int S, int guard) {
 
 /* VARA's control frames, which every link sends all the time, however fast its data is: one tone after another, 2048 / 48000 s each, on
  * a grid of 23.44 Hz, all over its width, for half a second or more. Each burst has its own beginning. x: reach Hz to each side; share: how
- * much of the sound a tone is, at least. Returns the score; lo, hi: the tones' edges */
-static float hopping(const cpx *x, int n, double reach, float share, double *lo, double *hi) {
+ * much of the sound a tone is, at least. Returns how many links: their scores and their tones' edges */
+#define LINKS 6
+typedef struct { double lo, hi, sum; int syms; uint8_t tones[32]; float score; } link_t;
+static int hopping(const cpx *x, int n, double reach, float share, link_t *link) {
   enum { L = 256, S = 4, HOP = L / S, N = 512, RUN = 8 };
   const double R = 23.4375;
-  int rows = (n - L) / HOP + 1;
+  int rows = (n - L) / HOP + 1, links = 0;
   if (rows < 100) return 0;
   kiss_fft_cfg c = kiss_fft_alloc(N, 0, NULL, NULL);
   cpx *in = calloc(N, sizeof(cpx)), *out = malloc(N * sizeof(cpx));
-  float *con = malloc((size_t)rows * 2 * sizeof(float)), *hz = con + rows, score = 0;
+  float *con = malloc((size_t)rows * 2 * sizeof(float)), *hz = con + rows;
   if (c && in && out && con) {
     int B = (int)(reach * N / RATE);
     if (B > N / 2 - 1) B = N / 2 - 1;
@@ -201,8 +203,6 @@ static float hopping(const cpx *x, int n, double reach, float share, double *lo,
       hz[r] = (float)((at + 0.5 * (h - l) / (2 * m - l - h + 1e-30)) * RATE / N);
     }
     /* a burst: the symbols' middles stand out, S rows apart, and hardly two after each other are the same */
-    double sum = 0; int syms = 0, seen[256] = { 0 }, kinds = 0;
-    float a = 1e9f, b = -1e9f;
     for (int r = 0; r + S * RUN < rows;) {
       int run = 0, jumps = 0, k = 0; float mid = 0, top = 0; double ur = 0, ui = 0;
       while (r + S * run < rows && con[r + S * run] > share) {
@@ -213,25 +213,52 @@ static float hopping(const cpx *x, int n, double reach, float share, double *lo,
         run++;
       }
       if (run < RUN || mid > 0.8f * top || jumps < 0.7f * (run - 1) || hypot(ur, ui) < 0.8 * run) { r++; continue; }
+      link_t u = { 1e9, -1e9, hypot(ur, ui), run, { 0 }, 0 };
       for (int i = 0; i < run; i++) {
-        float v = hz[r + S * i]; if (v < a) a = v; if (v > b) b = v;
-        k = (int)lround(v / R) + 128; if (k >= 0 && k < 256 && !seen[k]++) kinds++;
+        double v = hz[r + S * i];
+        if (v < u.lo) u.lo = v;
+        if (v > u.hi) u.hi = v;
+        k = (int)lround(v / R) + 128;
+        if (k >= 0 && k < 256) u.tones[k / 8] |= (uint8_t)(1 << (k & 7));
       }
-      sum += hypot(ur, ui); syms += run;               /* two stations aren't on the same Hz */
       r += S * run;
+      /* with the bursts it overlaps: VarAC's links are side by side, 750 Hz apart */
+      for (int i = 0; i < links; i++) {
+        link_t *q = &link[i];
+        if (u.lo > q->hi || u.hi < q->lo) continue;
+        if (q->lo < u.lo) u.lo = q->lo;
+        if (q->hi > u.hi) u.hi = q->hi;
+        u.sum += q->sum; u.syms += q->syms;
+        for (int j = 0; j < 32; j++) u.tones[j] |= q->tones[j];
+        *q = link[--links]; i = -1;
+      }
+      if (links < LINKS) link[links++] = u;
     }
-    if (syms >= 16 && kinds >= 8 && b - a > 250) { score = (float)(sum / syms) / 0.85f; *lo = a - R / 2; *hi = b + R / 2; }
+    for (int i = 0; i < links; i++) {
+      link_t *q = &link[i]; int kinds = 0;
+      for (int j = 0; j < 32; j++) kinds += __builtin_popcount(q->tones[j]);
+      if (q->syms >= 16 && kinds >= 8 && q->hi - q->lo > 250) q->score = (float)(q->sum / q->syms) / 0.85f;           /* two stations aren't on the same Hz */
+      q->lo -= R / 2; q->hi += R / 2;
+    }
   }
   free(c); free(in); free(out); free(con);
-  return score;
+  return links;
 }
-static const char *vara(double wide) { return wide < 700 ? "500" : wide < 2520 ? "2300" : "2750"; }
-void fnd_hopping(finder *f, const cpx *y, int n, double hz, double cell) {
-  double lo = 0, hi = 0;
-  float t = hopping(y, n, 1650, 0.2f, &lo, &hi);
-  best(5, t);
-  if (t >= 1 && (lo + hi) / 2 >= -cell / 2 && (lo + hi) / 2 < cell / 2) fnd_found(f, FND_VARA, vara(hi - lo), hz + lo, hz + hi, hz + (lo + hi) / 2, t);
+const char *fnd_vara(double wide) { return wide < 700 ? "500" : wide < 2520 ? "2300" : "2750"; }
+/* what hopping() finds of x, whose middle is hz; cell: only with their middle in it. How many */
+static int links(finder *f, const cpx *x, int n, double hz, double reach, float share, double cell) {
+  link_t l[LINKS];
+  int m = hopping(x, n, reach, share, l), found = 0;
+  for (int i = 0; i < m; i++) {
+    double mid = (l[i].lo + l[i].hi) / 2;
+    best(5, l[i].score);
+    if (l[i].score < 1 || mid < -cell / 2 || mid >= cell / 2 || fnd_inside(f, hz + mid)) continue;
+    fnd_found(f, FND_VARA, fnd_vara(l[i].hi - l[i].lo), hz + l[i].lo, hz + l[i].hi, hz + mid, l[i].score);
+    found++;
+  }
+  return found;
 }
+void fnd_hopping(finder *f, const cpx *y, int n, double hz, double cell) { links(f, y, n, hz, 1650, 0.2f, cell); }
 
 /* SSTV: one tone whose pitch is the picture, and at the same place in every line, for 5 to 20 ms, the lowest of all: 1200 Hz. Returns the score;
  * low: that tone in x; which: the mode by its lines' length */
@@ -314,12 +341,9 @@ static void one_wide(wide_t *w, double hz, double lo, double hi, int bursts) {
     best(2, v); best(3, v1); best(4, v2);
     if (v1 >= 1 && v1 > v * 1.25f && v1 > v2 && wide > 1000) { fnd_found(f, FND_RADE, "V1", hz + lo, hz + hi, hz + mid, v1); return; }
     if (v2 >= 1 && v2 > v * 1.25f && v2 > v1 && wide > 600) { fnd_found(f, FND_RADE, "V2", hz + lo, hz + hi, hz + mid, v2); return; }
-    if (v >= 1) { fnd_found(f, FND_VARA, vara(wide), hz + lo, hz + hi, hz + mid, v); return; }
+    if (v >= 1) { fnd_found(f, FND_VARA, fnd_vara(wide), hz + lo, hz + hi, hz + mid, v); return; }
   }
-  double a0 = 0, b0 = 0;
-  float t = hopping(w->b, h, wide / 2 + 60, 0.3f, &a0, &b0);
-  best(5, t);
-  if (t >= 1) { fnd_found(f, FND_VARA, vara(b0 - a0), hz + mid + a0, hz + mid + b0, hz + mid + (a0 + b0) / 2, t); return; }
+  if (links(f, w->b, h, hz + mid, wide / 2 + 60, 0.3f, 1e9)) return;
   if (bursts) return;
   if (wide > 560) fnd_olivia(f, w->b, h, hz + mid, wide);
   if (wide > 400 && wide < 1600) for (int side = 0; side < 2; side++) {
@@ -371,7 +395,7 @@ void fnd_voicewide(finder *f, const cpx *x, int n, double hz, double cell) {
       for (int j = i, gap = 0; j < Z && gap < (pass ? 30 : 14); j++) if (sm[j] >= edge) { r = j; gap = 0; } else gap++;
       i = r + 1;
       double lo = (l - B) * 5.0, hi = (r - B) * 5.0, mid = (lo + hi) / 2;
-      if (hi - lo < 350 || hi - lo > 3400 || mid < -cell / 2 || mid >= cell / 2) continue;
+      if (hi - lo < 350 || hi - lo > 3400 || mid < -cell / 2 || mid >= cell / 2 || fnd_inside(f, hz + mid)) continue;
       int same = 0;
       for (int j = 0; j < nwas; j++) same |= fabs(was[j][0] - lo) + fabs(was[j][1] - hi) < 0.2 * (hi - lo);
       if (same) continue;
