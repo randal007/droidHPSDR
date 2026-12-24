@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * FT8 transmit, the phone's side: what you ask for, and what the core says it does (apps/ft8/ft8_tx.c keeps the
+ * FT8 (FT4, FT2) transmit, the phone's side: what you ask for, and what the core says it does (apps/ft8/ft8_tx.c keeps the
  * sequence and keys the radio: on the phone in Direct, on the server in Remote). Opening FT8 sends nothing; a tap on a
  * station only picks it. Main thread.
  */
@@ -90,6 +90,9 @@ internal object Ft8Tx {
         sent = v
         cmd(v)
     }
+
+    /** Which mode it is, decoder and transmitter: at every start, and when you change it. */
+    fun sendMode() = cmd("mode", Ft8.mode.value.name)
 
     fun poll() {
         send(always = false)                            // My station changed
@@ -147,7 +150,7 @@ internal object Ft8Tx {
 
     fun clearSpot() {
         val last = Ft8.msgs.map { it.slot }.distinct().takeLast(4).toSet()
-        val hz = ft8Clear(Ft8.msgs.filter { it.slot in last }.map { it.hz }, opts.value.hz)
+        val hz = ft8Clear(Ft8.msgs.filter { it.slot in last }.map { it.hz }, opts.value.hz, Ft8.mode.value.width)
         set(opts.value.copy(hz = hz, hold = true))
     }
 
@@ -156,25 +159,26 @@ internal object Ft8Tx {
         20 -> "QSO finished"
         21 -> "No answer: stopped"
         22 -> "Watchdog: ${opts.value.watchdog} min without an answer. TX is off"
-        else -> AppTx.why(w, opts.value.hz, "FT8")
+        else -> AppTx.why(w, opts.value.hz, Ft8.mode.value.name)
     }
 }
 
 internal val SentC = Color(0xFFFFC36B)
 internal fun neat(t: String) = t.replace(Regex("-(\\d\\d)"), "−$1")
 
-/** Under the picture in every view: the TX frequency and half minute, the QSO, what goes out next or now. A tap opens the TX box. */
+/** Under the picture in every view: the TX frequency and which slots, the QSO, what goes out next or now. A tap opens the TX box. */
 @Composable
 internal fun Ft8Strip(now: Long, open: () -> Unit) {
     val s by Ft8Tx.state.collectAsState()
     val o by Ft8Tx.opts.collectAsState()
     val p by Ft8Tx.picked.collectAsState()
     val note by Ft8Tx.note.collectAsState()
+    val m by Ft8.mode.collectAsState()
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.sending) Color(0xFF4A1016) else if (s.armed) Color(0xFF241016) else Color(0xFF0B101C))
         .clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val seq = if (s.step == Ft8Tx.NONE) o.seq else s.seq
-        Text("TX ${o.hz} Hz${if (o.hold) " held" else ""} · ${if (seq == 0) ":00/:30" else ":15/:45"}", color = Dim, fontSize = 11.sp, maxLines = 1)
+        Text("TX ${o.hz} Hz${if (o.hold) " held" else ""} · ${if (seq == 0) m.first else m.second}", color = Dim, fontSize = 11.sp, maxLines = 1)
         val pick = p
         when {
             s.sending -> {
@@ -226,6 +230,7 @@ internal fun Ft8TxBox(close: () -> Unit) {
     val o by Ft8Tx.opts.collectAsState()
     val tx by Tx.v.collectAsState()
     val rx by Ft8.rxHz.collectAsState()
+    val m by Ft8.mode.collectAsState()
     val me = Spots.call.collectAsState().value.trim().uppercase()
     val grid = Station.grid.collectAsState().value.take(4)
     var free by remember { mutableStateOf("") }
@@ -234,7 +239,7 @@ internal fun Ft8TxBox(close: () -> Unit) {
         Column(Modifier.width(760.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (s.dx.isEmpty()) "FT8 transmit" else "QSO with ${s.dx}", color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(if (s.dx.isEmpty()) "${m.name} transmit" else "QSO with ${s.dx}", color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 Text(listOf(s.grid, if (s.given.isEmpty()) "" else "heard at ${neat(s.given)} dB", if (s.got.isEmpty()) "" else "they hear you at ${neat(s.got)}").filter { it.isNotEmpty() }.joinToString(" · "),
                     color = Dim, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
                 if (s.dx.isNotEmpty()) SmallButton("Drop QSO") { Ft8Tx.clear() }
@@ -280,8 +285,8 @@ internal fun Ft8TxBox(close: () -> Unit) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        SmallButton(":00/:30", on = o.seq == 0) { Ft8Tx.set(o.copy(seq = 0)) }
-                        SmallButton(":15/:45", on = o.seq == 1) { Ft8Tx.set(o.copy(seq = 1)) }
+                        SmallButton(m.first, on = o.seq == 0) { Ft8Tx.set(o.copy(seq = 0)) }
+                        SmallButton(m.second, on = o.seq == 1) { Ft8Tx.set(o.copy(seq = 1)) }
                         SmallButton(if (o.rrr) "RRR" else "RR73") { Ft8Tx.set(o.copy(rrr = !o.rrr)) }
                         SmallButton("Watchdog ${o.watchdog} min") { val l = listOf(3, 6, 10, 20); Ft8Tx.set(o.copy(watchdog = l[(l.indexOf(o.watchdog) + 1) % l.size])) }
                     }

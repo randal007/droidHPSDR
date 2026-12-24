@@ -526,6 +526,9 @@ every step, then report. Nothing may live only in this conversation.
   list), `Navtex.kt`, `NavtexScreen.kt`. It never transmits. Tests: `tools/navtex/build.sh` (`quick`), host test `navtex`, `./gradlew navtexTest`.
 - **DSC:** native `apps/dsc/` (commands and lines: `dsc_app.h`; `dsc_rx.c` the receiver, ours), Kotlin `DscText.kt` (no Android in it: what a call says, channels, the scan, the ship list), `Dsc.kt`, `DscScreen.kt`; `tools/dsc/coast_places.py`
   makes the coast stations' places. It never transmits. Tests: `tools/dsc/build.sh`, host test `dsc`, `./gradlew dscTest`.
+- **FT8, FT4, FT2:** native `apps/ft8/` (`ft8_app.c` receiver, `ft8_tx.c` transmitter and commands, `ft8_qso.c` who says what; `ft8_decode.c`'s table `ft8d_modes` has every mode's times and tones;
+  `ft4_wsjtx.c` the FT4 decoder, which **includes** third_party's `ft8_wsjtx.c`: compile only the one), Kotlin `Ft8*.kt` (`Ft8Text.kt`, `Ft8LogText.kt` have no Android in them). Tests: `tools/ft8/build.sh --qso`,
+  host tests `ft8`, `ft8qso`, `ft4qso`, `ft2qso`, `./gradlew ft8Test ft8LogTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).

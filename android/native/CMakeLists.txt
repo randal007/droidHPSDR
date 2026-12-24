@@ -158,13 +158,13 @@ add_library(droidhpsdr SHARED
   apps/wspr/wspr_tx.c            #     its beacon, keyed through transmit.c
   ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c   # third_party/openx6100-wspr, untouched
   ${OXWSPR}/wsprd/nhash.c ${OXWSPR}/wsprd/wsprd_utils.c
-  ${FT8Q}/main/ft8_wsjtx.c       #     third_party/ft8-qmx: WSJT-X's FT8 decoder in C, untouched
+  apps/ft8/ft4_wsjtx.c           #     WSJT-X's FT4 decoder in C, with third_party/ft8-qmx's ft8_wsjtx.c (FT8, untouched) in it
   ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c ${FT8Q}/components/ft8_lib/ft8/constants.c
   ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c ${FT8Q}/components/ft8_lib/ft8/ldpc.c
   ${FT8Q}/components/ft8_lib/ft8/osd.c ${FT8Q}/components/ft8_lib/ft8/js8_tables.c
   ${FT8Q}/components/ft8_lib/fft/kiss_fft.c ${FT8Q}/components/ft8_lib/fft/kiss_fftr.c)
-set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c PROPERTIES COMPILE_DEFINITIONS FT8_DECODER_WSJTX)
-set_source_files_properties(${FT8Q}/main/ft8_wsjtx.c ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c
+set_source_files_properties(apps/ft8/ft4_wsjtx.c PROPERTIES COMPILE_DEFINITIONS FT8_DECODER_WSJTX)
+set_source_files_properties(apps/ft8/ft4_wsjtx.c ${FT8Q}/components/ft8_lib/ft8/message.c ${FT8Q}/components/ft8_lib/ft8/text.c
   ${FT8Q}/components/ft8_lib/ft8/constants.c ${FT8Q}/components/ft8_lib/ft8/crc.c ${FT8Q}/components/ft8_lib/ft8/encode.c
   ${FT8Q}/components/ft8_lib/ft8/ldpc.c ${FT8Q}/components/ft8_lib/ft8/osd.c ${FT8Q}/components/ft8_lib/ft8/js8_tables.c
   ${FT8Q}/components/ft8_lib/fft/kiss_fft.c ${FT8Q}/components/ft8_lib/fft/kiss_fftr.c

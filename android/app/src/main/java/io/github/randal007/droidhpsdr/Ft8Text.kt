@@ -35,6 +35,23 @@ data class Ft8Text(val from: String, val to: String, val grid: String, val cq: B
     }
 }
 
+/** FT8 and its two faster ones. period: a slot, seconds; width: the signal, Hz; first, second: when the two halves
+ *  send; freqs: band in metres, Hz (FT8, FT4: WSJT-X's; FT2: where its stations are, IU8LMC's list as OpenX6100 has it). */
+enum class Ft8Mode(val period: Double, val width: Int, val first: String, val second: String, val freqs: List<Pair<Int, Long>>) {
+    FT8(15.0, 50, ":00/:30", ":15/:45", listOf(160 to 1_840_000L, 80 to 3_573_000L, 60 to 5_357_000L, 40 to 7_074_000L, 30 to 10_136_000L,
+        20 to 14_074_000L, 17 to 18_100_000L, 15 to 21_074_000L, 12 to 24_915_000L, 10 to 28_074_000L, 6 to 50_313_000L, 2 to 144_174_000L)),
+    FT4(7.5, 83, ":00/:15/…", ":07/:22/…", listOf(80 to 3_575_000L, 60 to 5_357_000L, 40 to 7_047_500L, 30 to 10_140_000L,
+        20 to 14_080_000L, 17 to 18_104_000L, 15 to 21_140_000L, 12 to 24_919_000L, 10 to 28_180_000L, 6 to 50_318_000L, 2 to 144_170_000L)),
+    FT2(3.75, 167, ":00/:07/…", ":03/:11/…", listOf(160 to 1_843_000L, 80 to 3_578_000L, 60 to 5_360_000L, 40 to 7_052_000L, 30 to 10_144_000L,
+        20 to 14_084_000L, 17 to 18_108_000L, 15 to 21_144_000L, 12 to 24_923_000L, 10 to 28_184_000L, 6 to 50_316_000L));
+
+    /** The frequency of the band f is on (the nearest one), or null if none is near. */
+    fun near(f: Long): Pair<Int, Long>? = freqs.minByOrNull { kotlin.math.abs(f - it.second) }?.takeIf { kotlin.math.abs(f - it.second) < 1_500_000 }
+}
+
+/** 14.080, 7.0475 */
+internal fun ft8Mhz(hz: Long): String = "%.4f".format(java.util.Locale.US, hz / 1e6).let { if (it.endsWith('0')) it.dropLast(1) else it }
+
 /** How long ago a slot (hhmmss) was, seconds: the order of lines over midnight too. */
 internal fun slotAge(slot: Int, now: Long): Long = Math.floorMod(now / 1000 + 60 - (slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100), 86400L)
 
@@ -48,12 +65,13 @@ internal class BandLog {
         while (log.size > 50) log.removeFirst()
     }
 
-    /** The band for most of the slot (hhmmss, its start), heard within the last hours; the oldest known for older; null = none known. */
-    fun of(slot: Int, now: Long): Int? {
+    /** The band for most of the slot (hhmmss, its start; period: s), heard within the last hours; the oldest known for older; null = none known. */
+    fun of(slot: Int, now: Long, period: Double = 15.0): Int? {
         val day = 86_400_000L
-        val start = (slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100) * 1000L
+        val sec = slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100
+        val start = (kotlin.math.ceil(sec / period - 1e-6) * period * 1000).toLong()      // FT4's 7.5 is written 7
         val ago = Math.floorMod(now - start, day).let { if (it > day - 60_000) it - day else it }     // clocks a little apart
-        val mid = now - ago + 6500
+        val mid = now - ago + (period * 433).toLong()
         return (log.lastOrNull { it.first <= mid } ?: log.firstOrNull())?.second
     }
 }

@@ -13,8 +13,15 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "ft8_wsjtx.h"
+#include "ft4_wsjtx.h"
 #include "ft8/encode.h"
+
+const ft8d_mode ft8d_modes[FT8D_MODES] = {
+  [FT8D_FT8] = { "FT8", 15.0, 15 * FT8D_RATE, 14 * FT8D_RATE + 4 * FT8D_RATE / 10, 79, 7680, 0.5, 3.0, 50 },
+  [FT8D_FT4] = { "FT4", 7.5, 15 * FT8D_RATE / 2, FT4_NMAX, 105, 2304, 0.45, 1.5, 83 },
+  /* others begin at 0 (Decodium), 0.15 (WSJT-X improved, JTDX) or 0.5 s (OpenX6100): all inside what's read */
+  [FT8D_FT2] = { "FT2", 3.75, 15 * FT8D_RATE / 4, FT2_NMAX, 105, 1152, 0.2, 0.7, 167 },
+};
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 
@@ -183,7 +190,34 @@ int ft8d_decode_late(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb,
   return got;
 }
 
+/* FT2 is read at half speed (ft4_wsjtx.h): its frequencies are half, its times double, and half the noise per Hz is
+ * twice as much: 3 dB */
+static void on_ft2(void *ctx, float sync, int snr, float dt, float freq, const char *msg, int nap, float qual) {
+  on_decode(ctx, sync, snr + 3, (dt + 0.5f) / 2 - 0.15f, freq * 2, msg, nap, qual);
+}
+
+static int decode_ft4(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  static float dd[FT4_NMAX], in[FT2_NMAX];
+  const int ft2 = o->mode == FT8D_FT2;
+  pthread_mutex_lock(&lock);
+  begin(wave, n, o, cb, ctx);
+  if (ft2) {
+    for (int i = 0; i < FT2_NMAX; i++) in[i] = slot[i];
+    ft4_from_ft2(in, dd);
+    prm.nfa /= 2;
+    prm.nfb /= 2;
+    prm.nfqso /= 2;
+  } else {
+    for (int i = 0; i < FT4_NMAX; i++) dd[i] = slot[i];
+  }
+  ft4_decode_slot(dd, ft2 ? 100 : 200, &prm, ft2 ? on_ft2 : on_decode, &run);
+  int got = run.n;
+  pthread_mutex_unlock(&lock);
+  return got;
+}
+
 int ft8d_decode_slot(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, void *ctx) {
+  if (o->mode != FT8D_FT8) return decode_ft4(wave, n, o, cb, ctx);
   int got = ft8d_decode_early(wave, n, o, cb, ctx);
   return got + ft8d_decode_late(wave, n, o, cb, ctx);
 }
@@ -219,7 +253,7 @@ static void plain(const char *in, char *out, int size) {   /* without <>, single
   out[n] = 0;
 }
 
-int ft8d_encode(const char *text, uint8_t tones[79]) {
+int ft8d_encode(int mode, const char *text, uint8_t tones[FT8D_MAX_SYMBOLS]) {
   char want[64], back[64], got[64];
   ftx_message_t m;
   ftx_message_offsets_t off;
@@ -234,6 +268,7 @@ int ft8d_encode(const char *text, uint8_t tones[79]) {
   if (!ok) return 0;
   plain(back, got, sizeof got);
   if (strcmp(want, got)) return 0;
-  ft8_encode(m.payload, tones);
+  if (mode == FT8D_FT8) ft8_encode(m.payload, tones);
+  else ft4_encode(m.payload, tones);   /* scrambled in there; FT2's are the same */
   return 1;
 }

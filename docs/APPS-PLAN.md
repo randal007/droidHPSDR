@@ -154,8 +154,12 @@ were picked for the TX box and the log: his look at them is wanted):
   later decodes still change the message in its first 3 s.
 - **The log** is ADIF on the phone (`files/log.adi`), in Remote too, one for all the apps; a QSO logs itself; Export writes a
   copy. Worked stations: grey in the list and on the map. Your QSO: a red line.
-- **Not in it:** FT4 / FT2 (another decoder), contest exchanges and Fox / Hound as a mode, uploading spots or the log anywhere.
-- **Tests:** `tools/ft8/build.sh --qso`, host tests `ft8` and `ft8qso` (whole QSOs), `./gradlew ft8LogTest`.
+- **FT4 and FT2** (2026-12-23): the switch at the top left. The decoder is WSJT-X's FT4 routine by routine in C (`apps/ft8/ft4_wsjtx.c`): the same
+  1529 messages as WSJT-X's own jt9 on 240 slots off the air, signal reports and times too. FT2 is FT4 at twice the speed, so it goes through the same one: 1160 of
+  1289 on 240 slots, one false. Slots 7.5 and 3.75 s, no halves; an over can begin up to 1.5 and 0.7 s late. The mode goes to the core as a command
+  (`mode`, ft8_tx.h); changing it ends a QSO going on and goes to the mode's frequency on the band. In the log: MFSK / FT4, FT2.
+- **Not in it:** contest exchanges and Fox / Hound as a mode, uploading spots or the log anywhere.
+- **Tests:** `tools/ft8/build.sh --qso`, host tests `ft8` and `ft8qso`, `ft4qso`, `ft2qso` (whole QSOs), `./gradlew ft8LogTest`.
 
 **JS8, built 2026-12-22/23** (Randal: all the features of the OpenX6100 JS8 app, the same map and waterfall; "basically just
 complete it, and then we'll test it"; no picture round, the chat is A6):

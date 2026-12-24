@@ -158,7 +158,7 @@ internal object Ft8Stations {
 }
 
 /**
- * Who hears you (Randal, 2026-12-21): PSK Reporter's live reports of your call, on the band you're on, while FT8
+ * Who hears you (Randal, 2026-12-21): PSK Reporter's live reports of your call in this mode, on the band you're on, while FT8
  * (or JS8, its own) is open and it's switched on. Only what's reported from then on; the last 15 minutes show. The phone asks PSK Reporter
  * itself, in Remote too. Main thread.
  */
@@ -230,14 +230,15 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
     val version by Ft8Stations.version
     var tick by remember { mutableLongStateOf(0L) }          // the squares age with no new decodes too
     LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
-    val band = Ft8.bandFreq(freq)?.first ?: 0
+    val mode by Ft8.mode.collectAsState()
+    val band = mode.near(freq)?.first ?: 0
     val load = MapData.state
     val psk by Ft8Heard.on.collectAsState()
     val qsos by Ft8Heard.qsos.collectAsState()
     val heardYou by Ft8Heard.version
     val tx by Ft8Tx.state.collectAsState()
     val logged by Ft8Log.version
-    val shown = remember(version, tick, me, grid, band, load, qsos, psk, heardYou, tx.dx, tx.grid, logged) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown(band, me), tx.dx, tx.grid) }
+    val shown = remember(version, tick, mode, me, grid, band, load, qsos, psk, heardYou, tx.dx, tx.grid, logged) { Ft8Stations.shown(band, me, grid, qsos, Ft8Heard.shown(band, me, mode.name), tx.dx, tx.grid) }
     // a station picked on the map is the one Call calls (its last message); picking sends nothing
     LaunchedEffect(state.picked) { state.picked?.let { id -> shown.heard[id]?.msg?.let { Ft8Tx.picked.value = it } } }
     var switches by remember { mutableStateOf(false) }
@@ -257,7 +258,7 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
             val last = Ft8.msgs.lastOrNull()?.slot
             Column(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp), horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Status("FT8${if (band > 0) " $band m" else ""}${last?.let { " · decoded ${hms(it)}" } ?: ""} · ${shown.heard.size} stations")
+                Status("${mode.name}${if (band > 0) " $band m" else ""}${last?.let { " · decoded ${hms(it)}" } ?: ""} · ${shown.heard.size} stations")
                 Status("${shown.cq} CQ · ${shown.calling} calling you${shown.dx?.let { " · DX ${it.first} ${km(it.second)}" } ?: ""}")
                 if (psk) Status(when (Ft8Heard.state.collectAsState().value) {
                     LinkState.CONNECTED -> "${shown.hearers.size} heard you · last 15 min"
@@ -265,7 +266,7 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
                     LinkState.NO_INTERNET -> "who hears me: no internet"
                     LinkState.FAILED -> "PSK Reporter: no connection, trying again"
                     LinkState.CONNECTING -> "PSK Reporter: connecting"
-                    LinkState.OFF -> "who hears me: not on an FT8 band"
+                    LinkState.OFF -> "who hears me: not on a band of ${mode.name}'s"
                 }, HearsC)
                 if (scene.home == null && load == MapData.Load.READY) Status("Your callsign or grid is missing: Apps → My station", Amb)
             }

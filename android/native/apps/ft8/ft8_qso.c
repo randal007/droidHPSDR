@@ -2,11 +2,12 @@
 #include "ft8_qso.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#define TRIES 6            /* a report with no answer: 3 minutes, then give up */
+#define TRIES 6            /* a report with no answer: 3 minutes of FT8, then give up */
 #define LAST_FOR 180       /* s: the last QSO's end can be asked for again */
 
 /* ---- what a message says ---- */
@@ -99,6 +100,11 @@ static void go(ftq *q, int step) {
   q->hold = 0;
 }
 
+int ftq_half(const ftq *q, int64_t slot) {
+  double p = q->period > 0 ? q->period : 15;
+  return (int)((int64_t)ceil((double)slot / p - 1e-6) & 1);
+}
+
 void ftq_clear(ftq *q) {
   nobody(q);
   q->armed = q->run = 0;
@@ -157,7 +163,7 @@ int ftq_call(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t no
   q->tries = 0;
   q->run = 0;
   q->armed = 1;
-  q->tx_seq = 1 - (int)((slot / 15) & 1);
+  q->tx_seq = 1 - ftq_half(q, slot);
   return 1;
 }
 
@@ -255,7 +261,7 @@ int ftq_rx(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t now)
     q->tries = 0;
   }
   q->dx_hz = hz;
-  q->tx_seq = 1 - (int)((slot / 15) & 1);
+  q->tx_seq = 1 - ftq_half(q, slot);
   q->pick_slot = slot;
   q->pick_snr = snr;
   return QE_PROGRESS;

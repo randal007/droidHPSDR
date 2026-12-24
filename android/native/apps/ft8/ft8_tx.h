@@ -11,6 +11,7 @@
 
 /* The operator's commands (any thread), the parts between tabs:
  *   opts <my call> <my grid, 4> <auto 0|1> <watchdog, min> <tx Hz> <CQ in: 0 = :00/:30, 1 = :15/:45> <CQ what> <RRR 0|1>
+ *   mode <FT8|FT4|FT2>: another one ends the QSO and what's going out
  *   cq | call <slot hhmmss> <Hz> <dB> <the message tapped> | pick <1..6> | text <free text> | on | off (this over is
  *   finished) | halt (now) | clear (nobody, nothing) */
 void droid_ft8_cmd(const char *cmd);
@@ -31,7 +32,7 @@ void droid_ft8_operator(void);           /* loop thread: PTT, TUNE...: the radio
 int droid_ft8_keyed(void);               /* an over is going out, or its MOX is on its way off */
 int droid_ft8_mic(double *sample);       /* the protocol thread, each TX sample: 1 = FT8's, not the microphone's */
 
-/* The tones as sound: sample n of an over (48 kHz, 0..FT8_TX_LEN-1), phase carried in *ph. For the test too. */
-#define FT8_TX_SYM 7680                  /* 0.16 s */
-#define FT8_TX_LEN (79 * FT8_TX_SYM)
-double ft8_tx_sample(const uint8_t tones[79], double hz, long n, double *ph);
+/* The tones as sound: sample n of an over (48 kHz, 0..ft8_tx_len()-1), phase carried in *ph. For the test too. */
+#define FT8_TX_SYM 7680                  /* FT8's 0.16 s, the longest */
+long ft8_tx_len(int mode);
+double ft8_tx_sample(int mode, const uint8_t *tones, double hz, long n, double *ph);

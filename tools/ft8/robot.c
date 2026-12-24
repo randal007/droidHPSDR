@@ -19,7 +19,7 @@
 
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_REALTIME, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 
-typedef struct { ftq q; int hz; double db; const char *script[4]; int seq; uint8_t tones[79]; volatile double t0; double ph; int64_t slot; } stn;
+typedef struct { ftq q; int hz; double db; const char *script[4]; int seq; uint8_t tones[FT8D_MAX_SYMBOLS]; volatile double t0; double ph; int64_t slot; } stn;
 static stn S[] = {
   { .hz = 1200, .db = -12, .seq = 0 }, { .hz = 1850, .db = -18, .seq = 1 },
   { .hz = 640, .db = -6, .seq = 0, .script = { "CQ JA1XYZ PM95" } }, { .hz = 2210, .db = -20, .seq = 1, .script = { "CQ DX ZL2ABC RE78" } },
@@ -28,7 +28,8 @@ static stn S[] = {
   { .hz = 1610, .db = -3, .seq = 1, .script = { "CQ N5ABC EM12" } }, { .hz = 2480, .db = -16, .seq = 0, .script = { "CQ PY2ABC GG66" } },
 };
 enum { N = sizeof S / sizeof S[0] };
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static int mode;                       /* ROBOT_MODE=4 or 2: FT4, FT2 */
+#define M (ft8d_modes[mode])
 
 /* what the app sends: its TX samples, 48 kHz, by the clock */
 #define CAP (48000 * 15)
@@ -46,7 +47,7 @@ static void on_tx(const uint8_t *b) {
     if (a == 2) rx_freq = w;
     if (mox) {
       double t = wall();
-      if (!was_mox || t - last > 0.5) { tx_slot = (int64_t)floor((t + 1) / 15); tx_n = lround((t - tx_slot * 15) * 48000); tx_got = 0; tx_begin = t; }
+      if (!was_mox || t - last > 0.5) { tx_slot = (int64_t)floor((t + 0.5) / M.period); tx_n = lround((t - tx_slot * M.period) * 48000); tx_got = 0; tx_begin = t; }
       tx_got += 63; tx_end = t;
       last = t;
       for (int i = 0; i < 63; i++, tx_n++) {
@@ -85,8 +86,8 @@ ssize_t __wrap_sendto(int s, const void *b, size_t n, int f, const struct sockad
     double si = 0, sq = 0;
     for (int k = 0; k < N; k++) {
       double at = t - S[k].t0;
-      if (S[k].t0 == 0 || at < 0 || at >= 79 * 0.16) continue;
-      S[k].ph += 2 * M_PI * ((double)tx_freq - rx_freq + S[k].hz + 6.25 * S[k].tones[(int)(at / 0.16)]) / rate;
+      if (S[k].t0 == 0 || at < 0 || at >= M.symbols * M.symbol / 48000.0) continue;
+      S[k].ph += 2 * M_PI * ((double)tx_freq - rx_freq + S[k].hz + 48000.0 / M.symbol * S[k].tones[(int)(at * 48000 / M.symbol)]) / rate;
       double g = 2e-5 * pow(10, S[k].db / 20);
       si += g * cos(S[k].ph); sq += g * sin(S[k].ph);
     }
@@ -105,34 +106,38 @@ static void *band(void *arg) {
   (void)arg;
   static const char *CALL[2][2] = { { "K1ABC", "FN42" }, { "W9ZZZ", "EN52" } };
   for (int i = 0; i < 2; i++) { snprintf(S[i].q.my, 13, "%s", CALL[i][0]); snprintf(S[i].q.mygrid, 5, "%s", CALL[i][1]); S[i].q.autoseq = 1; }
+  const char *e = getenv("ROBOT_MODE");
+  mode = e && *e == '4' ? FT8D_FT4 : e && *e == '2' ? FT8D_FT2 : FT8D_FT8;
+  for (int i = 0; i < 2; i++) S[i].q.period = M.period;
   int64_t done = -1;
   for (;;) {
     nanosleep(&(struct timespec){ .tv_nsec = 20000000 }, NULL);
     double t = wall();
-    int64_t slot = (int64_t)floor(t / 15);
-    double in = t - slot * 15;
-    if (in > 14.2 && done != slot) {   /* what did the app send? */
+    int64_t slot = (int64_t)floor(t / M.period);
+    double in = t - slot * M.period;
+    const int64_t sec = (int64_t)(slot * M.period);
+    if (in > M.need / (double)FT8D_RATE - 0.2 && done != slot) {   /* what did the app send? */
       done = slot;
       static int16_t w[FT8D_SLOT_SAMPLES];
       double pk = 0;
       if (tx_slot == slot) for (int i = 0; i < CAP; i++) if (fabsf(tx[i]) > pk) pk = fabsf(tx[i]);
       if (pk > 1e-4) {
-        for (int i = 0; i < FT8D_SLOT_SAMPLES; i++) w[i] = (int16_t)((tx[4 * i] + tx[4 * i + 1] + tx[4 * i + 2] + tx[4 * i + 3]) / 4 / pk * 2000 + rand() % 200 - 100);
+        for (int i = 0; i < M.samples; i++) w[i] = (int16_t)((tx[4 * i] + tx[4 * i + 1] + tx[4 * i + 2] + tx[4 * i + 3]) / 4 / pk * 2000 + rand() % 200 - 100);
         memset(tx, 0, sizeof tx);
         heard[0] = 0;
-        ft8d_opts o; ft8d_opts_default(&o); o.fmax = 3000; o.ap = 0;
-        ft8d_decode_slot(w, FT8D_SLOT_SAMPLES, &o, got, NULL);
+        ft8d_opts o; ft8d_opts_default(&o); o.fmax = 3000; o.ap = 0; o.mode = mode;
+        ft8d_decode_slot(w, M.samples, &o, got, NULL);
         printf("ROBOT heard \"%s\" at %.0f Hz (%.2f s of samples in %.2f s)\n", heard, heard_hz, tx_got / 48000.0, tx_end - tx_begin);
-        if (!heard[0]) { FILE *o = fopen("notheard.s16", "wb"); if (o) { fwrite(w, 2, FT8D_SLOT_SAMPLES, o); fclose(o); } }
+        if (!heard[0]) { FILE *o = fopen("notheard.s16", "wb"); if (o) { fwrite(w, 2, M.samples, o); fclose(o); } }
         fflush(stdout);
         ftq_msg m;
         if (heard[0] && ftq_parse(heard, "", &m)) {
-          if (!strncmp(heard, "CQ ", 3) && S[1].q.step == QS_NONE) ftq_call(&S[1].q, slot * 15, (int)heard_hz, -9, heard, (int64_t)t);
-          for (int k = 0; k < 2; k++) if (ftq_rx(&S[k].q, slot * 15, (int)heard_hz, -9 - k, heard, (int64_t)t) & QE_LOG) { printf("ROBOT %s logged %s\n", S[k].q.my, S[k].q.log.call); fflush(stdout); }
+          if (!strncmp(heard, "CQ ", 3) && S[1].q.step == QS_NONE) ftq_call(&S[1].q, sec, (int)heard_hz, -9, heard, (int64_t)t);
+          for (int k = 0; k < 2; k++) if (ftq_rx(&S[k].q, sec, (int)heard_hz, -9 - k, heard, (int64_t)t) & QE_LOG) { printf("ROBOT %s logged %s\n", S[k].q.my, S[k].q.log.call); fflush(stdout); }
         }
       }
     }
-    if (in < 0.2) for (int k = 0; k < N; k++) {
+    if (in < M.late * 0.6) for (int k = 0; k < N; k++) {
       if (S[k].slot == slot) continue;
       S[k].slot = slot;
       char m[40];
@@ -148,8 +153,8 @@ static void *band(void *arg) {
         int c = 0; while (c < 4 && S[k].script[c]) c++;
         snprintf(m, sizeof m, "%s", S[k].script[slot / 2 % c]); go = 1;
       }
-      if (go && ft8d_encode(m, S[k].tones)) {
-        S[k].t0 = slot * 15 + 0.5;
+      if (go && ft8d_encode(mode, m, S[k].tones)) {
+        S[k].t0 = slot * M.period + M.start;
         if (k < 2) { printf("ROBOT %s sends \"%s\"\n", S[k].q.my, m); if (ftq_sent(&S[k].q, (int64_t)t) & QE_LOG) printf("ROBOT %s logged %s\n", S[k].q.my, S[k].q.log.call); fflush(stdout); }
       }
     }

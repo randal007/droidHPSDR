@@ -39,6 +39,10 @@ fun main() {
     val late = BandLog().apply { note(17, noon + 12 * 3_600_000L - 5000); note(15, noon + 12 * 3_600_000L + 5000) }
     if (late.of(235945, noon + 12 * 3_600_000L + 6000) != 17) { bad++; println("FAIL over midnight") }
     if (late.of(0, noon + 12 * 3_600_000L + 16_000) != 15) { bad++; println("FAIL after midnight") }
+    // FT2's slots are 3.75 s: the one written 12:00:41 begins at 41.25, its signal's middle is at 42.9
+    fun ft2(change: Long) = BandLog().apply { note(20, noon); note(40, noon + change) }.of(120041, noon + 46_000, 3.75)
+    if (ft2(42_700) != 40 || ft2(43_000) != 20) { bad++; println("FAIL FT2 slots at a band change") }
+    if (Ft8Mode.FT4.near(7_074_000)?.first != 40 || Ft8Mode.FT2.near(100_000_000) != null || ft8Mhz(7_047_500) != "7.0475" || ft8Mhz(14_080_000) != "14.080") { bad++; println("FAIL the modes' frequencies") }
     // the order of the lines over midnight: newest first
     val at = noon + 12 * 3_600_000L + 20_000
     val order = listOf(235945, 15, 235930, 0).sortedBy { slotAge(it, at) }

@@ -5,9 +5,9 @@
 set -e
 cd "$(dirname "$0")/../.."
 Q=third_party/ft8-qmx
-SRC=(android/native/apps/ft8/ft8_decode.c tools/ft8/ft8_wav.c $Q/main/ft8_wsjtx.c
+SRC=(android/native/apps/ft8/ft8_decode.c tools/ft8/ft8_wav.c android/native/apps/ft8/ft4_wsjtx.c
      $Q/components/ft8_lib/ft8/{message,text,constants,crc,encode,ldpc,osd,js8_tables}.c $Q/components/ft8_lib/fft/kiss_fft{,r}.c)
-INC=(-Iandroid/native/apps/ft8 -I$Q/main -I$Q/components/ft8_lib)
+INC=(-Iandroid/native/apps/ft8 -I$Q/main -Iandroid/native/apps/ft8 -I$Q/components/ft8_lib)
 FL=(-O2 -DFT8_DECODER_WSJTX -std=gnu11)
 mkdir -p build-android/ft8
 gcc "${FL[@]}" "${INC[@]}" "${SRC[@]}" -lm -lpthread -o build-android/ft8/ft8_wav

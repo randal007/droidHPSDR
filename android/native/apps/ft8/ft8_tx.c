@@ -2,9 +2,10 @@
  * ft8_tx.c — see ft8_tx.h.
  *
  * An over: MOX at the slot's start, the tones from 0.5 s (WSJT-X's), 12.64 s of them, MOX off. The amplifier has that
- * half second. The sound goes in where a TCI program's does (tci_app.c droid_tci_mic: in the place of the microphone,
+ * half second. (FT4: 5.04 s, FT2: 2.52 s from 0.2 s on; ft8_decode.c's table.) The sound goes in where a TCI program's does (tci_app.c droid_tci_mic: in the place of the microphone,
  * DIGU, no speech processing). What's sent can still change in the first 3 s, as WSJT-X's: the last decodes of the slot
- * before come about a second into it, and the first 1.1 s are the same in every FT8 message. The receiver at the other
+ * before come about a second into it, and the first 1.1 s are the same in every FT8 message. FT4's first 1.6 s and FT2's
+ * 0.8 s are the sync and the two calls: the same in every message to the same station. The receiver at the other
  * end corrects what's lost. The tones follow the clock, so a late start leaves out the beginning.
  *
  * Three threads: the decoder's and the UI's change the QSO (under lock), radio_core.c's loop keys the radio (poll), the
@@ -30,7 +31,6 @@
 #include "ft8_app.h"
 #include "ft8_qso.h"
 
-#define LATE 3.0             /* s into the slot: up to here an over can start, or its message change */
 #define LEAD 0.15            /* s: the sound's way through WDSP to the radio (measured: tools/host-test/ft8_test.py) */
 #define FIFO 0.05            /* s: and the radio's own buffer: MOX is held until the last tone is out of it */
 #define LEVEL 0.95           /* just under full scale: WDSP's ALC has nothing to do, the power is TUNE's within 0.5 dB */
@@ -56,34 +56,43 @@ static double wall(void) {
 
 /* ---- the sound ---- */
 
-static float pulse[3 * FT8_TX_SYM];            /* GFSK, BT 2 (WSJT-X's gen_ft8wave): how much a tone counts, from the symbol before it to the one after */
+/* GFSK: how much a tone counts, from the symbol before it to the one after. BT 2 for FT8 (WSJT-X's gen_ft8wave), 1 for
+ * FT4 and FT2 (gen_ft4wave) */
+static float pulse[FT8D_MODES][3 * FT8_TX_SYM];
 static pthread_once_t pulse_once = PTHREAD_ONCE_INIT;
 static void make_pulse(void) {
-  const double c = M_PI * sqrt(2 / log(2)) * 2.0;
-  for (int i = 0; i < 3 * FT8_TX_SYM; i++) {
-    double t = (i + 0.5) / FT8_TX_SYM - 1.5;
-    pulse[i] = (float)(0.5 * (erf(c * (t + 0.5)) - erf(c * (t - 0.5))));
+  for (int m = 0; m < FT8D_MODES; m++) {
+    const double c = M_PI * sqrt(2 / log(2)) * (m == FT8D_FT8 ? 2.0 : 1.0);
+    const int sym = ft8d_modes[m].symbol;
+    for (int i = 0; i < 3 * sym; i++) {
+      double t = (i + 0.5) / sym - 1.5;
+      pulse[m][i] = (float)(0.5 * (erf(c * (t + 0.5)) - erf(c * (t - 0.5))));
+    }
   }
 }
 
-double ft8_tx_sample(const uint8_t tones[79], double hz, long n, double *ph) {
+long ft8_tx_len(int mode) { return (long)ft8d_modes[mode].symbols * ft8d_modes[mode].symbol; }
+
+double ft8_tx_sample(int mode, const uint8_t *tones, double hz, long n, double *ph) {
   pthread_once(&pulse_once, make_pulse);
-  if (n < 0 || n >= FT8_TX_LEN) return 0;
-  int k = (int)(n / FT8_TX_SYM), j = (int)(n % FT8_TX_SYM);
-  double tone = tones[k > 0 ? k - 1 : 0] * pulse[2 * FT8_TX_SYM + j] + tones[k] * pulse[FT8_TX_SYM + j] +
-                tones[k < 78 ? k + 1 : 78] * pulse[j];
+  const int sym = ft8d_modes[mode].symbol, last = ft8d_modes[mode].symbols - 1;
+  const long len = ft8_tx_len(mode);
+  if (n < 0 || n >= len) return 0;
+  const float *p = pulse[mode];
+  int k = (int)(n / sym), j = (int)(n % sym);
+  double tone = tones[k > 0 ? k - 1 : 0] * p[2 * sym + j] + tones[k] * p[sym + j] + tones[k < last ? k + 1 : last] * p[j];
   double s = sin(*ph);
-  *ph += 2 * M_PI * (hz + 6.25 * tone) / 48000.0;
+  *ph += 2 * M_PI * (hz + 48000.0 / sym * tone) / 48000.0;
   if (*ph > 2 * M_PI) *ph -= 2 * M_PI;
-  const int ramp = FT8_TX_SYM / 8;             /* 20 ms up and down */
+  const int ramp = mode == FT8D_FT8 ? sym / 8 : sym;   /* up and down: 20 ms; FT4's and FT2's have a symbol for it */
   if (n < ramp) s *= 0.5 * (1 - cos(M_PI * n / ramp));
-  if (n >= FT8_TX_LEN - ramp) s *= 0.5 * (1 - cos(M_PI * (FT8_TX_LEN - 1 - n) / ramp));
+  if (n >= len - ramp) s *= 0.5 * (1 - cos(M_PI * (len - 1 - n) / ramp));
   return s;
 }
 
 enum { K_OFF, K_ON, K_TAIL };                  /* TAIL: MOX is on its way off: silence, never the microphone */
 static atomic_int keyed;
-static struct { uint8_t tones[79]; double hz; } gen[2];
+static struct { uint8_t tones[FT8D_MAX_SYMBOLS]; double hz; int mode; } gen[2];
 static atomic_int gen_now, gen_fresh;          /* which of the two; 1 = a new over */
 static _Atomic double gen_t0;                  /* when its first tone starts, wall clock */
 
@@ -104,9 +113,9 @@ int droid_ft8_mic(double *sample) {
     if (t < 0) return 1;
     n = (long)(t * 48000);
   }
-  if (n >= FT8_TX_LEN) return 1;
   int g = atomic_load(&gen_now);
-  double v = ft8_tx_sample(gen[g].tones, gen[g].hz, n++, &ph) * LEVEL;
+  if (n >= ft8_tx_len(gen[g].mode)) return 1;
+  double v = ft8_tx_sample(gen[g].mode, gen[g].tones, gen[g].hz, n++, &ph) * LEVEL;
   if (since < 960) v *= 0.5 * (1 - cos(M_PI * since++ / 960));   /* a late start doesn't click */
   *sample = v;
   return 1;
@@ -115,7 +124,8 @@ int droid_ft8_mic(double *sample) {
 /* the message into the half that isn't playing, then over to it */
 static int gen_set(const char *text, int hz) {
   int g = 1 - atomic_load(&gen_now);
-  if (!ft8d_encode(text, gen[g].tones)) return 0;
+  if (!ft8d_encode(droid_ft8_mode(), text, gen[g].tones)) return 0;
+  gen[g].mode = droid_ft8_mode();
   gen[g].hz = hz;
   atomic_store(&gen_now, g);
   return 1;
@@ -135,8 +145,8 @@ static void after(int e) {                     /* what ft8_qso.c's calls gave ba
     char t[96], a[8] = "", b[8] = "";
     if (q.log.have_snr) snprintf(a, sizeof a, "%+03d", q.log.snr);
     if (q.log.have_rcvd) snprintf(b, sizeof b, "%+03d", q.log.rcvd);
-    snprintf(t, sizeof t, "%s|%s|%s|%s|%lld|%lld|%lld", q.log.call, q.log.grid, a, b, (long long)q.log.began, (long long)q.log.ended,
-             over_dial + over_hz);
+    snprintf(t, sizeof t, "%s|%s|%s|%s|%lld|%lld|%lld|%s", q.log.call, q.log.grid, a, b, (long long)q.log.began, (long long)q.log.ended,
+             over_dial + over_hz, ft8d_modes[droid_ft8_mode()].name);
     droid_ft8_note(FT8_NOTE_QSO, (int64_t)q.log.ended, over_hz, t);
   }
   if (e & QE_STOP) stopped(q.stop == QSTOP_DONE ? FTS_DONE : FTS_NO_ANSWER);
@@ -177,6 +187,17 @@ void droid_ft8_cmd(const char *cmd) {
     if (q.step == QS_CQ) q.tx_seq = q.cq_seq;
     snprintf(q.cq_mod, sizeof q.cq_mod, "%.4s", f[7]);
     q.rrr = atoi(f[8]);
+  } else if (!strcmp(f[0], "mode")) {
+    for (int m = 0; m < FT8D_MODES; m++)
+      if (!strcmp(f[1], ft8d_modes[m].name) && m != droid_ft8_mode()) {
+        if (q.armed) stopped(FTS_MOVED);
+        ftq_clear(&q);
+        atomic_store(&halt_now, 1);              /* what's going out is the old mode's */
+        done_slot = over_slot = -1;
+        q.period = ft8d_modes[m].period;
+        droid_ft8_set_mode(m);
+        droid_log("FT8 app: %s", ft8d_modes[m].name);
+      }
   } else if (!strcmp(f[0], "cq")) {
     ftq_cq(&q, now);
     asked();
@@ -267,10 +288,11 @@ void droid_ft8_tx_poll(void) {
   int k = atomic_load(&keyed);
   if (k == K_TAIL && !radio_is_transmitting()) { atomic_store(&keyed, K_OFF); k = K_OFF; }
   if (atomic_exchange(&halt_now, 0) && k == K_ON) { unkey(); return; }
-  double t = wall();
-  int64_t slot = (int64_t)floor(t / 15.0);
-  double in = t - slot * 15.0;
   pthread_mutex_lock(&lock);
+  const ft8d_mode *M = &ft8d_modes[droid_ft8_mode()];
+  const double t = wall();
+  const int64_t slot = (int64_t)floor(t / M->period);
+  const double in = t - slot * M->period;
   char text[40];
   if (q.armed && t - touched > watchdog_min * 60) stopped(FTS_WATCHDOG);   /* an over that's going out is finished */
   if (q.armed && !dial && t - armed_at > 0.3) dial = app_heard_on();   /* what tuned it a moment before has come through by then */
@@ -285,14 +307,14 @@ void droid_ft8_tx_poll(void) {
     } else if (high_swr_seen && transmitter->swr_protection) {   /* the drive is at 0 now: no use going on */
       stopped(FTS_SWR);
       unkey();
-    } else if (t >= atomic_load(&gen_t0) + FT8_TX_LEN / 48000.0 + LEAD + FIFO) {
+    } else if (t >= atomic_load(&gen_t0) + ft8_tx_len(droid_ft8_mode()) / 48000.0 + LEAD + FIFO) {
       unkey();
       after(ftq_sent(&q, (int64_t)t));
     } else if ((q.over_step == QS_RR73 || q.over_step == QS_73) && strcmp(q.over.call, q.dx.call)) {
       /* CQ or someone else was picked while the last QSO's end goes out: that's finished first, and logged (ftq_sent) */
     } else if (q.armed && (int)(slot & 1) != q.tx_seq) {
       unkey();                                 /* someone else was picked, who sends in this half */
-    } else if (slot == over_slot && in < LATE && q.armed) {
+    } else if (slot == over_slot && in < M->late && q.armed) {
       /* the last decodes of the slot before may have changed the message */
       if (!ftq_next(&q, text, 0)) unkey();     /* or ended the QSO */
       else if (strcmp(text, now_text)) {
@@ -300,7 +322,7 @@ void droid_ft8_tx_poll(void) {
           snprintf(now_text, sizeof now_text, "%s", text);
           ftq_begin(&q);
           over_hz = tx_hz;
-          droid_ft8_note(FT8_NOTE_SENT, over_slot * 15, tx_hz, text);
+          droid_ft8_note(FT8_NOTE_SENT, (int64_t)(over_slot * M->period), tx_hz, text);
         } else {
           stopped(FTS_MESSAGE);
           unkey();
@@ -308,11 +330,11 @@ void droid_ft8_tx_poll(void) {
       }
     }
   } else if (k == K_OFF && q.armed && dial && (int)(slot & 1) == q.tx_seq && slot != done_slot) {
-    if (in >= LATE) {
+    if (in >= M->late) {
       done_slot = slot;
       after(ftq_idle(&q));
     } else if (ftq_next(&q, text, 0)) {
-      int why = app_tx_why_not(tx_hz, tx_hz + 50);
+      int why = app_tx_why_not(tx_hz, tx_hz + M->width);
       if (why == FTS_BUSY || why == TXR_LINK) {
         /* something else is on the air, or the phone was quiet for a moment: try on until it's too late for this slot */
         stop_why = why;
@@ -327,7 +349,7 @@ void droid_ft8_tx_poll(void) {
         over_dial = dial;
         over_hz = tx_hz;
         snprintf(now_text, sizeof now_text, "%s", text);
-        atomic_store(&gen_t0, slot * 15.0 + 0.5 - LEAD);
+        atomic_store(&gen_t0, slot * M->period + M->start - LEAD);
         atomic_store(&gen_fresh, 1);
         atomic_store(&keyed, K_ON);            /* before MOX: not one sample of the microphone */
         droid_mox_request(GINT_TO_POINTER(1));
@@ -335,8 +357,8 @@ void droid_ft8_tx_poll(void) {
           atomic_store(&keyed, K_OFF);
           stopped(FTS_ENDED);
         } else {
-          droid_ft8_note(FT8_NOTE_SENT, slot * 15, tx_hz, text);
-          droid_log("FT8 TX %+.2f s: %s, %d Hz", in, text, tx_hz);
+          droid_ft8_note(FT8_NOTE_SENT, (int64_t)(slot * M->period), tx_hz, text);
+          droid_log("%s TX %+.2f s: %s, %d Hz", M->name, in, text, tx_hz);
         }
       }
     }

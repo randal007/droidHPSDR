@@ -26,22 +26,25 @@ static int sent(int n) { ftq_begin(&q); return ftq_sent(&q, n * 15 + 13); }
 typedef struct { char text[40]; int snr; float dt, hz; int n; } found;
 static void on(void *c, const ft8d_msg *m) { found *f = c; if (!f->n++) { strcpy(f->text, m->text); f->snr = m->snr; f->dt = m->dt; f->hz = m->freq; } }
 /* the message as sound, from sample `from` on, with another one's tones up to `swap`; decoded again */
-static found air(const char *msg, double hz, long from, const char *first, long swap) {
+static found air(int mode, const char *msg, double hz, long from, const char *first, long swap) {
   static int16_t w[FT8D_SLOT_SAMPLES];
-  uint8_t a[79], b[79];
+  uint8_t a[FT8D_MAX_SYMBOLS], b[FT8D_MAX_SYMBOLS];
+  const ft8d_mode *M = &ft8d_modes[mode];
+  const long at = lround(M->start * FT8D_RATE);
   found f = { 0 };
-  if (!ft8d_encode(msg, a)) return f;
-  if (!first || !ft8d_encode(first, b)) memcpy(b, a, 79);
+  if (!ft8d_encode(mode, msg, a)) return f;
+  if (!first || !ft8d_encode(mode, first, b)) memcpy(b, a, sizeof b);
   double ph = 0, acc = 0;
   srand(7);
-  for (int i = 0; i < FT8D_SLOT_SAMPLES; i++) w[i] = (int16_t)(30.0 * ((rand() % 2001) - 1000) / 577.0);
-  for (long n = from; n < FT8_TX_LEN; n++) {   /* 48 to 12 kHz: the mean of 4 is enough for a tone at 1500 */
-    acc += ft8_tx_sample(n < swap ? b : a, hz, n, &ph);
-    if (n % 4 == 3) { w[6000 + n / 4] += (int16_t)(acc * 10); acc = 0; }   /* +0.5 s; -5 dB or so */
+  for (int i = 0; i < M->samples; i++) w[i] = (int16_t)(30.0 * ((rand() % 2001) - 1000) / 577.0);
+  for (long n = from; n < ft8_tx_len(mode); n++) {   /* 48 to 12 kHz: the mean of 4 is enough for a tone at 1500 */
+    acc += ft8_tx_sample(mode, n < swap ? b : a, hz, n, &ph);
+    if (n % 4 == 3) { if (at + n / 4 < M->samples) w[at + n / 4] += (int16_t)(acc * 10); acc = 0; }   /* -5 dB or so */
   }
   ft8d_opts o;
   ft8d_opts_default(&o);
-  ft8d_decode_slot(w, FT8D_SLOT_SAMPLES, &o, on, &f);
+  o.mode = mode;
+  ft8d_decode_slot(w, M->samples, &o, on, &f);
   return f;
 }
 
@@ -117,24 +120,41 @@ int main(void) {
     strcpy(in, "");
     for (int s = QS_CALL; s <= QS_73; s++) {
       strcpy(q.dx.call, DX[d]); q.dx.snr = s == QS_REPORT ? -24 : 12; q.step = s; q.armed = 1;
-      uint8_t tones[79];
-      if (!ftq_next(&q, t, 0) || !ft8d_encode(t, tones)) { all = 0; strcat(in, t); strcat(in, "; "); }
+      uint8_t tones[FT8D_MAX_SYMBOLS];
+      if (!ftq_next(&q, t, 0) || !ft8d_encode(FT8D_FT8, t, tones)) { all = 0; strcat(in, t); strcat(in, "; "); }
     }
     ck(all, DX[d], in);
   }
-  uint8_t to[79];
-  int ok = 1; for (int r = -30; r <= 49; r++) { q.step = QS_RREPORT; q.dx.snr = r; strcpy(q.dx.call, "K1ABC"); ftq_next(&q, t, 0); if (!ft8d_encode(t, to)) { ok = 0; strcpy(in, t); break; } }
+  uint8_t to[FT8D_MAX_SYMBOLS];
+  int ok = 1; for (int r = -30; r <= 49; r++) { q.step = QS_RREPORT; q.dx.snr = r; strcpy(q.dx.call, "K1ABC"); ftq_next(&q, t, 0); if (!ft8d_encode(FT8D_FT8, t, to)) { ok = 0; strcpy(in, t); break; } }
   ck(ok, "every report from -30 to +49", ok ? "" : in);
-  ck(ft8d_encode("CQ DX VE7XYZ CN89", to) && ft8d_encode("CQ POTA VE7XYZ CN89", to) && ft8d_encode("CQ 290 VE7XYZ CN89", to) && ft8d_encode("CQ VE7XYZ", to), "CQs", "");
-  ck(ft8d_encode("TNX 73 GL", to) && !ft8d_encode("THIS IS FAR TOO LONG", to) && !ft8d_encode("", to) && !ft8d_encode("K1ABC VE7XYZ ZZ99", to), "free text: 13 characters, else refused", "");
+  ck(ft8d_encode(FT8D_FT8, "CQ DX VE7XYZ CN89", to) && ft8d_encode(FT8D_FT8, "CQ POTA VE7XYZ CN89", to) && ft8d_encode(FT8D_FT8, "CQ 290 VE7XYZ CN89", to) && ft8d_encode(FT8D_FT8, "CQ VE7XYZ", to), "CQs", "");
+  ck(ft8d_encode(FT8D_FT8, "TNX 73 GL", to) && !ft8d_encode(FT8D_FT8, "THIS IS FAR TOO LONG", to) && !ft8d_encode(FT8D_FT8, "", to) && !ft8d_encode(FT8D_FT8, "K1ABC VE7XYZ ZZ99", to), "free text: 13 characters, else refused", "");
 
   /* the sound, decoded */
-  found f = air("K1ABC VE7XYZ R-11", 1500, 0, NULL, 0);
+  found f = air(FT8D_FT8, "K1ABC VE7XYZ R-11", 1500, 0, NULL, 0);
   snprintf(in, sizeof in, "%s  %d dB dt %.2f %.1f Hz, %d", f.text, f.snr, f.dt, f.hz, f.n);
   ck(!strcmp(f.text, "K1ABC VE7XYZ R-11") && fabsf(f.hz - 1500) < 1.5 && fabsf(f.dt) < 0.05 && f.n == 1, "the tones decode: text, frequency, time", in);
-  f = air("CQ VE7XYZ CN89", 2731, 0, NULL, 0); snprintf(in, sizeof in, "%s %.1f", f.text, f.hz); ck(!strcmp(f.text, "CQ VE7XYZ CN89") && fabsf(f.hz - 2731) < 1.5, "...at another frequency", in);
-  f = air("K1ABC VE7XYZ RR73", 1500, 2 * 48000L, NULL, 0); snprintf(in, sizeof in, "%s %d dB dt %.2f", f.text, f.snr, f.dt); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73"), "...begun 2 s late", in);
-  f = air("K1ABC VE7XYZ RR73", 1500, 0, "K1ABC VE7XYZ R-11", 2 * 48000L); snprintf(in, sizeof in, "%s %d dB, %d", f.text, f.snr, f.n); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73") && f.n == 1, "...changed after 2 s", in);
+  f = air(FT8D_FT8, "CQ VE7XYZ CN89", 2731, 0, NULL, 0); snprintf(in, sizeof in, "%s %.1f", f.text, f.hz); ck(!strcmp(f.text, "CQ VE7XYZ CN89") && fabsf(f.hz - 2731) < 1.5, "...at another frequency", in);
+  f = air(FT8D_FT8, "K1ABC VE7XYZ RR73", 1500, 2 * 48000L, NULL, 0); snprintf(in, sizeof in, "%s %d dB dt %.2f", f.text, f.snr, f.dt); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73"), "...begun 2 s late", in);
+  f = air(FT8D_FT8, "K1ABC VE7XYZ RR73", 1500, 0, "K1ABC VE7XYZ R-11", 2 * 48000L); snprintf(in, sizeof in, "%s %d dB, %d", f.text, f.snr, f.n); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73") && f.n == 1, "...changed after 2 s", in);
+  /* FT4 and FT2: the same, and how late one can still begin */
+  for (int m = FT8D_FT4; m <= FT8D_FT2; m++) {
+    char n[60];
+    const char *N = ft8d_modes[m].name;
+    f = air(m, "K1ABC VE7XYZ R-11", 1500, 0, NULL, 0); snprintf(in, sizeof in, "%s  %d dB dt %.2f %.1f Hz, %d", f.text, f.snr, f.dt, f.hz, f.n);
+    snprintf(n, sizeof n, "%s: the tones decode", N); ck(!strcmp(f.text, "K1ABC VE7XYZ R-11") && fabsf(f.hz - 1500) < 4 && fabsf(f.dt) < 0.1 && f.n == 1, n, in);
+    long late = (long)((ft8d_modes[m].late - ft8d_modes[m].start + 0.15) * 48000);
+    f = air(m, "K1ABC VE7XYZ RR73", 1500, late, NULL, 0); snprintf(in, sizeof in, "%s %d dB dt %.2f, %.2f s missing", f.text, f.snr, f.dt, late / 48000.0);
+    snprintf(n, sizeof n, "...%s begun as late as it can", N); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73"), n, in);
+    f = air(m, "K1ABC VE7XYZ RR73", 1500, 0, "K1ABC VE7XYZ R-11", late); snprintf(in, sizeof in, "%s %d dB, %d", f.text, f.snr, f.n);
+    snprintf(n, sizeof n, "...%s changed as late as it can", N); ck(!strcmp(f.text, "K1ABC VE7XYZ RR73") && f.n == 1, n, in);
+  }
+  /* which half a slot is in: by its whole second */
+  static const int P[] = { 0, 3, 7, 11, 15, 18, 22, 26, 30, 33, 37, 41, 45, 48, 52, 56 };
+  ok = 1; q.period = 3.75; for (int i = 0; i < 16; i++) ok &= ftq_half(&q, P[i]) == (i & 1) && ftq_half(&q, 1766500020LL / 60 * 60 + P[i]) == (i & 1);
+  q.period = 7.5; for (int i = 0; i < 16; i += 2) ok &= ftq_half(&q, P[i]) == (i / 2 & 1); q.period = 0; for (int i = 0; i < 16; i += 4) ok &= ftq_half(&q, P[i]) == (i / 4 & 1);
+  ck(ok, "the halves of a minute in all three modes", "");
   printf("QSO: %d/%d\n", good, good + bad);
   return bad != 0;
 }

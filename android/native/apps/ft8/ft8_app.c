@@ -3,7 +3,7 @@
  *
  * The way in: the receiver's sound at 12 kHz from app_tap.c (shared by the apps), with its wall-clock time.
  *  - The clock: each 12 kHz sample has a wall-clock time, so a slot is the
- *    15 s from :00/:15/:30/:45 (UTC), as WSJT-X's. Decoded in two halves, as WSJT-X does (ft8_decode.h): at 12.1 s
+ *    15 s from :00/:15/:30/:45 (UTC), as WSJT-X's; FT4's are 7.5 s, FT2's 3.75. FT8 is decoded in two halves, as WSJT-X does (ft8_decode.h): at 12.1 s
  *    and 14.6 s into the slot, so the answer is ready when the next one starts (ft8_tx.c). After any
  *    gap (FT8 off, the AF slider at the bottom, the radio stopped) the clock starts afresh and only what came after
  *    it counts: old sound never gets a new time (code review).
@@ -41,7 +41,7 @@ static double clock0;                    /* the wall time of sample 0, smoothed 
 static int have_clock;
 static pthread_mutex_t ring_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static atomic_int on;
+static atomic_int on, mode;               /* mode: FT8D_* */
 static _Atomic float level_db = -200;    /* the last slot's sound, dBFS of the 12 kHz samples */
 
 static double wall(void) {
@@ -94,7 +94,7 @@ void droid_ft8_save_slots(const char *dir) {
   pthread_mutex_unlock(&q_lock);
 }
 
-typedef struct { int hhmmss; int64_t start; } slot_id;
+typedef struct { int hhmmss; int64_t start;  int mode; } slot_id;
 
 static void put(int hhmmss, const ft8d_msg *m, const char *note) {
   pthread_mutex_lock(&q_lock);
@@ -109,8 +109,9 @@ static void put(int hhmmss, const ft8d_msg *m, const char *note) {
 
 static void got(void *ctx, const ft8d_msg *m) {
   const slot_id *s = ctx;
+  if (s->mode != atomic_load(&mode)) return;   /* switched meanwhile */
   put(s->hhmmss, m, "");
-  droid_log("FT8 %06d %3d %4.1f %4.0f %s%s", s->hhmmss, m->snr, m->dt, m->freq, m->text, m->ap ? " a" : "");
+  droid_log("%s %06d %3d %4.1f %4.0f %s%s", ft8d_modes[s->mode].name, s->hhmmss, m->snr, m->dt, m->freq, m->text, m->ap ? " a" : "");
   droid_ft8_tx_heard(s->start, (int)lrintf(m->freq), m->snr, m->text);
 }
 
@@ -174,8 +175,8 @@ uint64_t droid_ft8_recent(double secs) {
 
 void droid_ft8_status(char *buf, int size) {
   pthread_mutex_lock(&q_lock);
-  snprintf(buf, size, "%d,%u,%d,%d,%.0f,%d", atomic_load(&on), slots_done, last_count, last_ms,
-           atomic_load(&level_db), app_tap_muted());
+  snprintf(buf, size, "%d,%u,%d,%d,%.0f,%d,%s", atomic_load(&on), slots_done, last_count, last_ms,
+           atomic_load(&level_db), app_tap_muted(), ft8d_modes[atomic_load(&mode)].name);
   pthread_mutex_unlock(&q_lock);
 }
 
@@ -197,20 +198,28 @@ static void save_wav(const char *dir, int64_t start, const int16_t *w, int n) {
   fclose(f);
 }
 
-/* ---- the decoder thread: one slot every 15 s, while on ---- */
+/* ---- the decoder thread: one slot after the other, while on ---- */
 static pthread_t thread;
 static int started;
 static pthread_mutex_t run_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t run_cond = PTHREAD_COND_INITIALIZER;
 
-static void sleep_till(double t) {
+/* 0: switched off, or to another mode, meanwhile */
+static int sleep_till(double t, int m) {
   double now;
-  while ((now = wall()) < t && atomic_load(&on)) {
+  while ((now = wall()) < t && atomic_load(&on) && atomic_load(&mode) == m) {
     double d = t - now > 0.5 ? 0.5 : t - now;   /* in short steps: the clock may be set meanwhile */
     struct timespec ts = { (time_t)d, (long)((d - (time_t)d) * 1e9) };
     nanosleep(&ts, NULL);
   }
+  return atomic_load(&on) && atomic_load(&mode) == m;
 }
+
+void droid_ft8_set_mode(int m) {
+  if (m >= 0 && m < FT8D_MODES) atomic_store(&mode, m);
+}
+
+int droid_ft8_mode(void) { return atomic_load(&mode); }
 
 /* the slot's first n samples out of the ring, by the clock; what isn't there (before the start, not come yet, long
  * gone) is silence. Returns how many there were. */
@@ -265,7 +274,6 @@ static int ms_since(const struct timespec *t0) {
 }
 
 #define EARLY_AT 12.1    /* s into the slot: its first 11.8 s, and the last blocks have come in */
-#define LATE_AT 14.6     /* WSJT-X decodes at 14.4 s: no message ends later (the same decodes on 80 real slots), and the answer has to be ready */
 
 static void *decoder(void *arg) {
   (void)arg;
@@ -277,10 +285,13 @@ static void *decoder(void *arg) {
     pthread_mutex_lock(&run_lock);
     while (!atomic_load(&on)) pthread_cond_wait(&run_cond, &run_lock);
     pthread_mutex_unlock(&run_lock);
+    const int m = atomic_load(&mode);
+    const ft8d_mode *M = &ft8d_modes[m];
+    const double late_at = M->need / (double)FT8D_RATE + 0.2;   /* the last blocks have come in: 14.6 s for FT8 */
     double now = wall();
-    double start = floor(now / 15.0) * 15.0;
-    if (now - start > LATE_AT - 0.1) start += 15.0;
-    slot_id id = { clock_of((int64_t)start), (int64_t)start };
+    double start = floor(now / M->period) * M->period;
+    if (now - start > late_at - 0.1) start += M->period;
+    slot_id id = { clock_of((int64_t)start), (int64_t)start, m };
     ft8d_opts o;
     char dir[256];
     struct timespec t0;
@@ -288,9 +299,8 @@ static void *decoder(void *arg) {
     int early = 0, count = 0, ms = 0;
     long long fr = 0;
     /* the first half; a slot begun in the middle of (just switched on, or after sending) has none */
-    if (now - start < EARLY_AT) {
-      sleep_till(start + EARLY_AT);
-      if (!atomic_load(&on)) continue;
+    if (m == FT8D_FT8 && now - start < EARLY_AT) {
+      if (!sleep_till(start + EARLY_AT, m)) continue;
       int have = from_ring(start, raw, FT8D_EARLY_SAMPLES);
       if (have > FT8D_EARLY_SAMPLES - FT8D_RATE) gain = level(raw, have);
       early = gain > 0;
@@ -300,10 +310,9 @@ static void *decoder(void *arg) {
         pthread_mutex_lock(&q_lock);
         int saving = save_dir[0] != 0;
         pthread_mutex_unlock(&q_lock);
-        sleep_till(start + (saving ? 15.3 : LATE_AT));   /* a WAV gets the whole slot */
-        if (!atomic_load(&on)) break;
-        int have = from_ring(start, raw, FT8D_SLOT_SAMPLES);
-        if (have < 10 * FT8D_RATE) break;   /* under 10 s of sound: nothing worth it (sending, just switched on, no radio) */
+        if (!sleep_till(start + (saving ? M->period + 0.3 : late_at), m)) break;   /* a WAV gets the whole slot */
+        int have = from_ring(start, raw, M->samples);
+        if (have < M->need * 0.7) break;    /* under 10 s of sound (FT8): nothing worth it (sending, just switched on, no radio) */
         if (!early) gain = level(raw, have);
         if (gain <= 0) break;               /* digital silence */
       }
@@ -314,23 +323,24 @@ static void *decoder(void *arg) {
         if (!opts_set) ft8d_opts_default(&o);
         snprintf(dir, sizeof dir, "%s", save_dir);
         pthread_mutex_unlock(&q_lock);
+        o.mode = m;
         o.slot = id.hhmmss;
         droid_ft8_tx_ap(&o);
         /* a7's table: the first slot of each sequence after a gap or a new frequency goes without a priori */
-        int seq = (id.start / 15) % 2;
+        int seq = (id.start / 15) % 2;      /* a7 is FT8's alone */
         if (active_receiver) {   /* what's heard: CTUN's tuned frequency, RIT and the mode count too (code review) */
           const struct _vfo *vf = &vfo[active_receiver->id];
           fr = (vf->ctun ? vf->ctun_frequency : vf->frequency) + (vf->rit_enabled ? vf->rit : 0) + (long long)vf->mode * 1000000000000LL;
         }
-        if (last_start[seq] != start - 30.0 || last_freq[seq] != fr) o.ap = 0;
-        last_start[seq] = start;
+        if (m == FT8D_FT8 && (last_start[seq] != start - 30.0 || last_freq[seq] != fr)) o.ap = 0;
+        last_start[seq] = m == FT8D_FT8 ? start : 0;
         last_freq[seq] = fr;
       }
-      if (half == 1 && dir[0]) save_wav(dir, id.start, slot, FT8D_SLOT_SAMPLES);
+      if (half == 1 && dir[0]) save_wav(dir, id.start, slot, M->samples);
       clock_gettime(CLOCK_MONOTONIC, &t0);
       if (half == 0) count += ft8d_decode_early(slot, FT8D_EARLY_SAMPLES, &o, got, &id);
       else if (early) count += ft8d_decode_late(slot, FT8D_SLOT_SAMPLES, &o, got, &id);
-      else count += ft8d_decode_slot(slot, FT8D_SLOT_SAMPLES, &o, got, &id);
+      else count += ft8d_decode_slot(slot, M->samples, &o, got, &id);
       ms += ms_since(&t0);
       if (half == 1) {
         pthread_mutex_lock(&q_lock);
@@ -338,11 +348,11 @@ static void *decoder(void *arg) {
         last_count = count;
         last_ms = ms;
         pthread_mutex_unlock(&q_lock);
-        droid_log("FT8 slot %06d: %d decodes in %d ms, done %.1f s after the slot (level %.0f dBFS)", id.hhmmss, count, ms,
-                  wall() - start - 15.0, atomic_load(&level_db));
+        droid_log("%s slot %06d: %d decodes in %d ms, done %.1f s after the slot (level %.0f dBFS)", M->name, id.hhmmss, count, ms,
+                  wall() - start - M->period, atomic_load(&level_db));
       }
     }
-    sleep_till(start + 15.0);   /* on to the next one */
+    sleep_till(start + M->period, m);   /* on to the next one */
   }
   return NULL;
 }

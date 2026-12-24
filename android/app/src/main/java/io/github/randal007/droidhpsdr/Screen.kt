@@ -1449,6 +1449,11 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "FT8, FT4: the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team, in C: FT8 by the " +
+            "qmx-panadapter project, FT4 ours. GPLv3. Messages: ft8_lib by Kārlis Goba YL3JG, MIT; kiss_fft by Mark Borgerding, BSD. FT2: a mode by Martino Merola IU8LMC.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "JS8: the modem from JS8Call-improved (js8core), after JS8Call by Jordan Sherer KN4CRD, itself from WSJT-X by Joe Taylor K1JT and " +
             "the WSJT team; the app's engine from OpenX6100 by Randal Warren VE7NHW. GPLv3.",
         color = Dim, fontSize = 10.5.sp,

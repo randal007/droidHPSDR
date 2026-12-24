@@ -45,3 +45,7 @@ NO void apps_operator(void) {}
 NO int apps_keyed(void) { return 0; }
 NO int apps_mic(double *s) { (void)s; return 0; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
+/* ft8_app.c has the real ones (tap_test) */
+static int mode;
+__attribute__((weak)) int droid_ft8_mode(void) { return mode; }
+__attribute__((weak)) void droid_ft8_set_mode(int m) { mode = m; }

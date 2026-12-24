@@ -56,7 +56,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.abs
 
 /**
- * FT8 (docs/APPS-PLAN.md), picture G1 (Randal, 2026-12-20): WSJT-X's layout, all decodes left, your frequency
+ * FT8, FT4 and FT2 (docs/APPS-PLAN.md), picture G1 (Randal, 2026-12-20): WSJT-X's layout, all decodes left, your frequency
  * right, the shared audio waterfall above; and with the world map (Ft8Map.kt): G2 Map, G7 Split. Transmit: Ft8Tx.kt, the
  * log: Ft8Log.kt. The decoder and the transmitter run in the native core (apps/ft8): on the phone in Direct, on the server in Remote (link 9).
  * AppRadio.kt puts the radio in USB-D on an FT8 frequency while FT8 is open, and back after.
@@ -65,16 +65,14 @@ import kotlin.math.abs
 object Ft8 {
     data class Msg(val slot: Int, val snr: Int, val dt: Float, val hz: Int, val text: String, val ap: Boolean, val sent: Boolean = false)
 
-    /** The FT8 frequencies, WSJT-X's (band in metres, Hz). */
-    val FREQS = listOf(160 to 1_840_000L, 80 to 3_573_000L, 60 to 5_357_000L, 40 to 7_074_000L, 30 to 10_136_000L,
-        20 to 14_074_000L, 17 to 18_100_000L, 15 to 21_074_000L, 12 to 24_915_000L, 10 to 28_074_000L,
-        6 to 50_313_000L, 2 to 144_174_000L)
+    /** FT8, FT4 or FT2. */
+    val mode = MutableStateFlow(Ft8Mode.FT8)
 
     val msgs = mutableStateListOf<Msg>()           // oldest first, at most KEEP
     private const val KEEP = 600
     val sent = mutableStateListOf<Msg>()           // what went out
     private val seen = LinkedHashMap<String, Long>()   // slot|text, when: a decode seen again (Remote reconnects) isn't added
-    val status = MutableStateFlow("0,0,0,0,-200,0")
+    val status = MutableStateFlow("0,0,0,0,-200,0,FT8")
     private val bands = BandLog()
     val rxHz = MutableStateFlow(1500)
     /** List (G1), Map (G2) or Split (G7). */
@@ -92,6 +90,7 @@ object Ft8 {
         Ft8Log.init(ctx)
         Ft8Tx.init(ctx)
         rxHz.value = prefs?.getInt("rxHz", 1500) ?: 1500
+        mode.value = Ft8Mode.entries.firstOrNull { it.name == prefs?.getString("mode", null) } ?: Ft8Mode.FT8
         view.value = View.entries.firstOrNull { it.name == prefs?.getString("view", null) } ?: View.LIST
     }
 
@@ -100,17 +99,30 @@ object Ft8 {
         prefs?.edit()?.putString("view", v.name)?.apply()
     }
 
-    /** The FT8 frequency of the band f is on (the nearest one), or null if none is near. */
-    fun bandFreq(f: Long): Pair<Int, Long>? = FREQS.minByOrNull { abs(f - it.second) }?.takeIf { abs(f - it.second) < 1_500_000 }
+    fun bandFreq(f: Long): Pair<Int, Long>? = mode.value.near(f)
 
-    /** The band the radio is on now, metres; 0 = not near an FT8 frequency. */
+    /** The band the radio is on now, metres; 0 = not near one of the mode's frequencies. */
     fun bandNow() = bandFreq(Radio.freq.value)?.first ?: 0
+
+    /** Another mode: to its frequency on this band. A QSO going on ends (ft8_tx.c), and so does what's on the air. */
+    fun setMode(m: Ft8Mode) {
+        if (m == mode.value) return
+        val here = bandFreq(Radio.freq.value)
+        mode.value = m
+        prefs?.edit()?.putString("mode", m.name)?.apply()
+        if (!isOpen) return
+        Ft8Tx.moved()
+        Ft8Tx.sendMode()
+        clearList()
+        // off the old one's frequency by a little: they've tuned themselves, but a band has one place for each mode
+        (m.freqs.firstOrNull { it.first == here?.first } ?: m.near(Radio.freq.value))?.let { Radio.tune(it.second.toDouble(), exact = true) }
+    }
 
     fun open() {
         if (isOpen) return
         isOpen = true
         start()
-        AppRadio.open { FREQS.map { it.second } }
+        AppRadio.open { mode.value.freqs.map { it.second } }
     }
 
     fun close() {
@@ -124,6 +136,7 @@ object Ft8 {
 
     private fun start() {
         settings()
+        Ft8Tx.sendMode()
         Ft8Tx.send()
         engine.ft8On(true)
     }
@@ -156,6 +169,8 @@ object Ft8 {
         if (live && abs(Radio.freq.value - lastFreq) > 1000) { if (lastFreq != 0L) Ft8Tx.moved(); lastFreq = Radio.freq.value }
         if (live) bands.note(band, now)
         val t = engine.ft8Take()
+        val st = engine.ft8Status()
+        val theirs = st.substringAfterLast(',') == mode.value.name        // what's decoded there is this mode's by now
         if (t.isNotEmpty()) {
             // a slot is only a time of day: yesterday's go first, or the same message at the same time would be there twice
             val old = seen.entries.takeWhile { now - it.value > 12 * 3_600_000L }.map { it.key }.toSet()
@@ -175,16 +190,17 @@ object Ft8 {
                     if (sent.size > 100) sent.removeAt(0)
                     continue
                 }
+                if (!theirs) continue
                 if (seen.putIfAbsent("${m.slot}|${m.text}", now) != null) continue
-                val on = bands.of(m.slot, now) ?: band
+                val on = bands.of(m.slot, now, mode.value.period) ?: band
                 if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
                 Ft8Stations.add(m, on, Spots.call.value)
             }
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
-        status.value = engine.ft8Status()
+        status.value = st
         Ft8Tx.poll()
-        Ft8Heard.sync(isOpen, band, Spots.call.value)
+        Ft8Heard.sync(isOpen, band, Spots.call.value, mode.value.name)
     }
 
     fun clearList() { msgs.clear(); sent.clear(); seen.clear(); Ft8Stations.clear() }
@@ -230,6 +246,7 @@ internal fun Ft8Screen(close: () -> Unit) {
     val running = Radio.status.collectAsState().value.phase.let { it == Phase.RUNNING }
     val view by Ft8.view.collectAsState()
     val txo by Ft8Tx.opts.collectAsState()
+    val mode by Ft8.mode.collectAsState()
     var txBox by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf(false) }
     var bands by remember { mutableStateOf(false) }
@@ -240,8 +257,8 @@ internal fun Ft8Screen(close: () -> Unit) {
         })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            if (view == Ft8.View.LIST) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz,
-                onHold = { Ft8Tx.set(txo.copy(hz = it - 25)) }, onTap = { Ft8.setRx(it - 25); if (!txo.hold) Ft8Tx.set(txo.copy(hz = it - 25)) })
+            if (view == Ft8.View.LIST) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
+                onHold = { Ft8Tx.set(txo.copy(hz = it - mode.width / 2)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
             // one map for Map and Split: its pictures stay loaded from one to the other
             else Ft8Map(if (view == Ft8.View.MAP) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(124.dp), full = view == Ft8.View.MAP, freq)
             if (view != Ft8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -266,9 +283,10 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
     val ms = s.getOrNull(3)?.toIntOrNull() ?: 0
     val slots = s.getOrNull(1)?.toIntOrNull() ?: 0
     val muted = s.getOrNull(5) == "1"
-    val into = (now / 1000.0) % 15.0
-    // everyone's DT in the last slots: over 0.7 s in the middle, it's this clock, not theirs
-    val off = remember(slots) { Ft8.msgs.takeLast(40).map { it.dt }.sorted().takeIf { it.size >= 8 }?.let { it[it.size / 2] }?.takeIf { abs(it) > 0.7f } }
+    val m by Ft8.mode.collectAsState()
+    val into = (now / 1000.0) % m.period
+    // everyone's DT in the last slots: over 0.7 s in the middle (FT2, whose slots are short: 0.35), it's this clock, not theirs
+    val off = remember(slots) { Ft8.msgs.takeLast(40).map { it.dt }.sorted().takeIf { it.size >= 8 }?.let { it[it.size / 2] }?.takeIf { abs(it) > if (m == Ft8Mode.FT2) 0.35f else 0.7f } }
     val utc = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC)
     Row(
         Modifier.fillMaxWidth().height(44.dp).background(Color(0xF7080C16)).padding(horizontal = 12.dp),
@@ -276,10 +294,17 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
     ) {
         Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = close).padding(horizontal = 6.dp))
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(Color(0xFF1FA2FF), Color(0xFF1152C4)))),
-            contentAlignment = Alignment.Center) { Text("FT8", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
-        Text("FT8", color = Txt, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+            contentAlignment = Alignment.Center) { Text(m.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+        Row(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Ft8Mode.entries.forEach { x ->
+                val on = x == m
+                Text(x.name, color = if (on) Color.White else Dim, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(if (on) Acc.copy(alpha = 0.32f) else Color.Transparent)
+                        .clickable { Ft8.setMode(x) }.padding(horizontal = 11.dp, vertical = 6.dp))
+            }
+        }
         val b = Ft8.bandFreq(freq)
-        Tag("${b?.first?.let { "$it m · " } ?: ""}${"%.3f".format(freq / 1e6)}", Acc, Modifier.clickable(onClick = band))
+        Tag("${b?.first?.let { "$it m · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
         val mode = Radio.status.collectAsState().value.mode
         Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)
         if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
@@ -292,7 +317,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
             else -> Text("decoded $count · %.1f s".format(ms / 1000.0), color = Dim, fontSize = 11.5.sp)
         }
         Box(Modifier.width(90.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1AFFFFFF))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth((into / 15.0).toFloat()).background(Acc))
+            Box(Modifier.fillMaxHeight().fillMaxWidth((into / m.period).toFloat()).background(Acc))
         }
         Text("%02d:%02d:%02d".format(utc.hour, utc.minute, utc.second), color = Txt, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
@@ -360,7 +385,7 @@ private fun BandActivity(modifier: Modifier, me: String) {
             Text("BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
         }
         if (groups.isEmpty()) {
-            Text("Decodes show here at the end of each 15 s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            Text("Decodes show here at the end of each ${"%.2f".format(java.util.Locale.US, Ft8.mode.collectAsState().value.period).trimEnd('0').trimEnd('.')} s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = atTop(groups)) {
             groups.forEach { (slot, list) ->
@@ -374,11 +399,12 @@ private fun BandActivity(modifier: Modifier, me: String) {
     }
 }
 
-/** Your frequency (within 25 Hz of RX), everything sent to you and what you sent; newest on top. */
+/** Your frequency (half a signal around RX), everything sent to you and what you sent; newest on top. */
 @Composable
 private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.View) {
     val pick by Ft8Tx.picked.collectAsState()
-    val heard = Ft8.msgs.filter { abs(it.hz - rx) <= 25 || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }
+    val half = Ft8.mode.collectAsState().value.width / 2
+    val heard = Ft8.msgs.filter { abs(it.hz - rx) <= half || (me.isNotEmpty() && it.text.split(' ').any { w -> Ft8Text.bare(w) == me }) }
     // by the clock: what you sent after what was heard in the slot before it
     val now = System.currentTimeMillis()
     val mine = (heard + Ft8.sent).sortedBy { slotAge(it.slot, now) }
@@ -420,17 +446,18 @@ private fun BottomRow(view: Ft8.View, log: () -> Unit, band: () -> Unit) {
     }
 }
 
-/** The FT8 frequencies; a tap tunes there. */
+/** The mode's frequencies; a tap tunes there. */
 @Composable
 private fun BandPicker(freq: Long, close: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close), contentAlignment = Alignment.Center) {
         Column(Modifier.glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("FT8 frequencies", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Ft8.FREQS.chunked(6).forEach { row ->
+            val mode by Ft8.mode.collectAsState()
+            Text("${mode.name} frequencies", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            mode.freqs.chunked(6).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (m, f) ->
-                        val on = abs(freq - f) < 3000
+                        val on = abs(freq - f) < 1500
                         Column(
                             Modifier.width(78.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Acc.copy(alpha = 0.22f) else Color(0x12FFFFFF))
                                 .border(1.dp, if (on) Acc.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(10.dp))
@@ -438,7 +465,7 @@ private fun BandPicker(freq: Long, close: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text("$m m", color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("%.3f".format(f / 1e6), color = Dim, fontSize = 10.5.sp)
+                            Text(ft8Mhz(f), color = Dim, fontSize = 10.5.sp)
                         }
                     }
                 }

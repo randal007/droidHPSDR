@@ -52,7 +52,7 @@ static void got(void *ctx, const ft8d_msg *m) {
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 
 int main(int argc, char **argv) {
-  if (argc < 2) { fprintf(stderr, "usage: %s <wav> [<wav> ...]   (FT8D_DEPTH=1..3)\n", argv[0]); return 1; }
+  if (argc < 2) { fprintf(stderr, "usage: %s <wav> [<wav> ...]   (FT8D_DEPTH=1..3, FT8D_MODE=8|4|2)\n", argv[0]); return 1; }
   static int16_t wave[FT8D_SLOT_SAMPLES];
   double total = 0, worst = 0;
   int nmsg = 0;
@@ -66,6 +66,13 @@ int main(int argc, char **argv) {
     ft8d_opts o;
     ft8d_opts_default(&o);
     if (getenv("FT8D_DEPTH")) o.depth = atoi(getenv("FT8D_DEPTH"));
+    if (getenv("FT8D_MODE")) o.mode = atoi(getenv("FT8D_MODE")) == 4 ? FT8D_FT4 : atoi(getenv("FT8D_MODE")) == 2 ? FT8D_FT2 : FT8D_FT8;
+    if (getenv("FT8D_FMAX")) o.fmax = atoi(getenv("FT8D_FMAX"));
+    const char *my = getenv("FT8D_MY"), *his = getenv("FT8D_HIS");   /* a QSO, for the a priori decoding */
+    if (my) snprintf(o.mycall, sizeof o.mycall, "%s", my);
+    if (his) snprintf(o.hiscall, sizeof o.hiscall, "%s", his);
+    if (getenv("FT8D_PROGRESS")) o.progress = atoi(getenv("FT8D_PROGRESS"));
+    if (getenv("FT8D_RX")) o.rx_hz = atoi(getenv("FT8D_RX"));
     o.slot = slot_from_name(argv[i]);
     cur = argv[i];
     double t0 = now();

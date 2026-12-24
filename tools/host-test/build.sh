@@ -31,7 +31,7 @@ one() {
     third_party/openx6100-jtty/jtty_rx.c) gcc $CF -O2 -Djtty_demod_search=jtty_hear_search -Djtty_demod_try=jtty_hear_try -Djtty_demod_ghost=jtty_hear_ghost -c "$1" -o "$OUT/o/q_jtty_rx.o" ;;
     third_party/openx6100-wefax/*) gcc -include android/native/apps/wefax/standin/quiet.h $CF -O2 -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;
     third_party/openx6100-sstv/*) gcc -include android/native/apps/sstv/standin/quiet.h -Iandroid/native/apps/sstv/standin $CF -O2 -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;
-    third_party/*) gcc $CF -O2 -DFT8_DECODER_WSJTX -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;   # the FT8 and WSPR decoders, kept as they came
+    third_party/*|*/ft4_wsjtx.c) gcc $CF -O2 -DFT8_DECODER_WSJTX -c "$1" -o "$OUT/o/q_$(basename "$1" .c).o" ;;   # the FT8 and WSPR decoders, kept as they came
     *) gcc $CF -c "$1" -o "$OUT/o/$(basename "$1" .c).o" ;;
   esac
 }
@@ -42,7 +42,7 @@ UP="old_protocol old_discovery discovered message nw_toolset band mode filter re
 APP="compat/glib_compat headless/radio_state headless/stubs headless/net_target headless/n2adr headless/xvtr_band app/transmit \
      app/puresignal app/ps_voice_att app/cw app/cat app/tci_app app/midi_app app/oc app/xvtr app/autogain app/demo app/dsp \
      app/radio_core app/display_bridge app/hl2 app/playback app/engine_text app/netcheck apps/ft8/ft8_app apps/ft8/ft8_decode apps/ft8/ft8_qso apps/ft8/ft8_tx apps/common/audio_wf app/recorder apps/common/app_tap apps/common/app_tx apps/js8/js8_radio apps/wspr/wspr_app apps/wspr/wspr_tx apps/common/apps apps/common/apps_list $(cd android/native; ls apps/text/*.c apps/jtty/*.c apps/wefax/wefax_{app,rx,image}.c apps/navtex/*.c apps/dsc/*.c apps/sstv/*.c | sed s/.c$//)"
-FT8Q="third_party/ft8-qmx/main/ft8_wsjtx.c $(printf 'third_party/ft8-qmx/components/ft8_lib/ft8/%s.c ' message text constants crc encode ldpc osd js8_tables) third_party/ft8-qmx/components/ft8_lib/fft/kiss_fft.c third_party/ft8-qmx/components/ft8_lib/fft/kiss_fftr.c"
+FT8Q="android/native/apps/ft8/ft4_wsjtx.c $(printf 'third_party/ft8-qmx/components/ft8_lib/ft8/%s.c ' message text constants crc encode ldpc osd js8_tables) third_party/ft8-qmx/components/ft8_lib/fft/kiss_fft.c third_party/ft8-qmx/components/ft8_lib/fft/kiss_fftr.c"
 WSPR=$(printf 'third_party/openx6100-wspr/%s.c ' wspr_encode wspr_demod wspr_fano wsprd/nhash wsprd/wsprd_utils)
 python3 tools/host-test/mkstubs.py > "$OUT/stub.c"
 { printf 'u:%s\n' $UP; printf 'android/native/%s.c\n' $APP; printf '%s\n' $FT8Q $WSPR third_party/openx6100-text/*.c third_party/openx6100-jtty/jtty_{demod,fec,pack,proto,rx,source}.c third_party/openx6100-wefax/wefax_pp.c third_party/openx6100-sstv/*.c; echo "$OUT/stub.c"; echo sim; } |

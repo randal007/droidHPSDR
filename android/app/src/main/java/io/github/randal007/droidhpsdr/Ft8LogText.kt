@@ -115,20 +115,20 @@ internal object Adif {
         LocalDateTime.parse((d ?: "") + (t ?: "").padEnd(6, '0'), DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.US)).toEpochSecond(ZoneOffset.UTC)
     } catch (_: java.time.format.DateTimeParseException) { null }
 
-    /** ft8_tx.c's line for a QSO: call|grid|report given|report got|began|ended|Hz; null = it isn't one. */
+    /** ft8_tx.c's line for a QSO: call|grid|report given|report got|began|ended|Hz|mode; null = it isn't one. */
     fun fromCore(t: String, me: String, myGrid: String): Qso? {
         val f = t.split('|')
         if (f.size < 7 || f[0].isEmpty()) return null
         val hz = f[6].toLongOrNull() ?: 0
-        return Qso(f[0], f[1], f[2], f[3], f[4].toLongOrNull() ?: return null, f[5].toLongOrNull() ?: return null, hz, band(hz), "FT8", me, myGrid)
+        return Qso(f[0], f[1], f[2], f[3], f[4].toLongOrNull() ?: return null, f[5].toLongOrNull() ?: return null, hz, band(hz), f.getOrNull(7)?.takeIf { it.isNotEmpty() } ?: "FT8", me, myGrid)
     }
 }
 
-/** A free spot for your signal (50 Hz wide), 300..2700 Hz, in the middle of the widest gap: of gaps nearly as wide, the
+/** A free spot for your signal (as wide as theirs: width, Hz), 300..2700 Hz, in the middle of the widest gap: of gaps nearly as wide, the
  *  nearest to where you are. used: where the last slots' signals start. */
-internal fun ft8Clear(used: List<Int>, near: Int): Int {
-    val s = (listOf(250) + used.filter { it in 250..2750 } + listOf(2750)).sorted()
-    val gaps = s.zipWithNext().map { (a, b) -> (a + 50) to b - 50 }.filter { it.second >= it.first }.ifEmpty { return near }
+internal fun ft8Clear(used: List<Int>, near: Int, width: Int = 50): Int {
+    val s = (listOf(300 - width) + used.filter { it in 250..2750 } + listOf(2750)).sorted()
+    val gaps = s.zipWithNext().map { (a, b) -> (a + width) to b - width }.filter { it.second >= it.first }.ifEmpty { return near }
     val wide = gaps.maxOf { it.second - it.first }
     val (a, b) = gaps.filter { it.second - it.first >= minOf(wide, 100) }.minBy { (a, b) -> abs(near.coerceIn(a, b) - near) }
     // at least 25 Hz off both, where there's room
