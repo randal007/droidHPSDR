@@ -26,6 +26,7 @@
 #include "property.h"
 #include "radio.h"
 #include "receiver.h"
+#include "store.h"
 #include "store_menu.h"
 #include "transmitter.h"
 #include "vfo.h"
@@ -63,20 +64,21 @@ static void turn_on(int v) {
   rv_set(v);
 }
 
-static void turn_off(void) {
+static void turn_off(int brought) {             /* brought: vfo.c has just loaded a filter that belongs there (a band's, a memory's) */
   if (!on) return;
+  int keep = brought && vfo[0].filter != FILTER_OF[on];
   on = 0;
   rv_set(RV_OFF);
   droid_rade_tx_stop();
   own_filter_back();
-  if (own_filter >= 0 && own_filter < FILTERS && (vfo[0].mode == modeDIGU || vfo[0].mode == modeDIGL)) vfo_id_filter_changed(0, own_filter);
+  if (!keep && own_filter >= 0 && own_filter < FILTERS && (vfo[0].mode == modeDIGU || vfo[0].mode == modeDIGL)) vfo_id_filter_changed(0, own_filter);
   own_filter = -1;
 }
 
 int droid_rade_set_mode(int m) {
   int v = m - MODE_RADE;
   if (v != RV_V1 && v != RV_V2) {
-    turn_off();
+    turn_off(0);
     *entry_now() = 0;
     return 0;
   }
@@ -88,7 +90,7 @@ int droid_rade_set_mode(int m) {
 static void follow(int v) {                    /* vfo.c has just brought a band's or a memory's own mode */
   if (vfo[0].mode != modeDIGU) v = 0;
   if (v) turn_on(v);
-  else turn_off();
+  else turn_off(1);
 }
 void droid_rade_band(void) { follow(*entry_now()); }
 void droid_rade_memory(int store, int slot) {
@@ -103,8 +105,26 @@ void droid_program_mode(int id, int mode) {
   vfo_id_mode_changed(id, mode);
 }
 
+/* CAT and MIDI go to a band, an entry of its list, a memory (rigctl.c's and actions.c's calls): RADE as it was left there */
+void droid_program_band(int id, int b) {
+  vfo_band_changed(id, b);
+  if (id == 0) droid_rade_band();
+}
+void droid_program_bandstack(int b) {
+  vfo_bandstack_changed(b);
+  droid_rade_band();
+}
+void droid_program_store(int slot) {
+  store_memory_slot(slot);
+  droid_rade_memory(1, slot);
+}
+void droid_program_recall(int slot) {
+  recall_memory_slot(slot);
+  droid_rade_memory(0, slot);
+}
+
 void droid_rade_poll(void) {
-  if (on && vfo[0].mode != modeDIGU) { turn_off(); *entry_now() = 0; }   /* MIDI, the other VFO */
+  if (on && vfo[0].mode != modeDIGU) { turn_off(0); *entry_now() = 0; }   /* MIDI, the other VFO */
   if (on) *entry_now() = on;                          /* tuned into another band: it stays */
   if (transmitter) {
     double g = transmitter->mic_gain + (transmitter->addgain_enable ? transmitter->addgain_gain : 0);
@@ -127,13 +147,17 @@ void droid_rade_restore(void) {
     GetPropI1("droid.rade.memory.%d", i, in_memory[i]);
     if (in_memory[i] < 0 || in_memory[i] > RV_V2) in_memory[i] = 0;
   }
-  on = vfo[0].mode == modeDIGU ? *entry_now() : 0;
+  on = 0;                                      /* not from its entry: vfo.c doesn't save which one the VFO was on, and starts on the first */
+  GetPropI0("droid.rade.on", on);
+  if (vfo[0].mode != modeDIGU || on < 0 || on > RV_V2) on = 0;
+  *entry_now() = on;
   if (!on) own_filter_back();
   if (!on) own_filter = -1;
   rv_set(on);
 }
 void droid_rade_save(void) {
   int f = on ? own_filter : -1;
+  SetPropI0("droid.rade.on", on);
   SetPropI0("droid.rade.own_filter", f);
   for (int i = 0; i < BANDS + XVTRS; i++) {
     for (int e = 0; e < ENTRIES; e++) if (on_entry[i][e]) SetPropI2("droid.rade.band.%d.%d", i, e, on_entry[i][e]);

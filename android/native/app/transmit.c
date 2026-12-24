@@ -192,6 +192,13 @@ void radio_set_serial_tx_inhibit(int state) {
  * switched on there, would only spoil it (and widen PSK31). Off while it goes out, as for a recording played back
  * (transmitter.c, tx_xmit_captured_data_start()); what's set stays set. */
 static int speech_off;
+/* RADE V1 as it's made is only 12 dB down beside its carriers. Not over a program's or an app's own sound. Also from the
+ * loop during an over: V1 for V2, another TX filter (WDSP does nothing when it's the same). */
+int droid_tci_mic_on(void);                     /* tci_app.c: a program sends its own sound */
+static void rade_width(void) {
+  double low, high;
+  if (droid_rade_on(&low, &high) && !droid_tci_mic_on() && !app_tx_keyed()) SetTXABandpassFreqs(transmitter->id, low, high);
+}
 static void speech_out_of_it(void) {
   int id = transmitter->id;
   SetTXAEQRun(id, 0);
@@ -201,8 +208,7 @@ static void speech_out_of_it(void) {
   SetTXACFCOMPRun(id, 0);
   SetTXAosctrlRun(id, 0);
   SetTXACompressorRun(id, 0);
-  double low, high;                            /* RADE V1 as it's made is only 12 dB down beside its carriers */
-  if (droid_rade_on(&low, &high)) SetTXABandpassFreqs(id, low, high);
+  rade_width();
   if (!speech_off) droid_log("speech processing off: an app's or RADE's signal");
   speech_off = 1;
 }
@@ -1478,6 +1484,7 @@ void droid_tx_ptt_seen(void) { atomic_store(&ptt_seen_us, now_us()); }
 /* The loop thread calls this every few ms: the screen PTT's repeats, the
  * TX timeout. */
 void droid_tx_poll(void) {
+  if (speech_off) rade_width();
   if (transmitter == NULL || !can_transmit) return;
   long long t = now_us();
   /* rx_panadapter.c (not compiled) shows "High SWR" for 3 s and the TX FIFO

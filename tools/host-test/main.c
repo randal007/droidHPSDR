@@ -155,6 +155,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "oc")) { int b; if (scanf("%d", &b) != 1) return 2; droid_oc_set(f, b, (int)x); }
     else if (!strcmp(k, "board")) droid_hl2_set(HL2_FILTER_BOARD, f);
     else if (!strcmp(k, "band")) droid_band(f);
+    else if (!strcmp(k, "bs")) droid_bandstack(f);
     else if (!strcmp(k, "ocget")) { static char t[8192]; droid_oc_get(t, sizeof t); for (char *c = t; *c; c++) if (*c == '\n') *c = '~'; printf("@@ %s\n", t); fflush(stdout); }
     else if (!strcmp(k, "save")) droid_save();
     else if (!strcmp(k, "freq")) droid_set_frequency((long long)x);

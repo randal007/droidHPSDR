@@ -224,6 +224,7 @@ static void header(const sstv_info_t *in, uint64_t win_end, float start, float o
 
 static double share(double first, double per, double len, int n, float off);
 
+#define BY_ITSELF 2                            /* keep: it ended, nobody asked for it */
 static void done(int keep, int lost) {
   if (!cap.on) return;
   cap.on = 0;
@@ -251,7 +252,7 @@ static void done(int keep, int lost) {
   p->rows = k;
   p->ppm = s->hits >= 3 ? s->clock_ppm : 0;
   p->nosync = s->state == SSTV_LS_SEARCH;
-  if (keep && k >= p->kind->h / 8) {          /* less than that would be a black picture among the others */
+  if (keep && k >= (keep == BY_ITSELF ? p->kind->h / 8 : 4)) {     /* less than that would be a black picture among the others */
     for (int i = 0; i < 3; i++) if (!who[i].on || i == 2) {
       who[i].on = 1;
       snprintf(who[i].id, sizeof who[i].id, "%s", p->id);
@@ -330,7 +331,7 @@ static void candidates(void) {
   int k = whole(&end);
   if (cap.pic.joined || k >= cap.pic.kind->h / 4) {
     cap.n = (long)fmin(cap.n, c.vis_end - 0.910 * SR - (double)cap.a0);
-    done(1, 0);
+    done(BY_ITSELF, 0);
   } else done(0, 0);
   header(&c.info, c.win_end, c.start, c.off);
 }
@@ -516,7 +517,7 @@ void sstv_rx_feed(const float *x, int n, double utc) {
   rows();
   const sstv_ls_status_t *s = sstv_linesync_status(&cap.ls);
   int lost = cap.pic.joined && s->hits >= 3 && (double)cap.n - (double)s->last_sync > fmax(6 * SR, 6 * s->period);   /* its end, not known otherwise */
-  if (lost || cap.n >= cap.target) done(1, lost);
+  if (lost || cap.n >= cap.target) done(BY_ITSELF, lost);
 }
 
 void sstv_rx_status(sstv_rx_state *s) {

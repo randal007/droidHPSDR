@@ -6,11 +6,17 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-24, new, Randal's idea:* **mode finder** (his words: "detect digital mode or type of mode" in the background while looking around the spectrum, shown on the spots in another colour, tap = go to that
+mode, lined up). Nothing is built yet. Decided with him: the mode's name is what matters; the callsign only when it comes for free from the decoder that checked the mode. A mode we don't have shows its name and can't be
+opened. The plan: a switch on the Spots page, off by default; it searches everything received (receiver.c's `tci_rx_iq_block` hands out the IQ; in Remote on the server); signals by width, tone spacing and speed, then
+our own decoder as proof; the RSID burst for modes we don't have; then a guess by shape with a "?". FT8, JS8 and WSPR: one label for the group. First FT8 / FT4, JS8, PSK31, RTTY, CW, SSTV, RADE. **His pick of six pictures: M3** (a lane of its
+own under the frequencies, a colour for each mode, grey for a mode we can't open, pale with a "?" for a guess; `tools/mockups/mode-finder.py`). **Next:** the engine, tested on made-up bands.
+
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2
 1000-2000 Hz with the callsign in it, always upper sideband; a line on the main screen says found or not, SNR, how far off, who, and how loud the microphone is. V2 is what FreeDV 3 uses; V1 is for
 FreeDV 2.4. Left out: V1's callsign, FreeDV Reporter (ask Randal). **What a mode can't use is greyed with the reason** (`ByMode.kt`). **JS8 (his pick J1b, 30 %) and FT8 / FT4 / FT2 are see-through over
 the waterfall.** The speech processor no longer touches the apps' signals. An SSTV picture that broke off in its first eighth isn't kept. **LINK_PROTO 15: app and server go together.** Tested on the
-PC and the virtual phone, both ways through the simulated radio; **not on the S26, not on the air.** Code review round 1 of `897e7ce5..5a894223` done and fixed.
+PC and the virtual phone, both ways through the simulated radio; **not on the S26, not on the air.** Code review rounds 1 and 2 (`897e7ce5..c5a6172b`) done, everything important fixed; round 2's fixes (the commit after it) are not reviewed. All 28 host tests pass.
 **Next:** install (ask Randal), then the radio test: a RADE V2 station (14.236 MHz), its sound in Direct and Remote, the phone's load, then an over at low drive.
 **Watch for:** once, while the preview video was made in Remote, the automatic levels stayed much too bright after pinching back out to the full width, until the app restarted. Tried again on every span
 with the SPAN button: always right. If it comes back: which bandwidth, and what was touched before it.

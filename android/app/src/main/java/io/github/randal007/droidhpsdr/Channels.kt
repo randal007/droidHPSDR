@@ -106,6 +106,7 @@ internal object Channels {
     fun tune(c: Channel): String {
         if (Tx.v.value[Tx.ON_AIR] != 0.0) return "Not while transmitting"
         if (Radio.status.value.locked) return "The VFO is locked"
+        if (Modes.isRade(c.mode) && !Radio.running) return "Start the radio first: ${Modes.name(c.mode)} needs it running"
         if (!Radio.canTune(c.hz)) return "The radio doesn't go there now"
         last = c
         Radio.tune(c.hz.toDouble(), exact = true)

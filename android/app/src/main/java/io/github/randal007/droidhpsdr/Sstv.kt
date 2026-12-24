@@ -198,7 +198,7 @@ internal object Sstv {
                     val twice = rows[k]?.again == true
                     rows[k] = Coming(s(1), m, n(3).coerceIn(1, 320), n(4).coerceIn(1, 256), s(5) == "j", s(6).toLongOrNull() ?: 0, s(7).firstOrNull() ?: 'r', s(8), s(9).toLongOrNull() ?: Radio.freq.value).apply { again = twice } }
                 "g" -> rows[s(1) + s(2)]?.let { c -> c.rows.put(n(3), s(4)); if (n(3) == c.h - 1) finished(c) }
-                "x" -> { if (s(1) == liveId) { live = null; liveId = ""; liveVersion.intValue++ }; say("Not kept: too little of that picture came in") }
+                "x" -> { if (s(1) == liveId) { live = null; liveId = ""; liveVersion.intValue++ }; say("That picture wasn't kept") }
                 // not one that was deleted here; again when the link went before its cleaned version came
                 "h" -> { val p = pics.value.firstOrNull { it.id == s(1) }; if (if (p == null) s(1) !in seen() else p.clean == null && n(2) == 1) cmd("get", s(1)) }
                 "a" -> sending?.let { g -> if (g.way.ack(s(1), n(2), System.currentTimeMillis())) cmd("go", g.way.key, g.ident) }

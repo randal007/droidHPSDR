@@ -14,7 +14,11 @@ enum { MODE_RADE = 20 };             /* droid_set_mode(): 21 = RADE V1, 22 = RAD
 /* the loop thread, radio_core.c */
 int droid_rade_set_mode(int mode);   /* 1 = it was one of ours, done; else RADE is off now and the mode is yours to set */
 void droid_rade_band(void);          /* a band button or an entry of a band's own list: as that entry was left */
-void droid_program_mode(int id, int mode);   /* CAT and TCI: rigctl.c's and tci.c's vfo_id_mode_changed() */
+void droid_program_mode(int id, int mode);   /* CAT, TCI, MIDI: rigctl.c's, tci.c's and actions.c's calls (CMakeLists.txt) */
+void droid_program_band(int id, int b);
+void droid_program_bandstack(int b);
+void droid_program_store(int slot);
+void droid_program_recall(int slot);
 void droid_rade_memory(int store, int slot);
 void droid_rade_poll(void);
 void droid_rade_restore(void);
