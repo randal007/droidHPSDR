@@ -158,7 +158,7 @@ were picked for the TX box and the log: his look at them is wanted):
   1529 messages as WSJT-X's own jt9 on 240 slots off the air, signal reports and times too. FT2 is FT4 at twice the speed, so it goes through the same one: 1160 of
   1289 on 240 slots, one false. Slots 7.5 and 3.75 s, no halves; an over can begin up to 1.5 and 0.7 s late. The mode goes to the core as a command
   (`mode`, ft8_tx.h); changing it ends a QSO going on and goes to the mode's frequency on the band. In the log: MFSK / FT4, FT2.
-- **Not in it:** contest exchanges and Fox / Hound as a mode, uploading spots or the log anywhere.
+- **Not in it:** contest exchanges and Fox / Hound as a mode, uploading spots; the log goes to QRZ.com by hand since 2026-12-24 (see Log, below).
 - **Tests:** `tools/ft8/build.sh --qso`, host tests `ft8` and `ft8qso`, `ft4qso`, `ft2qso` (whole QSOs), `./gradlew ft8LogTest`.
 
 **JS8, built 2026-12-22/23** (Randal: all the features of the OpenX6100 JS8 app, the same map and waterfall; "basically just
@@ -281,6 +281,7 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
+  **QRZ.com** (Randal, 2026-12-24; `Qrz.kt`): Log → QRZ: the logbook's API key (kept in `noBackupFilesDir`, never logged), "Check it" (ACTION=STATUS), and one button that sends what isn't there yet, one contact in a request. The mark is ADIF's own `QRZCOM_QSO_UPLOAD_STATUS` in the log: Y there, M corrected since (goes again with OPTION=REPLACE). CB isn't sent. QRZ's own page of the API refuses programs: the requests are as Wavelog sends them; the answers' other words (REASON, STATUS's fields) are from memory and not checked against the real service. Tests: ft8LogTest. Never test against the real one with Randal's key.
   know are kept), the map. The same screen opens from inside the apps, without the map.
 - **Channels** (`Channels.kt`): OpenX6100's list, as long as you like: name, frequency, mode, and here the filter and AGC too. A tap tunes and closes; the
   handle on the left moves one; search, sort. The X6100's `channels.json` goes in and out. deskHPSDR's own M0-M9 stay in the Band sheet.
