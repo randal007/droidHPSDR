@@ -62,6 +62,7 @@ internal object CwReader {
 
     fun open() {
         if (users++ > 0) return
+        if (going) { going = false; main.removeCallbacks(end); return }       // from the main screen's line to the app, and back: the text goes on
         begin()
     }
     private fun begin() {
@@ -73,6 +74,12 @@ internal object CwReader {
         if (--users > 0) return
         users = 0
         hearWide(false)
+        going = true
+        main.postDelayed(end, 6000)
+    }
+    private var going = false
+    private val end = Runnable {
+        going = false
         engine.appOn(ID, false)
         poll()
         write(true)
@@ -82,7 +89,7 @@ internal object CwReader {
     /** Remote connected or gone (any thread). */
     fun engineChanged() {
         if (engine !== Native) Native.appOn(null, false)
-        main.post { if (users > 0) begin() }
+        main.post { if (going) { main.removeCallbacks(end); end.run() }; if (users > 0) begin() }
     }
 
     /** Several times a second while it's open. */
