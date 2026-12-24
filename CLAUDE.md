@@ -534,9 +534,10 @@ every step, then report. Nothing may live only in this conversation.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
   `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
-  (Olivia, THOR, FSQ). **Never take anything from `sdroxide-deepcw`** — it is
-  AGPL-3.0-only and linked, which would put AGPL section 13 obligations on the
-  whole binary.
+  (Olivia, THOR, FSQ).
+- **AGPL-3.0 code and weights may be used** (Randal, 2026-12-23; the September ban on `sdroxide-deepcw` is lifted). GPLv3 section 13
+  allows the mix. What it asks: that part stays AGPL, its notices stay, and whoever uses the program over a network must be offered
+  the source: the link to this public repository in About and on the server's settings page. Prefer GPL / MIT when one is as good.
 - **Quisk** — reference for IO board I2C over the HPSDR protocol. Commands must
   be spaced so they don't disrupt normal protocol traffic.
 
