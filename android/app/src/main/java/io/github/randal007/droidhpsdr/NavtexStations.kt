@@ -307,7 +307,6 @@ internal object NavtexStations {
 8416.5|NMC|Point Reyes|USA|37.925|-122.731|12|0015 1730
 8416.5|NMF|Boston|USA|41.650|-70.550|4|0140 1630
 8416.5|NMO|Honolulu|Hawaii|21.435|-158.144|12|0130 0730 1330 2030
-8416.5|OBY2|Paita|Peru|-5.083|-81.117|16|2000
 8416.5|SUZ|Serapeum (Ismailia)|Egypt|30.467|32.367|9|1430
 8416.5|UAT|Moscow Radio|Russia|55.850|38.233|20|1915
 8416.5|VFF|Iqaluit Coast Guard|Canada|63.728|-68.550|17|0330 1530

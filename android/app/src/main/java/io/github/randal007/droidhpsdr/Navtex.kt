@@ -150,9 +150,9 @@ internal object Navtex {
                     else if (sent > 0 && abs(Radio.freq.value + NavtexText.CENTRE - sent) > 20 && now - moved > 1500) { scan = null; say("The search has stopped: the dial was turned") }
                     else {
                         c.step(now, state.hz, state.secs, state.there, state.near)?.let(::go)
-                        if (c.over) { scan = null; last = c.hz; say("${NavtexText.khz(c.hz)} kHz: a station") }
+                        if (c.over) { scan = null; at(c.hz); say("${NavtexText.khz(c.hz)} kHz: a station") }
                     }
-                } else if (state.hz > 0) NavtexText.channel(state.hz).let { if (it != last && AppRadio.live() && want == 0L) { last = it; prefs?.edit()?.putLong("hz", it)?.apply() } }
+                } else if (state.hz > 0) NavtexText.channel(state.hz).let { if (it != last && AppRadio.live() && want == 0L) at(it) }
             }
             "t" -> {
                 val p = NavPiece(s(1), n(2).toLong(), n(3).toLong(), n(4).toLong(), s(5).firstOrNull() ?: '=', s(6), s(7))
@@ -198,6 +198,7 @@ internal object Navtex {
     private fun done(m: NavMsg) {
         ended = true
         val again = messages.firstOrNull { it.id == m.id }
+        if (again != null && (again.copies > 1 || again.text.length >= m.text.length)) return     // had it, whole or better
         var tries = 0
         // three days: a warning is sent again as long as it's in force, a forecast has another number by then
         val (old, both) = if (again != null) again to m.copy(new = again.new) else messages.filter { m.last - it.last < 3 * 86_400_000L }.firstNotNullOfOrNull { o -> if (o.code != m.code && o.code.length == 4 && m.code.length == 4 || tries > 25 || NavtexText.channel(o.hz) != NavtexText.channel(m.hz)) null else { tries++; NavtexText.join(o, m)?.let { o to it } } } ?: (null to m)
@@ -235,6 +236,7 @@ internal object Navtex {
     // ---- where to
 
     private var moved = 0L
+    private fun at(hz: Long) { last = hz; prefs?.edit()?.putLong("hz", hz)?.apply() }
     /** false: it can't go there. */
     private fun go(hz: Long): Boolean {
         val dial = hz - NavtexText.CENTRE
@@ -250,7 +252,7 @@ internal object Navtex {
             !Radio.running -> { say("The radio isn't running"); want = hz; last = hz }
             Radio.status.value.locked -> say("The dial is locked")
             !go(hz) -> say("The radio doesn't go to ${NavtexText.khz(hz)} kHz")
-            else -> { last = hz; prefs?.edit()?.putLong("hz", hz)?.apply() }
+            else -> at(hz)
         }
     }
     /** A tap on the waterfall: that's where the station is. */

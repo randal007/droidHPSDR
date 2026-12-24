@@ -246,7 +246,7 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 - **Text:** all that comes in, as it comes. **Map:** the stations of your area on this frequency, whose turn it is, which were heard today, and the places the messages name. **Timetable:** every station's times,
   the next one first, for your NAVAREA (by My station's grid) or another; a tap goes there.
 - **Search:** over the frequencies you pick; it stays to the end of what a station sends and goes on, or stops there. It stops when you turn the dial.
-- **The stations** (259 NAVTEX, 84 HF frequencies): after Alan Gale G4TMV's World NAVTEX Database (October 2026) and NBDP Database (2024), checked beside the ITU's list of 2017; western Canada (D Digby Island, H Amphitrite Point, both
+- **The stations** (259 NAVTEX, 83 HF frequencies): after Alan Gale G4TMV's World NAVTEX Database (October 2026) and NBDP Database (2024), checked beside the ITU's list of 2017; western Canada (D Digby Island, H Amphitrite Point, both
   518 kHz only) beside the Canadian Coast Guard's Radio Aids 2026. Not checked off the air.
 - **Not in it:** 518 and 490 kHz at the same time (it takes a second receiver); Japan's 424 and China's 486 kHz (other letters).
 - **Tests:** `tools/navtex/build.sh` (`quick`; `OX=<OpenX6100's src/navtex>` its receiver beside ours), host test `navtex`, `./gradlew navtexTest`.
