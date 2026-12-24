@@ -37,7 +37,7 @@ static atomic_uint head, tail;                 /* written, read */
 static pthread_mutex_t q_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static pthread_mutex_t text_lock = PTHREAD_MUTEX_INITIALIZER;
-static char text[8192];
+static char text[16384];
 
 static pthread_mutex_t life = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t wake = PTHREAD_COND_INITIALIZER;
@@ -67,8 +67,8 @@ void droid_rx_iq(RECEIVER *rx, const double *iq, guint frames) {
 }
 
 static void write_down(finder *f) {
-  enum { MOST = 120 };
-  fnd_sig s[MOST];
+  enum { MOST = 256 };
+  static fnd_sig s[MOST];
   static char t[sizeof text];
   int n = f ? fnd_list(f, s, MOST) : 0;
   size_t l = 0;

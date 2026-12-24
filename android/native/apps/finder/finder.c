@@ -153,6 +153,15 @@ static void found(finder *f, int mode, const char *kind, double lo, double hi, d
     if (group) { if (lo < s->lo) s->lo = lo; if (hi > s->hi) s->hi = hi; s->hz = s->lo; if (score > s->score) s->score = score; }
     else { s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score; }
     s->seen = f->now;
+    if (group) for (int j = 0; j < f->nsig; j++) {       /* it may reach another part of the group now */
+      fnd_sig *o = &f->sig[j];
+      if (o == s || o->mode != mode || o->lo > s->hi + near || o->hi < s->lo - near) continue;
+      if (o->lo < s->lo) s->lo = s->hz = o->lo;
+      if (o->hi > s->hi) s->hi = o->hi;
+      *o = f->sig[--f->nsig];
+      if (s == &f->sig[f->nsig]) s = o;
+      j = -1;
+    }
     return;
   }
   if (f->nsig == KEEP) return;
@@ -482,7 +491,7 @@ static float grid(const cpx *x, int n, int rate, double R, double *low, int *ton
     int heard = 0;
     for (int i = 0; i < syms; i++) { int t = (int)lround((hz[b][i] - off) / R) + 128; if (t < 0 || t > 255 || pw[b][i] < 0.15 * al / syms) { prev = -999; continue; } heard++; count[t]++; if (abs(t - prev) <= 1) same++; prev = t; }
     for (int t = 0; t < 256; t++) if (count[t] * 100 >= heard) { used++; if (t < lo) lo = t; if (t > hi) hi = t; }
-    if (used >= 3 && hi - lo < 40) {
+    if (used >= 3 && hi - lo < 70) {
       score = on / 0.80f;
       if (lock / 0.22f < score) score = lock / 0.22f;
       if (con[b] / 0.5f < score) score = con[b] / 0.5f;
@@ -506,14 +515,14 @@ static float family(const cpx *x, int n, int rate, double mid, double wide, int 
   n -= 2 * L;
   for (int q = 0; q < 6; q++) {
     double low = 0; int t = 0, st = 0;
-    if (wide > SPEED[q] * 45 || wide < SPEED[q] * 2) continue;
+    if (wide > SPEED[q] * 75 || wide < SPEED[q] * 2) continue;
     float v = grid(a, n, rate, SPEED[q], &low, &t, &st);
     if (v < 1 || v <= best) continue;
     int m = FND_OLIVIA; char k[12] = "";
     if (st && t >= 8 && t <= 20 && SPEED[q] < 30) { m = FND_DOMINO; snprintf(k, 12, "%d", (int)SPEED[q]); }
     else if (q == 0) { if (t < 20) continue; m = FND_MFSK; snprintf(k, 12, "8"); }
     else if (q == 2) { if (t < 9 || t > 17) continue; m = FND_MFSK; snprintf(k, 12, "16"); }
-    else if (q >= 4) { int of = t <= 4 ? 4 : t <= 8 ? 8 : t <= 16 ? 16 : 32; snprintf(k, 12, "%d/%d", of, (int)(of * SPEED[q])); }
+    else if (q >= 4) { int of = t <= 4 ? 4 : t <= 8 ? 8 : t <= 16 ? 16 : t <= 32 ? 32 : 64; snprintf(k, 12, "%d/%d", of, (int)(of * SPEED[q])); }
     else continue;
     best = v; *mode = m; memcpy(kind, k, 12);
     *lo = mid + low - SPEED[q] / 2; *hi = mid + low + (t - 0.5) * SPEED[q];
@@ -616,6 +625,37 @@ out:
   free(c); free(big); free(a); free(b);
 }
 
+/* Olivia as wide as a voice doesn't fit into a narrow cell. y: a wide cell's */
+static void broad_look(finder *f, const cpx *y, int n, double hz) {
+  enum { N = 1200, B = N / 2, A = B - 330, Z = B + 330 };          /* 5 Hz; 1650 Hz to each side */
+  float s[N] = { 0 }, sm[N] = { 0 }, sorted[Z - A];
+  cpx in[N], out[N], *a = malloc((size_t)n * sizeof(cpx));
+  kiss_fft_cfg c = kiss_fft_alloc(N, 0, NULL, NULL);
+  if (a && c && n > 8 * WRATE) {
+    for (int r = 0; r + N <= n; r += N / 2) {
+      for (int i = 0; i < N; i++) { float w = (float)(0.5 - 0.5 * cos(2 * M_PI * (i + 0.5) / N)); in[i] = (cpx){ y[r + i].r * w, y[r + i].i * w }; }
+      kiss_fft(c, in, out);
+      for (int i = 0; i < N; i++) { cpx v = out[(i + N / 2) % N]; s[i] += v.r * v.r + v.i * v.i; }
+    }
+    for (int i = A; i < Z; i++) { int m = 0; for (int j = i - 6; j <= i + 6; j++) if (j >= A && j < Z) { sm[i] += s[j]; m++; } sm[i] /= (float)m; }
+    memcpy(sorted, sm + A, sizeof sorted);
+    for (int i = 1; i < Z - A; i++) { float v = sorted[i]; int j = i; for (; j > 0 && sorted[j - 1] > v; j--) sorted[j] = sorted[j - 1]; sorted[j] = v; }
+    float edge = sorted[(Z - A) / 10] * 2;
+    for (int i = A; i < Z;) {
+      if (sm[i] < edge) { i++; continue; }
+      int l = i, r = i;
+      for (int j = i, gap = 0; j < Z && gap < 14; j++) if (sm[j] >= edge) { r = j; gap = 0; } else gap++;
+      i = r + 1;
+      double wide = (r - l) * 5.0, mid = ((l + r) / 2.0 - B) * 5;
+      if (wide < 560 || mid < -WCELL / 2 || mid >= WCELL / 2 || inside(f, hz + mid)) continue;
+      int m = 0; char k[12]; double lo = 0, hi = 0;
+      float v = family(y, n < 10 * WRATE ? n : 10 * WRATE, WRATE, mid, wide, &m, k, &lo, &hi, a);
+      if (v >= 1 && m == FND_OLIVIA) found(f, m, k, hz + lo, hz + hi, hz + (lo + hi) / 2, v);
+    }
+  }
+  free(a); free(c);
+}
+
 /* ---- which cell next ---- */
 static float occupied(const finder *f, double lo, double hi, float floor_) {   /* the strongest bin over the noise */
   int a = (int)ceil((lo - f->hz) / f->rate * f->nfft), b = (int)floor((hi - f->hz) / f->rate * f->nfft), h = f->nfft / 2;
@@ -659,7 +699,7 @@ int fnd_work(finder *f) {
     cpx *y = malloc((size_t)rate * (size_t)secs * sizeof(cpx));
     if (!y) return 0;
     int n = piece(f, mid, rate, secs, y);
-    if (wide) sync_look(f, y, n, mid); else narrow_look(f, y, n, mid);
+    if (wide) { sync_look(f, y, n, mid); broad_look(f, y, n, mid); } else narrow_look(f, y, n, mid);
     free(y);
     return 1;
   }

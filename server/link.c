@@ -323,7 +323,7 @@ static struct {
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
   uint64_t ft8_last, awf_last;     /* the FT8 app: the last decode and waterfall row sent (link 9) */
-  char ft8s[128], ft8t[256], rade[128], finder[8192];
+  char ft8s[128], ft8t[256], rade[128], finder[16384];
   double finder_at;
 } sent;
 static long long last_seq;     /* the last command done */

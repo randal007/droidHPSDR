@@ -207,7 +207,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "rget")) { char s[128]; droid_rade_state(s, sizeof s); droid_status st; droid_get_status(&st); double t[TX_COUNT] = {0}; droid_tx_get(t);
       printf("@@ mode=%d lo=%d hi=%d filter=%d onair=%.0f dbm=%.1f rade=%s\n", st.mode, st.filter_low, st.filter_high, st.filter, t[TXS_ON_AIR], st.meter_dbm, s); fflush(stdout); }
     else if (!strcmp(k, "finder")) droid_finder_on(f);
-    else if (!strcmp(k, "fget")) { static char s[8192]; droid_finder_text(s, sizeof s); for (char *c = s; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|'; printf("@@ %s\n", s); fflush(stdout); }
+    else if (!strcmp(k, "fget")) { static char s[16384]; droid_finder_text(s, sizeof s); for (char *c = s; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|'; printf("@@ %s\n", s); fflush(stdout); }
     else if (!strcmp(k, "stop")) { droid_radio_stop(); printf("@@ stopped\n"); fflush(stdout); }
     else if (!strcmp(k, "start")) { r = droid_radio_start(&o, msg, sizeof msg); printf("@@ start %d %s\n", r, msg); fflush(stdout); }
   }

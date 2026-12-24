@@ -433,7 +433,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(15 since 2026-12-24: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(16 since 2026-12-24: the mode finder, `finderOn` / `finder`; 15: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -537,6 +537,9 @@ every step, then report. Nothing may live only in this conversation.
 - **RADE V1 and V2 (FreeDV's digital voice) are modes, not an app** (Randal, 2026-12-24): `droid_set_mode(21 / 22)`, native `apps/rade/` (`rade_mode.h` says how it hangs in
   deskHPSDR: USB-D with a filter of its own, receiver.c's `fexchange0` renamed), Kotlin `Rade.kt`. deskHPSDR only ever sees USB-D; which entry of a band's list, memory or channel is in RADE is ours to
   remember. Always upper sideband. The engine is built by `android/deps/build-rade.sh`, not in the repository. Tests: `tools/rade/build.sh`, host test `rade`. **Never report to FreeDV Reporter from a test.**
+- **The mode finder** (names the digital modes in everything received; ☰ → Spots → "Find digital modes", off by default): native `apps/finder/` (`finder.h` says how it works, `finder_app.c` the thread; an RSID, sync or
+  spacing it can prove, never a guess from the frequency), Kotlin `FinderText.kt` (no Android in it: which app, which dial), `Finder.kt` (the lane under the frequencies). **The HL2's samples are Q first**: finder_app.c swaps
+  them. Tests: `tools/finder/build.sh` (`quick`), host test `finder` (needs the radio simulator at 192 kHz), `./gradlew finderTest`; `--band` makes a whole band of I/Q for `tools/emulator/lab.sh start FILE.iq`.
 - **What a mode can't use is greyed, with the reason in words** (Randal, 2026-12-24: "so people aren't wondering why"): the reasons are in `ByMode.kt`, shown by `WhyNot()`, `Chip(off=)`. A new control that does
   nothing in some mode goes in there.
 - **The speech processing (processor, CESSB, CFC, EQ, leveler, phase rotator) is kept out of the apps' and RADE's signals** by transmit.c's `speech_out_of_it()`: deskHPSDR leaves it on in USB-D.

@@ -190,11 +190,11 @@ int main(int c, char **v) {
   ck("...and nothing else", n == 14, say(l, n));
 
 modes:;
-  static const char *K[] = { "CW 22 wpm", "PSK31", "PSK63", "PSK125", "RTTY", "FT8", "FT4", "JS8", "JS8 fast", "JS8 turbo", "FT2", "Hell", "MFSK16", "MFSK8", "Olivia 8/250", "Olivia 4/250", "DominoEX11", "DominoEX22" };
-  static const int KM[] = { FND_CW, FND_PSK31, FND_PSK63, FND_PSK125, FND_RTTY, FND_FT8, FND_FT4, FND_JS8, FND_JS8, FND_JS8, FND_FT2, FND_HELL, FND_MFSK, FND_MFSK, FND_OLIVIA, FND_OLIVIA, FND_DOMINO, FND_DOMINO };
-  static const int NEED[] = { -3, -7, -4, -1, -3, -15, -11, -15, -13, -10, -8, 3, -4, -6, -3, -1, -5, -2 };       /* dB: from here on half of them at least */
+  static const char *K[] = { "CW 22 wpm", "PSK31", "PSK63", "PSK125", "RTTY", "FT8", "FT4", "JS8", "JS8 fast", "JS8 turbo", "FT2", "Hell", "MFSK16", "MFSK8", "Olivia 8/250", "Olivia 4/250", "DominoEX11", "DominoEX22", "Olivia 32/1000", "Olivia 16/1000" };
+  static const int KM[] = { FND_CW, FND_PSK31, FND_PSK63, FND_PSK125, FND_RTTY, FND_FT8, FND_FT4, FND_JS8, FND_JS8, FND_JS8, FND_FT2, FND_HELL, FND_MFSK, FND_MFSK, FND_OLIVIA, FND_OLIVIA, FND_DOMINO, FND_DOMINO, FND_OLIVIA, FND_OLIVIA };
+  static const int NEED[] = { -3, -7, -4, -1, -3, -15, -11, -15, -13, -10, -8, 3, -4, -6, -3, -1, -5, -2, 0, -1 };       /* dB: from here on half of them at least */
   fs = 48000;
-  for (int k = 0; k < 18; k++) if (only < 0 || only == k) for (int fa = 0; fa < 2; fa++) {
+  for (int k = 0; k < 20; k++) if (only < 0 || only == k) for (int fa = 0; fa < 2; fa++) {
     char s[200] = ""; int ok = 1;
     for (int d = -6; d <= 6; d += 3) {
       char oops[40] = ""; int db = NEED[k] + d, got = 0, wrong = 0, runs = quick ? 1 : 3;
@@ -207,6 +207,7 @@ modes:;
             case 5: ft8(hz, db, 1.5, 0); ft8(hz, db, 16.5, 0); break; case 6: for (int q = 0; q < 4; q++) ft4(hz, db, 1 + 7.5 * q, .048); break; case 7: ft8(hz, db, 1.5, 1); ft8(hz, db, 16.5, 1); break;
             case 8: for (int q = 0; q < 3; q++) ft8(hz, db, 1 + 10 * q, 2); break; case 9: for (int q = 0; q < 5; q++) ft8(hz, db, 1 + 6 * q, 3); break; case 10: for (int q = 0; q < 8; q++) ft4(hz, db, 1 + 3.75 * q, .024); break; case 11: hellmod(hz, db); break;
             case 12: mfsk(hz, db, 16, .064, 15.625, 0); break; case 13: mfsk(hz, db, 32, .128, 7.8125, 0); break; case 14: mfsk(hz, db, 8, .032, 31.25, 0); break; case 15: mfsk(hz, db, 4, .016, 62.5, 0); break;
+            case 18: mfsk(hz, db, 32, .032, 31.25, 0); break; case 19: mfsk(hz, db, 16, .016, 62.5, 0); break;
             case 16: mfsk(hz, db, 18, 1 / 10.766, 10.766, 1); break; default: mfsk(hz, db, 18, 1 / 21.533, 21.533, 1); }
         }
         n = run(l, 256, NULL);

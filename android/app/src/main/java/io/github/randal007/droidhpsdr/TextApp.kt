@@ -69,7 +69,22 @@ internal class TextMode(val kind: TextKind) {
         tell(was)
     }
     /** Before it opens: where the mode finder heard a signal, and how it's sent. */
-    fun aim(o: Opts) { if (Digi.open === this) set(o) else opts.value = o }
+    fun aim(o: Opts) { if (Digi.open === this) return set(o); own = opts.value; aimed = o; opts.value = o }
+    private var own: Opts? = null                  // the user's, while the finder's are in use
+    private var aimed: Opts? = null
+    /** Closed: how a station somebody else chose was sent isn't how the user sends. What they changed themselves stays. */
+    private fun unaim() {
+        val a = aimed ?: return
+        val w = own ?: return
+        own = null; aimed = null
+        var o = opts.value
+        if (o.rate == a.rate) o = o.copy(rate = w.rate)
+        if (o.shift == a.shift) o = o.copy(shift = w.shift)
+        if (o.reverse == a.reverse) o = o.copy(reverse = w.reverse)
+        if (o.olivia == a.olivia) o = o.copy(olivia = w.olivia)
+        opts.value = o
+        prefs?.edit()?.putString("rate", "${o.rate}")?.putInt("shift", o.shift)?.putBoolean("reverse", o.reverse)?.putString("olivia", o.olivia)?.apply()
+    }
     /** The core gets what's new; was null: all of it. */
     private fun tell(was: Opts?) {
         val o = opts.value
@@ -91,6 +106,7 @@ internal class TextMode(val kind: TextKind) {
     fun end() {
         engine.appOn(kind.id, false)
         state = State()
+        unaim()
         opts.value.let { prefs?.edit()?.putInt("hz", it.hz)?.apply() }
     }
 
