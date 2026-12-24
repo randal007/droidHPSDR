@@ -10,6 +10,10 @@ next, what's waiting on whom. Session history lives in git and in
 he decides). Done: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder** (APPS-PLAN.md). To do: CW reader,
 FT8's FT4 / FT2, then the SWR scan decision. How: docs/BUILDING-AN-APP.md; by an agent or not, whichever suits the job (no rule). LINK_PROTO 13: app and server go
 together. Nothing of this is installed or on the air yet.
+*Paused 2026-12-23, evening (tokens):* WeFax, NAVTEX, DSC and the CW reader are half built, each in files of its own (`apps/<name>/`, `third_party/openx6100-<name>/`,
+`tools/<name>/`, Kotlin `<Name>*.kt`; look at `git log` and `git status`, some may be uncommitted). Handover notes, if there: `~/.cache/droidhpsdr-lab/handover-<name>.md`. CW reader: use the best
+existing open decoder (AGPL is fine, no training of our own): research and a contest between them first, then report to Randal. Code reviews done: up to JTTY and SSTV round 1; next: round 2 of
+SSTV, JTTY, Log, Channels, Recorder (from `db16cf84`), then the new apps. Then all host tests, and the install (app and server together) with Randal.
 
 *2026-12-23, evening:* **"Auto att. on voice" is improved** (Randal: "Let's review puresignal and our auto att on voice"; its own file now,
 `app/ps_voice_att.c`, which says how it decides). Found in the server's log of 12-19: Two Tone at drive 4-8, then voice at 22-24 is 5-7 dB
