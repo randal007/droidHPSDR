@@ -252,7 +252,7 @@ private fun LogMap(list: List<Qso>, modifier: Modifier) {
     Box(modifier.clipToBounds()) {
         WorldMap(logMap, scene, bottom = KEYS) { m ->
             val l = by[m.id] ?: emptyList()
-            "${m.id}  ${l.firstOrNull()?.name ?: ""}  ${l.size} QSO${if (l.size == 1) "" else "s"}: ${l.map { "${it.mode} ${Adif.bandName(it.band)}" }.distinct().take(4).joinToString(", ")}  ${m.place.where}" +
+            "${m.id}  ${l.firstOrNull()?.name ?: ""}  ${l.size} QSO${if (l.size == 1) "" else "s"}: ${l.map { "${it.mode} ${Adif.bandName(it.band)}".trim() }.distinct().take(4).joinToString(", ")}  ${m.place.where}" +
                 (scene.home?.let { h -> MapData.distance(h, m.place).let { "  ${Wspr.far(it.first)}  az ${it.second.roundToInt() % 360}" } } ?: "")
         }
         if (load == MapData.Load.FAILED) Text("The map couldn't be loaded.", color = Amb, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))

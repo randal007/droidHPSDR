@@ -43,7 +43,9 @@ internal object OwnFreqs {
     /** What's typed: MHz up to the HL2's 61 and transverters' ("14.085"), else kHz ("14085", "474.2"). can: the radio has it. Null: not a frequency. */
     fun hz(t: String, can: (Long) -> Boolean): Long? {
         val v = t.trim().replace(',', '.').toDoubleOrNull() ?: return null
-        return listOf(Math.round(v * 1e6), Math.round(v * 1e3)).firstOrNull(can)
+        // 144.174 without a transverter for it isn't 144 kHz
+        val vhf = v in 144.0..148.0 || v in 222.0..225.0 || v in 420.0..450.0 || v in 902.0..928.0
+        return listOfNotNull(Math.round(v * 1e6), Math.round(v * 1e3).takeIf { !vhf }).firstOrNull(can)
     }
 }
 
@@ -64,7 +66,8 @@ internal fun FreqChip(name: String, hz: Long, on: Boolean, remove: (() -> Unit)?
 @Composable
 internal fun CbNote() {
     val v by Tx.v.collectAsState()
-    Note(if (v[Tx.OUT_OF_BAND] != 0.0) "Transmit out of band is on (☰ → TX): the radio would send on CB too." else "CB is for listening: outside the ham bands the radio doesn't transmit.")
+    Radio.status.collectAsState().value                        // follows the radio starting and stopping
+    Note(if (!AppRadio.live()) "On CB the radio transmits only with Transmit out of band on (☰ → TX)." else if (v[Tx.OUT_OF_BAND] != 0.0) "Transmit out of band is on (☰ → TX): the radio would send on CB too." else "CB is for listening: outside the ham bands the radio doesn't transmit.")
 }
 
 /** Type a frequency and go there; the ones typed before. tune: the app's own way (it may refuse: sending); done: the box closes. */

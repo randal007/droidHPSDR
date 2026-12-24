@@ -249,7 +249,7 @@ private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long, t
     val show by Js8.show.collectAsState()
     val kept = remember(version, o.msgKeep, minute) { Js8.book.rows.values.filter { o.msgKeep == 0 || now + Js8.book.clock - it.ms < o.msgKeep * 60_000L }.reversed() }
     val groups = remember(o.groups) { groupsOf(o) }
-    val rows = remember(kept, version, show, groups) { kept.filter { r -> Js8Text.shows(r, show, r.from in Js8.book.hearsMe, groups) } }
+    val rows = remember(kept, version, show, groups) { kept.filter { r -> Js8Text.shows(r, show, r.id in Js8.book.hearsMe, groups) } }
     Column(modifier) {
     if (!typing) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (s in Js8Text.Show.entries) Text(s.label, color = if (s == show) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
@@ -257,7 +257,7 @@ private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long, t
     }
     val list = Modifier.weight(1f)
     if (rows.isEmpty()) Box(list.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(if (kept.isEmpty()) "Messages show here as they come in, all speeds at once.\nTap one to open that station's chat." else "None of the ${kept.size} messages here: tap All to see them.", color = Dim, fontSize = 12.sp, lineHeight = 17.sp)
+        Text(if (kept.isEmpty()) "Messages show here as they come in, all speeds at once.\nTap one to open that station's chat." else "None of the ${kept.size} messages is in \"${show.label}\"" + if (typing) "." else ": tap All to see them.", color = Dim, fontSize = 12.sp, lineHeight = 17.sp)
     } else LazyColumn(list.fillMaxWidth().padding(horizontal = 5.dp), state = atTop(rows.first().id), reverseLayout = true) {
         items(rows, key = { it.id }) { r ->
             val (c, bg) = when {

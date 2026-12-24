@@ -45,7 +45,8 @@ internal class Js8Book {
     val rows = java.util.TreeMap<Int, Js8Row>()
     val stations = LinkedHashMap<String, Js8Station>()
     val ever = LinkedHashMap<String, Js8Station>()
-    val hearsMe = HashSet<String>()                   // also those no longer in stations: their messages are still there
+    /** Messages (rows) of stations that heard you there: the core's stations are those of the frequency it's on, the rows stay for others. */
+    val hearsMe = HashSet<Int>()
     val mail = java.util.TreeMap<Int, Js8Mail>()
     val held = java.util.TreeMap<Int, Js8Mail>()
     val offers = LinkedHashMap<Int, Js8Offer>()
@@ -63,7 +64,7 @@ internal class Js8Book {
     fun on(k: String) = switches[k] == "1"
 
     fun clear() {
-        rows.clear(); stations.clear(); ever.clear(); mail.clear(); held.clear(); offers.clear(); marks.clear()
+        rows.clear(); stations.clear(); ever.clear(); mail.clear(); held.clear(); offers.clear(); marks.clear(); hearsMe.clear()
         sending = Js8Sending(); switches = emptyMap(); past = null; snapping = false
     }
 
@@ -77,9 +78,9 @@ internal class Js8Book {
         when (f[0]) {
             "snap" -> { val m = marks.toList(); clear(); marks.addAll(m); snapping = true }
             "snapend" -> snapping = false
-            "m" -> rows[n(1)] = Js8Row(n(1), l(2), s(10), false, n(3), s(4).toDoubleOrNull() ?: 0.0, s(5).toDoubleOrNull()?.toInt() ?: 0, n(6), n(7), s(8), s(9), n(11), n(12), n(13))
+            "m" -> rows[n(1)] = Js8Row(n(1), l(2), s(10), false, n(3), s(4).toDoubleOrNull() ?: 0.0, s(5).toDoubleOrNull()?.toInt() ?: 0, n(6), n(7), s(8), s(9), n(11), n(12), n(13)).also { if (stations[it.from]?.heardMe == true) hearsMe.add(it.id) }
             "i" -> rows[n(1)] = Js8Row(n(1), l(2), s(3), true)
-            "s" -> { stations[s(1)] = Js8Station(s(1), s(2), l(3), n(4), n(5), n(6), n(7), l(8), if (n(7) and 4 != 0) n(9) else null, s(10)); if (n(7) and 1 != 0) hearsMe.add(s(1)) }
+            "s" -> { stations[s(1)] = Js8Station(s(1), s(2), l(3), n(4), n(5), n(6), n(7), l(8), if (n(7) and 4 != 0) n(9) else null, s(10)); if (n(7) and 1 != 0) rows.values.forEach { if (it.from == s(1) && it.ms > l(3) - 3_600_000) hearsMe.add(it.id) } }
             "sx" -> stations.remove(s(1))
             "e" -> ever[s(1)] = Js8Station(s(1), s(2), l(3), n(6), flags = if (l(5) > 0) 1 else 0, heardMeMs = l(5), reported = rep(s(7)), now = false)
             "e0" -> ever.clear()
@@ -99,7 +100,7 @@ internal class Js8Book {
             "hend" -> past?.whole = true
             else -> return false
         }
-        while (rows.size > 400) rows.remove(rows.firstKey())
+        while (rows.size > 400) rows.firstKey().let { rows.remove(it); hearsMe.remove(it) }
         return true
     }
 }

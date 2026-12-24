@@ -82,12 +82,17 @@ fun main() {
     ck("...hears me", seen(Js8Text.Show.HEARS_ME, true), "talk, heartbeat, report, cq, to me, group, other group, mine")
     ck("...for me", seen(Js8Text.Show.FOR_ME), "to me, group, mine")
     // frequencies typed
-    ck("kHz, MHz", listOf("14085", "14085.5", "14.085", "7,0355", "474.2", "", ".", "0", "99").map { t -> OwnFreqs.hz(t) { it in 100_000L..61_440_000L } }, listOf(14_085_000L, 14_085_500L, 14_085_000L, 7_035_500L, 474_200L, null, null, null, null))
+    ck("kHz, MHz", listOf("14085", "14085.5", "14.085", "7,0355", "474.2", "", ".", "0", "99", "144.174").map { t -> OwnFreqs.hz(t) { it in 100_000L..61_440_000L } }, listOf(14_085_000L, 14_085_500L, 14_085_000L, 7_035_500L, 474_200L, null, null, null, null, null))
     ck("the newest first, each once, eight at most", OwnFreqs.plus((1L..8L).toList(), 9), listOf(9L, 1, 2, 3, 4, 5, 6, 7)); ck("...again", OwnFreqs.plus(listOf(1, 2, 3), 3), listOf(3L, 1, 2))
     ck("CB isn't 10 m", listOf(Ft8Mode.FT8.near(27_265_000)?.first, Ft8Mode.FT4.near(27_265_000)?.first, Ft8Mode.FT8.near(28_074_000)?.first, Ft8Mode.FT8.near(27_900_000)?.first), listOf(11, null, 10, 11))
     val cb = Qso("K1ABC", "", "", "", 1_700_000_000, 1_700_000_100, 0, 11)
     ck("an 11 m contact without a frequency keeps its band", Adif.read(Adif.head() + Adif.line(cb)).map { it.band }, listOf(11))
     ck("...with one it's worked out from that", Adif.line(cb.copy(hz = 27_265_000)).let { ("<BAND" in it) to Adif.read(Adif.head() + it).map { q -> q.band } }, false to listOf(11))
+    val h = Js8Book(); fun hear(vararg l: String) = l.forEach { h.take(it.split('|'), 0) }
+    hear("m|1|1000|-10|0.1|1200|0|0|K1ABC|W9ZZZ|K1ABC: W9ZZZ HI|0|0|0", "s|K1ABC|FN42|2000|-10|1200|0|1|2000||")
+    ck("it hears you: also what it sent just before", h.hearsMe.toSet(), setOf(1))
+    hear("sx|K1ABC", "s|K1ABC|FN42|3000|-10|1200|0|0|0||", "m|2|4000|-10|0.1|1200|0|0|K1ABC|W9ZZZ|K1ABC: W9ZZZ 73|0|0|0")
+    ck("...on another frequency it hasn't: only the old one", h.hearsMe.toSet(), setOf(1)); h.clear(); ck("...cleared", h.hearsMe.size, 0)
     println("JS8 text: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }

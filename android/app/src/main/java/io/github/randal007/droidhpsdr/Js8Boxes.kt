@@ -415,7 +415,7 @@ private fun LogEntry(d: Js8LogData) {
     val hz = Radio.freq.collectAsState().value + o.hz
     val done = { Js8.logData = null; if (Js8.logAsk == d.call) Js8.logAsk = null }
     val report = { t: String -> t.filter { it.isDigit() || it in "+-" }.take(3) }
-    Page("Log ${d.call}", done, 640, sub = "${day(d.start)} UTC · ${Adif.bandName(hz)}") {
+    Page("Log ${d.call}", done, 640, sub = "${day(d.start)} UTC · ${Adif.bandName(hz).ifEmpty { "${ft8Mhz(hz)} MHz" }}") {
         if (!d.twoWay) Text("You haven't both been heard in this QSO yet.", color = Amb, fontSize = 11.5.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { SpotField("Report sent", sent, clean = report, live = true) { sent = it } }
