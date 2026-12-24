@@ -13,7 +13,7 @@ import kotlin.math.abs
 /** A call as the receiver gave it (apps/dsc/dsc_app.h). ok: every character as it was sent; read: how much is clear, %; sym: the format once ... the
  *  end, the error check; -1 = unreadable. */
 internal class DscHeard(val ms: Long, val hz: Long, val off: Int, val db: Int, val ok: Boolean, val read: Int, val sym: IntArray) {
-    val key: String get() = "$hz $ms"
+    val key: String = "$hz $ms ${sym.contentHashCode()}"
 }
 
 /** A station's number. mmsi: 9 digits, "?" for what couldn't be read. */
@@ -357,7 +357,7 @@ internal object DscText {
     fun group(calls: List<DscCall>): List<Item> {
         val out = ArrayList<Pair<DscCall, ArrayList<DscHeard>>>()
         val open = HashMap<String, Pair<DscCall, ArrayList<DscHeard>>>()
-        for (c in calls) {
+        for (c in calls.distinctBy { it.heard.key }) {
             val k = if (c.heard.ok) c.heard.sym.joinToString(",") else ""
             val same = if (k.isEmpty()) null else open[k]
             if (same != null && c.ms - same.second.last().ms in 0..600_000) { same.second.add(c.heard); continue }

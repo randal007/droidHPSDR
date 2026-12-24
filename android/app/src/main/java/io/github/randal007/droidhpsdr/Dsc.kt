@@ -43,6 +43,9 @@ internal object Dsc {
         private set
     /** A distress call that has just come in: a red line until you've tapped it. */
     var alarm by mutableStateOf<DscCall?>(null)
+        private set
+    private var calmed: Pair<List<Int>, Long>? = null         // the one tapped away: its repeats don't come back at once (an alert is five calls running)
+    fun calm() { alarm?.let { calmed = it.heard.sym.toList() to it.ms }; alarm = null }
     /** The channel to go back to from a call's voice frequency; 0 = on the channels. */
     var back by mutableStateOf(0L)
         private set
@@ -101,6 +104,8 @@ internal object Dsc {
         if (isOpen) return
         isOpen = true
         load()
+        placed = false
+        back = 0
         start()
         AppRadio.open(near = 1) { listOf(Radio.freq.value) }          // which channel: place()
     }
@@ -117,17 +122,17 @@ internal object Dsc {
     }
     /** On one of the channels already: it stays; else to where it was last time. Once the radio's own frequency is known. */
     private fun place() {
-        if (placed || !AppRadio.live()) return
+        if (placed || !AppRadio.live() || Tx.v.value[Tx.ON_AIR] != 0.0) return
         placed = true
         if (here() == null) go(prefs?.getLong("last", 0L)?.takeIf { it in channels() } ?: 8_414_500)
     }
     private var placed = false
-    private fun start() { placed = false; back = 0; state = State(); engine.appOn("dsc", true); tell() }
+    private fun start() { state = State(); engine.appOn("dsc", true); tell() }
     private fun tell() = engine.appCmd("dsc", "chan\t" + channels().joinToString(","))
     /** Remote connected or gone (any thread): the calls stay. */
     fun engineChanged() {
         if (engine !== Native) Native.appOn(null, false)
-        main.post { if (isOpen) start() }
+        main.post { if (isOpen) { if (back == 0L) placed = false; start() } }          // listening to a voice frequency: it stays there
     }
 
     // ---- the channels
@@ -136,8 +141,13 @@ internal object Dsc {
     /** The channel it's on: its tones nearest to 1000 Hz. */
     fun here(dial: Long = Radio.freq.value): Long? = DscText.nearest(dial, channels())?.takeIf { it - dial in 300..2700 }
     fun tune(hz: Long) {
-        if (Radio.status.value.locked) { say("The frequency is locked"); return }
+        if (!free()) return
         stopScan(); back = 0; note.value = "" to 0L; go(hz)
+    }
+    private fun free(): Boolean {
+        val why = when { Tx.v.value[Tx.ON_AIR] != 0.0 -> "Not while transmitting"; Radio.status.value.locked -> "The frequency is locked"; else -> return true }
+        say(why)
+        return false
     }
     private fun go(hz: Long) = Radio.tune(DscText.dial(hz).toDouble(), exact = true)
     /** The next channel of the same group, up or down. */
@@ -148,7 +158,7 @@ internal object Dsc {
     }
     /** To where the traffic goes on, by voice (USB as it is); back: the way back. */
     fun listen(hz: Long) {
-        if (Radio.status.value.locked) { say("The frequency is locked"); return }
+        if (!free()) return
         val from = here() ?: back
         stopScan()
         Radio.tune(hz.toDouble(), exact = true)
@@ -164,7 +174,7 @@ internal object Dsc {
         val l = scanList()
         if (l.isEmpty()) { say("Pick what to scan"); return }
         if (!Radio.running) { say("The radio isn't running"); return }
-        if (Radio.status.value.locked) { say("The frequency is locked"); return }
+        if (!free()) return
         back = 0
         val at = here()?.takeIf { it in l } ?: l[0]
         go(at)
@@ -203,10 +213,14 @@ internal object Dsc {
         if (back != 0L && here() != null) back = 0
         scanOn(System.currentTimeMillis())
     }
+    private val demo = HashSet<String>()
     private fun heard(c: DscCall) {
         calls.add(c)
-        if (c.cat == DscCall.Cat.DISTRESS && c.heard.ok) alarm = c
-        if (Radio.playback.value) return           // the demo's recording: not the band now
+        val again = calmed?.let { it.first == c.heard.sym.toList() && c.ms - it.second in 0..120_000 } == true
+        if (c.cat == DscCall.Cat.DISTRESS && c.heard.ok) { if (!again) alarm = c }
+        else if (c.cat == DscCall.Cat.DISTRESS) say("A distress call, read in part")
+        else if (c.cat == DscCall.Cat.URGENCY) say("An urgency call" + if (c.heard.ok) "" else ", read in part")
+        if (Radio.playback.value) { demo.add(c.heard.key); return }           // the demo's recording: not the band now
         val f = file ?: return
         val t = DscText.line(c.heard) + "\n"
         disk.execute { try { f.parentFile?.mkdirs(); f.appendText(t) } catch (e: IOException) { Log.e("droidHPSDR", "dsc: $e") } }
@@ -249,10 +263,11 @@ internal object Dsc {
         calls.removeAll { it.heard.key in gone }
         if (alarm?.heard?.key in gone) alarm = null
         version.intValue++
-        val l = calls.map { it.heard }
+        val l = calls.map { it.heard }.filter { it.key !in demo }
         disk.execute { write(l) }
     }
-    fun clear() { cleared = System.currentTimeMillis(); prefs?.edit()?.putLong("cleared", cleared)?.apply(); alarm = null; map.picked = null }
+    /** Up to the newest one there: one that is still coming in shows. */
+    fun clear() { cleared = calls.maxOfOrNull { it.ms } ?: return; prefs?.edit()?.putLong("cleared", cleared)?.apply(); calm(); map.picked = null }
     fun showAll() { cleared = 0; prefs?.edit()?.putLong("cleared", 0)?.apply() }
 
     // ---- names
@@ -275,7 +290,7 @@ internal object Dsc {
     fun bring(uri: Uri) {
         val ctx = app ?: return
         disk.execute {
-            val m = try { DscText.names((ctx.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readNBytes(12_000_000) }.toString(Charsets.UTF_8)) } catch (e: Exception) { Log.e("droidHPSDR", "dsc names: $e"); null }        // whatever the place it's in throws
+            val m = try { DscText.names((ctx.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readNBytes(12_000_000) }.let { b -> b.toString(Charsets.UTF_8).let { t -> if ('\uFFFD' in t) b.toString(Charsets.ISO_8859_1) else t } }) } catch (e: Exception) { Log.e("droidHPSDR", "dsc names: $e"); null }        // whatever the place it's in throws
             main.post { if (m.isNullOrEmpty()) say("No names in that file: a line is number;name") else { saveNames(mine + m); say("${m.size} names read") } }
         }
     }

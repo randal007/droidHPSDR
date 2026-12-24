@@ -219,12 +219,12 @@ private fun Calls(modifier: Modifier, list: List<DscText.Item>, all: List<DscTex
 private fun Strip(now: Long, freq: Long, list: List<DscText.Item>, open: (DscCall) -> Unit) {
     val note by Dsc.note.collectAsState()
     val a = Dsc.alarm
-    Row(Modifier.fillMaxWidth().height(28.dp).background(if (a != null) Color(0xFF5A1418) else Color(0xFF0B101C)).clickable(enabled = a != null) { a?.let { Dsc.alarm = null; open(it) } }.padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxWidth().height(28.dp).background(if (a != null) Color(0xFF5A1418) else Color(0xFF0B101C)).clickable(enabled = a != null) { a?.let { Dsc.calm(); open(it) } }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             a != null -> {
                 Text("${TIME.format(utc(a.ms))}  ${DscText.what(a)} · ${who(a.ship ?: a.from, "?")}${a.pos?.let { " · " + DscText.pos(it) } ?: ""}", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Mini("Close", Red) { Dsc.alarm = null }
+                Mini("Close", Red) { Dsc.calm() }
             }
             now - note.second < 8000 && note.first.isNotEmpty() -> Text(note.first, color = Amb, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             else -> {
