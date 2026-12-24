@@ -39,7 +39,12 @@ fun main() {
 
     // the contact: typed by hand, letter by letter, and what comes next
     val c0 = SstvContact("K1AB", "John", "575", "585", 100, reported = true)
-    check(c0.typed("K1ABC", 200) == c0.copy(dx = "K1ABC"), "a call put right: name, reports, start and how far it got stay")
+    check(c0.typed("K1ABC", 200).copy(was = "") == c0.copy(dx = "K1ABC"), "a call put right: name, reports, start and how far it got stay")
+    fun type(c: SstvContact, vararg w: String) = w.fold(c) { x, t -> x.typed(t, 300) }
+    val john = c0.copy(dx = "VE7ABC", reported = true)
+    check(type(john, "W", "W9", "W9X", "W9XY", "W9XYZ") == SstvContact("W9XYZ", began = 300, was = "W9XYZ").copy(was = type(john, "W", "W9", "W9X", "W9XY", "W9XYZ").was) && type(john, "", "W9XYZ").name.isEmpty(), "another call over it: somebody new")
+    check(type(john, "VE7AB", "VE7A", "VE7", "VE7X", "VE7XY", "VE7XYZ").let { it.name.isEmpty() && !it.reported && it.dx == "VE7XYZ" }, "...one that begins the same too")
+    check(type(john, "VE7AB", "VE7A", "VE7AC", "VE7ACC").let { it.name == john.name && it.reported }, "...a letter put right: the same one")
     check(SstvContact(name = "John").typed("K", 200).typed("K1", 201) == SstvContact("K1", "John", began = 200), "it begins with the first letter")
     check(c0.copy(logged = true).typed("W1XYZ", 300) == SstvContact("W1XYZ", began = 300) && c0.copy(logged = true).let { it.typed("K1AB", 300) == it }, "after a logged one: somebody new")
     check(SstvContact().next().name == "CQ" && SstvContact("K1ABC").next().name == "Report" && c0.next().name == "73" && c0.copy(logged = true).next().name == "CQ", "what's next: 73 only after a report")

@@ -24,10 +24,27 @@ internal data class SstvWords(val name: String, val top: String = "", val mid: S
 /** The colours of the three. */
 internal class SstvInk(val top: Int, val mid: Int, val bottom: Int)
 
-/** The contact. reported: they've had their report from us. */
-internal data class SstvContact(val dx: String = "", val name: String = "", val sent: String = "595", val rcvd: String = "595", val began: Long = 0, val logged: Boolean = false, val reported: Boolean = false) {
-    /** Their call typed by hand, letter by letter: the rest of it stays; once it's logged it's somebody new. now: seconds. */
-    fun typed(call: String, now: Long) = if (call == dx) this else if (logged) SstvContact(call, began = now) else copy(dx = call, began = if (began == 0L) now else began)
+/** The contact. reported: they've had their report from us. was: the whole call it's about, while another is typed. */
+internal data class SstvContact(val dx: String = "", val name: String = "", val sent: String = "595", val rcvd: String = "595", val began: Long = 0, val logged: Boolean = false, val reported: Boolean = false, val was: String = "") {
+    /** Their call typed by hand, letter by letter: put right by a letter or two the rest of it stays; emptied, another call in its place, or once
+     *  it's logged, it's somebody new. now: seconds. */
+    fun typed(call: String, now: Long): SstvContact {
+        val from = was.ifEmpty { if (SstvText.looksCall(dx)) dx else "" }
+        val whole = SstvText.looksCall(call)
+        return if (call == dx) this
+        else if (logged || call.isEmpty() || whole && from.isNotEmpty() && !call.startsWith(from) && !from.startsWith(call) && apart(from, call) > 2) SstvContact(call, began = if (call.isEmpty()) 0 else now)
+        else copy(dx = call, began = if (began == 0L) now else began, was = if (whole && !from.startsWith(call)) call else from)
+    }
+    /** How many letters are to be changed, added or taken out to make b of a. */
+    private fun apart(a: String, b: String): Int {
+        var row = IntArray(b.length + 1) { it }
+        for (i in a.indices) {
+            val r = IntArray(b.length + 1) { i + 1 }
+            for (k in b.indices) r[k + 1] = minOf(row[k] + (if (a[i] == b[k]) 0 else 1), row[k + 1] + 1, r[k] + 1)
+            row = r
+        }
+        return row[b.length]
+    }
     /** What comes next. */
     fun next(): SstvWords = SstvText.WORDS.first { it.name == if (dx.isEmpty() || logged) "CQ" else if (reported) "73" else "Report" }
 }

@@ -71,6 +71,14 @@ internal object Ft8Log {
     }
     private fun count() { worked.clear(); all.forEach { worked.getOrPut(it.call) { HashSet() }.add(it.band) } }
 
+    /** A contact from an app with fields for it: a new one, or put right (true: new). Put right it stays where and when it was, with what you added in the log. */
+    fun log(q: Qso): Boolean {
+        val old = all.firstOrNull { it.call == q.call && it.began == q.began && it.mode == q.mode } ?: all.firstOrNull { it.call == q.call && it.began == q.began }
+        if (old == null && add(q)) return true
+        again(old?.copy(sent = q.sent, rcvd = q.rcvd, name = q.name.ifEmpty { old.name }, qth = q.qth.ifEmpty { old.qth }, stx = q.stx, srx = q.srx) ?: q)
+        return false
+    }
+
     /** The same contact again, corrected: in the old one's place, or back when you had deleted it. */
     fun again(q: Qso) {
         val i = all.indexOfFirst { key(it) == key(q) }

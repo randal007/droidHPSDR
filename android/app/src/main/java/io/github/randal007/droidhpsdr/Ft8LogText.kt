@@ -64,14 +64,16 @@ internal object Adif {
             val e = if (a < 0) -1 else text.indexOf('>', a)
             if (e < 0) break
             val tag = text.substring(a + 1, e).split(':')
-            val n = (tag.getOrNull(1)?.toIntOrNull() ?: 0).coerceIn(0, text.length - e - 1)
+            val said = (tag.getOrNull(1)?.toIntOrNull() ?: 0).coerceAtLeast(0)
+            val n = said.coerceAtMost(text.length - e - 1)
             i = e + 1 + n
             // with accents in it, many programs count bytes, not letters: the right end is the one with a tag after it
-            if (n > 0 && text.substring(e + 1, i).any { it > '~' } && !tagAt(text, i)) {
+            // (one that has gone past its end into the next field shows a < in it)
+            if (n > 0 && text.substring(e + 1, i).let { v -> v.any { it > '~' } && (said > n || '<' in v || !tagAt(text, i)) }) {
                 var k = e + 1
                 var m = 0
-                while (k < text.length && m < n) { val c = text[k++]; m += if (c < '\u0080') 1 else if (c < '\u0800' || c.isSurrogate()) 2 else 3 }
-                if (m == n && tagAt(text, k)) i = k
+                while (k < text.length && m < said) { val c = text[k++]; m += if (c < '\u0080') 1 else if (c < '\u0800' || c.isSurrogate()) 2 else 3 }
+                if (m == said && tagAt(text, k)) i = k
             }
             if (tag[0].equals("EOR", true)) { qso(rec)?.let(out::add); rec.clear() } else rec[tag[0].uppercase()] = text.substring(e + 1, i)
         }
@@ -127,7 +129,7 @@ internal object Adif {
 /** A free spot for your signal (as wide as theirs: width, Hz), 300..2700 Hz, in the middle of the widest gap: of gaps nearly as wide, the
  *  nearest to where you are. used: where the last slots' signals start. */
 internal fun ft8Clear(used: List<Int>, near: Int, width: Int = 50): Int {
-    val s = (listOf(300 - width) + used.filter { it in 250..2750 } + listOf(2750)).sorted()
+    val s = (listOf(300 - width) + used.filter { it in 300 - width..2750 } + listOf(2750)).sorted()
     val gaps = s.zipWithNext().map { (a, b) -> (a + width) to b - width }.filter { it.second >= it.first }.ifEmpty { return near }
     val wide = gaps.maxOf { it.second - it.first }
     val (a, b) = gaps.filter { it.second - it.first >= minOf(wide, 100) }.minBy { (a, b) -> abs(near.coerceIn(a, b) - near) }

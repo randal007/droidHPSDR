@@ -69,7 +69,7 @@ internal object JttyText {
 internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     /** One you're working: sent: the number you gave it, 0 = none yet; got: theirs; called: you answered its CQ; again: it asked for yours once more;
      *  logged: only kept so that it can ask that, or you correct it. hz: where on the band your number went out. */
-    class Contact(val call: String, val began: Long) { var hz = 0L; var sent = 0; var got = ""; var called = false; var again = false; var logged = false }
+    class Contact(val call: String, val began: Long) { var hz = 0L; var sent = 0; var got = ""; var called = false; var again = false; var logged = false; var at = 0L }
     /** One to log. */
     data class Entry(val call: String, val nr: Int, val got: String, val began: Long, val hz: Long)
     /** A key as it would go out now; text "": why not, in [no]. */
@@ -270,14 +270,19 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     private fun log(c: Contact) {
         if (c.logged) return
         c.logged = true
+        c.at = now()
         if (last == c.call) last = ""
         onLog(Entry(c.call, c.sent, c.got, c.began, if (c.hz > 0) c.hz else dial + hz))
     }
-    /** The picked station, or the last one worked, now; again: corrected. false: there's none. */
+    /** The picked station, or the last one worked, now; again within ten minutes: corrected, later: worked again. false: there's none. */
     fun logNow(): Boolean {
         val who = call.ifEmpty { last }
         if (who.isEmpty()) return false
-        val c = contact(who) ?: contactFor(who)
+        val old = contact(who)
+        val c = if (old != null && old.logged && now() - old.at > 600) {
+            contacts.remove(old)
+            contactFor(who).also { it.sent = old.sent; it.got = old.got }
+        } else old ?: contactFor(who)
         c.logged = false
         val used = c.sent == serial
         log(c)

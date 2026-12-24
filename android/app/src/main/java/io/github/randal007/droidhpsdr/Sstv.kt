@@ -483,9 +483,9 @@ internal object Sstv {
         if (q.dx.isEmpty()) { say("No station to log yet"); return }
         val now = System.currentTimeMillis() / 1000
         val hz = Radio.freq.value
-        Ft8Log.add(Qso(q.dx, "", q.sent, q.rcvd, if (q.began in now - 86_400..now) q.began else now, now, hz, Adif.band(hz), "SSTV", me(), Station.grid.value, name = q.name))
+        val new = Ft8Log.log(Qso(q.dx, "", q.sent, q.rcvd, if (q.began in now - 86_400..now) q.began else now, now, hz, Adif.band(hz), "SSTV", me(), Station.grid.value, name = q.name))
         qso.value = q.copy(logged = true)
-        say("Logged ${q.dx}  ${q.sent} / ${q.rcvd}  ${q.name}".trim())
+        say("${if (new) "Logged" else "Changed in the log:"} ${q.dx}  ${q.sent} / ${q.rcvd}  ${q.name}".trim())
     }
 }
 

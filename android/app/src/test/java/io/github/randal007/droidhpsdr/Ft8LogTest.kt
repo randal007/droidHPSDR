@@ -19,6 +19,8 @@ fun main() {
     val de = "<NAME:%d>J\u00fcrgen M\u00fcller<COMMENT:%d>\u20ac 5 <CALL:5>K1ABC <QSO_DATE:8>20260102 <TIME_ON:4>0304 <EOR>"
     val (letters, bytes) = listOf(de.format(13, 3), de.format(15, 5)).map { Adif.read(it) }
     ck("accents, counted in letters or in bytes: the same contact", letters.size == 1 && letters == bytes && letters[0].name == "J\u00fcrgen M\u00fcller" && letters[0].comment == "\u20ac 5", bytes)
+    val ru = "<CALL:5>W9XYZ <QSO_DATE:8>20260102 <TIME_ON:4>0304 <NAME:12>\u0421\u0435\u0440\u0433\u0435\u0439 <EOR>\n<CALL:5>K1ABC <QSO_DATE:8>20260102 <TIME_ON:4>0305 <NAME:12>\u0421\u0435\u0440\u0433\u0435\u0439 <EOR>"
+    ck("...bytes that would end behind the record: both contacts", Adif.read(ru).let { it.size == 2 && it.all { q -> q.name == "\u0421\u0435\u0440\u0433\u0435\u0439" } }, Adif.read(ru).map { it.name })
     ck("...go out without the dots", "<NAME:13>Jurgen Muller " in Adif.line(letters[0]))
     val uhf = "<CALL:5>K1ABC <QSO_DATE:8>20260102 <TIME_ON:4>0304 <BAND:4>70cm <EOR>"
     ck("a band in centimetres stays", "<BAND:4>70cm " in Adif.line(Adif.read(uhf)[0]) && Adif.line(Adif.read(uhf)[0].copy(hz = 7_075_000, band = 40)).let { "70cm" !in it && "<BAND:3>40m " in it }, Adif.line(Adif.read(uhf)[0]))
@@ -27,6 +29,7 @@ fun main() {
     ck("a free spot: nobody there: stay", ft8Clear(emptyList(), 1500) == 1500)
     ck("...someone there: beside them", ft8Clear(listOf(1500), 1500).let { it in 1575..1600 || it in 1400..1425 }, ft8Clear(listOf(1500), 1500))
     ck("...FT2 needs more room", ft8Clear(listOf(1000, 1300), 1150, 167).let { it <= 833 || it >= 1467 }, ft8Clear(listOf(1000, 1300), 1150, 167))
+    ck("...one low in the band, wide enough to reach it", ft8Clear(listOf(210), 300, 167) >= 377, ft8Clear(listOf(210), 300, 167))
     val full = (250..2700 step 50).toList()
     ck("...full: stay; one gap left: there", ft8Clear(full, 1500) == 1500 && ft8Clear(full - listOf(900, 950, 1000), 1500) in 900..1000, ft8Clear(full - listOf(900, 950, 1000), 1500))
     println("FT8 log: ${n - bad}/$n")

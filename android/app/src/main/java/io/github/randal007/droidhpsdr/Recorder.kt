@@ -149,10 +149,16 @@ internal object Recorder {
                 var given = 0L
                 var end = false
                 var checked = 0L
+                val gains = ArrayDeque<Pair<Long, Float>>()        // from when, the one wanted
                 while (true) {
                     if (!end) {
                         // in Remote the server's AF volume is in the sound: out again
-                        Native.recGain(if (engine === Native) 1f else Math.pow(10.0, -Radio.volumeDb.value / 20).toFloat())
+                        val g = if (engine === Native) 1f else Math.pow(10.0, -Radio.volumeDb.value / 20).toFloat()
+                        // the slider pulled down: what's still on its way was made louder, so the gain goes up half a second later
+                        val t = System.currentTimeMillis()
+                        if (gains.lastOrNull()?.second != g) gains.addLast(t to g)
+                        while (gains.size > 1 && t - gains[1].first > 500) gains.removeFirst()
+                        Native.recGain(gains.minOf { it.second })
                         val n = Native.recTake(x)
                         if (n > 0) {
                             level.value = (1 + log10(maxOf(1e-3f, (0 until n).maxOf { abs(x[it].toInt()) } / 32768f)) / 3)
@@ -324,11 +330,13 @@ internal fun RecorderScreen(close: () -> Unit) {
                 Box(Modifier.size(58.dp).clip(CircleShape).background(Color(0xFF1B202B)).border(2.dp, Color(0x59FFFFFF), CircleShape).clickable { if (since == 0L) { stop(); Recorder.start() } else Recorder.stop() }, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(if (since == 0L) 40.dp else 24.dp).clip(if (since == 0L) CircleShape else RoundedCornerShape(5.dp)).background(RecC))
                 }
-                if (Radio.volumeDb.collectAsState().value <= -39.5) Text("The AF slider is at its bottom: the receiver is silent, and so is a recording. A little up is enough.", color = Amb, fontSize = 12.5.sp)
+                val silent = Radio.volumeDb.collectAsState().value <= -39.5
+                if (silent && since == 0L) Text("The AF slider is at its bottom: the receiver is silent, and so is a recording. A little up is enough.", color = Amb, fontSize = 12.5.sp)
                 else if (since == 0L) Text("Records what you hear, also under other apps and with the screen off. How far up the AF slider is doesn't matter.", color = Dim, fontSize = 12.5.sp)
                 else {
                     Text(clock(((now - since) / 1000).toInt().coerceAtLeast(0)), color = Txt, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                    Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x1AFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f)).background(if (level > 0.97f) RecC else Grn)) }
+                    if (silent) Text("The AF slider is at its bottom: silence is recorded", color = Amb, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+                    else Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color(0x1AFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(level.coerceIn(0f, 1f)).background(if (level > 0.97f) RecC else Grn)) }
                     Text("${"%.3f".format(Locale.US, Radio.freq.collectAsState().value / 1e6)} MHz", color = Dim, fontSize = 13.sp)
                 }
             }

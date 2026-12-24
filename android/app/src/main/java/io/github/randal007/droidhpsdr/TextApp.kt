@@ -278,8 +278,7 @@ internal object Digi {
         log(record())
     }
     private fun log(q: Qso) {
-        val new = Ft8Log.add(q)
-        if (!new) Ft8Log.again(q)
+        val new = Ft8Log.log(q)
         if (qso.dx == q.call) qso.setLogged()
         qso.serialUsed(q.stx)
         saveSerial()
