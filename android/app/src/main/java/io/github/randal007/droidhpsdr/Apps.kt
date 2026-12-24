@@ -243,23 +243,23 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
         }
     }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(onClick = close)) {
-        BoxWithConstraints(Modifier.align(Alignment.Center).padding(6.dp)) {
+        BoxWithConstraints(Modifier.align(Alignment.Center).padding(horizontal = 6.dp, vertical = 3.dp)) {
             val narrow = maxWidth < 600.dp
             Column(
                 Modifier.widthIn(max = 820.dp).fillMaxWidth().glass(18).background(Color(0xF50A0E1A))
                     .clickable(enabled = false) {}.padding(horizontal = 16.dp),
             ) {
                 // stays at the top when the rest scrolls: the box covers nearly all of the screen, and it's the way out (Randal, 2026-12-24)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("‹ Back", color = Acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Acc.copy(alpha = 0.14f))
-                        .clickable { if (view == AppsView.STATION) view = AppsView.GRID else close() }.padding(horizontal = 18.dp, vertical = 9.dp))
+                        .clickable { if (view == AppsView.STATION) view = AppsView.GRID else close() }.padding(horizontal = 22.dp, vertical = 7.dp))
                     Spacer(Modifier.width(14.dp))
                     Text(if (view == AppsView.STATION) "My station" else "Apps", color = Txt, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
                     Text(if (view == AppsView.STATION) "used by every app" else note.ifEmpty { "SOON = not built yet" },
                         color = if (note.isNotEmpty() && view == AppsView.GRID) Amb else Dim, fontSize = 10.5.sp)
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp)) {
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 6.dp)) {
                 if (view == AppsView.STATION) { StationSetup { view = AppsView.GRID }; return@Column }
                 val talk = @Composable { m: Modifier ->
                     Column(m) {
