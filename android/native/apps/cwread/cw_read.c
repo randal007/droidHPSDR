@@ -42,7 +42,8 @@ struct cw_reader {
   cwm_state *ms;
   kiss_fft_cfg fft;
   long t0, pos;                 /* samples: where it began, how far it is */
-  float hz, off, was;
+  float hz, off, was, good;     /* good: where it was at the last letter */
+  double heard;                 /* ...when that was */
   double ph0, ph;
   cpx z0[PAST + BLOCK], z[PAST + BLOCK];       /* mixed with hz; with the followed tone */
   float nw[NT], mw[MT], tw[TT];
@@ -141,7 +142,7 @@ cw_reader *cwr_new(const cw_ear *e, float hz, long from) {
   for (int i = 0; i < TN; i++) r->th[i] = (float)(0.5 - 0.5 * cos(2 * M_PI * i / (TN - 1)));
   r->piece_end = 6400;
   r->ended = ' ';
-  r->kept = r->op = r->near1 = r->near2 = r->last = r->guess = -1e9;
+  r->kept = r->op = r->near1 = r->near2 = r->last = r->guess = r->heard = -1e9;
   return r;
 }
 void cwr_free(cw_reader *r) { if (r) { free(r->ms); kiss_fft_free(r->fft); free(r); } }
@@ -159,6 +160,13 @@ static cpx fir(const cpx *z, const float *w, int n) {
 
 /* the peak of the last 2 s within 15 Hz of where it was, if it stands out; a third of the way there */
 static void follow(cw_reader *r) {
+  double heard = r->last > r->guess ? r->last : r->guess;
+  if (heard > r->heard) { r->heard = heard; r->good = r->hz + r->off; }
+  if (heard > 0 && (r->pos - r->t0) / (double)CWE_RATE - heard > 6) {          /* silent: it would walk off into the noise. Back to where the last letter was */
+    if (r->good > 0 && fabsf(r->good - r->hz) < 60) r->off = r->good - r->hz;
+    r->good = 0;
+    return;
+  }
   kiss_fft_cpx in[TF], o[TF];
   memset(in, 0, sizeof in);
   for (int i = 0; i < TN; i++) { cpx v = r->tr[(r->tr_at + i) % TN]; in[i].r = v.re * r->th[i]; in[i].i = v.im * r->th[i]; }

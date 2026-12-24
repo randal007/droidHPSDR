@@ -9,12 +9,12 @@ M="-DCW_NARROW=$PWD/third_party/deepcw-engine/model_narrow.onnx -DCW_MODERN=$PWD
 F="-O3 -g -Wall -Wextra -Wno-array-bounds -D_GNU_SOURCE ${SAN:+-fsanitize=$SAN} -I$A -I$K"
 if [ -n "$OX" ]; then
   OXSRC=${OXSRC:-$HOME/Work/x6100/wt-tp12/src} LIQUID=${LIQUID:-$HOME/Work/x6100/x6100_gui/tools/js8_ui_harness/deps}
-  gcc -std=gnu17 $F -c $T/cw_test.c -o "$D/ox_test.o"
+  gcc -std=gnu17 $F -DTHEIRS -c $T/cw_test.c -o "$D/ox_test.o"
   gcc -std=gnu17 $F -c $A/cw_code.c -o "$D/ox_code.o"
   g++ -std=c++20 -O3 -w -I"$OXSRC/cw_decoder" -I"$LIQUID/include" $T/theirs.cpp "$OXSRC"/cw_decoder/{time_classifier,morse_decoder,cw_receiver}.cpp "$D"/ox_{test,code}.o "$LIQUID/lib/libliquid.a" -lfftw3f -lm -o "$D/ox_test"
   [ "$1" = -b ] || "$D/ox_test" "$@"; exit
 fi
-R="$A/cw_read.c $A/cw_ear.c $A/cw_net.c $A/cw_code.c $K/fft/kiss_fft.c $K/fft/kiss_fftr.c"
+R="$A/cw_find.c $A/cw_read.c $A/cw_ear.c $A/cw_net.c $A/cw_code.c $K/fft/kiss_fft.c $K/fft/kiss_fftr.c"
 gcc -std=gnu17 $F $M $T/net_test.c $A/cw_net.c -lm -pthread -o "$D/net_test"
 gcc -std=gnu17 $F $M $T/cw_test.c $T/ours.c $R -lm -pthread -o "$D/cw_test"
 [ "$1" = -b ] && exit   # only build

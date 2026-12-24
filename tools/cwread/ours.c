@@ -3,7 +3,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "cw_read.h"
+#include "cw_find.h"
+#include "cw_test.h"
 
 static void add(char *out, char *guess, int cap, const cw_letter *l, int n) {
   for (int i = 0; i < n; i++) {
@@ -11,11 +12,48 @@ static void add(char *out, char *guess, int cap, const cw_letter *l, int n) {
     if ((int)strlen(guess) + 6 < cap && !(l[i].sym == ' ' && !*guess)) strcat(guess, cwr_text(l[i].sym));
   }
 }
+static struct { heard *to; int n, cap; } all;
+static heard *of(int id) {
+  for (int i = 0; i < all.n; i++) if (all.to[i].id == id) return &all.to[i];
+  if (all.n == all.cap) return NULL;
+  memset(&all.to[all.n], 0, sizeof *all.to);
+  all.to[all.n].id = id;
+  return &all.to[all.n++];
+}
+static void text(void *who, int id, const cw_letter *l, int n) {
+  (void)who;
+  heard *h = of(id);
+  if (h) add(h->sure, h->all, sizeof h->sure, l, n);
+}
+int read_all(const float *x, int n, heard *to, int cap, int move_at, float by) {
+  all.to = to; all.n = 0; all.cap = cap;
+  cw_find *f = cwf_new(text, NULL);
+  if (!f) return -1;
+  int most = 0;
+  for (int i = 0; i < n; i += 1200) {
+    if (move_at && i / 1200 == move_at / 1200) cwf_break(f, by);
+    cwf_audio(f, x + i, n - i < 1200 ? n - i : 1200);
+    cwf_info l[CWF_MAX];
+    int k = cwf_list(f, l);
+    most = k > most ? k : most;
+    for (int j = 0; j < k; j++) { heard *h = of(l[j].id); if (h) { h->hz = l[j].hz; h->db = l[j].db; if (l[j].wpm > 0) h->wpm = l[j].wpm; if (h->first == 0) h->first = i / 12000.0f; } }
+  }
+  cwf_break(f, 0);
+  cwf_free(f);
+  return all.n;
+}
 void read_it(const float *x, int n, float hz, char *out, char *guess, int cap) {
   cw_ear *e = cwe_new();
   cw_letter l[400];
   int k;
   *out = *guess = 0;
+  if (hz == 0) {                                               /* everything in the passband */
+    static heard h[200];
+    int m = read_all(x, n, h, 200, 0, 0);
+    if (m < 0) strcpy(out, "NO NETWORKS");
+    for (int i = 0; i < m; i++) { snprintf(out + strlen(out), (size_t)cap - strlen(out), "%s ", h[i].sure); snprintf(guess + strlen(guess), (size_t)cap - strlen(guess), "%s%.0f: %s", i ? "  |  " : "", h[i].hz, h[i].all); }
+    return;
+  }
   cw_reader *r = e ? cwr_new(e, hz > 0 ? hz : 700, 0) : NULL;
   if (!r) { strcpy(out, "NO NETWORKS"); return; }
   cwr_slow(r, getenv("CW_SLOW") != NULL);

@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 #include "cw_code.h"
+#include "cw_test.h"
 
 #define RATE 12000
 /* the reader under test: x, n samples at 12 kHz; the text of the station at hz (0: of all), "" = none; and with what it only guesses at */
@@ -354,6 +355,84 @@ static void buzz(float *x, int n, double level) {
 }
 static void m_buzz(float *x, int n) { m_noise(x, n); buzz(x, n, 0.02); }
 
+#ifndef THEIRS
+/* ---- several at once ---- */
+
+typedef struct { const char *name; int n; double low, high, apart, db0, db1, filter, move; int ft8; } crowd;
+typedef struct { double letters, wrong, lost, ghosts, found; } score;
+static score crowded(const crowd *c, int seed) {
+  rs = 88172645463325252ull + 1000003ull * (uint64_t)(seed + 500);
+  for (int i = 0; i < 10; i++) uni();
+  int n = 100 * RATE, m = 0;
+  float *x = calloc((size_t)n, sizeof(float));
+  if (c->ft8) m_ft8(x, n); else m_noise(x, n);
+  static char t[8][1000];
+  sender s[8];
+  double db[8];
+  for (int k = 0; k < c->n; k++) {
+    int near;
+    s[k] = uni() < 0.5 ? MACHINE : HAND;
+    do { s[k].hz = c->low + (c->high - c->low) * uni(); near = 0; for (int j = 0; j < k; j++) near |= fabs(s[j].hz - s[k].hz) < c->apart; } while (near);
+    s[k].wpm = 14 + 18 * uni();
+    s[k].start = 1 + 30 * uni() * (k > 0);
+    db[k] = c->db0 + (c->db1 - c->db0) * uni();
+    s[k].level = 0.02 * sqrt(2.0 * 2500 / (RATE / 2) * pow(10, db[k] / 10));
+    text(t[k], 200 + (int)(150 * uni()));
+    while (key(&s[k], t[k], NULL, 0) > n - RATE) *strrchr(t[k], ' ') = 0;
+    int to = c->move > 0 ? n / 2 : n;
+    if (c->move > 0) {                                         /* the first half on one tone, the second on another */
+      float *y = calloc((size_t)n, sizeof(float));
+      uint64_t keep = rs;
+      key(&s[k], t[k], y, n);
+      for (int i = 0; i < to; i++) x[i] += y[i];
+      memset(y, 0, sizeof(float) * (size_t)n);
+      rs = keep;
+      s[k].hz += c->move;
+      key(&s[k], t[k], y, n);
+      for (int i = to; i < n; i++) x[i] += y[i];
+      free(y);
+    } else key(&s[k], t[k], x, n);
+  }
+  if (c->filter > 0) bandpass(x, n, 700, c->filter / 2);
+  static heard h[200];
+  int got = read_all(x, n, h, 200, c->move > 0 ? n / 2 : 0, (float)c->move);
+  score r = {0};
+  int used[200] = {0};
+  for (int k = 0; k < c->n; k++) {
+    static char g[8000], a[1000], b[8000];
+    *g = 0;
+    double first = 0;
+    for (int i = 0; i < got; i++) if (fabs(h[i].hz - s[k].hz) < 28) { used[i] = 1; strcat(g, h[i].all); if (!m++ || !first) first = h[i].first; }
+    tight(t[k], a); tight(g, b);
+    int d = distance(a, b);
+    r.letters += (double)strlen(a); r.wrong += *b ? d : 0; r.lost += *b ? 0 : (double)strlen(a); r.found += *b != 0;
+    if (show) printf("  %4.0f Hz %3.0f dB %2.0f wpm  %s\n   heard from %3.0f s         %s\n", s[k].hz, db[k], s[k].wpm, t[k], first, g);
+  }
+  for (int i = 0; i < got; i++) if (!used[i]) { r.ghosts++; if (show) printf("  nobody there: %.0f Hz: %s\n", h[i].hz, h[i].all); }
+  free(x);
+  return r;
+}
+static const char *only;
+static int list, gen;
+static void crowds(const crowd *c, int overs) {
+  if (list || gen >= 0 || (only && !strstr(c->name, only))) return;
+  int fd[2], up = 0, n = 0;
+  if (pipe(fd)) exit(1);
+  score a = {0}, r;
+  fflush(stdout);
+  for (int i = 0; i < overs; i++) {
+    if (up == JOBS) { wait(NULL); up--; }
+    if (!fork()) { r = crowded(c, i + 1); fflush(stdout); _exit(write(fd[1], &r, sizeof r) != sizeof r); }
+    up++;
+  }
+  while (up--) wait(NULL);
+  close(fd[1]);
+  while (read(fd[0], &r, sizeof r) == sizeof r) { a.letters += r.letters; a.wrong += r.wrong; a.lost += r.lost; a.ghosts += r.ghosts; a.found += r.found; n++; }
+  close(fd[0]);
+  printf("%-46s %5.1f %% wrong, %.0f of %d found, %.0f where nobody is%s\n", c->name, 100 * a.wrong / (a.letters - a.lost + 1e-9), a.found, n * c->n, a.ghosts, n == overs ? "" : "   CRASHED");
+}
+#endif
+
 static int overs = 24, minutes = 30, list, gen = -1, seed, nrow;
 static const char *only;
 static void out(const float *x, int n) { fwrite(x, sizeof(float), (size_t)n, stdout); }
@@ -455,6 +534,17 @@ int main(int argc, char **argv) {
   T("through a 250 Hz filter, -6 dB", c.filter = 250, c.db = -6);
   T("through a 100 Hz filter, -6 dB", c.filter = 100, c.db = -6);
 #define F(nm, f) none(nm, f)
+#ifndef THEIRS
+#define C(nm, ...) do { crowd c = { .name = nm, .n = 6, .low = 300, .high = 2700, .apart = 120, .db0 = -5, .db1 = 15 }; __VA_ARGS__; crowds(&c, overs); } while (0)
+  C("several: six, 120 Hz apart or more, -5..15 dB", c.n = 6);
+  C("several: eight, 60 Hz apart or more, 0..15 dB", c.n = 8, c.apart = 60, c.db0 = 0);
+  C("several: four within 400 Hz, 0..10 dB", c.n = 4, c.low = 500, c.high = 900, c.apart = 70, c.db0 = 0, c.db1 = 10);
+  C("several: two, one 30..40 dB up", c.n = 2, c.db0 = 5, c.db1 = 40);
+  C("several: one in a 250 Hz filter, -5..15 dB", c.n = 1, c.low = 640, c.high = 760, c.filter = 250);
+  C("several: one in a 100 Hz filter, -5..15 dB", c.n = 1, c.low = 680, c.high = 720, c.filter = 100);
+  C("several: three, the dial moves 300 Hz", c.n = 3, c.high = 2300, c.move = 300);
+  C("several: two among 20 FT8 stations, 5..15 dB", c.n = 2, c.db0 = 5, c.ft8 = 1);
+#endif
   F("nothing: noise", m_noise);
   F("nothing: noise, 250 Hz filter", m_narrow);
   F("nothing: static crashes", m_crash);
