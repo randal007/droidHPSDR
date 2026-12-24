@@ -86,6 +86,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
     var note by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var qrz by remember { mutableStateOf(false) }
     var onMap by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<Qso?>(null) }
     var new by remember { mutableStateOf(false) }
@@ -119,6 +120,8 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 Search(words) { words = it; note = "" }
                 SmallButton(if (mode.isEmpty() && band == 0) "Filter" else listOf(mode, Adif.bandName(band)).filter { it.isNotEmpty() }.joinToString(" "), on = mode.isNotEmpty() || band > 0) { filter = true }
                 if (map) SmallButton("Map", on = onMap) { onMap = !onMap }
+                val waits = remember(list) { list.count(QrzText::waits) }
+                SmallButton(if (Qrz.total > 0) "QRZ ${Qrz.done}/${Qrz.total}" else if (Qrz.key.isNotEmpty() && waits > 0) "QRZ · $waits" else "QRZ", on = Qrz.total > 0) { qrz = true }
                 SmallButton("Add") { new = true }
                 SmallButton("•••") { more = true }
             }
@@ -136,6 +139,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                                 Text(t, color = if (i == 1) Acc else if (i == 9) Dim else Txt, fontSize = 12.5.sp, fontWeight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = (if (i < w.size) Modifier.width(w[i].dp) else Modifier.weight(1f)).padding(end = 4.dp))
                             }
+                            if (Qrz.key.isNotEmpty()) Adif.qrz(q).let { m -> Text(if (m == 'Y') "Q ✓" else if (m == 'M') "Q ↻" else "", color = if (m == 'Y') Grn else Amb, fontSize = 11.sp, maxLines = 1, modifier = Modifier.width(28.dp)) }
                         }
                     }
                 }
@@ -153,11 +157,40 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 more = false
             }
             Btn("Bring in an ADIF file", LogC, false, Modifier.fillMaxWidth()) { import.launch(arrayOf("*/*")); more = false }
-            Note("What's here already (same call, band and time) isn't taken twice. The log stays on this phone, also in Remote; nothing is sent anywhere.")
+            Note("What's here already (same call, band and time) isn't taken twice. The log stays on this phone, also in Remote; it goes nowhere by itself. QRZ, at the top, sends it to your QRZ.com logbook when you say so.")
         }
+        if (qrz) QrzBox(list, list.size < all.size) { qrz = false }
         edit?.let { q -> Entry(q, { edit = null }) }
         if (new) Entry(null, { new = false })
     } }
+}
+
+/** The logbook on QRZ.com: its key, and one button that sends what isn't there yet. */
+@Composable
+private fun QrzBox(list: List<Qso>, some: Boolean, close: () -> Unit) = Page("QRZ.com logbook", close, 640) {
+    val key = Qrz.key
+    var other by remember { mutableStateOf(false) }
+    val wait = remember(list) { list.filter(QrzText::waits) }
+    val sending = Qrz.total > 0
+    if (key.isEmpty() || other) {
+        SpotField("API key, then Done", "", caps = true, clean = { t -> t.filter { it.isLetterOrDigit() || it == '-' || it == ' ' }.take(24) }, leave = { false }) { Qrz.use(it); other = false }
+        Note("On qrz.com: your Logbook → Settings, the API access key. It goes with one logbook, and QRZ wants a paid subscription for it. The app doesn't need your password. The key stays on this phone and goes only to QRZ.")
+    }
+    if (key.isNotEmpty()) {
+        if (!other) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Key ····-····-····-${key.takeLast(4)}", color = Txt, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            if (!sending) { SmallButton("Check it") { Qrz.check() }; SmallButton("Another") { other = true }; SmallButton("Forget it") { Qrz.use("") } }
+        }
+        if (sending) Btn("Stop · ${Qrz.done} of ${Qrz.total}", Red, true, Modifier.fillMaxWidth()) { Qrz.stop() }
+        else Btn(if (wait.isEmpty()) "Everything ${if (some) "in this list " else ""}is there" else "Send ${wait.size} contact${if (wait.size == 1) "" else "s"} to QRZ${if (some) " (of this list)" else ""}", LogC, wait.isNotEmpty(), Modifier.fillMaxWidth()) { Qrz.send(wait) }
+    }
+    if (Qrz.note.isNotEmpty()) Text(Qrz.note, color = if (Qrz.bad) Amb else Grn, fontSize = 12.5.sp)
+    Qrz.refused.take(8).forEach { (q, why) -> Text("${q.call}  ${Adif.typed(q.began)}: $why", color = Amb, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    if (key.isNotEmpty()) {
+        val not = remember(list) { list.count { !QrzText.fits(it) } }
+        if (not > 0) Note("$not not on a ham band: not sent.")
+        Note("Q ✓ in the list: it's there. One you correct here afterwards is sent again (Q ↻). One you delete here stays there, and with another call, time or band the old one does too: delete that on qrz.com.")
+    }
 }
 
 @Composable

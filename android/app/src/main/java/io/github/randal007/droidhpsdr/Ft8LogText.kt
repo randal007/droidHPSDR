@@ -58,6 +58,22 @@ internal object Adif {
         return b.append(if (q.band > 0) q.extra.replace(CM, "") else q.extra).append("<EOR>\n").toString()
     }
 
+    // QRZ.com's mark, ADIF's own fields; the log keeps them with what else it has no place for
+    private val QRZ = Regex("<QRZCOM_QSO_UPLOAD_(?:STATUS|DATE):\\d+>[^<]*")
+    private val PRIVATE = Regex("<(?:QRZCOM|APP)_[^:>]*:\\d+>[^<]*")
+    /** 'Y': it's in the QRZ logbook; 'M': it was, and has been changed here since; ' ': not. */
+    fun qrz(q: Qso): Char = Regex("<QRZCOM_QSO_UPLOAD_STATUS:1>([YM])").find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
+    fun withQrz(q: Qso, status: Char, day: java.time.LocalDate? = null): Qso = q.copy(extra = q.extra.replace(QRZ, "") +
+        (if (status == ' ') "" else "<QRZCOM_QSO_UPLOAD_STATUS:1>$status ") + (day?.let { "<QRZCOM_QSO_UPLOAD_DATE:8>${DAY.format(it)} " } ?: ""))
+    /** One contact as it goes there: without the log's own marks. */
+    fun forQrz(q: Qso) = line(q.copy(extra = q.extra.replace(PRIVATE, ""))).trim()
+    /** [new] in the place of [old]: what QRZ has isn't what's here any more, if anything it gets was changed. */
+    fun edited(old: Qso, new: Qso): Qso = when {
+        qrz(old) == ' ' -> withQrz(new, ' ')
+        forQrz(old) == forQrz(new) -> new.copy(extra = old.extra)
+        else -> withQrz(new, 'M')
+    }
+
     /** What's in an ADIF text; a record without a call or a time is left out. */
     fun read(text: String): List<Qso> {
         val out = ArrayList<Qso>()

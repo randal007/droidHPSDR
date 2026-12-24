@@ -239,6 +239,7 @@ object Radio {
         Spots.init(ctx)
         Station.init(ctx)
         OwnFreqs.init(ctx)
+        Qrz.init(ctx)
         Ft8.init(ctx)
         Js8.init(ctx)
         Wspr.init(ctx)

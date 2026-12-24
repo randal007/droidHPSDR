@@ -58,11 +58,25 @@ internal object Ft8Log {
     }
     /** old, edited; or old == null: one written by hand. */
     fun set(old: Qso?, q: Qso) {
-        val i = if (old == null) -1 else all.indexOf(old)
-        if (i >= 0) all[i] = q else all.add(q)
+        val i = if (old == null) -1 else at(old)
+        if (i >= 0) all[i] = Adif.edited(all[i], q) else all.add(q)
         if (old != null && key(old) != key(q)) drop(old)
         sort()
     }
+    /** Where it is, also when it got QRZ's mark while its box was open. */
+    private fun at(q: Qso) = all.indexOf(q).let { i -> if (i >= 0) i else all.indexOfFirst { key(it) == key(q) && Adif.forQrz(it) == Adif.forQrz(q) } }
+
+    /** QRZ has [q] now. If it was changed here while it went there, that goes with the next lot. */
+    fun onQrz(q: Qso, day: java.time.LocalDate) {
+        val i = at(q).let { i -> if (i >= 0) i else all.indexOfFirst { key(it) == key(q) } }
+        if (i < 0) return
+        all[i] = Adif.withQrz(all[i], if (Adif.forQrz(all[i]) == Adif.forQrz(q)) 'Y' else 'M', day)
+        version.intValue++
+        if (++marked >= 25) flush()                      // not the whole file for every one of thousands
+    }
+    private var marked = 0
+    fun flush() { if (marked > 0) { marked = 0; save() } }
+
     private fun sort() {
         all.sortBy { it.began }
         count()
@@ -82,7 +96,7 @@ internal object Ft8Log {
     /** The same contact again, corrected: in the old one's place, or back when you had deleted it. */
     fun again(q: Qso) {
         val i = all.indexOfFirst { key(it) == key(q) }
-        if (i >= 0) all[i] = q else put(q)
+        if (i >= 0) all[i] = Adif.edited(all[i], q) else put(q)
         prefs?.edit()?.putStringSet("logDropped", dropped() - key(q))?.apply()
         version.intValue++
         save()
@@ -98,7 +112,9 @@ internal object Ft8Log {
     }
 
     fun remove(q: Qso) {
-        if (!all.remove(q)) return
+        val i = at(q)
+        if (i < 0) return
+        all.removeAt(i)
         drop(q)
         count()
         version.intValue++

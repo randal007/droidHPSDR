@@ -73,6 +73,8 @@ object Report {
     private val tsName = Regex("""\b[\w-]+(?:\.[\w-]+)*\.ts\.net\b""")
     private val key = Regex("""\b[A-Z2-7]{4} ?[A-Z2-7]{4} ?[A-Z2-7]{4} ?[A-Z2-7]{4}\b""")
 
+    private val qrz = Regex("""\b[0-9A-Za-z]{4}(?:-[0-9A-Za-z]{4}){3}\b""")       // QRZ's; it isn't in any log, but if it ever were
+
     /** What may not be public, out: addresses (not 127.x, 0.0.0.0, 255.x or the HL2's link-local 169.254.x),
      *  MACs, Tailscale names, the pairing key (16 letters A-Z, 2-7, the way the server shows it). */
     fun clean(s: String): String {
@@ -83,7 +85,7 @@ object Report {
             if (v.startsWith("127.") || v == "0.0.0.0" || v.startsWith("255.") || v.startsWith("169.254.")) v else "[address]"
         }
         t = tsName.replace(t, "[host]")
-        return key.replace(t, "[key]")
+        return qrz.replace(key.replace(t, "[key]"), "[key]")
     }
 
     /** Android keeps no stack trace of a Kotlin crash (ApplicationExitInfo only has a line): written here instead. */

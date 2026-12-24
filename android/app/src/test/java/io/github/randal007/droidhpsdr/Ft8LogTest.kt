@@ -32,6 +32,22 @@ fun main() {
     ck("...one low in the band, wide enough to reach it", ft8Clear(listOf(210), 300, 167) >= 377, ft8Clear(listOf(210), 300, 167))
     val full = (250..2700 step 50).toList()
     ck("...full: stay; one gap left: there", ft8Clear(full, 1500) == 1500 && ft8Clear(full - listOf(900, 950, 1000), 1500) in 900..1000, ft8Clear(full - listOf(900, 950, 1000), 1500))
+    // QRZ.com
+    val day = java.time.LocalDate.of(2026, 12, 24)
+    val up = Adif.withQrz(q, 'Y', day)
+    ck("QRZ's mark, and back from the file", Adif.qrz(q) == ' ' && Adif.qrz(up) == 'Y' && Adif.read(Adif.line(up)) == listOf(up) && "<QRZCOM_QSO_UPLOAD_DATE:8>20261224 " in Adif.line(up), up.extra)
+    ck("...it doesn't go there", Adif.forQrz(up) == Adif.line(q).trim() && Adif.forQrz(q.copy(extra = "<APP_X_Y:1>1 <CONTEST_ID:2>AB ")).let { "APP_" !in it && "<CONTEST_ID:2>AB " in it })
+    ck("...corrected: again; looked at only: not", Adif.qrz(Adif.edited(up, up.copy(name = "Bob"))) == 'M' && Adif.edited(up, q) == up && Adif.qrz(Adif.edited(q, q.copy(name = "Bob"))) == ' ')
+    ck("...what waits", listOf(q, up, Adif.withQrz(q, 'M'), q.copy(hz = 27_265_000, band = 11), q.copy(band = 0, hz = 0), Adif.read(uhf)[0]).map(QrzText::waits) == listOf(true, false, true, false, false, true))
+    ck("a key", listOf(" abcd-1234-ab12-cd34 ", "ABCD1234AB12CD34", "ABCD-1234", "").map(QrzText::key) == listOf("ABCD-1234-AB12-CD34", "ABCD-1234-AB12-CD34", null, null))
+    ck("what QRZ says", listOf("RESULT=OK&LOGID=130877825&COUNT=1", "LOGID=1&COUNT=1&RESULT=REPLACE\n", "STATUS=FAIL&RESULT=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED=", "RESULT=AUTH", "RESULT=FAIL&REASON=invalid api key ABCD", "RESULT=FAIL&REASON=wrong+station_callsign", "<html>").map { QrzText.got(it)?.first } ==
+        listOf(QrzText.Got.DONE, QrzText.Got.DONE, QrzText.Got.THERE, QrzText.Got.KEY, QrzText.Got.KEY, QrzText.Got.REFUSED, null))
+    val asked = ArrayList<String>()
+    fun run(l: List<Qso>, vararg a: String): Pair<String, List<QrzText.Got>> { asked.clear(); val g = ArrayList<QrzText.Got>(); val i = a.iterator(); return QrzUpload({ asked.add(it); 200 to (if (i.hasNext()) i.next() else a.last()) }, 0).run("K", l) { _, x, _ -> g.add(x) } to g }
+    ck("one after the other", run(listOf(q, Adif.withQrz(b, 'M')), "RESULT=OK", "RESULT=REPLACE") == ("" to listOf(QrzText.Got.DONE, QrzText.Got.DONE)) && "REPLACE" !in asked[0] && "OPTION=REPLACE" in asked[1] && "ADIF=%3CCALL%3A5%3EK1ABC+" in asked[0], asked)
+    ck("a key it doesn't take: ends there", run(listOf(q, b), "RESULT=AUTH").let { it.first.startsWith("QRZ: ") && it.second.isEmpty() && asked.size == 1 })
+    ck("all refused for the same reason: not all of them are tried", run(List(20) { q }, "RESULT=FAIL&REASON=wrong callsign").let { it.first.isNotEmpty() && it.second.size == 5 })
+    ck("an answer that isn't QRZ's: nothing is marked", run(listOf(q, b), "<html>").let { it.first.isNotEmpty() && it.second.isEmpty() })
     println("FT8 log: ${n - bad}/$n")
     if (bad > 0) kotlin.system.exitProcess(1)
 }
