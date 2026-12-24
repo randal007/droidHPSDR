@@ -278,15 +278,18 @@ internal object NavtexText {
         // numbers come round again every hundred messages: the text must be the same too; without a header, all the more
         if (if (same) good < both * 0.6 || good < short * 0.35 else good < both * 0.85 || good < 40 || good < short * 0.5) return null
         val t = StringBuilder(); val s = StringBuilder()
+        var agreed = ' '                        // the last character both have, not a space
+        var olds: Boolean? = null               // since then, where only the shift differs: is the old one right?
         var k = 0
         while (k < path.size) {
             val (a, b) = path[k]
             if (a >= 0 && b >= 0) {
                 val x = old.sure[a] - '0'; val y = new.sure[b] - '0'
-                if (old.text[a] == new.text[b]) { t.append(old.text[a]); s.append('0' + (x + y).coerceAtMost(9)) }
-                // only the shift was lost in one: the one heard more often, else the figure (a receiver that comes in halfway starts with letters)
+                if (old.text[a] == new.text[b]) { t.append(old.text[a]); s.append('0' + (x + y).coerceAtMost(9)); if (old.text[a] > ' ' && old.text[a] != '*') { agreed = old.text[a]; olds = null } }
+                // only the shift was lost in one: the one heard more often, else the one that changed from figures to letters or back: it has heard a shift, the
+                // other only didn't. At the start the figure (a receiver that comes in halfway starts with letters)
                 else if (sameKey(old.text[a], new.text[b]) && x > 0 && y > 0) {
-                    val o = if (old.copies != new.copies) old.copies > new.copies else figure(new.text[b]) == old.text[a]
+                    val o = if (old.copies != new.copies) old.copies > new.copies else olds ?: ((figure(new.text[b]) == old.text[a]) == (agreed == ' ' || agreed in 'A'..'Z')).also { olds = it }
                     t.append(if (o) old.text[a] else new.text[b]); s.append('0' + (if (o) x else y))
                 }
                 else { val o = x > y || x == y && old.text[a] != '*'; t.append(if (o) old.text[a] else new.text[b]); s.append('0' + abs(x - y)) }
@@ -312,7 +315,8 @@ internal object NavtexText {
     /** The one of [all] that [m] is another hearing of, and the two as one; null: it's a new one. Three days: a warning is sent again as long as it's in
      *  force, a forecast has another number by then. */
     fun again(all: List<NavMsg>, m: NavMsg): Pair<NavMsg, NavMsg>? = all.asSequence().filter { m.last - it.last < 3 * 86_400_000L && channel(it.hz) == channel(m.hz) }
-        .filter { it.code == m.code || '?' in it.code + m.code || it.code.isEmpty() || m.code.isEmpty() }.take(25).firstNotNullOfOrNull { o -> join(o, m)?.let { o to it } }
+        .filter { !it.kept && (it.code == m.code || '?' in it.code + m.code || it.code.isEmpty() || m.code.isEmpty()) }
+        .sortedByDescending { it.code.isNotEmpty() && it.code == m.code }.take(25).firstNotNullOfOrNull { o -> join(o, m)?.let { o to it } }
 
     // ---- kept on the phone: one file each
 

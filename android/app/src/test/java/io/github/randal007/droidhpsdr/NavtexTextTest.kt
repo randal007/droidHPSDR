@@ -96,6 +96,12 @@ fun main() {
         val three = NavtexText.join(NavtexText.join(msg(warn), msg(warn))!!, msg(warn))!!
         for ((a, b) in listOf(msg(warn) to msg(part), msg(part) to msg(warn), three to msg(part))) check(NavtexText.join(a, b)?.shown() == msg(warn).shown(), "a letter for a figure: ${NavtexText.join(a, b)?.shown()}")
     }
+    // the shift back to letters lost behind a figure: the letter is the one that was heard
+    val pos = "NAVAREA XVI WARNING\nLIGHT UNLIT AT 49-12.5N 123-45.2W UNTIL FURTHER NOTICE\nSHIPS KEEP CLEAR"
+    val worse = pos.replace("12.5N", "12.5,").replace("45.2W UNTIL", "45.22 UNTIL")
+    for ((a, b) in listOf(msg(pos) to msg(worse), msg(worse) to msg(pos))) check(NavtexText.join(a, b)?.text == pos, "a figure for a letter: ${NavtexText.join(a, b)?.text}")
+    val first = msg(warn).copy(id = "first")
+    check(NavtexText.again(List(30) { msg("TEXT NUMBER $it WITH NOTHING IN COMMON WITH ANY OTHER", code = "", id = "f$it") } + first, msg(warn))?.first?.id == "first", "behind thirty fragments")
     check(NavtexText.join(msg(warn), msg(warn, code = "HA43")) == null, "another number is another message")
     check(NavtexText.join(msg(warn), msg(warn, hz = 490_000)) == null, "another frequency: another station")
     check(NavtexText.join(msg(warn), msg("240110 UTC DEC 26\nGALE WARNING HECATE STRAIT\nSOUTHEAST WINDS 40 KNOTS THIS EVENING\nSEAS BUILDING TO 6 METRES BY MIDNIGHT")) == null, "the same number for other text, a hundred messages later")

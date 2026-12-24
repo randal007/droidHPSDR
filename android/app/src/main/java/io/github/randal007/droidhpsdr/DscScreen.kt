@@ -340,7 +340,7 @@ private fun MoreBox(o: Dsc.Opts, close: () -> Unit) {
         Note("272,403 ships and coast stations come with the app. Your own go first: one by one in a call's box, or a file with a line for each, number;name (OpenX6100's mmsi.txt).")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Toggle("Sound on a distress call", o.sound, Modifier.weight(1f), sub = "two soft notes, not while transmitting or with VOX on") { Dsc.set(o.copy(sound = it)) }
-            SmallButton("Try it", enabled = !Dsc.hushed()) { Dsc.ring("tried") }
+            SmallButton("Try it", enabled = !Dsc.hushed(Tx.v.collectAsState().value)) { Dsc.ring("tried") }
         }
         Toggle("Miles", o.miles, Modifier.fillMaxWidth(), sub = "on the map") { Dsc.set(o.copy(miles = it)) }
         Head("THE COLOURS")

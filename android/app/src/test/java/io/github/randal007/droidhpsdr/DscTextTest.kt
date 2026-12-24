@@ -107,6 +107,9 @@ internal object DscTextTest {
             ck("safety, urgency, tests: none", !d.sounds(test, clock, false) && !d.sounds(call(116, 110, 0, 22, 41, 2, 20, 109, 126, 126, 126, 126, 126, 126, 126, 127), clock, false))
             ck("not while transmitting; its repeat after that", !d.sounds(sos(5, clock), clock, true) && d.sounds(sos(5, clock + 7000), clock + 7000, false))
             ck("not an old one that comes late", !d.sounds(sos(6, clock), clock + 10 * m, false))
+            d.sounds(sos(8, clock), clock, false); val called = call(116, 112, 21, 10, 0, 8, 10, 110, 21, 10, 0, 8, 10, 105, 14, 81, 51, 23, 40, 12, 34, 109, 127, ms = clock + m)
+            ck("called off by the ship: late answers and relays silent, a new alert isn't", called.cancel && !d.sounds(called, clock + m, false) && !d.sounds(about(110, 8, clock + 2 * m), clock + 2 * m, false) &&
+                !d.sounds(about(112, 8, clock + 3 * m), clock + 3 * m, false) && d.sounds(sos(8, clock + 5 * m), clock + 5 * m, false))
             d.old(sos(7, clock)); ck("not one out of the log", !d.sounds(sos(7, clock + m), clock + m, false))
         }
         DscAlert.tone(48000).let { x -> ck("the sound: under a second, soft, no clicks", x.size < 48000 && x.maxOf { abs(it.toInt()) } in 7000..8200 && x.toList().zipWithNext().maxOf { abs(it.first - it.second) } < 1000 && x[0].toInt() == 0, x.size) }

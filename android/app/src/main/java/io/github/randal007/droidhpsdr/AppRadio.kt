@@ -36,7 +36,7 @@ import kotlin.math.abs
  * back on that one. Main thread, but radioLive.
  */
 internal object AppRadio {
-    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double, val rit: Boolean)
+    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double, var rit: Boolean)
     private var saved: Saved? = null               // what the app found, to put back
     private var savedOn = ""                       // on which engine: "direct" or "remote"
     private var freqs: (() -> List<Long>)? = null  // the open app's
@@ -78,7 +78,7 @@ internal object AppRadio {
         if (st.mode != m) Radio.setMode(m)
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
-        if (ritOff && st.ritOn) Radio.rit(false)
+        if (ritOff && st.ritOn) { saved?.rit = true; Radio.rit(false) }     // also when what's to be put back is from an app before
         if (to != null) Radio.tune(to.toDouble(), exact = true)
     }
 

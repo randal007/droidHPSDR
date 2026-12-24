@@ -566,12 +566,16 @@ internal class DscAlert {
     private val told = HashMap<String, Long>()              // the ship in distress; its last call
     private fun ship(c: DscCall) = (c.ship ?: c.from)?.mmsi ?: "?"
     private fun counts(c: DscCall) = c.cat == DscCall.Cat.DISTRESS && c.heard.ok && !c.test
+    private val over = HashMap<String, Long>()              // called off by the ship itself: late answers and relays about it stay silent, a new alert of its own doesn't
+    private fun off(c: DscCall) { told.remove(ship(c)); over[ship(c)] = c.ms }
+    private fun late(c: DscCall) = !c.alert && over[ship(c)]?.let { c.ms - it < 3_600_000 } == true
     /** Out of the log: told already. */
-    fun old(c: DscCall) { if (counts(c)) { if (c.cancel) told.remove(ship(c)) else told[ship(c)] = c.ms } }
+    fun old(c: DscCall) { if (counts(c)) { if (c.cancel) off(c) else if (!late(c)) told[ship(c)] = c.ms } }
     /** hushed: transmitting. Then the next repeat sounds. */
     fun sounds(c: DscCall, now: Long, hushed: Boolean): Boolean {
         if (!counts(c)) return false
-        if (c.cancel) { told.remove(ship(c)); return false }
+        if (c.cancel) { off(c); return false }
+        if (late(c)) return false
         val new = told[ship(c)].let { it == null || c.ms - it > 3_600_000 }
         if (new && hushed) return false
         told[ship(c)] = maxOf(c.ms, told[ship(c)] ?: 0)

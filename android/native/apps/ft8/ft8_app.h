@@ -21,7 +21,7 @@ void droid_ft8_settings(int depth, int fmin, int fmax, int rx_hz, const char *my
 /* each slot also saved as a WAV (12 kHz mono, WSJT-X's yymmdd_hhmmss.wav) into dir; NULL or "" stops */
 void droid_ft8_save_slots(const char *dir);
 
-/* The decodes after `after` (0 = all kept), one per line: "<n>\t<slot hhmmss>\t<snr>\t<dt>\t<freq>\t<text>\t<ap>\n",
+/* The decodes after `after` (0 = all kept), one per line: "<n>\t<slot hhmmss>\t<snr>\t<dt>\t<freq>\t<text>\t<ap>\t<FT8|FT4|FT2>\n",
  * as many whole lines as fit in buf. Returns the last n written (after, if none). */
 uint64_t droid_ft8_lines(uint64_t after, char *buf, int size);
 

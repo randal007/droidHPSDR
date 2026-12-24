@@ -422,7 +422,7 @@ private fun NavtexMap(version: Int, o: Navtex.Opts, now: Long, read: (String) ->
     }
     // from a message to its mark, and from a tapped mark to its message
     LaunchedEffect(focus, load) { if (focus != null && about[state.picked]?.second?.id != focus) about.entries.filter { it.value.second?.id == focus }.minByOrNull { it.key.length }?.let { state.picked = it.key } }
-    LaunchedEffect(state.picked) { state.picked?.let { about[it] }?.let { Navtex.focus = it.second?.id } }
+    LaunchedEffect(state.picked) { state.picked?.let { about[it] }?.let { if (it.second != null || !Navtex.only) Navtex.focus = it.second?.id } }     // its station, with only one message on it: that stays
     Box(Modifier.fillMaxSize().clipToBounds()) {
         WorldMap(state, scene, bottom = LEGEND) { m -> (about[m.id]?.first ?: "") + far(scene.home, m.place) }
         if (load == MapData.Load.FAILED) Text("The map couldn't be loaded.", color = Amb, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))

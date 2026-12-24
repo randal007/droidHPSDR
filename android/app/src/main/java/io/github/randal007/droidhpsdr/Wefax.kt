@@ -413,7 +413,7 @@ internal object Wefax {
             if (g.size < c.rows * WefaxText.W) null else g.also { loaded.put(k, it) }
         } catch (e: IOException) { Log.e("droidHPSDR", "wefax: $e"); null }
     }
-    private val thumbs = LruCache<String, Bitmap>(120)
+    private val thumbs = object : LruCache<String, Bitmap>(32 shl 20) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
     val thumbed = mutableIntStateOf(0)
     fun thumb(id: String): Bitmap? = thumbs.get(id) ?: BitmapFactory.decodeFile(small(id).path)?.also { thumbs.put(id, it) }
 

@@ -241,7 +241,7 @@ internal object Dsc {
     private val alert = DscAlert()
     private val ringer = Executors.newSingleThreadExecutor { Thread(it, "dsc-sound").apply { isDaemon = true } }
     /** On the air, or an open microphone could put it there. */
-    fun hushed(): Boolean = Tx.v.value.let { v -> intArrayOf(Tx.ON_AIR, Tx.PTT, Tx.SCREEN_PTT, Tx.RADIO_PTT, Tx.TUNE, Tx.VOX).any { v[it] != 0.0 } }
+    fun hushed(now: DoubleArray = Tx.v.value): Boolean = now.let { v -> intArrayOf(Tx.ON_AIR, Tx.PTT, Tx.SCREEN_PTT, Tx.RADIO_PTT, Tx.TUNE, Tx.VOX).any { v[it] != 0.0 } }
     fun ring(why: String) {
         if (hushed()) return
         ringer.execute {
