@@ -559,3 +559,35 @@ internal class DscScan {
     /** The radio couldn't go yet (transmitting): the wait starts again. */
     fun put(now: Long) { since = now }
 }
+
+/** Which distress calls sound: a checked one about a ship that hasn't been told of in the last hour; not its repeats, answers or relays. No Android, no clock of its own. */
+internal class DscAlert {
+    private val told = HashMap<String, Long>()              // the ship in distress; its last call
+    private fun ship(c: DscCall) = (c.ship ?: c.from)?.mmsi ?: "?"
+    private fun counts(c: DscCall) = c.cat == DscCall.Cat.DISTRESS && c.heard.ok && !c.test
+    /** Out of the log: told already. */
+    fun old(c: DscCall) { if (counts(c)) { if (c.cancel) told.remove(ship(c)) else told[ship(c)] = c.ms } }
+    /** hushed: transmitting. Then the next repeat sounds. */
+    fun sounds(c: DscCall, now: Long, hushed: Boolean): Boolean {
+        if (!counts(c)) return false
+        if (c.cancel) { told.remove(ship(c)); return false }
+        val new = told[ship(c)].let { it == null || c.ms - it > 3_600_000 }
+        if (new && hushed) return false
+        told[ship(c)] = maxOf(c.ms, told[ship(c)] ?: 0)
+        return new && now - c.ms < 300_000
+    }
+
+    companion object {
+        /** Two soft notes, twice: 0.9 s in all. */
+        fun tone(rate: Int): ShortArray {
+            val note = rate * 16 / 100
+            val gap = rate * 26 / 100
+            val out = ShortArray(4 * note + gap)
+            for (k in 0..3) for (i in 0 until note) {
+                val edge = (minOf(i, note - 1 - i) / (rate * 0.025)).coerceAtMost(1.0)
+                out[k * note + (if (k > 1) gap else 0) + i] = (32767 * 0.25 * (0.5 - 0.5 * Math.cos(Math.PI * edge)) * Math.sin(2 * Math.PI * (if (k % 2 == 0) 659.3 else 880.0) * i / rate)).toInt().toShort()
+            }
+            return out
+        }
+    }
+}

@@ -3,7 +3,11 @@ package io.github.randal007.droidhpsdr
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -24,7 +28,7 @@ import kotlin.math.abs
 internal object Dsc {
     enum class View(val label: String) { LIST("List"), SPLIT("Split"), MAP("Map") }
     /** scan: the groups it goes through; dwell: s on each; own: channels of your own. */
-    data class Opts(val big: Boolean = true, val sure: Boolean = false, val tests: Boolean = true, val urgent: Boolean = false, val scan: Set<DscGroup> = setOf(DscGroup.DISTRESS), val dwell: Int = 5, val own: List<Long> = emptyList(), val miles: Boolean = false)
+    data class Opts(val big: Boolean = true, val sure: Boolean = false, val tests: Boolean = true, val urgent: Boolean = false, val scan: Set<DscGroup> = setOf(DscGroup.DISTRESS), val dwell: Int = 5, val own: List<Long> = emptyList(), val miles: Boolean = false, val sound: Boolean = true)
     val DWELLS = listOf(3 to "3 s", 5 to "5 s", 15 to "15 s", 30 to "30 s", 60 to "1 min", 300 to "5 min")
 
     /** What the core says: a call coming in on (Hz, 0 = none), the AF at its bottom, the channels it reads. */
@@ -83,7 +87,7 @@ internal object Dsc {
         val d = Opts()
         opts.value = Opts(p.getBoolean("big", d.big), p.getBoolean("sure", d.sure), p.getBoolean("tests", d.tests), p.getBoolean("urgent", d.urgent),
             p.getString("scan", null)?.split(',')?.mapNotNull { n -> DscGroup.entries.firstOrNull { it.name == n } }?.toSet() ?: d.scan,
-            p.getInt("dwell", d.dwell).takeIf { v -> DWELLS.any { it.first == v } } ?: d.dwell, p.getString("own", "")!!.split(',').mapNotNull { it.toLongOrNull() }, p.getBoolean("miles", d.miles))
+            p.getInt("dwell", d.dwell).takeIf { v -> DWELLS.any { it.first == v } } ?: d.dwell, p.getString("own", "")!!.split(',').mapNotNull { it.toLongOrNull() }, p.getBoolean("miles", d.miles), p.getBoolean("sound", d.sound))
         view.value = View.entries.firstOrNull { it.name == p.getString("view", null) } ?: View.LIST
         cleared = p.getLong("cleared", 0)
     }
@@ -92,7 +96,7 @@ internal object Dsc {
         if (o == was) return
         opts.value = o
         prefs?.edit()?.putBoolean("big", o.big)?.putBoolean("sure", o.sure)?.putBoolean("tests", o.tests)?.putBoolean("urgent", o.urgent)?.putString("scan", o.scan.joinToString(",") { it.name })
-            ?.putInt("dwell", o.dwell)?.putString("own", o.own.joinToString(","))?.putBoolean("miles", o.miles)?.apply()
+            ?.putInt("dwell", o.dwell)?.putString("own", o.own.joinToString(","))?.putBoolean("miles", o.miles)?.putBoolean("sound", o.sound)?.apply()
         if (o.own != was.own && isOpen) tell()
         if (scanning && scanList().isEmpty()) stopScan()
     }
@@ -218,12 +222,39 @@ internal object Dsc {
         calls.add(c)
         val again = calmed?.let { it.first == c.heard.sym.toList() && c.ms - it.second in 0..120_000 } == true
         if (c.cat == DscCall.Cat.DISTRESS && c.heard.ok) { if (!again) alarm = c }
-        else if (c.cat == DscCall.Cat.DISTRESS) say("A distress call, read in part")
+        if (!Radio.playback.value && alert.sounds(c, System.currentTimeMillis(), hushed()) && opts.value.sound) ring("call about ${(c.ship ?: c.from)?.mmsi}")
+        if (c.cat == DscCall.Cat.DISTRESS && !c.heard.ok) say("A distress call, read in part")
         else if (c.cat == DscCall.Cat.URGENCY) say("An urgency call" + if (c.heard.ok) "" else ", read in part")
         if (Radio.playback.value) { demo.add(c.heard.key); return }           // the demo's recording: not the band now
         val f = file ?: return
         val t = DscText.line(c.heard) + "\n"
         disk.execute { try { f.parentFile?.mkdirs(); f.appendText(t) } catch (e: IOException) { Log.e("droidHPSDR", "dsc: $e") } }
+    }
+
+    // ---- the sound of a distress call: on the phone only, like any app's
+    private val alert = DscAlert()
+    private val ringer = Executors.newSingleThreadExecutor { Thread(it, "dsc-sound").apply { isDaemon = true } }
+    /** On the air, or an open microphone could put it there. */
+    fun hushed(): Boolean = Tx.v.value.let { v -> intArrayOf(Tx.ON_AIR, Tx.PTT, Tx.SCREEN_PTT, Tx.RADIO_PTT, Tx.TUNE, Tx.VOX).any { v[it] != 0.0 } }
+    fun ring(why: String) {
+        if (hushed()) return
+        ringer.execute {
+            try {
+                val rate = 48000
+                val x = DscAlert.tone(rate)
+                val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(x.size * 2).build()
+                try {
+                    t.write(x, 0, x.size)
+                    t.play()
+                    val end = SystemClock.elapsedRealtime() + x.size * 1000L / rate + 150
+                    while (SystemClock.elapsedRealtime() < end && !hushed()) Thread.sleep(20)
+                    Log.i("droidHPSDR", "dsc: the distress sound: $why, ${t.playbackHeadPosition} of ${x.size} played")
+                    t.pause()
+                } finally { t.release() }
+            } catch (e: Exception) { Log.e("droidHPSDR", "dsc sound: $e") }          // no sound is no reason to stop
+        }
     }
 
     // ---- what's kept
@@ -240,6 +271,8 @@ internal object Dsc {
             val own = try { nameFile?.takeIf { it.exists() }?.readText()?.let(DscText::names) ?: emptyMap() } catch (_: IOException) { emptyMap() }
             main.post {
                 calls.addAll(0, keep)
+                val now = System.currentTimeMillis()
+                keep.forEach { if (now - it.ms < 3_600_000) alert.old(it) }
                 if (isOpen) { ships = db; named = true }
                 coasts = co
                 if (mine.isEmpty()) { mine = own; ownNames = own.size }

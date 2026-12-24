@@ -256,7 +256,8 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
   "checked" only when nothing else comes near. All of 200 calls right at -6 dB (in 2500 Hz), 96 of 100 at -7, half at -8; all right too with fading (at 10 dB), 70 Hz off tune, a wrong clock or a strong carrier beside it; OpenX6100's gave at most 80 of 100.
   Four hours of noise, Morse, RTTY and speech-like sound: no call. Every channel in the 3 kHz is read at the same time (8414.5 to 8416 kHz: four).
 - **A call:** who calls whom (flag, country, ship or coast station, name), what about, frequencies, position, in one sentence as well; the call it answers or its answer; Listen on the voice frequency, and back. What's read in part shows
-  with question marks and "in part". Repeats are one line. A distress call stays as a red line until it's tapped.
+  with question marks and "in part". Repeats are one line. A distress call stays as a red line until it's tapped;
+  a checked one about a ship not told of in the last hour also sounds on the phone: two soft notes, twice, under a second (Randal, 2026-12-23), never while transmitting or with VOX on.
 - **Names:** OpenX6100's ship list comes with the app (272,403, `assets/dsc/ships.bin`, 7.6 MB; `third_party/openx6100-dsc/README.md` says how to make it anew); your own go first, one by one or from a file.
 - **Scan:** the six distress channels, or any groups; it stays while a call comes in, and stops when you turn the dial. Filter and search. The newest 5000 calls are kept on the phone, distress and urgency for good; export as a table.
 - **Map:** coast stations at their town (629 places, `assets/dsc/coast.txt`), ships where they said they were, a line between the two when both are known.

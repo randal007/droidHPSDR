@@ -91,6 +91,25 @@ internal object DscTextTest {
         s.start(0, 1)
         ck("one channel only", s.step(9000, false, listOf(1L), 3000) == 0L)
 
+        // the sound of a distress call
+        fun sos(ship: Int, ms: Long, ok: Boolean = true) = call(112, 21, 10, 0, ship, 10, 105, 14, 81, 51, 23, 40, 12, 34, 109, 127, ms = ms, ok = ok)
+        fun about(tc: Int, ship: Int, ms: Long, from: Int = 41) = call(116, 112, 0, 22, from, 2, 20, tc, 21, 10, 0, ship, 10, 105, 14, 81, 51, 23, 40, 12, 34, 109, 127, ms = ms)
+        val m = 60_000L
+        DscAlert().let { d ->
+            ck("a distress alert sounds once, not its repeats", d.sounds(sos(1, clock), clock + 7000, false) && (1..4).none { d.sounds(sos(1, clock + it * 7000), clock + it * 7000 + 7000, false) } && !d.sounds(sos(1, clock + 50 * m), clock + 50 * m, false))
+            ck("...nor its answer or relay", about(110, 1, clock).ship?.mmsi == sos(1, clock).ship?.mmsi && !d.sounds(about(110, 1, clock + 51 * m), clock + 51 * m, false) && !d.sounds(about(112, 1, clock + 52 * m), clock + 52 * m, false))
+            ck("another ship does, a relay about one too", d.sounds(sos(2, clock + m), clock + m, false) && d.sounds(about(112, 3, clock + m), clock + m, false) && !d.sounds(sos(3, clock + 2 * m), clock + 2 * m, false))
+            ck("the same ship again after more than an hour", d.sounds(sos(1, clock + 113 * m), clock + 113 * m, false))
+        }
+        DscAlert().let { d ->
+            ck("read in part: no sound, and the whole one after it does", !d.sounds(sos(1, clock, ok = false), clock, false) && d.sounds(sos(1, clock + 7000), clock + 7000, false))
+            ck("safety, urgency, tests: none", !d.sounds(test, clock, false) && !d.sounds(call(116, 110, 0, 22, 41, 2, 20, 109, 126, 126, 126, 126, 126, 126, 126, 127), clock, false))
+            ck("not while transmitting; its repeat after that", !d.sounds(sos(5, clock), clock, true) && d.sounds(sos(5, clock + 7000), clock + 7000, false))
+            ck("not an old one that comes late", !d.sounds(sos(6, clock), clock + 10 * m, false))
+            d.old(sos(7, clock)); ck("not one out of the log", !d.sounds(sos(7, clock + m), clock + m, false))
+        }
+        DscAlert.tone(48000).let { x -> ck("the sound: under a second, soft, no clicks", x.size < 48000 && x.maxOf { abs(it.toInt()) } in 7000..8200 && x.toList().zipWithNext().maxOf { abs(it.first - it.second) } < 1000 && x[0].toInt() == 0, x.size) }
+
         // the files in the app
         fun asset(n: String) = listOf("src/main/assets/dsc/$n", "app/src/main/assets/dsc/$n").map(::File).first { it.exists() }
         val ships = DscShips.open(asset("ships.bin").readBytes())!!
