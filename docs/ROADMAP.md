@@ -8,8 +8,8 @@ next, what's waiting on whom. Session history lives in git and in
 
 *2026-12-23, late:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
 he decides). Built, reviewed twice, seen on the virtual phone: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder, FT4 and FT2 in the
-FT8 app** (APPS-PLAN.md). **CW reader: built 2026-12-24, seen on the virtual phone, not reviewed** (`apps/cwread/`); next its review (from `42039aeb`), all host tests, the install, Randal's decision on the SWR scan. How: docs/BUILDING-AN-APP.md.
-**On the phone and the PC: 48dd030d (2026-12-23, 18:22, link 13).** Newer, not installed: the DSC distress sound, FT4 / FT2, all fixes of the second
+FT8 app, CW reader** (APPS-PLAN.md). All 26 host tests pass (2026-12-24). The Apps box has a Back button at its top (Randal couldn't get out of it). Next: the install, Randal's decision on the SWR scan. How: docs/BUILDING-AN-APP.md.
+**On the phone and the PC: 48dd030d (2026-12-23, 18:22, link 13).** Newer, not installed: the CW reader, the Back button, the DSC distress sound, FT4 / FT2, all fixes of the second
 reviews, Remote trying again when the link drops while the radio starts. **LINK_PROTO is 14 now: app and server go together.** Nothing of the new apps has been on the air:
 Randal's radio test of each, at low drive, is next after the install. Code reviews: round 2 done up to `6ff53d1f` and of the NAVTEX, DSC and WeFax fixes; round 2's own fixes (`6ff53d1f`, `e5d66df0`) are not reviewed.
 
