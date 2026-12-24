@@ -460,7 +460,7 @@ private fun SettingsBox(version: Int, close: () -> Unit) {
         Head("DECODING")
         Toggle("All speeds at once", o.allSpeeds, wide, sub = "off: only the speed you send in") { v -> set { it.copy(allSpeeds = v) } }
         Toggle("Ultra", o.ultra, wide, sub = "an experimental fifth speed, 4 s") { v -> set { it.copy(ultra = v, speed = if (!v && it.speed == 4) 0 else it.speed) } }
-        Toggle("Decode marks", o.marks, wide, sub = "what the decoder tried, on the waterfall; red: decoded") { v -> set { it.copy(marks = v) } }
+        Toggle("Decode marks", o.marks, wide, sub = "brackets on the waterfall where the decoder tries: blue weak, white strong, yellow decoded") { v -> set { it.copy(marks = v) } }
         Head("TIME · now %+.2f s".format(b.drift / 1000.0))
         Toggle("Follow the stations heard", o.timeAuto, wide, sub = "JS8's own clock only") { v -> set { it.copy(timeAuto = v) } }
         Chips {

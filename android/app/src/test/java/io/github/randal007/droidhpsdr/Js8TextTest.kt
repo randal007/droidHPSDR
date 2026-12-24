@@ -93,6 +93,8 @@ fun main() {
     ck("it hears you: also what it sent just before", h.hearsMe.toSet(), setOf(1))
     hear("sx|K1ABC", "s|K1ABC|FN42|3000|-10|1200|0|0|0||", "m|2|4000|-10|0.1|1200|0|0|K1ABC|W9ZZZ|K1ABC: W9ZZZ 73|0|0|0")
     ck("...on another frequency it hasn't: only the old one", h.hearsMe.toSet(), setOf(1)); h.clear(); ck("...cleared", h.hearsMe.size, 0)
+    hear("k|1000|1200|0|0", "k|3000|1210|0|2", "k|4000|1205|0|1", "k|4000|1205|1|0", "k|20000|1200|0|3")
+    ck("decode marks: one for each signal, the best it got", h.marks.map { it.toList() }, listOf(listOf(1000L, 1200L, 0L, 2L), listOf(4000L, 1205L, 1L, 0L), listOf(20000L, 1200L, 0L, 3L)))
     println("JS8 text: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }

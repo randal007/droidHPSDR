@@ -128,7 +128,6 @@ private val APPS = mapOf(
     "nav" to AppCard("NAVTEX", "sea warnings", 0xFF2FB5A6, 0xFF136A66, "M10 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 7v13M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6", built = true),
     "dsc" to AppCard("DSC", "ship calls", 0xFF7F93B5, 0xFF3F506F, "M3 16h18l-2.5 4h-13z M6 16v-5h9l3 5M9 11V6h3v5", built = true),
     "cw" to AppCard("CW reader", "Morse to text", 0xFFFFC93D, 0xFFC08A10, "M3 12h1M8 12h7M19 12h1", built = true),
-    "swr" to AppCard("SWR scan", "antenna check", 0xFFFF7A4D, 0xFFB53A1C, "M4 5c3 0 4 13 8 13S17 5 20 5 M3 20h18"),
     "rec" to AppCard("Recorder", "record what you hear", 0xFFFF4D4D, 0xFF9C1D1D, "M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0",
         fill = "M8.6 12a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0", built = true),
     "chan" to AppCard("Channels", "saved frequencies", 0xFF8D7BFF, 0xFF4A3CB0, "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01", built = true),
@@ -138,7 +137,7 @@ private val APPS = mapOf(
 )
 private val TALK = listOf("ft8", "js8", "psk", "rtty", "oli", "jtty", "wspr", "sstv")
 private val LISTEN = listOf("fax", "nav", "dsc", "cw")
-private val TOOLS = listOf("swr", "rec", "chan", "log")
+private val TOOLS = listOf("rec", "chan", "log")
 private val SOON_C = Color(0xFFFFB341)
 
 /** The app's tile: rounded square, two-colour gradient, white picture. */
@@ -256,7 +255,7 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
                     Spacer(Modifier.width(14.dp))
                     Text(if (view == AppsView.STATION) "My station" else "Apps", color = Txt, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
-                    Text(if (view == AppsView.STATION) "used by every app" else note.ifEmpty { "SOON = not built yet" },
+                    Text(if (view == AppsView.STATION) "used by every app" else note,
                         color = if (note.isNotEmpty() && view == AppsView.GRID) Amb else Dim, fontSize = 10.5.sp)
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 6.dp)) {

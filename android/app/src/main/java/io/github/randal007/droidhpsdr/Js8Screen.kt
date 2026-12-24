@@ -173,6 +173,9 @@ private fun TopBar(freq: Long, now: Long, running: Boolean, version: Int, close:
     }
 }
 
+/** How strong the sync is: weak, medium, strong; decoded (OpenX6100's colours: JS8Call's red is the TX box here). */
+private val MARKS = listOf(Color(0xFF008CA0), Color(0xFF00E6FF), Color.White, Color(0xFFFFD600))
+
 /** The shared waterfall: a tap moves your signal there; a long press picks the station heard there. */
 @Composable
 private fun Waterfall(o: Js8.Opts, version: Int, modifier: Modifier) {
@@ -180,7 +183,7 @@ private fun Waterfall(o: Js8.Opts, version: Int, modifier: Modifier) {
     val sp = Js8Text.SPEEDS[o.speed]
     val marks = remember(version, o.marks) {
         if (!o.marks) emptyList() else b.marks.map { WaterfallMark((it[0] - b.drift) / 1000.0, it[1].toInt(), Js8Text.SPEEDS[Js8Text.speedOf(it[2].toInt())].width,
-            when (it[3].toInt()) { 0 -> Color(0xFF008B8B); 1 -> Color.Cyan; 2 -> Color.White; else -> Color(0xFFFF4D4D) }) }
+            MARKS[it[3].toInt().coerceIn(0, 3)]) }
     }
     AudioWaterfall(AudioWaterfallState.shared, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks,
         onHold = { hz -> b.stations.values.filter { hz - it.hz in -10..Js8Text.SPEEDS[Js8Text.speedOf(it.submode)].width + 10 }.maxByOrNull { it.ms }?.let { Js8.pick(it.call, it.hz) } ?: Js8.say("No station was heard at $hz Hz") },

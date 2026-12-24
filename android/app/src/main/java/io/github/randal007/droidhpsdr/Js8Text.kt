@@ -68,6 +68,14 @@ internal class Js8Book {
         sending = Js8Sending(); switches = emptyMap(); past = null; snapping = false
     }
 
+    /** What the decoder tried. Every pass reports its candidates again: one from moments ago gets the better colour where it is (OpenX6100's mark_show()). */
+    private fun mark(ms: Long, hz: Long, submode: Long, level: Long) {
+        val wide = Js8Text.SPEEDS[Js8Text.speedOf(submode.toInt())].width
+        val i = marks.indexOfLast { it[2] == submode && ms - it[0] in 0..8000 && kotlin.math.abs(it[1] - hz) <= wide / 2 }
+        if (i < 0) { marks.addLast(longArrayOf(ms, hz, submode, level)); while (marks.size > 400) marks.removeFirst() }
+        else if (level > marks[i][3]) marks[i] = longArrayOf(marks[i][0], marks[i][1], submode, level)
+    }
+
     private fun rep(t: String) = t.toIntOrNull()
 
     /** One line. True: it's in here now; false: it's for the app (a notice, a preview, a question). */
@@ -93,7 +101,7 @@ internal class Js8Book {
             "t" -> sending = Js8Sending(n(1), n(2), n(3), l(4), n(5), n(6), s(7) == "1", s(8))
             "a" -> switches = s(1).split(' ').mapNotNull { w -> w.indexOf('=').takeIf { it > 0 }?.let { w.substring(0, it) to w.substring(it + 1) } }.toMap()
             "c" -> { clock = l(1) - now; drift = l(2) }
-            "k" -> { marks.addLast(longArrayOf(l(1), l(2), l(3), l(4))); while (marks.size > 400) marks.removeFirst() }
+            "k" -> mark(l(1), l(2), l(3), l(4))
             "hc" -> { past = Js8Past(s(1), s(2), l(3), l(4), l(5), n(6), rep(s(7)), l(8), s(9), l(10), s(11)); talks = HashMap() }
             "hq" -> past?.let { p -> Js8Past.Talk(s(2), l(3), n(5), s(6) == "1").also { talks[s(1)] = it; p.talks.add(it) } }
             "hl" -> talks[s(1)]?.text?.add(Js8Row(0, l(2), s(5), snr = n(4), flags = n(3)))

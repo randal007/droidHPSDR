@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -209,7 +210,13 @@ fun AudioWaterfall(
                 val back = t0 - m.time
                 if (back > state.seconds || back < -1) continue
                 val yy = y(top) + (back * rows / state.seconds).toFloat() * h
-                drawRect(m.color, Offset(x(m.hz), yy), Size(wide(m.width), 5f))
+                // |-----| as JS8Call draws them, the signal's width
+                val tall = 9.dp.toPx()
+                val thick = 1.7.dp.toPx()
+                val w = wide(m.width)
+                drawRect(m.color, Offset(x(m.hz) - thick / 2, yy), Size(thick, tall))
+                drawRect(m.color, Offset(x(m.hz) + w - thick / 2, yy), Size(thick, tall))
+                drawRect(m.color, Offset(x(m.hz), yy + (tall - thick) / 2), Size(w, thick))
             }
         }
         if (rxHz >= 0) drawRect(Color(0x2E3FD0FF), Offset(x(rxHz), 0f), Size(wide(width), size.height))

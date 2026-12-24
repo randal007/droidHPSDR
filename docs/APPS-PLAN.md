@@ -124,7 +124,7 @@ From OpenX6100 (read in test package 11, 732502ea):
 |---|---|
 | Talk | FT8 / FT4 / FT2, JS8, PSK31, RTTY, Olivia, JTTY, WSPR, SSTV |
 | Listen | WeFax, NAVTEX, DSC, CW reader |
-| Tools | SWR scan, Recorder, Channels, Log (one for all apps) |
+| Tools | Recorder, Channels, Log (one for all apps) |
 
 **Plus a web page card** (Randal agreed 2026-12-06): deskHPSDR's Extras → "User
 defined Window with Webaccess" goes here instead of Extras. The user sets its
@@ -288,7 +288,7 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
   apps and with the screen off. In Remote it records what the phone gets, so PHONE has to be on. An .aac while it records, so a crash loses nothing.
   Play (the live sound is silent meanwhile), jump about, rename, share (`Share.kt`), save a copy, delete. **Not in it:** the X6100 can play a recording on its speaker; here it plays on the phone only.
 
-**SWR scan: researched 2026-12-23, not built; Randal decides** (they're wary of it for the radio's sake, and "we might just delete that app"):
+**SWR scan: left out, its card is gone (Randal, 2026-12-24).** Researched 2026-12-23 (they're wary of it for the radio's sake, and "we might just delete that app"):
 - **What it is:** a carrier stepped across the band into whatever is connected: 50 steps, round and round while it runs. OpenX6100 does it at 5 W and leaves the stepping to the
   X6100's own firmware, which was built for it. The HL2 has nothing like it: we would step the frequency while transmitting.
 - **The risk is real but not measured by anyone:** in the HL2 group (Aug 2025) one owner's HL2, fine with 7 W, "smelled burnt" after a mismatch while
