@@ -61,8 +61,8 @@ internal object Adif {
     // QRZ.com's mark, ADIF's own fields; the log keeps them with what else it has no place for
     private val QRZ = Regex("<QRZCOM_QSO_UPLOAD_(?:STATUS|DATE):\\d+>[^<]*")
     private val PRIVATE = Regex("<(?:QRZCOM|APP)_[^:>]*:\\d+>[^<]*")
-    /** 'Y': it's in the QRZ logbook; 'M': it was, and has been changed here since; ' ': not. */
-    private val MARK = Regex("<QRZCOM_QSO_UPLOAD_STATUS:1>([YM])")
+    private val MARK = Regex("<QRZCOM_QSO_UPLOAD_STATUS:1>([YMN])")
+    /** 'Y': it's in the QRZ logbook; 'M': it was, and has been changed here since; 'N': it may be (no answer came, or all is sent again); ' ': not. */
     fun qrz(q: Qso): Char = if (q.extra.isEmpty()) ' ' else MARK.find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
     fun withQrz(q: Qso, status: Char, day: java.time.LocalDate? = null): Qso = q.copy(extra = q.extra.replace(QRZ, "") +
         (if (status == ' ') "" else "<QRZCOM_QSO_UPLOAD_STATUS:1>$status ") + (day?.let { "<QRZCOM_QSO_UPLOAD_DATE:8>${DAY.format(it)} " } ?: ""))

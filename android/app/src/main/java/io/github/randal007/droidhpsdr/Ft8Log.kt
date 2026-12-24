@@ -74,11 +74,13 @@ internal object Ft8Log {
         version.intValue++
         if (++marked >= 25) flush()                      // not the whole file for every one of thousands
     }
+    /** It went out and no answer came: if it's corrected before the next time, it has to replace. */
+    fun unsureQrz(q: Qso) { val i = at(q); if (i >= 0 && Adif.qrz(all[i]) == ' ') { all[i] = Adif.withQrz(all[i], 'N'); version.intValue++; marked++ } }
     fun now(q: Qso): Qso? = at(q).let { i -> if (i >= 0) all[i] else all.firstOrNull { key(it) == key(q) } }
     /** For another logbook, or one that was emptied: what's marked as there waits again (what was corrected still replaces). */
     fun againQrz(l: List<Qso>) {
         val which = l.mapTo(HashSet()) { key(it) }
-        for (i in all.indices) if (key(all[i]) in which && Adif.qrz(all[i]) == 'Y') all[i] = Adif.withQrz(all[i], ' ')
+        for (i in all.indices) if (key(all[i]) in which && Adif.qrz(all[i]) == 'Y') all[i] = Adif.withQrz(all[i], 'N')
         version.intValue++
         save()
     }
@@ -110,7 +112,7 @@ internal object Ft8Log {
         save()
     }
 
-    fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
+    private fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
     /** Deleted by you, or corrected: the server says the last hour's again at every connect, and they'd be back (code review). */
     private fun dropped(): Set<String> = prefs?.getStringSet("logDropped", null) ?: emptySet()
 

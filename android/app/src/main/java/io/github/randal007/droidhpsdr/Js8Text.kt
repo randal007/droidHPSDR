@@ -71,7 +71,7 @@ internal class Js8Book {
     /** What the decoder tried. Every pass reports its candidates again: one from moments ago gets the better colour where it is (OpenX6100's mark_show()). */
     private fun mark(ms: Long, hz: Long, submode: Long, level: Long) {
         val sp = Js8Text.SPEEDS[Js8Text.speedOf(submode.toInt())]
-        val pass = minOf(8000L, sp.period * 1000L - 1000)          // Turbo's next frame is 6 s on, Ultra's 4
+        val pass = minOf(8000L, sp.period * 500L)          // the passes over one frame; Turbo's next one can come 4 s after the last of them
         val i = marks.indexOfLast { it[2] == submode && ms - it[0] in 0..pass && kotlin.math.abs(it[1] - hz) <= sp.width / 2 }
         if (i < 0) { marks.addLast(longArrayOf(ms, hz, submode, level)); while (marks.size > 400) marks.removeFirst() }
         else if (level > marks[i][3]) marks[i] = longArrayOf(marks[i][0], marks[i][1], submode, level)

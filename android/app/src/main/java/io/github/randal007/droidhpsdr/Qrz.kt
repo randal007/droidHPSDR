@@ -28,7 +28,7 @@ internal object QrzText {
     fun insert(key: String, q: Qso, replace: Boolean) =
         if (replace) form("KEY" to key, "ACTION" to "INSERT", "OPTION" to "REPLACE", "ADIF" to Adif.forQrz(q)) else form("KEY" to key, "ACTION" to "INSERT", "ADIF" to Adif.forQrz(q))
 
-    enum class Got { DONE, THERE, REFUSED, KEY, GONE }
+    enum class Got { DONE, THERE, REFUSED, KEY, GONE, UNSURE }
     /** What came back: "RESULT=OK&LOGID=1&COUNT=1", "RESULT=FAIL&REASON=...". Null: nothing QRZ says. */
     fun got(body: String): Pair<Got, String>? {
         val f = body.trim().split('&').mapNotNull { p -> p.indexOf('=').takeIf { it > 0 }?.let { p.substring(0, it).trim().uppercase() to p.substring(it + 1).trim() } }.toMap()
@@ -71,9 +71,9 @@ internal class QrzUpload(private val post: (String) -> Pair<Int, String>, privat
             if (i > 0) Thread.sleep(gapMs)
             if (stop) return "stopped"
             val q = now(was) ?: run { each(was, QrzText.Got.GONE, ""); null } ?: continue
-            val (st, body) = try { post(QrzText.insert(key, q, Adif.qrz(q) == 'M')) } catch (_: NoInternet) { return "no internet" } catch (e: Exception) { return "QRZ can't be reached: ${e.message ?: "no answer"}" }     // whatever the network throws
+            val (st, body) = try { post(QrzText.insert(key, q, Adif.qrz(q) == 'M')) } catch (_: NoInternet) { return "no internet" } catch (e: Exception) { each(q, QrzText.Got.UNSURE, ""); return "QRZ can't be reached: ${e.message ?: "no answer"}" }     // whatever the network throws
             if (st == 429) return "QRZ wants a pause: try again later"
-            val (g, why) = QrzText.got(body) ?: return "QRZ gave no proper answer ($st): try again later"
+            val (g, why) = QrzText.got(body) ?: run { each(q, QrzText.Got.UNSURE, ""); null } ?: return "QRZ gave no proper answer ($st): try again later"
             if (g == QrzText.Got.KEY) return "QRZ: $why"
             each(q, g, why)
             taken = taken || g != QrzText.Got.REFUSED
@@ -98,7 +98,7 @@ internal object Qrz {
     var refused by mutableStateOf<List<Pair<Qso, String>>>(emptyList()); private set
     private var file: File? = null
     private var job: QrzUpload? = null
-    private val no = HashSet<String>()                 // refused since the app started: they go last, so they never keep the others back
+    private val no = HashSet<String>()                 // refused since the app started, as they were then: they go last, so they never keep the others back
     private var turn = 0                               // an answer for a key that was changed meanwhile isn't shown
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val agent = "droidHPSDR/${BuildConfig.VERSION_NAME}"
@@ -111,7 +111,7 @@ internal object Qrz {
     fun use(t: String) {
         val k = if (t.isBlank()) "" else QrzText.key(t) ?: run { say("That isn't a key: 16 letters and digits, like ABCD-1234-ABCD-1234", true); return }
         if (total > 0) stop()
-        if (k != key) no.clear()
+        if (k != key) { no.clear(); refused = emptyList() }
         key = k
         turn++
         try { file?.let { if (k.isEmpty()) it.delete() else it.writeText(k) } } catch (e: IOException) { say("The key wasn't kept: ${e.message}", true); return }
@@ -149,13 +149,14 @@ internal object Qrz {
         val last = HashSet(no)
         thread {
             // today's first
-            val why = u.run(k, l.sortedWith(compareBy<Qso> { Ft8Log.key(it) in last }.thenByDescending { it.began }), ::now) { q, g, r -> main.post {
+            val why = u.run(k, l.sortedWith(compareBy<Qso> { Adif.forQrz(it) in last }.thenByDescending { it.began }), ::now) { q, g, r -> main.post {
                 done++
                 when (g) {
                     QrzText.Got.DONE -> { new++; Ft8Log.onQrz(q, day) }
                     QrzText.Got.THERE -> { there++; Ft8Log.onQrz(q, day) }
                     QrzText.Got.GONE -> {}
-                    else -> { refused = refused + (q to r); no.add(Ft8Log.key(q)) }
+                    QrzText.Got.UNSURE -> Ft8Log.unsureQrz(q)
+                    else -> if (k == key) { refused = refused + (q to r); no.add(Adif.forQrz(q)) }
                 }
             } }
             main.post {

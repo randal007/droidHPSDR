@@ -38,6 +38,7 @@ fun main() {
     ck("QRZ's mark, and back from the file", Adif.qrz(q) == ' ' && Adif.qrz(up) == 'Y' && Adif.read(Adif.line(up)) == listOf(up) && "<QRZCOM_QSO_UPLOAD_DATE:8>20261224 " in Adif.line(up), up.extra)
     ck("...it doesn't go there", Adif.forQrz(up) == Adif.line(q).trim() && Adif.forQrz(q.copy(extra = "<APP_X_Y:1>1 <CONTEST_ID:2>AB ")).let { "APP_" !in it && "<CONTEST_ID:2>AB " in it })
     ck("...corrected: again; looked at only: not", Adif.qrz(Adif.edited(up, up.copy(name = "Bob"))) == 'M' && Adif.edited(up, q) == up && Adif.qrz(Adif.edited(q, q.copy(name = "Bob"))) == ' ')
+    ck("...maybe there, then corrected: replaces", Adif.withQrz(q, 'N').let { m -> QrzText.waits(m) && Adif.qrz(Adif.edited(m, q.copy(name = "Bob"))) == 'M' && Adif.edited(m, q) == m })
     ck("...what waits", listOf(q, up, Adif.withQrz(q, 'M'), q.copy(hz = 27_265_000, band = 11), q.copy(band = 0, hz = 0), Adif.read(uhf)[0]).map(QrzText::waits) == listOf(true, false, true, false, false, true))
     ck("a key", listOf(" abcd-1234-ab12-cd34 ", "ABCD1234AB12CD34", "ABCD-1234", "").map(QrzText::key) == listOf("ABCD-1234-AB12-CD34", "ABCD-1234-AB12-CD34", null, null))
     ck("what QRZ says", listOf("RESULT=OK&LOGID=130877825&COUNT=1", "LOGID=1&COUNT=1&RESULT=REPLACE\n", "STATUS=FAIL&RESULT=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED=", "RESULT=AUTH", "RESULT=FAIL&REASON=invalid api key ABCD", "RESULT=FAIL&REASON=wrong+station_callsign", "<html>").map { QrzText.got(it)?.first } ==
@@ -50,7 +51,7 @@ fun main() {
     ck("...some were taken: it goes on past a few", run(List(20) { q }, "RESULT=OK", *Array(8) { "RESULT=FAIL&REASON=no" }, "RESULT=OK").let { it.first.isEmpty() && it.second.size == 20 })
     ck("...deleted meanwhile: not sent; corrected meanwhile: as it is now", run(listOf(q, b), "RESULT=OK", now = { if (it == q) null else it.copy(name = "Bob") }).second == listOf(QrzText.Got.GONE, QrzText.Got.DONE) && asked.size == 1 && "Bob" in asked[0])
     ck("whatever the network throws: no crash", QrzUpload({ throw SecurityException("x") }, 0).run("K", listOf(q)) { _, _, _ -> }.isNotEmpty())
-    ck("an answer that isn't QRZ's: nothing is marked", run(listOf(q, b), "<html>").let { it.first.isNotEmpty() && it.second.isEmpty() })
+    ck("an answer that isn't QRZ's: nothing is marked", run(listOf(q, b), "<html>").let { it.first.isNotEmpty() && it.second == listOf(QrzText.Got.UNSURE) })
     println("FT8 log: ${n - bad}/$n")
     if (bad > 0) kotlin.system.exitProcess(1)
 }
