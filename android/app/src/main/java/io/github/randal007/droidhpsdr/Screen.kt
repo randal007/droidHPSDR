@@ -194,7 +194,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                     end = if (pttShown) 152.dp else 10.dp))
             if (pttShown) PttChip(Modifier.align(Alignment.BottomEnd).padding(10.dp))
 
-            if (sheet != Sheet.APPS) CwLine(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(start = 10.dp, end = 10.dp, bottom = if (showChips || pttShown) 62.dp else 10.dp))
+            if (sheet != Sheet.APPS) if (status.rade != 0) RadeLine(Modifier.align(Alignment.BottomCenter).padding(bottom = if (showChips || pttShown) 62.dp else 10.dp))
+            else CwLine(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(start = 10.dp, end = 10.dp, bottom = if (showChips || pttShown) 62.dp else 10.dp))
             if (spotList) SpotList(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 10.dp)) { spotList = false }
             val splitAt by Radio.split.collectAsState()
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -770,7 +771,7 @@ private fun VfoPill(
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Tag(Modes.name(st.mode), Acc, Color(0x293FD0FF), onMode)
+            Tag(Modes.name(st.shown), Acc, Color(0x293FD0FF), onMode)
             Tag(widthLabel(st.filterHigh - st.filterLow), Txt, Color(0x14FFFFFF), onFilter)
         }
         val txOn by Tx.v.collectAsState()
@@ -811,7 +812,7 @@ private fun VfoPanel(freq: Long, st: Status, close: () -> Unit) {
                     Text("A", color = Color(0xFF1A1000), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 FreqText(freq, 30)
-                Tag(Modes.name(st.mode), Acc, Color(0x293FD0FF)) {}
+                Tag(Modes.name(st.shown), Acc, Color(0x293FD0FF)) {}
             }
             Row(
                 Modifier.clip(RoundedCornerShape(8.dp)).clickable { Radio.vfoOp(2) }.padding(vertical = 2.dp),
@@ -1202,10 +1203,11 @@ private fun Status.freq_dummy() = rows / 30   // re-read the stack about once a 
 @Composable
 private fun ModeSheet(st: Status, close: () -> Unit) {
     SheetTitle("Mode")
-    GridButtons(Modes.picker.map { Modes.name(it) }, Modes.name(st.mode), 5) {
+    GridButtons(Modes.picker.map { Modes.name(it) }, Modes.name(st.shown), 5) {
         Radio.setMode(Modes.picker[it])
         close()
     }
+    RadeSettings()
 }
 
 @Composable
@@ -1224,7 +1226,7 @@ private fun SliderSheet(title: String, value: Double, range: ClosedFloatingPoint
 /** deskHPSDR's own filter table for the mode (filter.c): its presets, then Var1/Var2. */
 @Composable
 private fun FilterSheet(st: Status, close: () -> Unit) {
-    SheetTitle("Filter · ${Modes.name(st.mode)}")
+    SheetTitle("Filter · ${Modes.name(st.shown)}")
     if (!Radio.running) {
         Text("Start the radio first.", color = Dim, fontSize = 12.sp)
         return
@@ -1465,6 +1467,10 @@ private fun AboutSheet() {
     )
     Text(
         "Channels and the recorder: after OpenX6100's, by Hany El Imam and Oleg Belousov R1CBU.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
+        "RADE, the digital voice: by David Rowe VK5DGR and Jean-Marc Valin; the C version (rade_c) and the callsign with it from FreeDV by Peter B Marks and Mooneer Salem, BSD 2-Clause; Opus, BSD 3-Clause.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

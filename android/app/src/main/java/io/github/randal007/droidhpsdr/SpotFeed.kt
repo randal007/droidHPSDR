@@ -267,6 +267,8 @@ internal object SpotMode {
         val ssb = if (s.hz < 10_000_000 && s.hz !in 5_200_000..5_500_000) Modes.LSB else Modes.USB
         val cw = if (modeNow == Modes.CWL) Modes.CWL else Modes.CWU
         return when {
+            "RADE" in w || "FREEDV" in w || "RADEV2" in w -> SpotTune(s.hz, Modes.RADE2)
+            "RADEV1" in w -> SpotTune(s.hz, Modes.RADE1)
             "RTTY" in w -> SpotTune(s.hz + RTTY_MARK, Modes.DIGL)
             "FT8" in w -> dial(s.hz, FT8)
             "FT4" in w -> dial(s.hz, FT4)

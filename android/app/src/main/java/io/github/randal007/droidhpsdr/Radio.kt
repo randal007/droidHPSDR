@@ -24,14 +24,17 @@ object Modes {
     const val DIGU = 7
     const val DIGL = 9
     const val SAM = 10
+    const val RADE1 = 21   // rade_mode.h: USB-D for deskHPSDR; Status.mode stays DIGU, Status.shown is these
+    const val RADE2 = 22
+    fun isRade(m: Int) = m == RADE1 || m == RADE2
 
     fun name(m: Int) = when (m) {
         0 -> "LSB"; 1 -> "USB"; 2 -> "DSB"; 3 -> "CWL"; 4 -> "CWU"; 5 -> "FM"; 6 -> "AM"
-        7 -> "USB-D"; 8 -> "SPEC"; 9 -> "LSB-D"; 10 -> "SAM"; 11 -> "DRM"; else -> "?"
+        7 -> "USB-D"; 8 -> "SPEC"; 9 -> "LSB-D"; 10 -> "SAM"; 11 -> "DRM"; RADE1 -> "RADE V1"; RADE2 -> "RADE V2"; else -> "?"
     }
 
     /** The modes offered in the picker, in deskHPSDR's order of use. */
-    val picker = listOf(USB, LSB, CWU, CWL, DIGU, DIGL, AM, SAM, FM)
+    val picker = listOf(USB, LSB, CWU, CWL, DIGU, DIGL, AM, SAM, FM, RADE2, RADE1)
 
     /**
      * How far the passband edges may go, per mode: deskHPSDR's own filter
@@ -143,7 +146,11 @@ data class Status(
     val agc: Int = 3,
     val rows: Long = 0,
     val ritStep: Int = 10,
-)
+    val rade: Int = 0,             // 1 = RADE V1, 2 = V2, over USB-D (Rade.kt)
+) {
+    /** The mode as it's shown, picked and kept: RADE V1 and V2 too. */
+    val shown get() = if (rade != 0 && mode == Modes.DIGU) 20 + rade else mode
+}
 
 /**
  * The app's view of the radio. The frequency is owned here (the UI tunes
@@ -250,6 +257,7 @@ object Radio {
         Navtex.init(ctx)
         Dsc.init(ctx)
         CwReader.init(ctx)
+        Rade.init(ctx)
         Channels.init(ctx)
         Recorder.init(ctx)
         // Screen → Save zoom level: off starts at the default span
@@ -372,9 +380,10 @@ object Radio {
 
     /** deskHPSDR's mode change: the mode brings back its own filter, AGC and step (vfo.c). */
     fun setMode(m: Int) {
-        status.value = status.value.copy(mode = m)
+        val base = if (Modes.isRade(m)) Modes.DIGU else m       // stopped: USB-D; RADE is the running radio's
+        status.value = status.value.copy(mode = base, rade = if (base != m && running) m - 20 else 0)
         if (running) engine.setMode(m) else applyModeFilter()
-        prefs.edit().putInt("mode", m).apply()
+        prefs.edit().putInt("mode", base).apply()
     }
 
     /** The filter this mode had last (deskHPSDR keeps one per mode too), or its default. */
@@ -719,6 +728,8 @@ object Radio {
                         ritStep = if (System.currentTimeMillis() - lastRitMs > 800) a[26].toInt() else status.value.ritStep,
                     )
                     if (rateChanged && Remote.engine != null) fitSpan()   // the server's rate came: span and zoom by it
+                    Rade.poll()
+                    if (Rade.state.value.version != status.value.rade) status.value = status.value.copy(rade = Rade.state.value.version)
                     if (status.value.phase == Phase.RUNNING && ++liveStatus == 10) AppRadio.radioLive()
                     // The radio moves the frequency itself on band changes, A/B swaps and memory
                     // recalls: follow it, unless the user is tuning right now.

@@ -20,7 +20,7 @@ data class Qso(val call: String, val grid: String, val sent: String, val rcvd: S
 /** The log as ADIF, which it's also kept in. Nothing of Android in here: tested on the PC (./gradlew ft8Test). */
 internal object Adif {
     /** The modes ADIF has as a kind of another. */
-    private val KIND = mapOf("JS8" to "MFSK", "FT4" to "MFSK", "FT2" to "MFSK", "PSK31" to "PSK")
+    private val KIND = mapOf("JS8" to "MFSK", "FT4" to "MFSK", "FT2" to "MFSK", "PSK31" to "PSK", "FREEDV" to "DIGITALVOICE")
     private val DAY = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
     private val TIME = DateTimeFormatter.ofPattern("HHmmss", Locale.US)
     private val BANDS = listOf(160 to 1_800..2_000, 80 to 3_500..4_000, 60 to 5_060..5_450, 40 to 7_000..7_300, 30 to 10_100..10_150,

@@ -73,13 +73,13 @@ internal object AppRadio {
         done = true
         val st = Radio.status.value
         if (saved == null || savedOn != engineKey()) {
-            saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB], ritOff && st.ritOn)
+            saved = Saved(Radio.freq.value, st.shown, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB], ritOff && st.ritOn)
             savedOn = engineKey()
         }
         val f = Radio.freq.value
         val to = if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 } else null
         val m = mode(to ?: f)
-        if (st.mode != m) Radio.setMode(m)
+        if (st.shown != m) Radio.setMode(m)
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
         if (ritOff && st.ritOn) { saved?.rit = true; Radio.rit(false) }     // also when what's to be put back is from an app before
@@ -94,7 +94,7 @@ internal object AppRadio {
         val s = saved ?: return
         if (freqs != null || savedOn != engineKey() || !live()) return
         saved = null
-        if (Radio.status.value.mode != s.mode) Radio.setMode(s.mode)
+        if (Radio.status.value.shown != s.mode) Radio.setMode(s.mode)
         // 0..9 presets, 10 Var1, 11 Var2 (setFilter would write Var1: code review 2); even in DIGU (code review)
         if (s.filter in 0..11) Radio.filterPreset(s.filter) else Radio.setFilter(s.lo, s.hi)
         Radio.tune(s.freq.toDouble(), exact = true)
@@ -106,7 +106,7 @@ internal object AppRadio {
     fun radioLive() { main.post { if (freqs != null) setUp() else restore() } }
 
     /** Remote connected or gone: the new engine gets the setup itself; what to put back stays, for the engine it came from. */
-    fun engineChanged() { done = false; setUp() }
+    fun engineChanged() { Rade.engineChanged(); done = false; setUp() }
 }
 
 /** What every app that transmits shares: Transmit must be on (you're asked), and why something wasn't sent. */

@@ -57,6 +57,7 @@
 #include <wdsp.h>
 
 #include "droid_app.h"
+#include "rade_mode.h"
 #include "app_tx.h"
 #include "droid_headless.h"
 
@@ -256,6 +257,7 @@ static void droid_radio_save_now(void) {
   droid_tx_save();
   droid_oc_save();
   droid_midi_save();
+  droid_rade_save();
   saveProperties(props_path);
 }
 
@@ -292,6 +294,7 @@ static void run(const cmd *c) {
     fhist_add(vfo[0].frequency);
     break;
   case CMD_MODE:
+    if (droid_rade_set_mode(c->a)) break;    /* RADE V1 or V2 (apps/rade/rade_mode.h) */
     if (c->a < 0 || c->a >= MODES) break;
     vfo_id_mode_changed(0, c->a);   /* with the mode's own settings (filter, AGC, NR, step) */
     break;
@@ -310,6 +313,7 @@ static void run(const cmd *c) {
   case CMD_BAND:
     if (c->a < 0 || c->a >= BANDS + XVTRS || band_get_band(c->a)->title[0] == 0) break;
     vfo_band_changed(0, c->a);
+    droid_rade_band();
     fhist_add(vfo[0].frequency);
     break;
   case CMD_BANDSTACK:
@@ -347,6 +351,7 @@ static void run(const cmd *c) {
     if (c->b < 0 || c->b >= NUM_OF_MEMORYS) break;
     if (c->a) store_memory_slot(c->b);
     else { recall_memory_slot(c->b); fhist_add(vfo[0].frequency); }
+    droid_rade_memory(c->a, c->b);
     break;
   case CMD_AGC:
     if (c->a < AGC_OFF || c->a > AGC_FAST) break;
@@ -533,6 +538,7 @@ static void *loop(void *arg) {
     droid_midi_poll();            /* the MIDI controllers */
     droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
+    droid_rade_poll();
     app_tx_poll();                /* the apps' overs (FT8, JS8, WSPR) */
     droid_tx_poll();              /* the screen PTT's repeats, the TX timeout */
     droid_hl2_poll();             /* the IO board's detection, for the SDR Device sheet and the server's page */
@@ -704,6 +710,7 @@ setup:
     memRestoreState();
     vfo_restore_state();
     droid_midi_restore();
+    droid_rade_restore();
     if (!have_props && pb) pb_seeded = 1;
     if (!have_props) {
       /* first start: no deskHPSDR settings yet, start where the app was */

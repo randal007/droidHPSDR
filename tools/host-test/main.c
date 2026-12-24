@@ -13,7 +13,11 @@
 #include "wspr_app.h"
 #include "wspr_demod.h"
 #include "apps.h"
-extern int cw_key_down, pa_enabled, mox;
+#include "app_tap.h"
+#include "rade_mode.h"
+#include "radio.h"
+#include "transmitter.h"
+extern int cw_key_down, pa_enabled;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
 /* what goes to the radio while transmitting (run.sh wraps old_protocol.c's function): kept for "cap 0 0", which decodes it as
@@ -51,6 +55,17 @@ static void wcap_say(void) {
   wspr_demod_decode_all(re, im, n, 1500, 110, 20, wcap_got, NULL, NULL);
   printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", wcap_peak, wcap_from - slot, wcap_to - slot, cap_text); fflush(stdout);
 }
+/* "mic 1 0 file": the phone's microphone is that file (48 kHz floats), from its start at every over; "hcap 1 0 file": the
+ * receiver's sound as the apps get it (12 kHz floats) */
+static float *micv; static long mic_n, mic_i;
+float __real_audio_get_next_mic_sample(void);
+float __wrap_audio_get_next_mic_sample(void) {
+  if (!micv) return __real_audio_get_next_mic_sample();
+  if (!radio_is_transmitting()) { mic_i = 0; return 0; }
+  return mic_i < mic_n ? micv[mic_i++] : 0;
+}
+static FILE *hcap;
+static void hcap_got(const float *x, int n, double t0, int fresh) { (void)t0; (void)fresh; fwrite(x, 4, (size_t)n, hcap); }
 void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
   if (cap_on == 3) { float s = i / 8388608.f; double m = hypot(i, q) / 8388608.0; if (m > cap_peak) cap_peak = m; if (m > 0.0001) fcap_loud++; fwrite(&s, 4, 1, fcap); fcap_n++; }
   else if (cap_on == 2) wcap_put(i / 8388608.0, q / 8388608.0);
@@ -184,6 +199,11 @@ int main(int c, char **v) {
     else if (!strcmp(k, "tcimox")) { extern int droid_tci_mox(void *); g_idle_add(droid_tci_mox, GINT_TO_POINTER(f)); }   /* a TCI program's TX */
     else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }
+    else if (!strcmp(k, "mic")) { char *l = rest(); FILE *i = fopen(l, "rb"); static float b[48000 * 40]; mic_n = i ? (long)fread(b, 4, 48000 * 40, i) : 0; if (i) fclose(i); micv = f ? b : NULL; transmitter->local_microphone = f; }
+    else if (!strcmp(k, "hcap")) { char *l = rest(); if (f) { hcap = fopen(l, "wb"); app_tap(TAP_JS8, hcap_got); } else { app_tap(TAP_JS8, NULL); fclose(hcap); printf("@@ heard\n"); fflush(stdout); } }
+    else if (!strcmp(k, "rc")) droid_rade_cmd(rest());
+    else if (!strcmp(k, "rget")) { char s[128]; droid_rade_state(s, sizeof s); droid_status st; droid_get_status(&st); double t[TX_COUNT] = {0}; droid_tx_get(t);
+      printf("@@ mode=%d lo=%d hi=%d filter=%d onair=%.0f rade=%s\n", st.mode, st.filter_low, st.filter_high, st.filter, t[TXS_ON_AIR], s); fflush(stdout); }
     else if (!strcmp(k, "stop")) { droid_radio_stop(); printf("@@ stopped\n"); fflush(stdout); }
     else if (!strcmp(k, "start")) { r = droid_radio_start(&o, msg, sizeof msg); printf("@@ start %d %s\n", r, msg); fflush(stdout); }
   }

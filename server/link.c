@@ -119,6 +119,7 @@
 #include "js8_app.h"
 #include "wspr_app.h"
 #include "apps.h"
+#include "rade_mode.h"
 #include "audio_wf.h"
 
 /* ---- small helpers ---- */
@@ -320,7 +321,7 @@ static struct {
   int learned[MIDI_LEARNED], have_learned, refused;
   char *lists[64 + 16 + 64 + 8];   /* filters per mode, bandstack per band, the rest */
   uint64_t ft8_last, awf_last;     /* the FT8 app: the last decode and waterfall row sent (link 9) */
-  char ft8s[128], ft8t[256];
+  char ft8s[128], ft8t[256], rade[128];
 } sent;
 static long long last_seq;     /* the last command done */
 static long long acked;        /* what status says is done: last_seq, once radio_core.c's loop thread has had
@@ -776,6 +777,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
   else if (!strcmp(name, "js8Cmd")) { NEED(1); dec(a[0]); droid_js8_cmd(a[0]); }   /* js8_app.cpp; transmit.c decides */
   else if (!strcmp(name, "wsprOn")) { NEED(1); droid_wspr_on(I(a, 0)); }
   else if (!strcmp(name, "wsprCmd")) { NEED(1); dec(a[0]); droid_wspr_cmd(a[0]); }   /* wspr_tx.c; transmit.c decides */
+  else if (!strcmp(name, "radeCmd")) { NEED(1); dec(a[0]); droid_rade_cmd(a[0]); }   /* apps/rade/rade_mode.h */
   else if (!strcmp(name, "appOn")) { NEED(2); droid_app_on(a[0], I(a, 1)); }
   else if (!strcmp(name, "appCmd")) { NEED(2); dec(a[1]); droid_app_cmd(a[0], a[1]); }
   else if (!strcmp(name, "xvtrSet")) {
@@ -1015,6 +1017,12 @@ static void send_awf(conn *c) {
 
 static void send_changes(conn *c) {
   send_ft8(c);
+  char ra[128];
+  droid_rade_state(ra, sizeof ra);
+  if (strcmp(ra, sent.rade)) {
+    snprintf(sent.rade, sizeof sent.rade, "%s", ra);
+    put(c, "rade %s", ra);
+  }
   send_events(c, "js8", droid_js8_take());
   send_events(c, "wspr", droid_wspr_take());
   char id[16], app[24];

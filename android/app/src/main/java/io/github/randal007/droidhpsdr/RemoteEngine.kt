@@ -47,7 +47,7 @@ class RemoteEngine private constructor(
 
     companion object {
         const val DROPPED = "The link to the server dropped"
-        const val PROTO = 14   // server/link.h LINK_PROTO
+        const val PROTO = 15   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -267,6 +267,7 @@ class RemoteEngine private constructor(
                         if (appLines.length < 4_000_000) appLines.append(dec(w.getOrElse(2) { "" })).append('\n')
                     }
                     "ft8t" -> ft8Tx = dec(w.getOrElse(1) { "" })
+                    "rade" -> rade = w.drop(1).joinToString(" ")
                     "ft8s" -> ft8St = w.getOrElse(1) { ft8St }
                     "awf" -> synchronized(awfBuf) {
                         val b = try { java.util.Base64.getDecoder().decode(w.getOrElse(1) { "" }) } catch (_: IllegalArgumentException) { ByteArray(0) }
@@ -706,6 +707,9 @@ class RemoteEngine private constructor(
     }
     override fun ft8Take(): String = synchronized(ft8Lines) { ft8Lines.toString().also { ft8Lines.setLength(0) } }
     override fun ft8Status(): String = ft8St
+    @Volatile private var rade = "0"
+    override fun radeState(): String = rade
+    override fun radeCmd(cmd: String) { send("radeCmd", enc(cmd)) }
     @Volatile private var ft8Tx = ""         // the FT8 transmitter (link 10): it runs on the server
     override fun ft8Cmd(cmd: String) { send("ft8Cmd", enc(cmd)) }
     override fun ft8TxState(): String = ft8Tx

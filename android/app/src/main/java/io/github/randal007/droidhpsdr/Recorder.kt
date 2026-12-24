@@ -114,7 +114,7 @@ internal object Recorder {
         if (!Radio.running) { say("The radio isn't running"); return }
         if (engine !== Native && !Radio.phoneAudio.value) { say("In Remote it records what this phone plays: switch PHONE on first"); return }
         if (dir.usableSpace < 200_000_000) { say("The phone is nearly full: nothing recorded"); return }
-        val name = "${DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss", Locale.US).format(LocalDateTime.now())}  ${"%.3f".format(Locale.US, Radio.freq.value / 1e6)} ${Modes.name(Radio.status.value.mode)}"
+        val name = "${DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss", Locale.US).format(LocalDateTime.now())}  ${"%.3f".format(Locale.US, Radio.freq.value / 1e6)} ${Modes.name(Radio.status.value.shown)}"
         since.value = System.currentTimeMillis()
         Native.recOn(true)
         val part = File(dir, "$name.aac")

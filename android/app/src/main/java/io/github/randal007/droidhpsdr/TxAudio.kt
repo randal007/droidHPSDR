@@ -77,7 +77,7 @@ internal fun linToDb(x: Double) = if (x <= 1e-6) -120.0 else 20 * log10(x)
 internal fun dbToLin(db: Double) = 10.0.pow(db / 20)
 
 /** The mode the settings belong to: the TX VFO's (with split it isn't the RX one). */
-private fun txModeName(v: DoubleArray, st: Status) = Modes.name(if (live) v[Tx.TX_MODE].toInt() else st.mode)
+private fun txModeName(v: DoubleArray, st: Status) = Modes.name(if (!live) st.shown else v[Tx.TX_MODE].toInt().let { if (it == Modes.DIGU && st.rade != 0) st.shown else it })
 
 /**
  * A drag that only starts on something to drag: [start] says whether the

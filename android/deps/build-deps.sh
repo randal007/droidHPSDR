@@ -7,6 +7,7 @@
 #   libspecbleach (DL1BZ's fork)  ->  libspecbleach.a  (WDSP sbnr.c, NR4)
 #   libwebsockets (TCI)                        ->  libwebsockets.a
 #   libopus 1.6.1 (remote sound, REMOTE-PLAN section 4) ->  libopus.a
+#   RADE, FreeDV's digital voice (build-rade.sh)  ->  rade.o
 #   WDSP (wdsp-2.20 from upstream deskHPSDR, as its Makefile builds since 2026-12-15)  ->  libwdsp.a
 #
 # Same libraries and versions upstream's build-fftw.sh and update_libs.sh use,
@@ -16,7 +17,7 @@
 # Output:  build-android/arm64-v8a/{fftw-double,fftw-float,wdsp-libs,wdsp}
 # Sources: build-android/src
 #
-# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|lws|opus|wdsp|smoke]
+# Usage:   android/deps/build-deps.sh [all|fftw|rnnoise|specbleach|lws|opus|rade|wdsp|smoke]
 
 set -euo pipefail
 
@@ -171,6 +172,8 @@ build_opus() {
   cmake --install "$SRC/opus-build" >"$SRC/opus-install.log"
 }
 
+build_rade() { "$REPO/android/deps/build-rade.sh" android; }
+
 build_wdsp() {
   log "WDSP ($(basename "$WDSP_DIR"))"
   local obj="$OUT/wdsp/obj"
@@ -211,7 +214,7 @@ summary() {
   log "Result"
   local f
   for f in fftw-double/lib/libfftw3.a fftw-float/lib/libfftw3f.a \
-           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a lws/lib/libwebsockets.a opus/lib/libopus.a wdsp/libwdsp.a; do
+           wdsp-libs/lib/librnnoise.a wdsp-libs/lib/libspecbleach.a lws/lib/libwebsockets.a opus/lib/libopus.a rade/rade.o wdsp/libwdsp.a; do
     if [[ -f "$OUT/$f" ]]; then
       printf '%-34s %6s KB  %s\n' "$f" "$(( $(stat -c %s "$OUT/$f") / 1024 ))" \
         "$("$TC/bin/llvm-readelf" -h "$OUT/$f" | grep -m1 Machine | sed 's/ *Machine: *//')"
@@ -222,13 +225,14 @@ summary() {
 }
 
 case "${1:-all}" in
-  all)        build_fftw; build_rnnoise; build_specbleach; build_lws; build_opus; build_wdsp; build_smoke; summary ;;
+  all)        build_fftw; build_rnnoise; build_specbleach; build_lws; build_opus; build_rade; build_wdsp; build_smoke; summary ;;
   fftw)       build_fftw ;;
   rnnoise)    build_rnnoise ;;
   opus)       build_opus ;;
+  rade)       build_rade ;;
   specbleach) build_specbleach ;;
   lws)        build_lws; summary ;;
   wdsp)       build_wdsp; summary ;;
   smoke)      build_smoke ;;
-  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|lws|opus|wdsp|smoke]" >&2; exit 1 ;;
+  *)          echo "usage: $0 [all|fftw|rnnoise|specbleach|lws|opus|rade|wdsp|smoke]" >&2; exit 1 ;;
 esac

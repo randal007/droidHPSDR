@@ -76,6 +76,8 @@ interface Engine {
     fun ft8Take(): String              // new decodes, a line each: n \t slot hhmmss \t snr \t dt \t Hz \t text \t ap \t mode (a QSO sent again: without the mode)
     fun ft8Cmd(cmd: String)            // the FT8 transmitter (apps/ft8/ft8_tx.h): its parts between tabs
     fun ft8TxState(): String           // what it does, tabs between (Ft8Tx.State)
+    fun radeCmd(cmd: String)           // RADE (apps/rade/rade_mode.h)
+    fun radeState(): String
     fun ft8Status(): String            // on,slots,last count,last ms,level dB,muted
     fun js8On(on: Boolean)
     fun js8Cmd(cmd: String)            // the JS8 app (apps/js8/js8_app.cpp, command()): words between tabs

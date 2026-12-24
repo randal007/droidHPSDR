@@ -76,6 +76,7 @@
 #include "droid_app.h"
 #include "xvtr_band.h"
 #include "app_tx.h"
+#include "rade_mode.h"
 #undef get_band_from_frequency
 
 /* ---- radio.c globals the transmit side uses (radio_state.c has the rest) ---- */
@@ -383,6 +384,26 @@ static void radio_set_mox_now(int state) {
   }
 }
 
+/* RADE (apps/rade): what was said last and the frame that says it's over still go out before the transmitter stops */
+#define RADE_TAIL_US 1500000
+static void radio_graceful_mox_off_complete(void);
+static guint rade_tail;
+static gint64 rade_tail_until;
+static void rade_tail_cancel(void) {
+  if (rade_tail == 0) return;
+  g_source_remove(rade_tail);
+  rade_tail = 0;
+  droid_rade_tx_stop();                        /* talking on: a new over from the next sample */
+}
+static gboolean rade_tail_cb(gpointer data) {
+  (void)data;
+  if (radio_ptt) { rade_tail = 0; droid_rade_tx_stop(); return G_SOURCE_REMOVE; }   /* pressed again */
+  if (!droid_rade_sent() && g_get_monotonic_time() < rade_tail_until) return G_SOURCE_CONTINUE;
+  rade_tail = 0;
+  if (!tx_off_request(TX_OFF_TARGET_MOX, radio_graceful_mox_off_complete)) radio_set_mox_now(0);
+  return G_SOURCE_REMOVE;
+}
+
 static void radio_graceful_mox_off_complete(void) {
   /*
    * Hardware PTT is sampled in the protocol thread before its main-loop
@@ -390,6 +411,7 @@ static void radio_graceful_mox_off_complete(void) {
    * guard interval, keep TX active instead of producing a short RX pulse.
    * (droidHPSDR: no serial CTS footswitch.)
    */
+  if (radio_ptt) droid_rade_tx_stop();         /* RADE's over is over: a new one */
   radio_set_mox_now(radio_ptt ? 1 : 0);
   g_idle_add(ext_vfo_update, NULL);
 }
@@ -406,12 +428,21 @@ void radio_set_mox(int state) {
     // PTT/MOX ON while an OFF operation is pending aborts that operation.
     // Since mox is still physically ON, radio_set_mox_now() performs no
     // RX/TX transition and transmission continues without an RX pulse.
+    if (tx_off_pending_target(TX_OFF_TARGET_MOX)) droid_rade_tx_stop();
     tx_off_cancel_target(TX_OFF_TARGET_MOX);
+    rade_tail_cancel();
     radio_set_mox_now(1);
     return;
   }
   if (mox && radio_mox_uses_speech_audio()) {
     vox_cancel();
+    if (rade_tail != 0) { return; }            /* on its way */
+    if (!tx_off_pending_target(TX_OFF_TARGET_MOX) && droid_rade_tx_end()) {
+      rade_tail_until = g_get_monotonic_time() + RADE_TAIL_US;
+      rade_tail = g_timeout_add(10, rade_tail_cb, NULL);
+      update_slider_mic_gain_btn();
+      return;
+    }
     if (tx_off_request(TX_OFF_TARGET_MOX,
                        radio_graceful_mox_off_complete)) {
       // radio_get_mox() now reports the requested logical OFF state, while
@@ -426,11 +457,12 @@ void radio_set_mox(int state) {
 
 void radio_set_mox_immediate(int state) {
   tx_off_cancel();
+  rade_tail_cancel();
   radio_set_mox_now(state);
 }
 
 int radio_get_mox(void) {
-  return mox && !tx_off_pending_target(TX_OFF_TARGET_MOX);
+  return mox && !tx_off_pending_target(TX_OFF_TARGET_MOX) && rade_tail == 0;
 }
 
 void radio_set_vox(int state) {
@@ -456,6 +488,7 @@ void radio_set_tune(int state) {
   // if state==tune, this function is a no-op
   if (tune != state) {
     tx_off_cancel();
+    rade_tail_cancel();
     vox_cancel();
     if (vox || mox) {
       rxtx(0);

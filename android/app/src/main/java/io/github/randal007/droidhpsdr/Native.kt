@@ -155,6 +155,8 @@ object Native : Engine {
     override external fun ft8Settings(depth: Int, fmin: Int, fmax: Int, rxHz: Int, mycall: String, hiscall: String, hisgrid: String)
     override external fun ft8Take(): String
     override external fun ft8Status(): String
+    override external fun radeCmd(cmd: String)
+    override external fun radeState(): String
     override external fun ft8Cmd(cmd: String)
     override external fun ft8TxState(): String
     override external fun awfTake(): ByteArray

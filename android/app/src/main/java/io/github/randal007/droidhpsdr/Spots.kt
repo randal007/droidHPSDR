@@ -295,7 +295,7 @@ internal object Spots {
         if (why.isNotEmpty()) { Tx.note.value = why to System.currentTimeMillis(); return }
         val t = if (tapMode.value) SpotMode.of(s, BandPlan.segmentAt(Radio.region.value, s.hz)?.kind, st.mode) else SpotTune(s.hz, null)
         Radio.tune(t.hz.toDouble(), exact = true)
-        if (t.mode != null && t.mode != st.mode) Radio.setMode(t.mode)
+        if (t.mode != null && t.mode != st.shown) Radio.setMode(t.mode)
         tappedDial = t.hz
         tapped.value = s to now()
     }

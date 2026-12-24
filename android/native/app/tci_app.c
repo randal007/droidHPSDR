@@ -48,6 +48,7 @@
 
 #include "droid_app.h"
 #include "app_tx.h"
+#include "rade_mode.h"
 
 /* what the TCI page asks for, what runs now (loop thread) */
 static int want_on, want_net, want_port = 40001;
@@ -201,7 +202,7 @@ void droid_tci_drive(double value) {
 static _Atomic double tx_gain = 0.70794578;   /* the TCI page's slider; tci_audio.c itself knows only 0 and -3 dB (deskHPSDR's default) */
 void droid_tci_mic(double *sample) {
   if (app_tx_mic(sample)) return;   /* an app's over (apps/common/app_tx.c) */
-  if (!atomic_load(&keyed)) return;
+  if (!atomic_load(&keyed)) { droid_rade_mic(sample); return; }
   if (!tci_audio_tx_enabled()) {
     tci_get_next_mic_sample(sample);
     return;

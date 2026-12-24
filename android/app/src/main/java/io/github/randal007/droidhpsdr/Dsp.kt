@@ -582,7 +582,7 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
             val wa by Disp.wfAuto.collectAsState()
             Chip("LEVELS", if (pa && wa) "Auto" else "Manual", !(pa && wa), modifier) { open(Sheet.LEVELS) }
         }
-        "MODE" -> Chip("MODE", Modes.name(st.mode), modifier = modifier) { open(Sheet.MODE) }
+        "MODE" -> Chip("MODE", Modes.name(st.shown), modifier = modifier) { open(Sheet.MODE) }
         "AF" -> {
             val vol by Radio.volumeDb.collectAsState()
             Chip("AF", "${((vol + 40) / 40 * 100).roundToInt()}", modifier = modifier) { open(Sheet.AF) }

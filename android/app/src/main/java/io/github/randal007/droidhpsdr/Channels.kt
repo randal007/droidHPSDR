@@ -100,7 +100,7 @@ internal object Channels {
     }
 
     /** What the radio is on now. */
-    fun now() = Radio.status.value.let { Channel("", Radio.freq.value, it.mode, it.filter, it.filterLow, it.filterHigh, it.agc) }
+    fun now() = Radio.status.value.let { Channel("", Radio.freq.value, it.shown, it.filter, it.filterLow, it.filterHigh, it.agc) }
 
     /** "" or why not (as a tap on a spot). */
     fun tune(c: Channel): String {
@@ -118,7 +118,7 @@ internal object Channels {
     // ---- the X6100's names
     private val MODES = listOf("LSB" to Modes.LSB, "USB" to Modes.USB, "LSB-D" to Modes.DIGL, "USB-D" to Modes.DIGU, "CW" to Modes.CWU, "CWR" to Modes.CWL, "AM" to Modes.AM, "NFM" to Modes.FM, "SAM" to Modes.SAM)
     fun text(l: List<Channel>): String = JSONObject().put("version", 1).put("channels", JSONArray().also { a ->
-        for (c in l) a.put(JSONObject().put("name", c.name).put("frequency", c.hz).put("mode", if (c.mode == Modes.SAM) "AM" else MODES.firstOrNull { it.second == c.mode }?.first ?: "USB")
+        for (c in l) a.put(JSONObject().put("name", c.name).put("frequency", c.hz).put("mode", if (c.mode == Modes.SAM) "AM" else if (Modes.isRade(c.mode)) "USB-D" else MODES.firstOrNull { it.second == c.mode }?.first ?: "USB")
             .put("agc", when (c.agc) { 0 -> "OFF"; 1, 2 -> "SLOW"; 4 -> "FAST"; else -> "AUTO" }).put("pre", false).put("att", false)
             .put("filter", c.filter).put("low", c.lo).put("high", c.hi).put("hpsdrAgc", c.agc).put("hpsdrMode", c.mode))
     }).toString(1)
