@@ -45,6 +45,7 @@ internal class Js8Book {
     val rows = java.util.TreeMap<Int, Js8Row>()
     val stations = LinkedHashMap<String, Js8Station>()
     val ever = LinkedHashMap<String, Js8Station>()
+    val hearsMe = HashSet<String>()                   // also those no longer in stations: their messages are still there
     val mail = java.util.TreeMap<Int, Js8Mail>()
     val held = java.util.TreeMap<Int, Js8Mail>()
     val offers = LinkedHashMap<Int, Js8Offer>()
@@ -78,7 +79,7 @@ internal class Js8Book {
             "snapend" -> snapping = false
             "m" -> rows[n(1)] = Js8Row(n(1), l(2), s(10), false, n(3), s(4).toDoubleOrNull() ?: 0.0, s(5).toDoubleOrNull()?.toInt() ?: 0, n(6), n(7), s(8), s(9), n(11), n(12), n(13))
             "i" -> rows[n(1)] = Js8Row(n(1), l(2), s(3), true)
-            "s" -> stations[s(1)] = Js8Station(s(1), s(2), l(3), n(4), n(5), n(6), n(7), l(8), if (n(7) and 4 != 0) n(9) else null, s(10))
+            "s" -> { stations[s(1)] = Js8Station(s(1), s(2), l(3), n(4), n(5), n(6), n(7), l(8), if (n(7) and 4 != 0) n(9) else null, s(10)); if (n(7) and 1 != 0) hearsMe.add(s(1)) }
             "sx" -> stations.remove(s(1))
             "e" -> ever[s(1)] = Js8Station(s(1), s(2), l(3), n(6), flags = if (l(5) > 0) 1 else 0, heardMeMs = l(5), reported = rep(s(7)), now = false)
             "e0" -> ever.clear()
@@ -123,14 +124,14 @@ internal object Js8Text {
 
     /** What the list of everything shows: OpenX6100's Show button (All, No HB, Directed), and CQs and those who hear you by themselves. */
     enum class Show(val label: String) { ALL("All"), NO_HB("No heartbeats"), CQ("CQ"), HEARS_ME("Hears me"), FOR_ME("For me") }
-    /** [hears]: the one who sent it hears you. Yours, and what's to you, always show; the notes only with everything. */
-    fun shows(r: Js8Row, show: Show, hears: Boolean) = when {
+    /** [hears]: the one who sent it hears you; [groups]: yours. Your own, and what's to you, always show; the app's notes with All and No heartbeats. */
+    fun shows(r: Js8Row, show: Show, hears: Boolean, groups: Collection<String>) = when {
         show == Show.ALL || r.tx || !r.info && r.toMe -> true
         r.info -> show == Show.NO_HB
         show == Show.NO_HB -> !r.hb && !r.snrReport
         show == Show.CQ -> r.cq
         show == Show.HEARS_ME -> hears
-        else -> r.group && !r.hb && !r.cq
+        else -> r.to in groups && !r.hb && !r.cq
     }
 
     /** Belongs in the chat with that station or group; "" = everything. */

@@ -73,18 +73,21 @@ fun main() {
     ck("...as ADIF has it", "<MODE:4>MFSK <SUBMODE:3>JS8" in Adif.line(q), true)
     // what the list shows
     val kinds = linkedMapOf("talk" to Js8Row(1, 0, "K1ABC: W9ZZZ HI"), "heartbeat" to Js8Row(2, 0, "", flags = 8), "report" to Js8Row(3, 0, "", flags = 16), "cq" to Js8Row(4, 0, "", flags = 32), "to me" to Js8Row(5, 0, "", flags = 64 + 16),
-        "group" to Js8Row(6, 0, "", flags = 128), "mine" to Js8Row(7, 0, "", flags = 1), "note" to Js8Row(8, 0, "", info = true))
-    fun seen(w: Js8Text.Show, hears: Boolean = false) = kinds.filter { Js8Text.shows(it.value, w, hears) }.keys.joinToString()
+        "group" to Js8Row(6, 0, "", flags = 128, to = "@POTA"), "other group" to Js8Row(9, 0, "", flags = 128, to = "@SKYWARN"), "mine" to Js8Row(7, 0, "", flags = 1), "note" to Js8Row(8, 0, "", info = true))
+    fun seen(w: Js8Text.Show, hears: Boolean = false) = kinds.filter { Js8Text.shows(it.value, w, hears, listOf("@ALLCALL", "@POTA")) }.keys.joinToString()
     ck("shows all", seen(Js8Text.Show.ALL), kinds.keys.joinToString())
-    ck("...no heartbeats", seen(Js8Text.Show.NO_HB), "talk, cq, to me, group, mine, note")
+    ck("...no heartbeats", seen(Js8Text.Show.NO_HB), "talk, cq, to me, group, other group, mine, note")
     ck("...CQ", seen(Js8Text.Show.CQ), "cq, to me, mine")
     ck("...hears me: not", seen(Js8Text.Show.HEARS_ME), "to me, mine")
-    ck("...hears me", seen(Js8Text.Show.HEARS_ME, true), "talk, heartbeat, report, cq, to me, group, mine")
+    ck("...hears me", seen(Js8Text.Show.HEARS_ME, true), "talk, heartbeat, report, cq, to me, group, other group, mine")
     ck("...for me", seen(Js8Text.Show.FOR_ME), "to me, group, mine")
     // frequencies typed
-    ck("kHz, MHz", listOf("14085", "14085.5", "14.085", "7,0355", "", ".", "0").map(OwnFreqs::hz), listOf(14_085_000L, 14_085_500L, 14_085_000L, 7_035_500L, null, null, null))
+    ck("kHz, MHz", listOf("14085", "14085.5", "14.085", "7,0355", "474.2", "", ".", "0", "99").map { t -> OwnFreqs.hz(t) { it in 100_000L..61_440_000L } }, listOf(14_085_000L, 14_085_500L, 14_085_000L, 7_035_500L, 474_200L, null, null, null, null))
     ck("the newest first, each once, eight at most", OwnFreqs.plus((1L..8L).toList(), 9), listOf(9L, 1, 2, 3, 4, 5, 6, 7)); ck("...again", OwnFreqs.plus(listOf(1, 2, 3), 3), listOf(3L, 1, 2))
     ck("CB isn't 10 m", listOf(Ft8Mode.FT8.near(27_265_000)?.first, Ft8Mode.FT4.near(27_265_000)?.first, Ft8Mode.FT8.near(28_074_000)?.first, Ft8Mode.FT8.near(27_900_000)?.first), listOf(11, null, 10, 11))
+    val cb = Qso("K1ABC", "", "", "", 1_700_000_000, 1_700_000_100, 0, 11)
+    ck("an 11 m contact without a frequency keeps its band", Adif.read(Adif.head() + Adif.line(cb)).map { it.band }, listOf(11))
+    ck("...with one it's worked out from that", Adif.line(cb.copy(hz = 27_265_000)).let { ("<BAND" in it) to Adif.read(Adif.head() + it).map { q -> q.band } }, false to listOf(11))
     println("JS8 text: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }

@@ -359,7 +359,7 @@ internal object Js8 {
     /** Another frequency: its own stations and messages; the core sees it move by itself. */
     fun tune(hz: Long) { Radio.tune(hz.toDouble(), exact = true) }
     fun freqName(f: Long): String = (FREQS.firstOrNull { abs(it.hz - f) < 500 }?.name) ?: (GHOSTNET.firstOrNull { abs(it.hz - f) < 500 }?.let { "GhostNet ${it.name}" })
-        ?: Adif.band(f).let { if (it > 0) "$it m" else "" }
+        ?: Adif.bandName(f)
 }
 
 /** Remote connected or gone (Remote.kt, any thread). */

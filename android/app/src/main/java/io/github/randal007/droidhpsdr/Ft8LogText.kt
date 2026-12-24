@@ -28,6 +28,10 @@ internal object Adif {
         6 to 50_000..54_000, 4 to 70_000..71_000, 2 to 144_000..148_000)
     fun band(hz: Long): Int = BANDS.firstOrNull { hz / 1000 in it.second }?.first ?: 0
 
+    /** "20 m", "CB"; "" = not on a band. ADIF has no 11 m: the frequency says it there. */
+    fun bandName(b: Int) = if (b == 11) "CB" else if (b > 0) "$b m" else ""
+    fun bandName(hz: Long) = bandName(band(hz))
+
     fun head() = "droidHPSDR's log\n<ADIF_VER:5>3.1.4 <PROGRAMID:10>droidHPSDR <EOH>\n"
 
     /** Müller: Muller. */
@@ -45,7 +49,7 @@ internal object Adif {
         f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
         if (q.stx > 0) f("STX", "${q.stx}"); f("SRX", q.srx)
         f("QSO_DATE", DAY.format(a)); f("TIME_ON", TIME.format(a)); f("QSO_DATE_OFF", DAY.format(e)); f("TIME_OFF", TIME.format(e))
-        if (q.band > 0 && q.band != 11) f("BAND", "${q.band}m")
+        if (q.band > 0 && !(q.band == 11 && band(q.hz) == 11)) f("BAND", "${q.band}m")
         if (q.hz > 0) f("FREQ", String.format(Locale.US, "%.6f", q.hz / 1e6))
         f("STATION_CALLSIGN", q.me); f("MY_GRIDSQUARE", q.myGrid)
         f("NAME", q.name); f("QTH", q.qth); f("COMMENT", q.comment); f("OPERATOR", q.op)

@@ -134,7 +134,7 @@ private fun FreqBox(close: () -> Unit) {
         @Composable fun row(l: List<Js8.Freq>) = Chips { l.forEach { q -> FreqChip(q.name, q.hz, abs(f - q.hz) < 500) { Js8.tune(q.hz); close() } } }
         Head("JS8CALL"); row(Js8.FREQS)
         Head("GHOSTNET"); row(Js8.GHOSTNET)
-        Note("CB is for listening: the radio doesn't transmit outside the ham bands.")
+        CbNote()
     }
 }
 
@@ -415,7 +415,7 @@ private fun LogEntry(d: Js8LogData) {
     val hz = Radio.freq.collectAsState().value + o.hz
     val done = { Js8.logData = null; if (Js8.logAsk == d.call) Js8.logAsk = null }
     val report = { t: String -> t.filter { it.isDigit() || it in "+-" }.take(3) }
-    Page("Log ${d.call}", done, 640, sub = "${day(d.start)} UTC · ${Adif.band(hz)} m") {
+    Page("Log ${d.call}", done, 640, sub = "${day(d.start)} UTC · ${Adif.bandName(hz)}") {
         if (!d.twoWay) Text("You haven't both been heard in this QSO yet.", color = Amb, fontSize = 11.5.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) { SpotField("Report sent", sent, clean = report, live = true) { sent = it } }

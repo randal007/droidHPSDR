@@ -142,7 +142,7 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         AppIcon(when (m.kind) { TextKind.PSK -> "psk"; TextKind.RTTY -> "rtty"; TextKind.OLIVIA -> "oli" })
         Text(m.kind.title, color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val on = near != null && abs(near.second - freq) < 20
-        Tag("${Adif.band(freq).let { if (it > 0) "$it m · " else "" }}${"%.4f".format(Locale.US, freq / 1e6)}", if (on) Acc else Txt, Modifier.clickable { open(TextBox.BAND) })
+        Tag("${Adif.bandName(freq).let { if (it.isEmpty()) "" else "$it · " }}${"%.4f".format(Locale.US, freq / 1e6)}", if (on) Acc else Txt, Modifier.clickable { open(TextBox.BAND) })
         // a station outside the 3 kHz that shows: the dial, a kilohertz at a time
         Step("−1k") { if (m.state.tx == 0) Radio.tune((Radio.freq.value - 1000).toDouble(), exact = true) }
         Step("+1k") { if (m.state.tx == 0) Radio.tune((Radio.freq.value + 1000).toDouble(), exact = true) }

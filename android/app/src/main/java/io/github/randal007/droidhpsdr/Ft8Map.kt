@@ -258,7 +258,7 @@ internal fun Ft8Map(modifier: Modifier, full: Boolean, freq: Long) {
             val last = Ft8.msgs.lastOrNull()?.slot
             Column(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 8.dp), horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Status("${mode.name}${if (band > 0) " $band m" else ""}${last?.let { " · decoded ${hms(it)}" } ?: ""} · ${shown.heard.size} stations")
+                Status("${mode.name}${if (band > 0) " ${Adif.bandName(band)}" else ""}${last?.let { " · decoded ${hms(it)}" } ?: ""} · ${shown.heard.size} stations")
                 Status("${shown.cq} CQ · ${shown.calling} calling you${shown.dx?.let { " · DX ${it.first} ${km(it.second)}" } ?: ""}")
                 if (psk) Status(when (Ft8Heard.state.collectAsState().value) {
                     LinkState.CONNECTED -> "${shown.hearers.size} heard you · last 15 min"

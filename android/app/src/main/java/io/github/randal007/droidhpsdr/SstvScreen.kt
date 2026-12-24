@@ -229,7 +229,7 @@ private fun Main(now: Long, close: () -> Unit, open: (SstvBox) -> Unit, look: (S
         Back(close)
         AppIcon("sstv")
         Text("SSTV", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Tag("${Adif.band(freq).let { if (it > 0) "$it m · " else "" }}${mhz(freq)}", if (near != null && abs(near.second - freq) < 20) Acc else Txt, Modifier.clickable { open(SstvBox.BAND) })
+        Tag("${Adif.bandName(freq).let { if (it.isEmpty()) "" else "$it · " }}${mhz(freq)}", if (near != null && abs(near.second - freq) < 20) Acc else Txt, Modifier.clickable { open(SstvBox.BAND) })
         Step("−1k") { Sstv.tune(Radio.freq.value - 1000) }
         Step("+1k") { Sstv.tune(Radio.freq.value + 1000) }
         if (st.phase == Phase.RUNNING) Tag(Modes.name(st.mode), if (st.mode == Modes.DIGU || st.mode == Modes.DIGL) Txt else Amb, Modifier.clickable { Sstv.flip() })

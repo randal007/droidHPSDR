@@ -121,7 +121,7 @@ object Ft8 {
         clearList()
         // off the old one's frequency by a little: they've tuned themselves, but a band has one place for each mode
         val to = m.freqs.firstOrNull { it.first == here?.first }
-        if (to != null) Radio.tune(to.second.toDouble(), exact = true) else Ft8Tx.say("${m.name} has no frequency of its own${here?.let { " on ${it.first} m" } ?: " here"}: pick a band")
+        if (to != null) Radio.tune(to.second.toDouble(), exact = true) else Ft8Tx.say("${m.name} has no frequency of its own${here?.let { " on ${Adif.bandName(it.first)}" } ?: " here"}: pick a band")
     }
 
     fun open() {
@@ -308,7 +308,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
             }
         }
         val b = Ft8.bandFreq(freq)
-        Tag("${b?.first?.let { if (it == 11) "CB · " else "$it m · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
+        Tag("${b?.first?.let { "${Adif.bandName(it)} · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
         val mode = Radio.status.collectAsState().value.mode
         Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)
         if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
@@ -473,13 +473,13 @@ private fun BandPicker(freq: Long, close: () -> Unit) {
                                 .clickable { Radio.tune(f.toDouble(), exact = true); Ft8.clearList(); close() }.padding(vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(if (m == 11) "CB" else "$m m", color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(Adif.bandName(m), color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(ft8Mhz(f), color = Dim, fontSize = 10.5.sp)
                         }
                     }
                 }
             }
-            if (mode == Ft8Mode.FT8) Note("CB is for listening: the radio doesn't transmit outside the ham bands.")
+            if (mode == Ft8Mode.FT8) CbNote()
         }
     }
 }

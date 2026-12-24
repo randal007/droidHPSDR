@@ -134,7 +134,7 @@ private fun TopBar(now: Long, version: Int, close: () -> Unit, open: (JttyBox) -
         AppIcon("jtty")
         Text("JTTY", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val on = JttyText.BANDS.any { abs(it.second - freq) < 20 }
-        Tag("${Adif.band(freq).let { if (it > 0) "$it m · " else "" }}${"%.4f".format(Locale.US, freq / 1e6)}", if (on) Acc else Amb, Modifier.clickable { open(JttyBox.BAND) })
+        Tag("${Adif.bandName(freq).let { if (it.isEmpty()) "" else "$it · " }}${"%.4f".format(Locale.US, freq / 1e6)}", if (on) Acc else Amb, Modifier.clickable { open(JttyBox.BAND) })
         // a contest spreads up the band
         Step("−1k") { Jtty.tune(Radio.freq.value - 1000) }
         Step("+1k") { Jtty.tune(Radio.freq.value + 1000) }

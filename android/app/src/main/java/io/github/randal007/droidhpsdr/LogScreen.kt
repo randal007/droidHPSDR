@@ -117,7 +117,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 Text(Ft8Log.error.ifEmpty { note.ifEmpty { "${list.size} QSO${if (list.size == 1) "" else "s"} · $stations station${if (stations == 1) "" else "s"}" } },
                     color = if (Ft8Log.error.isNotEmpty()) Amb else if (note.isNotEmpty()) Grn else Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Search(words) { words = it; note = "" }
-                SmallButton(if (mode.isEmpty() && band == 0) "Filter" else listOf(mode, if (band > 0) "$band m" else "").filter { it.isNotEmpty() }.joinToString(" "), on = mode.isNotEmpty() || band > 0) { filter = true }
+                SmallButton(if (mode.isEmpty() && band == 0) "Filter" else listOf(mode, Adif.bandName(band)).filter { it.isNotEmpty() }.joinToString(" "), on = mode.isNotEmpty() || band > 0) { filter = true }
                 if (map) SmallButton("Map", on = onMap) { onMap = !onMap }
                 SmallButton("Add") { new = true }
                 SmallButton("•••") { more = true }
@@ -131,7 +131,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     items(list) { q ->
                         Row(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x0DFFFFFF)).clickable { edit = q }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            listOf(Adif.typed(q.began).replace(" ", "  "), q.call, q.name, q.grid.take(6), q.mode, if (q.band > 0) "${q.band} m" else "", q.sent.replace('-', '−') + (if (q.stx > 0) " %03d".format(q.stx) else ""), q.rcvd.replace('-', '−') + (if (q.srx.isNotEmpty()) " ${q.srx}" else ""),
+                            listOf(Adif.typed(q.began).replace(" ", "  "), q.call, q.name, q.grid.take(6), q.mode, Adif.bandName(q.band), q.sent.replace('-', '−') + (if (q.stx > 0) " %03d".format(q.stx) else ""), q.rcvd.replace('-', '−') + (if (q.srx.isNotEmpty()) " ${q.srx}" else ""),
                                 if (q.hz > 0) "%.4f".format(Locale.US, q.hz / 1e6) else "", listOf(q.qth, q.comment).filter { it.isNotEmpty() }.joinToString(" · ")).forEachIndexed { i, t ->
                                 Text(t, color = if (i == 1) Acc else if (i == 9) Dim else Txt, fontSize = 12.5.sp, fontWeight = if (i == 1) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = (if (i < w.size) Modifier.width(w[i].dp) else Modifier.weight(1f)).padding(end = 4.dp))
@@ -145,7 +145,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
             Head("MODE")
             Chips { all.map { it.mode }.distinct().sorted().forEach { m -> SmallButton(m, on = m == mode) { mode = if (m == mode) "" else m } } }
             Head("BAND")
-            Chips { all.map { it.band }.distinct().filter { it > 0 }.sortedDescending().forEach { b -> SmallButton("$b m", on = b == band) { band = if (b == band) 0 else b } } }
+            Chips { all.map { it.band }.distinct().filter { it > 0 }.sortedDescending().forEach { b -> SmallButton(Adif.bandName(b), on = b == band) { band = if (b == band) 0 else b } } }
         }
         if (more) Page("Log", { more = false }, 560) {
             Btn(if (list.size == all.size) "Export everything as ADIF" else "Export these ${list.size} as ADIF", LogC, false, Modifier.fillMaxWidth()) {
@@ -199,7 +199,7 @@ internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null) {
     val t = Adif.typed(at)
     val same = was.hz > 0 && mhz == "%.4f".format(Locale.US, was.hz / 1e6)      // the box shows 100 Hz steps: not touched, it stays to the hertz
     val hz = if (same) was.hz else mhz.toDoubleOrNull()?.let { Math.round(it * 1e6) } ?: 0
-    val bad = when { call.length < 3 -> "a callsign"; t == null -> "a time like 2026-12-23 18:05"; mhz.isNotEmpty() && Adif.band(hz) == 0 && !(same && q != null) -> "a frequency in a ham band, MHz"; mode.isBlank() -> "a mode"; else -> "" }
+    val bad = when { call.length < 3 -> "a callsign"; t == null -> "a time like 2026-12-23 18:05"; mhz.isNotEmpty() && Adif.band(hz) == 0 && !(same && q != null) -> "a frequency in a ham band or CB, MHz"; mode.isBlank() -> "a mode"; else -> "" }
     fun save() {
         if (t == null || bad.isNotEmpty()) return
         // the minute isn't changed: the seconds stay, and with them what makes it that contact
@@ -252,7 +252,7 @@ private fun LogMap(list: List<Qso>, modifier: Modifier) {
     Box(modifier.clipToBounds()) {
         WorldMap(logMap, scene, bottom = KEYS) { m ->
             val l = by[m.id] ?: emptyList()
-            "${m.id}  ${l.firstOrNull()?.name ?: ""}  ${l.size} QSO${if (l.size == 1) "" else "s"}: ${l.map { "${it.mode} ${it.band} m" }.distinct().take(4).joinToString(", ")}  ${m.place.where}" +
+            "${m.id}  ${l.firstOrNull()?.name ?: ""}  ${l.size} QSO${if (l.size == 1) "" else "s"}: ${l.map { "${it.mode} ${Adif.bandName(it.band)}" }.distinct().take(4).joinToString(", ")}  ${m.place.where}" +
                 (scene.home?.let { h -> MapData.distance(h, m.place).let { "  ${Wspr.far(it.first)}  az ${it.second.roundToInt() % 360}" } } ?: "")
         }
         if (load == MapData.Load.FAILED) Text("The map couldn't be loaded.", color = Amb, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))

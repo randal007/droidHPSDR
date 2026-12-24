@@ -119,7 +119,7 @@ internal fun Js8Screen(close: () -> Unit) {
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().background(Panel)) {
-                    if (chat.isEmpty()) Activity(Modifier.weight(1f), version, o, now) else Talk(Modifier.weight(1f), version, chat, now) { box = it }
+                    if (chat.isEmpty()) Activity(Modifier.weight(1f), version, o, now, typing) else Talk(Modifier.weight(1f), version, chat, now) { box = it }
                     Offers(version, chat)
                     Strip(version, chat, o, now)
                     Compose(chat) { box = it }
@@ -197,7 +197,7 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { MapData.load(ctx) }              // the distances need it too
     val list = remember(version, by, Js8.ever, load, o.miles, Js8.me(), Js8.grid()) { Js8Stations.sorted(by) }
-    val groups = remember(o.groups) { (listOf("@ALLCALL") + o.groups.split(' ', ',').filter { it.length > 1 && it.startsWith("@") }).distinct() }
+    val groups = remember(o.groups) { groupsOf(o) }
     Column(modifier) {
         Row(Modifier.fillMaxWidth().height(26.dp).clickable(onClick = sort).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Head("${list.count { it.s.now }.let { if (it == 1) "1 STATION" else "$it STATIONS" }}${if (Js8.ever) " · ALL TIME" else ""}")
@@ -240,15 +240,18 @@ private fun ChatRow(badge: String, name: String, sub: String, time: String, unre
 
 private fun utc(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).let { "%02d:%02d".format(it.hour, it.minute) }
 
+private fun groupsOf(o: Js8.Opts) = (listOf("@ALLCALL") + o.groups.split(' ', ',').filter { it.length > 1 && it.startsWith("@") }).distinct()
+
 /** Everything heard, a line each, the newest at the bottom; a tap opens that station's chat. */
 @Composable
-private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long) {
+private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long, typing: Boolean) {
     val minute = now / 60_000
     val show by Js8.show.collectAsState()
     val kept = remember(version, o.msgKeep, minute) { Js8.book.rows.values.filter { o.msgKeep == 0 || now + Js8.book.clock - it.ms < o.msgKeep * 60_000L }.reversed() }
-    val rows = remember(kept, version, show) { kept.filter { r -> Js8Text.shows(r, show, Js8.book.stations[r.from]?.heardMe == true) } }
+    val groups = remember(o.groups) { groupsOf(o) }
+    val rows = remember(kept, version, show, groups) { kept.filter { r -> Js8Text.shows(r, show, r.from in Js8.book.hearsMe, groups) } }
     Column(modifier) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (!typing) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (s in Js8Text.Show.entries) Text(s.label, color = if (s == show) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (s == show) Color(0xFF0E3B31) else Color(0x0EFFFFFF)).clickable { Js8.setShow(s) }.padding(horizontal = 12.dp, vertical = 7.dp))
     }
