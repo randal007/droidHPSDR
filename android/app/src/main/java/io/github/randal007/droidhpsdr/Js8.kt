@@ -27,7 +27,7 @@ internal object Js8 {
     class Freq(val name: String, val hz: Long)
     /** JS8Call's frequencies, and GhostNet's (s2underground/GhostNet 1.5). */
     val FREQS = listOf(Freq("160 m", 1_842_000), Freq("80 m", 3_578_000), Freq("40 m", 7_078_000), Freq("30 m", 10_130_000), Freq("20 m", 14_078_000),
-        Freq("17 m", 18_104_000), Freq("15 m", 21_078_000), Freq("12 m", 24_922_000), Freq("10 m", 28_078_000), Freq("6 m", 50_318_000))
+        Freq("17 m", 18_104_000), Freq("15 m", 21_078_000), Freq("12 m", 24_922_000), Freq("10 m", 28_078_000), Freq("6 m", 50_318_000), Freq("CB", 27_245_000))
     val GHOSTNET = listOf(Freq("80 m", 3_575_000), Freq("40 m", 7_107_000), Freq("20 m", 14_107_000))
     val KEEP = listOf(15 to "15 min", 30 to "30 min", 60 to "1 hour", 120 to "2 hours", 360 to "6 hours", 0 to "always")
     val MSG_KEEP = listOf(0 to "all", 15 to "15 min", 30 to "30 min", 60 to "1 hour", 120 to "2 hours")
@@ -41,7 +41,7 @@ internal object Js8 {
         val speed: Int = 0, val hz: Int = 1500, val hold: Boolean = false, val allSpeeds: Boolean = true, val ultra: Boolean = false, val marks: Boolean = false,
         val timeAuto: Boolean = true, val hbMin: Int = 30, val cqMin: Int = 1, val relay: Boolean = true, val keep: Int = 60, val msgKeep: Int = 0, val miles: Boolean = false,
         val info: String = "", val status: String = STATUS, val groups: String = "", val alerts: Int = BEEP or TO_ME or INBOX, val words: String = "",
-        val askLog: Boolean = true, val custom: Long = 0, val pota: String = "", val sota: String = "", val at: Int = 0, val op: String = "",
+        val askLog: Boolean = true, val pota: String = "", val sota: String = "", val at: Int = 0, val op: String = "",
         val spotMode: String = "DATA", val spotNote: String = "", val spotHz: Long = 0, val spotTyped: Boolean = false,
     )
     const val STATUS = "IDLE <MYIDLE> VERSION <MYVERSION>"
@@ -97,9 +97,10 @@ internal object Js8 {
             p.getInt("speed", d.speed).coerceIn(0, 4), p.getInt("hz", d.hz), p.getBoolean("hold", d.hold), p.getBoolean("allSpeeds", d.allSpeeds), p.getBoolean("ultra", d.ultra),
             p.getBoolean("marks", d.marks), p.getBoolean("timeAuto", d.timeAuto), p.getInt("hbMin", d.hbMin), p.getInt("cqMin", d.cqMin), p.getBoolean("relay", d.relay),
             p.getInt("keep", d.keep), p.getInt("msgKeep", d.msgKeep), p.getBoolean("miles", d.miles), p.getString("info", d.info)!!, p.getString("status", d.status)!!,
-            p.getString("groups", d.groups)!!, p.getInt("alerts", d.alerts), p.getString("words", d.words)!!, p.getBoolean("askLog", d.askLog), p.getLong("custom", d.custom),
+            p.getString("groups", d.groups)!!, p.getInt("alerts", d.alerts), p.getString("words", d.words)!!, p.getBoolean("askLog", d.askLog),
             p.getString("pota", d.pota)!!, p.getString("sota", d.sota)!!, p.getInt("at", d.at), p.getString("op", d.op)!!,
             p.getString("spotMode", d.spotMode)!!, p.getString("spotNote", d.spotNote)!!, p.getLong("spotHz", d.spotHz), p.getBoolean("spotTyped", d.spotTyped))
+        p.getLong("custom", 0).let { if (it > 0) { OwnFreqs.add("js8", it); p.edit().remove("custom").apply() } }      // it had one of its own before
         view.value = View.entries.firstOrNull { it.name == p.getString("view", null) } ?: View.CHAT
         show.value = Js8Text.Show.entries.firstOrNull { it.name == p.getString("show", null) } ?: Js8Text.Show.ALL
         sort.value = Sort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: Sort.TIME
@@ -118,7 +119,7 @@ internal object Js8 {
             putInt("speed", v.speed); putInt("hz", v.hz); putBoolean("hold", v.hold); putBoolean("allSpeeds", v.allSpeeds); putBoolean("ultra", v.ultra); putBoolean("marks", v.marks)
             putBoolean("timeAuto", v.timeAuto); putInt("hbMin", v.hbMin); putInt("cqMin", v.cqMin); putBoolean("relay", v.relay); putInt("keep", v.keep); putInt("msgKeep", v.msgKeep)
             putBoolean("miles", v.miles); putString("info", v.info); putString("status", v.status); putString("groups", v.groups); putInt("alerts", v.alerts); putString("words", v.words)
-            putBoolean("askLog", v.askLog); putLong("custom", v.custom); putString("pota", v.pota); putString("sota", v.sota); putInt("at", v.at); putString("op", v.op)
+            putBoolean("askLog", v.askLog); putString("pota", v.pota); putString("sota", v.sota); putInt("at", v.at); putString("op", v.op)
             putString("spotMode", v.spotMode); putString("spotNote", v.spotNote); putLong("spotHz", v.spotHz); putBoolean("spotTyped", v.spotTyped)
         }?.apply()
         if (isOpen) { val a = core(was).toMap(); core(v).forEach { (k, x) -> if (a[k] != x) cmd("set", k, x) } }
@@ -142,9 +143,8 @@ internal object Js8 {
         if (isOpen) return
         isOpen = true
         start()
-        val own = { listOf(opts.value.custom).filter { it > 0 } }
         // your own one is gone to only on a band where JS8 has none (60 m, 2 m)
-        AppRadio.open(also = { GHOSTNET.map { it.hz } + own() }) { FREQS.map { it.hz } + own().filter { o -> FREQS.none { abs(it.hz - o) < 1_500_000 } } }
+        AppRadio.open(also = { GHOSTNET.map { it.hz } }, own = "js8") { FREQS.map { it.hz } }
     }
 
     private fun start() {

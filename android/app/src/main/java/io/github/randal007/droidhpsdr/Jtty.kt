@@ -55,7 +55,7 @@ internal object Jtty {
         qso.me = Spots.call.value.trim().uppercase()
         begin()
         // back to where you were on that band. No few kHz of leeway instead: FT8 is that close to it on 80 and 160 m
-        AppRadio.open(near = 20) { JttyText.BANDS.map { (_, f) -> if (Adif.band(f) == Adif.band(qso.dial)) qso.dial else f } }
+        AppRadio.open(near = 20, own = "jtty") { JttyText.BANDS.map { (_, f) -> if (Adif.band(f) == Adif.band(qso.dial)) qso.dial else f } }
     }
     private fun begin() { tx = 0; dial = 0L; engine.appOn(ID, true) }
     fun close() {

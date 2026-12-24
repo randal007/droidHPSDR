@@ -129,23 +129,12 @@ private fun chatless(c: String) = c.isEmpty() || c.startsWith("@")
 @Composable
 private fun FreqBox(close: () -> Unit) {
     val f by Radio.freq.collectAsState()
-    val o by Js8.opts.collectAsState()
     Page("Frequencies", close, 640) {
-        @Composable fun row(l: List<Js8.Freq>) = Chips {
-            l.forEach { q ->
-                val on = abs(f - q.hz) < 500
-                Column(Modifier.clip(RoundedCornerShape(10.dp)).background(if (on) Acc.copy(alpha = 0.22f) else Color(0x12FFFFFF)).border(1.dp, if (on) Acc.copy(alpha = 0.6f) else Color.Transparent, RoundedCornerShape(10.dp))
-                    .clickable { Js8.tune(q.hz); close() }.padding(horizontal = 18.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(q.name, color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("%.3f".format(Locale.US, q.hz / 1e6), color = Dim, fontSize = 10.5.sp)
-                }
-            }
-        }
+        OwnFreqRow("js8", Js8::say, Js8::tune, close)
+        @Composable fun row(l: List<Js8.Freq>) = Chips { l.forEach { q -> FreqChip(q.name, q.hz, abs(f - q.hz) < 500) { Js8.tune(q.hz); close() } } }
         Head("JS8CALL"); row(Js8.FREQS)
-        Head("GHOSTNET"); row(Js8.GHOSTNET + listOf(o.custom).filter { it > 0 }.map { Js8.Freq("yours", it) })
-        SpotField("Your own, kHz", if (o.custom > 0) "%.1f".format(Locale.US, o.custom / 1e3) else "", number = true, clean = { t -> t.filter { it.isDigit() || it == '.' }.take(9) }) { t ->
-            if (t.isEmpty()) Js8.set(o.copy(custom = 0)) else Aprs.hz(t)?.let { Js8.set(Js8.opts.value.copy(custom = it)); Js8.tune(it) }
-        }
+        Head("GHOSTNET"); row(Js8.GHOSTNET)
+        Note("CB is for listening: the radio doesn't transmit outside the ham bands.")
     }
 }
 

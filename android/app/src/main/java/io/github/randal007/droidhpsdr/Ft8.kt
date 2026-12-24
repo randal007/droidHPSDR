@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,7 +128,7 @@ object Ft8 {
         if (isOpen) return
         isOpen = true
         start()
-        AppRadio.open(near = 1500) { mode.value.freqs.map { it.second } }
+        AppRadio.open(near = 1500, own = "ft8") { mode.value.freqs.map { it.second } }
     }
 
     fun close() {
@@ -305,7 +308,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
             }
         }
         val b = Ft8.bandFreq(freq)
-        Tag("${b?.first?.let { "$it m · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
+        Tag("${b?.first?.let { if (it == 11) "CB · " else "$it m · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
         val mode = Radio.status.collectAsState().value.mode
         Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)
         if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
@@ -451,11 +454,15 @@ private fun BottomRow(view: Ft8.View, log: () -> Unit, band: () -> Unit) {
 @Composable
 private fun BandPicker(freq: Long, close: () -> Unit) {
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close), contentAlignment = Alignment.Center) {
-        Column(Modifier.glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(14.dp),
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close).imePadding(), contentAlignment = Alignment.Center) {
+        Column(Modifier.glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(14.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val mode by Ft8.mode.collectAsState()
-            Text("${mode.name} frequencies", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Row(Modifier.width(498.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${mode.name} frequencies", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                SmallButton("Close", onClick = close)
+            }
+            Column(Modifier.width(498.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { OwnFreqRow("ft8", Ft8Tx::say, { Radio.tune(it.toDouble(), exact = true); Ft8.clearList() }, close) }
             mode.freqs.chunked(6).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEach { (m, f) ->
@@ -466,12 +473,13 @@ private fun BandPicker(freq: Long, close: () -> Unit) {
                                 .clickable { Radio.tune(f.toDouble(), exact = true); Ft8.clearList(); close() }.padding(vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("$m m", color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (m == 11) "CB" else "$m m", color = if (on) Acc else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             Text(ft8Mhz(f), color = Dim, fontSize = 10.5.sp)
                         }
                     }
                 }
             }
+            if (mode == Ft8Mode.FT8) Note("CB is for listening: the radio doesn't transmit outside the ham bands.")
         }
     }
 }

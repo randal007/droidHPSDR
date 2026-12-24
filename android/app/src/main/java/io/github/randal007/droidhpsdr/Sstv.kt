@@ -148,7 +148,7 @@ internal object Sstv {
         side = 0
         byHand = 0
         begin()
-        AppRadio.open(near = 10_000, mode = ::modeAt) { SstvText.bands(Radio.region.value).map { it.second } }
+        AppRadio.open(near = 10_000, mode = ::modeAt, own = "sstv") { SstvText.bands(Radio.region.value).map { it.second } }
     }
     fun close() {
         if (!open) return

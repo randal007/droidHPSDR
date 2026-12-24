@@ -290,6 +290,7 @@ private fun Entry(version: Int, open: (JttyBox) -> Unit) {
 @Composable
 private fun BandBox(close: () -> Unit) = Page("Bands", close, 640) {
     val freq by Radio.freq.collectAsState()
+    OwnFreqRow("jtty", Jtty::say, Jtty::tune, close)
     Chips {
         JttyText.BANDS.forEach { (n, hz) ->
             val on = abs(freq - hz) < 20

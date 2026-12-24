@@ -213,9 +213,9 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
             items(list, key = { "s${it.s.call}" }) { e ->
                 val s = e.s
                 val worked = remember(s.call, logged) { Ft8Log.isWorked(s.call) }
-                val sub = listOf(if (s.now || s.heardMe || s.snr != 0) "${Js8Text.db(s.snr)} dB" else "", if (s.heardMe) "hears you${s.reported?.let { " ${Js8Text.db(it)}" } ?: ""}" else if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS gate" else "",
+                val sub = listOf(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", if (s.heardMe) "hears you${s.reported?.let { " ${Js8Text.db(it)}" } ?: ""}" else if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS gate" else "",
                     e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")
-                ChatRow(s.call.take(2), s.call + if (worked) " ✓" else "", sub, Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call, !s.now, s.heardMe) { Js8.pick(s.call) }
+                ChatRow("", s.call + if (worked) " ✓" else "", sub, Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call, !s.now, s.heardMe) { Js8.pick(s.call) }
             }
         }
     }
@@ -223,20 +223,18 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
 
 @Composable
 private fun ChatRow(badge: String, name: String, sub: String, time: String, unread: Int, on: Boolean, old: Boolean, hears: Boolean = false, tap: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 1.dp).height(44.dp).clip(RoundedCornerShape(11.dp)).background(if (on) Color(0xFF0E3B31) else Color.Transparent)
-        .clickable(onClick = tap).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(31.dp).clip(CircleShape).background(Color(0xFF17223B)).then(if (hears) Modifier.border(1.5.dp, HearsC, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
-            Text(badge, color = Color(0xFF7BEFC4), fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+    // one line each, small: more of them on the screen (Randal, 2026-12-24)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(30.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF0E3B31) else Color.Transparent)
+        .clickable(onClick = tap).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
+            if (badge.isNotEmpty()) Text(badge, color = Color(0xFF7BEFC4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            else Box(Modifier.size(7.dp).clip(CircleShape).background(if (hears) HearsC else Color(0xFF2A3854)))
         }
-        Column(Modifier.weight(1f)) {
-            Text(name, color = if (old) Dim else Txt, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(sub, color = Dim, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(time, color = Dim, fontSize = 10.5.sp, maxLines = 1)
-            if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Js8C).padding(horizontal = 7.dp, vertical = 1.dp))
-        }
+        Text(name, color = if (old) Dim else Txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(sub, color = Dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Js8C).padding(horizontal = 6.dp))
+        Text(time, color = Dim, fontSize = 10.sp, maxLines = 1)
     }
 }
 

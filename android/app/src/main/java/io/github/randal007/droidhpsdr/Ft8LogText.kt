@@ -24,7 +24,7 @@ internal object Adif {
     private val DAY = DateTimeFormatter.ofPattern("yyyyMMdd", Locale.US)
     private val TIME = DateTimeFormatter.ofPattern("HHmmss", Locale.US)
     private val BANDS = listOf(160 to 1_800..2_000, 80 to 3_500..4_000, 60 to 5_060..5_450, 40 to 7_000..7_300, 30 to 10_100..10_150,
-        20 to 14_000..14_350, 17 to 18_068..18_168, 15 to 21_000..21_450, 12 to 24_890..24_990, 10 to 28_000..29_700,
+        20 to 14_000..14_350, 17 to 18_068..18_168, 15 to 21_000..21_450, 12 to 24_890..24_990, 11 to 26_000..27_999, 10 to 28_000..29_700,
         6 to 50_000..54_000, 4 to 70_000..71_000, 2 to 144_000..148_000)
     fun band(hz: Long): Int = BANDS.firstOrNull { hz / 1000 in it.second }?.first ?: 0
 
@@ -45,7 +45,7 @@ internal object Adif {
         f("RST_SENT", q.sent); f("RST_RCVD", q.rcvd)
         if (q.stx > 0) f("STX", "${q.stx}"); f("SRX", q.srx)
         f("QSO_DATE", DAY.format(a)); f("TIME_ON", TIME.format(a)); f("QSO_DATE_OFF", DAY.format(e)); f("TIME_OFF", TIME.format(e))
-        if (q.band > 0) f("BAND", "${q.band}m")
+        if (q.band > 0 && q.band != 11) f("BAND", "${q.band}m")
         if (q.hz > 0) f("FREQ", String.format(Locale.US, "%.6f", q.hz / 1e6))
         f("STATION_CALLSIGN", q.me); f("MY_GRIDSQUARE", q.myGrid)
         f("NAME", q.name); f("QTH", q.qth); f("COMMENT", q.comment); f("OPERATOR", q.op)

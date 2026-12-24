@@ -189,7 +189,7 @@ internal object Digi {
         open = m
         header = true
         m.begin()
-        AppRadio.open(near = if (m.kind == TextKind.RTTY) 20_000 else 3000) { m.kind.bands(Radio.region.value).map { it.second } }
+        AppRadio.open(near = if (m.kind == TextKind.RTTY) 20_000 else 3000, own = m.kind.name) { m.kind.bands(Radio.region.value).map { it.second } }
     }
     fun close(m: TextMode) {
         if (open !== m) return

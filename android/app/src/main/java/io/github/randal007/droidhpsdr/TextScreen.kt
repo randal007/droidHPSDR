@@ -296,6 +296,7 @@ private fun Entry(m: TextMode, open: (TextBox) -> Unit) {
 @Composable
 private fun BandBox(m: TextMode, close: () -> Unit) = Page("Bands", close, 640) {
     val freq by Radio.freq.collectAsState()
+    OwnFreqRow(m.kind.name, Digi::say, { hz -> if (m.state.tx != 0) Digi.say("Stop sending first") else { Radio.tune(hz.toDouble(), exact = true); m.clear() } }, close)
     Chips {
         m.kind.bands(Radio.region.collectAsState().value).forEach { (n, hz) ->
             val on = abs(freq - hz) < 20

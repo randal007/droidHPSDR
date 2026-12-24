@@ -238,6 +238,7 @@ object Radio {
         Midi.init(ctx)
         Spots.init(ctx)
         Station.init(ctx)
+        OwnFreqs.init(ctx)
         Ft8.init(ctx)
         Js8.init(ctx)
         Wspr.init(ctx)

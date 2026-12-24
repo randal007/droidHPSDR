@@ -545,6 +545,7 @@ private fun Picture(id: String, now: Long, back: () -> Unit, go: (String) -> Uni
 @Composable
 private fun BandBox(close: () -> Unit) = Page("Bands", close, 640) {
     val freq by Radio.freq.collectAsState()
+    OwnFreqRow("sstv", Sstv::say, Sstv::tune, close)
     Chips {
         SstvText.bands(Radio.region.collectAsState().value).forEach { (n, hz) ->
             val on = abs(freq - hz) < 20

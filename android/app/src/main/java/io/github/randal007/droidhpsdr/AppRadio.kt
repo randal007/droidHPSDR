@@ -58,7 +58,11 @@ internal object AppRadio {
 
     /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one.
      *  mode: which for a frequency: USB-D, but SSTV's is LSB-D below 10 MHz (their filters have the same numbers). */
-    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, ritOff: Boolean = false, f: () -> List<Long>) { freqs = f; this.also = also; this.mode = mode; this.filter = filter; this.near = near; this.ritOff = ritOff; done = false; setUp() }
+    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, ritOff: Boolean = false, own: String = "", f: () -> List<Long>) {
+        // the ones typed (OwnFreqs): left alone too, and gone to where the app has none of its own
+        fun mine() = if (own.isEmpty()) emptyList() else OwnFreqs.of(own).value
+        freqs = { f().let { l -> l + mine().filter { o -> l.none { abs(it - o) < 1_500_000 } } } }; this.also = { also() + mine() }; this.mode = mode; this.filter = filter; this.near = near; this.ritOff = ritOff; done = false; setUp()
+    }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
      *  user's own). Only on a live radio: the app's poll and radioLive() call it again. */
