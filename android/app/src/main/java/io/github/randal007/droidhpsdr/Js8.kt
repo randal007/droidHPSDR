@@ -370,6 +370,7 @@ internal fun appsEngineChanged() {
     Wefax.engineChanged()
     Navtex.engineChanged()
     Dsc.engineChanged()
+    CwReader.engineChanged()
     android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 

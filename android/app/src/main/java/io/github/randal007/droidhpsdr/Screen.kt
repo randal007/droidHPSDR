@@ -194,6 +194,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                     end = if (pttShown) 152.dp else 10.dp))
             if (pttShown) PttChip(Modifier.align(Alignment.BottomEnd).padding(10.dp))
 
+            if (sheet != Sheet.APPS) CwLine(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(start = 10.dp, end = 10.dp, bottom = if (showChips || pttShown) 62.dp else 10.dp))
             if (spotList) SpotList(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 10.dp)) { spotList = false }
             val splitAt by Radio.split.collectAsState()
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1484,6 +1485,10 @@ private fun AboutSheet() {
     )
     Text(
         "NAVTEX: what a message, a position and mended figures look like after OpenX6100 by Hany El Imam, LGPL 2.1; the stations and their times from Alan Gale G4TMV's World NAVTEX and NBDP databases (ndblist.info).",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
+        "CW reader: two neural networks by others, DeepCW by e04, MIT, and Modern CW Decoder by SP9EPS, Apache License 2.0.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

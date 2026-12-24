@@ -175,12 +175,12 @@ internal fun Search(value: String, set: (String) -> Unit) {
     }
 }
 
-/** One contact: changed, deleted, or (q == null) written by hand with what the radio is on now. */
+/** One contact: changed, deleted, or (q == null) written by hand with what the radio is on now, or with what [begin] has. */
 @Composable
-private fun Entry(q: Qso?, close: () -> Unit) {
+internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null) {
     val now = remember { System.currentTimeMillis() / 1000 }
     val on = Radio.status.collectAsState().value.mode
-    val was = remember { q ?: Qso("", "", "59", "59", now, now, if (Radio.running) Radio.freq.value else 0, 0,
+    val was = remember { q ?: begin ?: Qso("", "", "59", "59", now, now, if (Radio.running) Radio.freq.value else 0, 0,
         when (on) { Modes.CWL, Modes.CWU -> "CW"; Modes.AM -> "AM"; Modes.FM -> "FM"; else -> "SSB" }, Spots.call.value.trim().uppercase(), Station.grid.value).let { if (it.mode == "CW") it.copy(sent = "599", rcvd = "599") else it } }
     var call by remember { mutableStateOf(was.call) }
     var at by remember { mutableStateOf(Adif.typed(was.began)) }
