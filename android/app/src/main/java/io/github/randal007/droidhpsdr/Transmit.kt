@@ -545,6 +545,7 @@ internal fun TxMeterCard(modifier: Modifier) {
         val alc = v[Tx.ALC]
         val alcW = if (alc < -90) null else if (alc < -10) LvWord.LOW else if (alc < -0.5) LvWord.OK else LvWord.FULL
         MeterRow("ALC", if (alc < -90) "—" else "%.0f dB".format(alc), ((alc + 20.0) / 20.0).coerceIn(0.0, 1.0), alcW, target = true) { p -> zone(p) }
+        if (Rade.state.collectAsState().value.air != 0) return@Column   // MIC here would be the RADE signal; the voice is on RadeLine
         val cw = v[Tx.CW_NOW] != 0.0 && v[Tx.TUNE] == 0.0   // M7 step 3 (C4): the paddle sends, no mic
         if (cw) { CwMeterRow(v); return@Column }
         // A voice too quiet to send: 2 s on the air and nothing in this transmission has reached -10 dB on the ALC.
@@ -683,7 +684,9 @@ internal fun TxPanel(close: () -> Unit) {
             }
             if (remote && src == 0) Text("Remote: the mic plugged into the HL2+ at the radio; PTT from this screen (or the mic's own button)",
                 color = Dim, fontSize = 10.sp, lineHeight = 13.sp, modifier = Modifier.padding(horizontal = 2.dp))
-            Setting("MIC GAIN", v[Tx.MIC_GAIN], -12f..50f, 1.0, { "%+.0f dB".format(it) }) { Tx.set(Tx.MIC_GAIN, it) }
+            val noMic = ByMode.micGain(ByMode.txShown(v, Radio.status.collectAsState().value))
+            Setting("MIC GAIN", v[Tx.MIC_GAIN], -12f..50f, 1.0, { "%+.0f dB".format(it) }, noMic.isEmpty()) { Tx.set(Tx.MIC_GAIN, it) }
+            WhyNot(noMic)
             Toggle("Mic Boost", v[Tx.MIC_BOOST] != 0.0, Modifier.fillMaxWidth(), enabled = src == 0, sub = "+20 dB, HL2+ jack") {
                 Tx.set(Tx.MIC_BOOST, if (it) 1.0 else 0.0)
             }

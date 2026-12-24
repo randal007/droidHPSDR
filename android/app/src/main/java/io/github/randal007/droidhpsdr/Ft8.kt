@@ -51,6 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Text
@@ -259,19 +263,27 @@ internal fun Ft8Screen(close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         })
+        // the list: the waterfall runs on behind it, 30 % see-through, as JS8's (Randal, 2026-12-24)
+        val see = view == Ft8.View.LIST
+        if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
+            AudioWaterfall(AudioWaterfallState.long, Modifier.fillMaxSize(), strip = STRIP, rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
+                onHold = { Ft8Tx.set(txo.copy(hz = it - mode.width / 2)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
+            Box(Modifier.fillMaxSize().padding(top = STRIP).background(Color(0xFF060A12).copy(alpha = 0.7f)))
+        }
+        ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, st, now, running, close) { bands = true }
-            if (view == Ft8.View.LIST) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(60.dp), rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
-                onHold = { Ft8Tx.set(txo.copy(hz = it - mode.width / 2)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
+            if (see) Spacer(Modifier.fillMaxWidth().height(STRIP))
             // one map for Map and Split: its pictures stay loaded from one to the other
             else Ft8Map(if (view == Ft8.View.MAP) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(124.dp), full = view == Ft8.View.MAP, freq)
             if (view != Ft8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
-                BandActivity(Modifier.weight(1.5f).fillMaxHeight().background(Color(0xFF070B14)), me)
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
-                YourFrequency(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF080D17)), me, rx, view)
+                BandActivity(Modifier.weight(1.5f).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF070B14)), me)
+                Box(Modifier.width(1.dp).fillMaxHeight().background(if (see) Color(0x29FFFFFF) else Color(0x12FFFFFF)))
+                YourFrequency(Modifier.weight(1f).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF080D17)), me, rx, view)
             }
-            Ft8Strip(now) { txBox = true }
-            BottomRow(view, { log = true }) { bands = true }
+            Ft8Strip(now, see) { txBox = true }
+            BottomRow(view, see, { log = true }) { bands = true }
+        }
         }
         if (bands) BandPicker(freq) { bands = false }
         if (txBox) Ft8TxBox { txBox = false }
@@ -332,6 +344,8 @@ internal fun Tag(t: String, c: Color, modifier: Modifier = Modifier) {
     Text(t, color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
         modifier = modifier.clip(RoundedCornerShape(6.dp)).background(c.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 3.dp))
 }
+
+private val STRIP = 60.dp                      // the waterfall itself, over the lists
 
 /** One decode: dB, DT, Hz (optional), the message coloured by what it is to you. */
 @Composable
@@ -425,11 +439,11 @@ private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.Vie
 
 /** Transmit (Ft8Tx.kt), the log, List / Map / Split (Ft8Map.kt), the band. */
 @Composable
-private fun BottomRow(view: Ft8.View, log: () -> Unit, band: () -> Unit) {
+private fun BottomRow(view: Ft8.View, see: Boolean, log: () -> Unit, band: () -> Unit) {
     val tx by Ft8Tx.state.collectAsState()
     val o by Ft8Tx.opts.collectAsState()
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Btn(if (tx.armed) "TX on" else "Enable TX", Red, tx.armed, Modifier.width(92.dp)) { Ft8Tx.enable() }

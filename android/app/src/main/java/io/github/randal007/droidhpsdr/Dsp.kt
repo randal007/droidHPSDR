@@ -183,6 +183,7 @@ internal fun NoiseDrawer(st: Status, close: () -> Unit) {
     val mode = st.mode
     val nrOk = Dsp.nrAllowed(mode)
     val anfOk = Dsp.anfAllowed(mode)
+    val noSql = ByMode.squelch(st.shown)
     Box(Modifier.fillMaxSize().background(Color(0x55000000)).clickable(onClick = close)) {
         if (page != null) {
             SettingsPage(page!!, d, mode) { page = null }
@@ -197,7 +198,7 @@ internal fun NoiseDrawer(st: Status, close: () -> Unit) {
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 SheetTitle("Noise")
-                Text("${Modes.name(mode)} · kept per mode", color = Dim, fontSize = 10.sp)
+                Text("${Modes.name(st.shown)} · kept per mode", color = Dim, fontSize = 10.sp)
             }
             Label("Noise reduction")
             Seg(Dsp.NR_NAMES, i(d, Dsp.NR), enabled = nrOk) { Radio.setDsp(Dsp.NR, it.toDouble()) }
@@ -212,6 +213,7 @@ internal fun NoiseDrawer(st: Status, close: () -> Unit) {
                 Setting("Notch width (double-tap the spectrum to move it)", d[Dsp.MNF_WIDTH], 10f..1500f, 10.0,
                     { "%.0f Hz".format(it) }) { Radio.setDsp(Dsp.MNF_WIDTH, it) }
             }
+            WhyNot(ByMode.anf(st.shown))
             Label("NR / NR2 / ANF position")
             Seg(listOf("Pre AGC", "Post AGC"), i(d, Dsp.NR_POST_AGC), enabled = nrOk, h = 30) { Radio.setDsp(Dsp.NR_POST_AGC, it.toDouble()) }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -222,15 +224,14 @@ internal fun NoiseDrawer(st: Status, close: () -> Unit) {
             }
             Label("Squelch")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Toggle("SQL", on(d, Dsp.SQL_ON), Modifier.width(96.dp)) { set(Dsp.SQL_ON, it) }
-                Text("drag the green line on the spectrum, or:", color = Dim, fontSize = 10.sp)
+                Toggle("SQL", on(d, Dsp.SQL_ON) && noSql.isEmpty(), Modifier.width(96.dp), enabled = noSql.isEmpty()) { set(Dsp.SQL_ON, it) }
+                if (noSql.isEmpty()) Text("drag the green line on the spectrum, or:", color = Dim, fontSize = 10.sp)
             }
-            Setting("Level", d[Dsp.SQL], 0f..100f, 1.0, { sqlLabel(mode, it) }) { Radio.setDsp(Dsp.SQL, it) }
+            Setting("Level", d[Dsp.SQL], 0f..100f, 1.0, { sqlLabel(mode, it) }, noSql.isEmpty()) { Radio.setDsp(Dsp.SQL, it) }
+            WhyNot(noSql)
             if (mode == Modes.CWU || mode == Modes.CWL) {
                 Toggle("CW audio peak filter", on(d, Dsp.CW_PEAK)) { set(Dsp.CW_PEAK, it) }
             }
-            if (!nrOk) Text("No noise reduction in the digital modes (deskHPSDR).", color = Amb, fontSize = 10.5.sp)
-            else if (!anfOk) Text("No ANF in CW (deskHPSDR).", color = Dim, fontSize = 10.5.sp)
         }
     }
 }
@@ -360,9 +361,9 @@ internal fun EqPanel(st: Status, close: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetTitle("RX equalizer · ${Modes.name(st.mode)}")
+                SheetTitle("RX equalizer · ${Modes.name(st.shown)}")
                 Spacer(Modifier.weight(1f))
-                Toggle("Enable", on(d, Dsp.EQ_ON) && !digi, Modifier.width(116.dp), enabled = !digi) { set(Dsp.EQ_ON, it) }
+                Toggle("Enable", on(d, Dsp.EQ_ON), Modifier.width(116.dp), enabled = !digi || on(d, Dsp.EQ_ON)) { set(Dsp.EQ_ON, it) }
                 SmallButton("Flat") { for (k in 1..12) Radio.setDsp(Dsp.EQ_GAIN0 + k, 0.0) }
             }
             Canvas(
@@ -453,8 +454,10 @@ internal fun DspSheet(st: Status) {
     Label("WDSP FIR filter size (NC): more = steeper skirts, more CPU; deskHPSDR's default 2048")
     val sizes = listOf(2048, 4096, 8192, 16384)
     Seg(sizes.map { "$it" }, sizes.indexOf(i(d, Dsp.FIR_SIZE))) { Radio.setDsp(Dsp.FIR_SIZE, sizes[it].toDouble()) }
-    Toggle("Binaural (I and Q on left and right)", on(d, Dsp.BINAURAL),
+    val noBin = ByMode.binaural(st.shown)
+    Toggle("Binaural (I and Q on left and right)", on(d, Dsp.BINAURAL) && noBin.isEmpty(), enabled = noBin.isEmpty(),
         sub = "phone audio in stereo; off with NNR") { set(Dsp.BINAURAL, it) }
+    WhyNot(noBin)
     if (st.mode == Modes.CWU || st.mode == Modes.CWL) {
         Toggle("CW audio peak filter", on(d, Dsp.CW_PEAK)) { set(Dsp.CW_PEAK, it) }
     }
@@ -549,26 +552,27 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
     val d by Radio.dsp.collectAsState()
     val freq by Radio.freq.collectAsState()
     val noise = { open(Sheet.NOISE) }
+    val m = st.shown
     when (id) {
         "NR" -> {
-            val nr = i(d, Dsp.NR); val nb = i(d, Dsp.NB)
+            val nr = if (ByMode.nr(m).isEmpty()) i(d, Dsp.NR) else 0; val nb = i(d, Dsp.NB)
             val v = listOfNotNull(Dsp.NR_NAMES[nr].takeIf { nr > 0 }, Dsp.NB_NAMES[nb].takeIf { nb > 0 }).joinToString("+").ifEmpty { "Off" }
-            Chip("NR", v, nr > 0 || nb > 0, modifier, noise, noise)
+            Chip("NR", v, nr > 0 || nb > 0, modifier, noise, onClick = noise)
         }
         "NB" -> Chip("NB", Dsp.NB_NAMES[i(d, Dsp.NB)], i(d, Dsp.NB) > 0, modifier, noise) {
             Radio.setDsp(Dsp.NB, ((i(d, Dsp.NB) + 1) % 3).toDouble())
         }
-        "ANF" -> Chip("ANF", if (on(d, Dsp.ANF)) "On" else "Off", on(d, Dsp.ANF), modifier, noise) { set(Dsp.ANF, !on(d, Dsp.ANF)) }
-        "SNB" -> Chip("SNB", if (on(d, Dsp.SNB)) "On" else "Off", on(d, Dsp.SNB), modifier, noise) { set(Dsp.SNB, !on(d, Dsp.SNB)) }
+        "ANF" -> Chip("ANF", if (on(d, Dsp.ANF)) "On" else "Off", on(d, Dsp.ANF), modifier, noise, ByMode.anf(m)) { set(Dsp.ANF, !on(d, Dsp.ANF)) }
+        "SNB" -> Chip("SNB", if (on(d, Dsp.SNB)) "On" else "Off", on(d, Dsp.SNB), modifier, noise, ByMode.nr(m)) { set(Dsp.SNB, !on(d, Dsp.SNB)) }
         "NOTCH" -> Chip("NOTCH", if (on(d, Dsp.MNF)) "%.0f Hz".format(d[Dsp.MNF_WIDTH]) else "Off", on(d, Dsp.MNF), modifier, noise) {
             notchOnOff(!on(d, Dsp.MNF), st)
         }
-        "SQL" -> Chip("SQL", if (on(d, Dsp.SQL_ON)) "On" else "Off", on(d, Dsp.SQL_ON), modifier, noise) { set(Dsp.SQL_ON, !on(d, Dsp.SQL_ON)) }
-        "EQ" -> Chip("EQ", if (on(d, Dsp.EQ_ON)) "On" else "Off", on(d, Dsp.EQ_ON), modifier, { open(Sheet.EQ) }) { set(Dsp.EQ_ON, !on(d, Dsp.EQ_ON)) }
-        "BINAURAL" -> Chip("BINAURAL", if (on(d, Dsp.BINAURAL)) "On" else "Off", on(d, Dsp.BINAURAL), modifier, { open(Sheet.DSP) }) {
+        "SQL" -> Chip("SQL", if (on(d, Dsp.SQL_ON)) "On" else "Off", on(d, Dsp.SQL_ON), modifier, noise, ByMode.squelch(m)) { set(Dsp.SQL_ON, !on(d, Dsp.SQL_ON)) }
+        "EQ" -> Chip("EQ", if (on(d, Dsp.EQ_ON)) "On" else "Off", on(d, Dsp.EQ_ON), modifier, { open(Sheet.EQ) }, if (on(d, Dsp.EQ_ON)) "" else ByMode.rxEq(m)) { set(Dsp.EQ_ON, !on(d, Dsp.EQ_ON)) }
+        "BINAURAL" -> Chip("BINAURAL", if (on(d, Dsp.BINAURAL)) "On" else "Off", on(d, Dsp.BINAURAL), modifier, { open(Sheet.DSP) }, ByMode.binaural(m)) {
             set(Dsp.BINAURAL, !on(d, Dsp.BINAURAL))
         }
-        "CWPEAK" -> Chip("CW PEAK", if (on(d, Dsp.CW_PEAK)) "On" else "Off", on(d, Dsp.CW_PEAK), modifier, { open(Sheet.DSP) }) {
+        "CWPEAK" -> Chip("CW PEAK", if (on(d, Dsp.CW_PEAK)) "On" else "Off", on(d, Dsp.CW_PEAK), modifier, { open(Sheet.DSP) }, ByMode.cwPeak(m)) {
             set(Dsp.CW_PEAK, !on(d, Dsp.CW_PEAK))
         }
         "SPOTS" -> {   // M8 (U9): tap for the band's spots over the waterfall, hold for the Spots page
@@ -620,7 +624,7 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
             val pb by Radio.playback.collectAsState()
             // stopped: the values are the last run's (the drawer says "start the radio"), so no state shown (code review)
             val v = if (st.phase == Phase.RUNNING && !pb) procLabel(tx) else "—"
-            Chip("PROC", v, v != "Off" && v != "—", modifier, { open(Sheet.TXAUDIO) }) { open(Sheet.TXAUDIO) }
+            Chip("PROC", v, v != "Off" && v != "—", modifier, { open(Sheet.TXAUDIO) }, ByMode.speech(ByMode.txShown(tx, st))) { open(Sheet.TXAUDIO) }
         }
         // M7 step 4 (pick S1): the PureSignal drawer; the chip shows the feedback level, ✓ while correcting
         "PS" -> {
@@ -642,13 +646,13 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
         "VOX" -> {
             val tx by Tx.v.collectAsState()
             val remote = inRemote() && tx[Tx.VOX] == 0.0   // Remote: no VOX (the tap says why)
-            Chip("VOX", if (remote) "—" else if (tx[Tx.VOX] != 0.0) "On" else "Off", tx[Tx.VOX] != 0.0, modifier, { open(Sheet.TXVOX) }) { voxToggle() }
+            Chip("VOX", if (remote) "—" else if (tx[Tx.VOX] != 0.0) "On" else "Off", tx[Tx.VOX] != 0.0, modifier, { open(Sheet.TXVOX) }, ByMode.vox(ByMode.txShown(tx, st))) { voxToggle() }
         }
         "MON" -> {
             val tx by Tx.v.collectAsState()
             val pb by Radio.playback.collectAsState()
             val mon = tx[Tx.MON] != 0.0 && st.phase == Phase.RUNNING && !pb
-            Chip("MON", if (mon) "On" else "Off", mon, modifier, { open(Sheet.TXVOX) }) {
+            Chip("MON", if (mon) "On" else "Off", mon, modifier, { open(Sheet.TXVOX) }, ByMode.monitor(ByMode.txShown(tx, st))) {
                 if (Radio.running && !Radio.playback.value) Tx.set(Tx.MON, if (mon) 0.0 else 1.0)
                 else Tx.note.value = "Start the radio to use the monitor" to System.currentTimeMillis()
             }

@@ -76,6 +76,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -339,7 +340,7 @@ private fun SpectrumOverlay(modifier: Modifier) {
                 val notchEdge = notchOn && down.position.y < splitY &&
                     abs(abs(down.position.x - nx) - handleX) < 14.dp.toPx()
                 // the squelch line (D6): drag it up and down inside the passband
-                val sqlOn = d0[Dsp.SQL_ON] != 0.0
+                val sqlOn = d0[Dsp.SQL_ON] != 0.0 && ByMode.squelch(st.shown).isEmpty()
                 val sy = sqlLineY(st.mode, d0[Dsp.SQL], splitY, top, gap, nf)
                 // the AGC lines (M4 pick F): grab their handles on the left
                 val agcY = levelY(splitY, top, gap, nf, d0[Dsp.AGC_LINE])
@@ -546,7 +547,7 @@ private fun SpectrumOverlay(modifier: Modifier) {
             }
             hline(levelY(splitY, top, gap, nf, dsp[Dsp.AGC_LINE]), Amb, "AGC-G %.0f dBm  ↕".format(dsp[Dsp.AGC_LINE]), agcAlpha)
         }
-        if (dsp[Dsp.SQL_ON] != 0.0) {
+        if (dsp[Dsp.SQL_ON] != 0.0 && ByMode.squelch(status.shown).isEmpty()) {
             val sy = sqlLineY(status.mode, dsp[Dsp.SQL], splitY, top, gap, Radio.displayFloor)
             val dash = 10.dp.toPx()
             var xx = minOf(pa, pb)
@@ -991,8 +992,10 @@ private fun ChipRow(st: Status, open: (Sheet) -> Unit, modifier: Modifier) {
 @Composable
 internal fun Chip(
     label: String, value: String, on: Boolean = false, modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null, onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null, off: String = "", onClick: () -> Unit,
 ) {
+    // off: why it does nothing in this mode (ByMode): greyed, a tap says it
+    if (off.isNotEmpty()) return Chip(label, "—", false, modifier.alpha(0.5f), onLongClick) { Tx.note.value = off to System.currentTimeMillis() }
     Column(
         modifier.height(46.dp).widthIn(min = 70.dp).glass(13)
             .then(if (on) Modifier.border(1.dp, Acc.copy(alpha = 0.55f), RoundedCornerShape(13.dp)) else Modifier)
@@ -1169,7 +1172,7 @@ private fun BandSheet(close: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     FreqText(e.freq, 13)
-                    Text(Modes.name(e.mode), color = Dim, fontSize = 9.5.sp)
+                    Text(Modes.name(if (on && e.mode == st.mode) st.shown else e.mode), color = Dim, fontSize = 9.5.sp)
                 }
             }
         }
@@ -1203,7 +1206,7 @@ private fun Status.freq_dummy() = rows / 30   // re-read the stack about once a 
 @Composable
 private fun ModeSheet(st: Status, close: () -> Unit) {
     SheetTitle("Mode")
-    GridButtons(Modes.picker.map { Modes.name(it) }, Modes.name(st.shown), 5) {
+    GridButtons(Modes.picker.map { Modes.name(it) }, Modes.name(st.shown), 6) {
         Radio.setMode(Modes.picker[it])
         close()
     }

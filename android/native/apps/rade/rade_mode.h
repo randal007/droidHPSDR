@@ -22,6 +22,7 @@ void droid_rade_save(void);
 /* transmit.c, the loop thread: 1 = RADE is on the air and now sends its last; ask droid_rade_sent(), then unkey */
 int droid_rade_tx_end(void);
 int droid_rade_sent(void);
+int droid_rade_on(void);             /* the loop thread: RADE is the mode it sends in */
 void droid_rade_tx_stop(void);       /* the transmitter is off, or the operator talks on */
 
 int droid_rade_mic(double *sample);  /* the protocol thread, each TX sample: 1 = RADE's */

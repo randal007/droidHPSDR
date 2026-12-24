@@ -200,7 +200,7 @@ private fun Waterfall(o: Js8.Opts, version: Int, modifier: Modifier) {
         if (!o.marks) emptyList() else b.marks.map { WaterfallMark((it[0] - b.drift) / 1000.0, it[1].toInt(), Js8Text.SPEEDS[Js8Text.speedOf(it[2].toInt())].width,
             MARKS[it[3].toInt().coerceIn(0, 3)]) }
     }
-    AudioWaterfall(AudioWaterfallState.js8, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks, strip = STRIP,
+    AudioWaterfall(AudioWaterfallState.long, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks, strip = STRIP,
         onHold = { hz -> b.stations.values.filter { hz - it.hz in -10..Js8Text.SPEEDS[Js8Text.speedOf(it.submode)].width + 10 }.maxByOrNull { it.ms }?.let { Js8.pick(it.call, it.hz) } ?: Js8.say("No station was heard at $hz Hz") },
         onTap = { Js8.set(o.copy(hz = it - sp.width / 2)) })
 }

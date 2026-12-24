@@ -188,6 +188,30 @@ void radio_set_serial_tx_inhibit(int state) {
 /* ---- radio.c: RX/TX switching. The GTK panel moves are left out:
  *      droidHPSDR's screen follows radio_is_transmitting() itself. ---- */
 
+/* What an app or RADE sends is a finished signal: the speech processing, which deskHPSDR leaves on in USB-D when it was
+ * switched on there, would only spoil it (and widen PSK31). Off while it goes out, as for a recording played back
+ * (transmitter.c, tx_xmit_captured_data_start()); what's set stays set. */
+static int speech_off;
+static void speech_out_of_it(void) {
+  int id = transmitter->id;
+  SetTXAEQRun(id, 0);
+  SetTXALevelerSt(id, 0);
+  SetTXAPHROTRun(id, 0);
+  SetTXACFCOMPPeqRun(id, 0);
+  SetTXACFCOMPRun(id, 0);
+  SetTXAosctrlRun(id, 0);
+  SetTXACompressorRun(id, 0);
+  if (!speech_off) droid_log("speech processing off: an app's or RADE's signal");
+  speech_off = 1;
+}
+static void speech_back(void) {
+  if (!speech_off) return;
+  speech_off = 0;
+  tx_set_equalizer(transmitter);
+  tx_set_compressor(transmitter);
+  droid_log("speech processing back as it is set");
+}
+
 static void rxtx(int state) {
   int i;
   if (!can_transmit) {
@@ -238,6 +262,8 @@ static void rxtx(int state) {
     if (transmitter->puresignal) {
       tx_ps_mox(transmitter, 1);
     }
+    if (app_tx_keyed() || droid_rade_on()) speech_out_of_it();
+    else speech_back();
     tx_on(transmitter);
     transmitter->displaying = 1;
     tx_set_displaying(transmitter);
@@ -247,6 +273,7 @@ static void rxtx(int state) {
       tx_ps_mox(transmitter, 0);
     }
     tx_off(transmitter);
+    speech_back();
     transmitter->displaying = 0;
     tx_set_displaying(transmitter);
     if (!duplex) {
@@ -1369,7 +1396,10 @@ void droid_tx_apply(int field, double v) {
   default:
     if (droid_ps_apply(field, v)) break;
     if (droid_cw_apply(field, v)) break;
-    if (tx_audio_apply(transmitter, field, v)) break;
+    if (tx_audio_apply(transmitter, field, v)) {
+      if (speech_off) speech_out_of_it();      /* changed during an over: from the next one */
+      break;
+    }
     if (field >= TX_PA_CAL0 && field < TX_PA_CAL0 + BANDS) {   /* pa_menu.c: 38.8 .. 70 dB */
       BAND *b = band_get_band(field - TX_PA_CAL0);
       b->pa_calibration = clampd(v, 38.8, 70.0);

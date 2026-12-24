@@ -4,8 +4,8 @@
  * The way in, without a change in src/: receiver.c's fexchange0() (WDSP: the receiver's sound comes out) and
  * transmitter.c's tci_get_next_mic_sample() are renamed for those files (CMakeLists.txt) to droid_rx_exchange() here and
  * tci_app.c's droid_tci_mic(), which asks droid_rade_mic().
- *  - USB-D: deskHPSDR keeps noise reduction, the compressor and the rest of the speech processing out of it. The
- *    microphone's gain is put on here: in USB-D deskHPSDR has none.
+ *  - USB-D: deskHPSDR keeps noise reduction and the noise gate out of it; transmit.c the rest of the speech processing.
+ *    The microphone's gain is put on here: in USB-D deskHPSDR has none.
  *  - RADE's filter is USB-D's while it's on; USB-D's own comes back afterwards, also after a restart.
  *  - No VOX: once keyed it would hear the signal, which never pauses.
  */
@@ -148,6 +148,7 @@ void droid_rx_exchange(int id, double *in, double *out, int *error) {
 }
 
 /* ---- transmit ---- */
+int droid_rade_on(void) { return on && vfo_get_tx_mode() == modeDIGU; }
 int droid_rade_mic(double *sample) {
   if (!rv_get() || vfo_get_tx_mode() != modeDIGU) return 0;
   if (!radio_is_transmitting() || tune || transmitter->twotone || transmitter->noise) {

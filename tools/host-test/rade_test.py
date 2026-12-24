@@ -60,6 +60,9 @@ try:
     ck('...released: the rest and the closing frame go out, then the transmitter stops',off and .2<t<1.2,'%.2f s'%t)
     shutil.copy(S+'/sent.f32',S+'/sent2.f32'); r=pairs(vt('read',2,S+'/sent.f32')); ck('...a V2 over, whole, closed, with our callsign',float(r['sync'])>8 and r['overs']=='1' and r['call']=='VE7XYZ',(r,cap))
     ck('...and the receiver is back',until(lambda d: d['sync']=='1',30))
+    cmd('tx 72 1','tx 73 20','tx 81 1','tx 82 1','tx 83 1',*[f'tx {104+k} {15 if k<7 else -15}' for k in range(1,13)]); time.sleep(.3)
+    over(6,S+'/sent.f32'); r=pairs(vt('read',2,S+'/sent.f32')); ck('the speech processor, CFC and TX equalizer stay out of it',float(r['snr'])>=18 and r['overs']=='1',r)
+    l=open(S+'/app.log').read(); ck('...and are back afterwards',0<l.rfind('speech processing off')<l.rfind('speech processing back'),''); cmd('tx 72 0','tx 81 0','tx 82 0','tx 83 0')
     on,off,t,_,cap=over(.4,S+'/sent.f32'); ck('a very short press ends as it should',on and off and t<1.2,('%.2f s'%t,cap))
     cmd('fcap 1 0 '+S+'/sent.f32','ptt 0 1'); hold(3); cmd('ptt 0 0'); time.sleep(.12); cmd('ptt 0 1'); time.sleep(.3); a=[]
     for _ in range(25): cmd('ptt 0 1'); a.append(get()['onair']); time.sleep(.1)

@@ -77,7 +77,7 @@ internal fun linToDb(x: Double) = if (x <= 1e-6) -120.0 else 20 * log10(x)
 internal fun dbToLin(db: Double) = 10.0.pow(db / 20)
 
 /** The mode the settings belong to: the TX VFO's (with split it isn't the RX one). */
-private fun txModeName(v: DoubleArray, st: Status) = Modes.name(if (!live) st.shown else v[Tx.TX_MODE].toInt().let { if (it == Modes.DIGU && st.rade != 0) st.shown else it })
+private fun txModeName(v: DoubleArray, st: Status) = Modes.name(ByMode.txShown(v, st))
 
 /**
  * A drag that only starts on something to drag: [start] says whether the
@@ -127,7 +127,7 @@ internal fun TxAudioDrawer(st: Status, start: String?, close: () -> Unit) {
         when (page) {
             "CFC" -> { CfcPage(v, st) { page = null }; return@Box }
             "EQ" -> { TxEqPage(v, st) { page = null }; return@Box }
-            "VOX" -> { VoxGatePage(v) { page = null }; return@Box }
+            "VOX" -> { VoxGatePage(v, st) { page = null }; return@Box }
         }
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(340.dp)
@@ -141,7 +141,12 @@ internal fun TxAudioDrawer(st: Status, start: String?, close: () -> Unit) {
                 Text("${txModeName(v, st)} · kept per mode", color = Dim, fontSize = 10.sp)
             }
             if (!live) Text("Start the radio to change these: they belong to the mode it is in.", color = Amb, fontSize = 10.5.sp)
-            val en = live
+            val m = ByMode.txShown(v, st)
+            val noSpeech = ByMode.speech(m); val noGate = ByMode.gate(m); val noMic = ByMode.micGain(m); val noMon = ByMode.monitor(m)
+            WhyNot(noSpeech)
+            if (m == Modes.DIGU || m == Modes.DIGL) Text("What the apps send (FT8, JS8, PSK31 and the others) goes out without these.", color = Dim, fontSize = 10.sp)
+            val run = live
+            val en = run && noSpeech.isEmpty()
             Toggle("Speech processor", on(v, Tx.COMP), Modifier.fillMaxWidth(), enabled = en) { setOn(Tx.COMP, it) }
             Setting("LEVEL", v[Tx.COMP_LEVEL], 0f..20f, 1.0, { "%.0f dB".format(it) }, en && on(v, Tx.COMP)) { Tx.set(Tx.COMP_LEVEL, it) }
             Toggle("Leveler", on(v, Tx.LEV), Modifier.fillMaxWidth(), enabled = en) { setOn(Tx.LEV, it) }
@@ -155,8 +160,8 @@ internal fun TxAudioDrawer(st: Status, start: String?, close: () -> Unit) {
                 Toggle("TX EQ", on(v, Tx.EQ), Modifier.weight(1f), enabled = en) { setOn(Tx.EQ, it) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Toggle("Noise gate", on(v, Tx.DEXP), Modifier.weight(1f), enabled = en) { setOn(Tx.DEXP, it) }
-                Toggle("Monitor", on(v, Tx.MON), Modifier.weight(1f), enabled = en) { setOn(Tx.MON, it) }
+                Toggle("Noise gate", on(v, Tx.DEXP), Modifier.weight(1f), enabled = run && noGate.isEmpty()) { setOn(Tx.DEXP, it) }
+                Toggle("Monitor", on(v, Tx.MON), Modifier.weight(1f), enabled = run && noMon.isEmpty()) { setOn(Tx.MON, it) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SmallButton("CFC ›", Modifier.weight(1f)) { page = "CFC" }
@@ -168,8 +173,9 @@ internal fun TxAudioDrawer(st: Status, start: String?, close: () -> Unit) {
             val ph = en && on(v, Tx.PHROT)
             Setting("Phase rotator stages", v[Tx.PHROT_STAGES], 1f..15f, 1.0, { "%.0f".format(it) }, ph) { Tx.set(Tx.PHROT_STAGES, it) }
             Setting("Phase rotator corner", v[Tx.PHROT_FREQ], 1f..500f, 1.0, { "%.0f Hz".format(it) }, ph) { Tx.set(Tx.PHROT_FREQ, it) }
-            Toggle("Local mic preamp", on(v, Tx.ADDGAIN), Modifier.fillMaxWidth(), enabled = en, sub = "extra mic gain") { setOn(Tx.ADDGAIN, it) }
-            Setting("Preamp gain", v[Tx.ADDGAIN_GAIN], 1f..20f, 1.0, { "%.0f dB".format(it) }, en && on(v, Tx.ADDGAIN)) { Tx.set(Tx.ADDGAIN_GAIN, it) }
+            if (noMic != noSpeech) WhyNot(noMic)
+            Toggle("Local mic preamp", on(v, Tx.ADDGAIN), Modifier.fillMaxWidth(), enabled = run && noMic.isEmpty(), sub = "extra mic gain") { setOn(Tx.ADDGAIN, it) }
+            Setting("Preamp gain", v[Tx.ADDGAIN_GAIN], 1f..20f, 1.0, { "%.0f dB".format(it) }, run && noMic.isEmpty() && on(v, Tx.ADDGAIN)) { Tx.set(Tx.ADDGAIN_GAIN, it) }
             Toggle("TX EQ ctfmode", on(v, Tx.CTFMODE), Modifier.fillMaxWidth(), enabled = en, sub = "WDSP") { setOn(Tx.CTFMODE, it) }
         }
     }
@@ -306,7 +312,8 @@ private fun PointGraph(v: DoubleArray, curves: List<Curve>, ymin: Double, ymax: 
 
 @Composable
 private fun CfcPage(v: DoubleArray, st: Status, back: () -> Unit) {
-    val en = live
+    val no = ByMode.speech(ByMode.txShown(v, st))
+    val en = live && no.isEmpty()
     Page("CFC · ${txModeName(v, st)}", back, right = {
         Toggle("CFC", on(v, Tx.CFC), Modifier.width(96.dp), enabled = en) { setOn(Tx.CFC, it) }
         Toggle("Post EQ", on(v, Tx.CFC_EQ), Modifier.width(118.dp), enabled = en) { setOn(Tx.CFC_EQ, it) }
@@ -314,6 +321,7 @@ private fun CfcPage(v: DoubleArray, st: Status, back: () -> Unit) {
             if (en) for (k in 1..12) { Tx.set(Tx.CFC_LVL0 + k, 0.0); Tx.set(Tx.CFC_POST0 + k, 0.0) }
         }
     }) {
+        WhyNot(no)
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("● compression (0..20 dB)", color = Amb, fontSize = 10.5.sp)
             Text("● post EQ (−20..+20 dB)", color = CfcCyan, fontSize = 10.5.sp)
@@ -339,11 +347,13 @@ private fun CfcPage(v: DoubleArray, st: Status, back: () -> Unit) {
 
 @Composable
 private fun TxEqPage(v: DoubleArray, st: Status, back: () -> Unit) {
-    val en = live
+    val no = ByMode.speech(ByMode.txShown(v, st))
+    val en = live && no.isEmpty()
     Page("TX equalizer · ${txModeName(v, st)}", back, right = {
         Toggle("Enable", on(v, Tx.EQ), Modifier.width(116.dp), enabled = en) { setOn(Tx.EQ, it) }
         SmallButton("Flat") { if (en) for (k in 1..12) Tx.set(Tx.EQ_GAIN0 + k, 0.0) }
     }) {
+        WhyNot(no)
         PointGraph(v, listOf(Curve(Tx.EQ_FREQ0, Tx.EQ_GAIN0, TxOrange, -20.0, 20.0)), -20.0, 20.0, en)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.weight(1f)) {
@@ -414,33 +424,40 @@ private fun MicBar(v: DoubleArray, enabled: Boolean) {
 }
 
 @Composable
-private fun VoxGatePage(v: DoubleArray, back: () -> Unit) {
-    val en = live
+private fun VoxGatePage(v: DoubleArray, st: Status, back: () -> Unit) {
+    val m = ByMode.txShown(v, st)
+    val noVox = ByMode.vox(m); val noGate = ByMode.gate(m); val noMon = ByMode.monitor(m)
+    val run = live
     val enabled by Tx.enabled.collectAsState()
     Page("VOX & noise gate", back, right = { Text("VOX is off at every start", color = Dim, fontSize = 10.sp) }) {
         Label("MIC LEVEL · drag the markers (VOX amber, gate purple)")
-        MicBar(v, en)
+        MicBar(v, run && (noVox.isEmpty() || noGate.isEmpty()))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Label("VOX")
                 val remote = inRemote()
-                Toggle("VOX", on(v, Tx.VOX), Modifier.fillMaxWidth(), enabled = en && (!remote || on(v, Tx.VOX)), sub = "keys the radio from the mic") { voxToggle() }
-                if (remote) NotInRemote("Not in Remote: the mic only goes to the shack while PTT is held")
+                Toggle("VOX", on(v, Tx.VOX), Modifier.fillMaxWidth(), enabled = run && ((!remote && noVox.isEmpty()) || on(v, Tx.VOX)), sub = "keys the radio from the mic") { voxToggle() }
+                if (noVox.isNotEmpty()) WhyNot(noVox)
+                else if (remote) NotInRemote("Not in Remote: the mic only goes to the shack while PTT is held")
                 else if (on(v, Tx.VOX) && !enabled) Text("Transmit is off (☰ → TX): VOX can't key the radio", color = Amb, fontSize = 10.sp)
-                Setting("HANG", v[Tx.VOX_HANG], 0f..1000f, 50.0, { "%.0f ms".format(it) }, en && !remote) { Tx.set(Tx.VOX_HANG, it) }
+                Setting("HANG", v[Tx.VOX_HANG], 0f..1000f, 50.0, { "%.0f ms".format(it) }, run && !remote && noVox.isEmpty()) { Tx.set(Tx.VOX_HANG, it) }
                 Label("MONITOR (hear what you send)")
+                WhyNot(noMon)
+                val mo = run && noMon.isEmpty()
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Toggle("Monitor", on(v, Tx.MON), Modifier.weight(1f), enabled = en) { setOn(Tx.MON, it) }
+                    Toggle("Monitor", on(v, Tx.MON), Modifier.weight(1f), enabled = mo) { setOn(Tx.MON, it) }
                     Box(Modifier.weight(1f)) {
-                        Seg(listOf("Pre", "Post"), if (on(v, Tx.MON_POST)) 1 else 0, enabled = en, h = 34) { Tx.set(Tx.MON_POST, it.toDouble()) }
+                        Seg(listOf("Pre", "Post"), if (on(v, Tx.MON_POST)) 1 else 0, enabled = mo, h = 34) { Tx.set(Tx.MON_POST, it.toDouble()) }
                     }
                 }
-                Setting("VOLUME", v[Tx.MON_GAIN], -40f..0f, 1.0, { "%.0f dB".format(it) }, en) { Tx.set(Tx.MON_GAIN, it) }
+                Setting("VOLUME", v[Tx.MON_GAIN], -40f..0f, 1.0, { "%.0f dB".format(it) }, mo) { Tx.set(Tx.MON_GAIN, it) }
                 Text("Pre: after mic gain, before WDSP · Post: after the whole chain. On the HL2+ phones and the phone's audio.",
                     color = Dim, fontSize = 10.sp)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Label("NOISE GATE (DEXP)")
+                WhyNot(noGate)
+                val en = run && noGate.isEmpty()
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Toggle("Gate", on(v, Tx.DEXP), Modifier.weight(1f), enabled = en) { setOn(Tx.DEXP, it) }
                     Toggle("Side filter", on(v, Tx.DEXP_FILTER), Modifier.weight(1.2f), enabled = en, sub = "VOX too") { setOn(Tx.DEXP_FILTER, it) }

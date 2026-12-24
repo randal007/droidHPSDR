@@ -168,13 +168,13 @@ internal fun neat(t: String) = t.replace(Regex("-(\\d\\d)"), "−$1")
 
 /** Under the picture in every view: the TX frequency and which slots, the QSO, what goes out next or now. A tap opens the TX box. */
 @Composable
-internal fun Ft8Strip(now: Long, open: () -> Unit) {
+internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
     val s by Ft8Tx.state.collectAsState()
     val o by Ft8Tx.opts.collectAsState()
     val p by Ft8Tx.picked.collectAsState()
     val note by Ft8Tx.note.collectAsState()
     val m by Ft8.mode.collectAsState()
-    Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.sending) Color(0xFF4A1016) else if (s.armed) Color(0xFF241016) else Color(0xFF0B101C))
+    Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.sending) Color(0xFF4A1016) else if (s.armed) Color(0xFF241016) else if (see) Color.Transparent else Color(0xFF0B101C))
         .clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val seq = if (s.step == Ft8Tx.NONE) o.seq else s.seq

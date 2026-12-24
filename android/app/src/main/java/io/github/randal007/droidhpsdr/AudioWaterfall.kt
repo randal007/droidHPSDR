@@ -159,8 +159,8 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
 
         /** The one all the apps show. */
         val shared by lazy { AudioWaterfallState() }
-        /** JS8's: a hundred seconds of them, behind the whole screen. */
-        val js8 by lazy { AudioWaterfallState(1450) }
+        /** JS8's and FT8's: a hundred seconds of them, behind the whole screen. */
+        val long by lazy { AudioWaterfallState(1450) }
         /** WSPR's 375 Hz, half a minute of them. */
         val wspr by lazy { AudioWaterfallState(460, 30.0, true) }
     }
@@ -170,7 +170,7 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
 class WaterfallMark(val time: Double, val hz: Int, val width: Int, val color: Color)
 
 /** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap or a long press gives the audio
- *  frequency. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
+ *  frequency. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8, FT8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
