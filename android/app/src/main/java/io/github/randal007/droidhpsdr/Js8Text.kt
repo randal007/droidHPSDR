@@ -121,6 +121,18 @@ internal object Js8Text {
         return "$chat $t"
     }
 
+    /** What the list of everything shows: OpenX6100's Show button (All, No HB, Directed), and CQs and those who hear you by themselves. */
+    enum class Show(val label: String) { ALL("All"), NO_HB("No heartbeats"), CQ("CQ"), HEARS_ME("Hears me"), FOR_ME("For me") }
+    /** [hears]: the one who sent it hears you. Yours, and what's to you, always show; the notes only with everything. */
+    fun shows(r: Js8Row, show: Show, hears: Boolean) = when {
+        show == Show.ALL || r.tx || !r.info && r.toMe -> true
+        r.info -> show == Show.NO_HB
+        show == Show.NO_HB -> !r.hb && !r.snrReport
+        show == Show.CQ -> r.cq
+        show == Show.HEARS_ME -> hears
+        else -> r.group && !r.hb && !r.cq
+    }
+
     /** Belongs in the chat with that station or group; "" = everything. */
     fun inChat(r: Js8Row, chat: String) = chat.isEmpty() || (!r.info && (r.from == chat || r.to == chat || r.to.split('>').contains(chat)))
 

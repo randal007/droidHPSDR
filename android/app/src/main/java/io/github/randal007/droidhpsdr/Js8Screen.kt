@@ -246,10 +246,18 @@ private fun utc(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).let 
 @Composable
 private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long) {
     val minute = now / 60_000
-    val rows = remember(version, o.msgKeep, minute) { Js8.book.rows.values.filter { o.msgKeep == 0 || now + Js8.book.clock - it.ms < o.msgKeep * 60_000L }.reversed() }
-    if (rows.isEmpty()) Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text("Messages show here as they come in, all speeds at once.\nTap one to open that station's chat.", color = Dim, fontSize = 12.sp, lineHeight = 17.sp)
-    } else LazyColumn(modifier.fillMaxWidth().padding(horizontal = 5.dp), state = atTop(rows.first().id), reverseLayout = true) {
+    val show by Js8.show.collectAsState()
+    val kept = remember(version, o.msgKeep, minute) { Js8.book.rows.values.filter { o.msgKeep == 0 || now + Js8.book.clock - it.ms < o.msgKeep * 60_000L }.reversed() }
+    val rows = remember(kept, version, show) { kept.filter { r -> Js8Text.shows(r, show, Js8.book.stations[r.from]?.heardMe == true) } }
+    Column(modifier) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (s in Js8Text.Show.entries) Text(s.label, color = if (s == show) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (s == show) Color(0xFF0E3B31) else Color(0x0EFFFFFF)).clickable { Js8.setShow(s) }.padding(horizontal = 12.dp, vertical = 7.dp))
+    }
+    val list = Modifier.weight(1f)
+    if (rows.isEmpty()) Box(list.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(if (kept.isEmpty()) "Messages show here as they come in, all speeds at once.\nTap one to open that station's chat." else "None of the ${kept.size} messages here: tap All to see them.", color = Dim, fontSize = 12.sp, lineHeight = 17.sp)
+    } else LazyColumn(list.fillMaxWidth().padding(horizontal = 5.dp), state = atTop(rows.first().id), reverseLayout = true) {
         items(rows, key = { it.id }) { r ->
             val (c, bg) = when {
                 r.info -> Dim to Color.Transparent
@@ -270,6 +278,7 @@ private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long) {
                 Text(r.text + tail(r), color = c, fontSize = 13.sp, fontWeight = if (r.info) FontWeight.Normal else FontWeight.Medium, lineHeight = 16.sp, modifier = Modifier.weight(1f))
             }
         }
+    }
     }
 }
 

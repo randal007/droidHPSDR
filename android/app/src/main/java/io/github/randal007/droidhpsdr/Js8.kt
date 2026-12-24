@@ -49,6 +49,7 @@ internal object Js8 {
     val opts = MutableStateFlow(Opts())
     val view = MutableStateFlow(View.CHAT)
     val sort = MutableStateFlow(Sort.TIME)
+    val show = MutableStateFlow(Js8Text.Show.ALL)
     val saved = MutableStateFlow(listOf("TNX 73 GL"))
     /** The chat that's open: a station, a group, "" = everything. */
     val chat = MutableStateFlow("")
@@ -100,6 +101,7 @@ internal object Js8 {
             p.getString("pota", d.pota)!!, p.getString("sota", d.sota)!!, p.getInt("at", d.at), p.getString("op", d.op)!!,
             p.getString("spotMode", d.spotMode)!!, p.getString("spotNote", d.spotNote)!!, p.getLong("spotHz", d.spotHz), p.getBoolean("spotTyped", d.spotTyped))
         view.value = View.entries.firstOrNull { it.name == p.getString("view", null) } ?: View.CHAT
+        show.value = Js8Text.Show.entries.firstOrNull { it.name == p.getString("show", null) } ?: Js8Text.Show.ALL
         sort.value = Sort.entries.firstOrNull { it.name == p.getString("sort", null) } ?: Sort.TIME
         p.getString("saved", null)?.let { saved.value = it.split('\n').filter(String::isNotBlank) }
     }
@@ -128,6 +130,7 @@ internal object Js8 {
     private fun b(v: Boolean) = if (v) 1 else 0
 
     fun setView(v: View) { view.value = v; prefs?.edit()?.putString("view", v.name)?.apply() }
+    fun setShow(v: Js8Text.Show) { show.value = v; prefs?.edit()?.putString("show", v.name)?.apply() }
     fun setSort(v: Sort) { sort.value = v; prefs?.edit()?.putString("sort", v.name)?.apply() }
     fun setSaved(l: List<String>) { saved.value = l.filter(String::isNotBlank).take(10); prefs?.edit()?.putString("saved", saved.value.joinToString("\n"))?.apply() }
     fun showEver(v: Boolean) { ever = v; cmd("ever", b(v)) }

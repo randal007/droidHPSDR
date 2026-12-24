@@ -71,6 +71,16 @@ fun main() {
     val q = Qso("W1ABC", "FN42", "-12", "-15", 1_700_000_000, 1_700_000_300, 14_079_500, 20, "JS8", "VE7XYZ", "CN89", "Bob", "nice", "CA-1234", "VE7/LM-001", "VE7OP")
     ck("the log: there and back", Adif.read(Adif.head() + Adif.line(q)), listOf(q))
     ck("...as ADIF has it", "<MODE:4>MFSK <SUBMODE:3>JS8" in Adif.line(q), true)
+    // what the list shows
+    val kinds = linkedMapOf("talk" to Js8Row(1, 0, "K1ABC: W9ZZZ HI"), "heartbeat" to Js8Row(2, 0, "", flags = 8), "report" to Js8Row(3, 0, "", flags = 16), "cq" to Js8Row(4, 0, "", flags = 32), "to me" to Js8Row(5, 0, "", flags = 64 + 16),
+        "group" to Js8Row(6, 0, "", flags = 128), "mine" to Js8Row(7, 0, "", flags = 1), "note" to Js8Row(8, 0, "", info = true))
+    fun seen(w: Js8Text.Show, hears: Boolean = false) = kinds.filter { Js8Text.shows(it.value, w, hears) }.keys.joinToString()
+    ck("shows all", seen(Js8Text.Show.ALL), kinds.keys.joinToString())
+    ck("...no heartbeats", seen(Js8Text.Show.NO_HB), "talk, cq, to me, group, mine, note")
+    ck("...CQ", seen(Js8Text.Show.CQ), "cq, to me, mine")
+    ck("...hears me: not", seen(Js8Text.Show.HEARS_ME), "to me, mine")
+    ck("...hears me", seen(Js8Text.Show.HEARS_ME, true), "talk, heartbeat, report, cq, to me, group, mine")
+    ck("...for me", seen(Js8Text.Show.FOR_ME), "to me, group, mine")
     println("JS8 text: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }
