@@ -188,20 +188,21 @@ internal object DscText {
         c.tc2 = at(j++)
         val rest = s.slice(j until maxOf(j, last))
         if (rest.isEmpty()) return c
+        fun phone(t: List<Int>) { if (t.size > 1 && (t[0] == 105 || t[0] == 106)) c.phone = digits(t.drop(1)).drop(if (t[0] == 105) 1 else 0) }
         val bare = rest.size >= 6 && rest.size != 7 && rest[5] == 126 && rest.take(5).all { it in 0..99 } && c.tc1 == 121       // a position without its 55 (M.493-16, Pos4)
         if (rest[0] == 55 || bare) {
             val p = if (bare) rest else rest.drop(1)
             c.pos = if (p.size >= 5) pos(p.take(5)) else null
             val t = p.drop(if (bare) 6 else 5)
-            if (t.size >= 2) c.posTime = time(t[0], t[1])
+            if (t.firstOrNull() == 105 || t.firstOrNull() == 106) phone(t)
+            else if (t.size >= 2) { c.posTime = time(t[0], t[1]); phone(t.drop(2)) }
             return c
         }
         val (a, n) = freq(rest)
         c.rx = a
         val (b, m) = freq(rest.drop(n))
         c.tx = b
-        val t = rest.drop(n + m)
-        if (t.size > 1 && (t[0] == 105 || t[0] == 106)) c.phone = digits(t.drop(1)).drop(if (t[0] == 105) 1 else 0)
+        phone(rest.drop(n + m))
         return c
     }
 

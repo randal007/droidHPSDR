@@ -109,7 +109,7 @@ internal fun DscScreen(close: () -> Unit) {
             TopBar(freq, now, o, close) { box = it }
             when (view) {
                 Dsc.View.LIST -> AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(74.dp), slot = 60.0,
-                    edges = Dsc.state.on.flatMap { listOf((it - freq).toInt() - 85, (it - freq).toInt() + 85) })
+                    edges = Dsc.state.let { s -> s.on.flatMap { listOf((it - s.dial).toInt() - 85, (it - s.dial).toInt() + 85) } })
                 Dsc.View.MAP -> DscMap(Modifier.weight(1f).fillMaxWidth(), true, list, show)
                 Dsc.View.SPLIT -> DscMap(Modifier.fillMaxWidth().height(150.dp), false, list, show)
             }
@@ -287,7 +287,7 @@ private fun FreqBox(freq: Long, o: Dsc.Opts, close: () -> Unit) = Page("Channels
     val fits = hz != null && hz in 1_600_000..29_000_000
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.width(260.dp)) { SpotField("Another, kHz", typed, number = true, clean = { t -> t.filter { it.isDigit() || it == '.' || it == ',' }.take(9) }, live = true) { typed = it } }
-        SmallButton(if (fits && hz!! in Dsc.channels()) "Go there" else "Add", enabled = fits) { Dsc.addOwn(hz!!); Dsc.tune(hz); close() }
+        SmallButton(if (fits && hz!! in Dsc.channels()) "Go there" else "Add", enabled = fits) { if (Dsc.addOwn(hz!!)) Dsc.tune(hz); close() }
         if (at != null && at in o.own) SmallButton("Remove ${DscText.khz(at)}") { Dsc.dropOwn(at) }
     }
     Note("The dial goes 1 kHz below, in USB-D. Channels within 1.7 kHz above it are read at the same time.")

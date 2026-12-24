@@ -31,8 +31,8 @@ internal object Dsc {
     data class Opts(val big: Boolean = true, val sure: Boolean = false, val tests: Boolean = true, val urgent: Boolean = false, val scan: Set<DscGroup> = setOf(DscGroup.DISTRESS), val dwell: Int = 5, val own: List<Long> = emptyList(), val miles: Boolean = false, val sound: Boolean = true)
     val DWELLS = listOf(3 to "3 s", 5 to "5 s", 15 to "15 s", 30 to "30 s", 60 to "1 min", 300 to "5 min")
 
-    /** What the core says: a call coming in on (Hz, 0 = none), the AF at its bottom, the channels it reads. */
-    data class State(val busy: Long = 0, val muted: Boolean = false, val on: List<Long> = emptyList())
+    /** What the core says: a call coming in on (Hz, 0 = none), the AF at its bottom, the channels it reads, where it hears (RIT too). */
+    data class State(val busy: Long = 0, val muted: Boolean = false, val on: List<Long> = emptyList(), val dial: Long = 0)
     var state by mutableStateOf(State())
         private set
     val opts = MutableStateFlow(Opts())
@@ -169,7 +169,13 @@ internal object Dsc {
         back = from
         say("Listening to ${DscText.khz(hz)} kHz. Calls aren't read there")
     }
-    fun addOwn(hz: Long) { if (hz !in channels()) set(opts.value.copy(own = (opts.value.own + hz).sorted().take(40))) }
+    /** false: there are 40 already. */
+    fun addOwn(hz: Long): Boolean {
+        if (hz in channels()) return true
+        if (opts.value.own.size >= 40) { say("40 channels of your own are the most: remove one first"); return false }
+        set(opts.value.copy(own = (opts.value.own + hz).sorted()))
+        return true
+    }
     fun dropOwn(hz: Long) = set(opts.value.copy(own = opts.value.own - hz))
 
     // ---- the scan
@@ -209,7 +215,7 @@ internal object Dsc {
         for (line in engine.appTake("dsc").split('\n')) if (line.isNotEmpty()) {
             val f = line.split('\t')
             when (f[0]) {
-                "s" -> state = State(f.getOrNull(1)?.toLongOrNull() ?: 0, f.getOrNull(2) == "1", f.getOrElse(4) { "" }.split(',').mapNotNull { it.toLongOrNull() })
+                "s" -> state = State(f.getOrNull(1)?.toLongOrNull() ?: 0, f.getOrNull(2) == "1", f.getOrElse(4) { "" }.split(',').mapNotNull { it.toLongOrNull() }, f.getOrNull(3)?.toLongOrNull() ?: 0)
                 "call" -> DscText.heard(f.drop(1))?.let { heard(DscText.read(it)); new = true }
             }
         }

@@ -45,6 +45,7 @@ internal object DscTextTest {
         ck("a working channel", call(120, 0, 22, 41, 2, 20, 100, 21, 10, 0, 1, 0, 109, 126, 30, 8, 5, 30, 8, 5, 117).let { DscText.where(it) == "channel 805 (coast 8731, ships 8207 kHz)" }, "")
         ck("10 Hz steps", call(120, 0, 22, 41, 2, 20, 100, 21, 10, 0, 1, 0, 109, 126, 40, 82, 91, 25, 126, 126, 126, 117).let { it.rx?.hz == 8_291_250L && it.tx == null }, "")
         ck("a telephone number", call(123, 0, 22, 41, 2, 20, 100, 21, 10, 0, 1, 0, 109, 126, 8, 19, 50, 8, 71, 90, 105, 1, 23, 45, 117).phone == "12345")
+        ck("...beside a position", call(123, 0, 22, 41, 2, 20, 100, 21, 10, 0, 1, 0, 109, 126, 55, 14, 25, 0, 65, 33, 106, 12, 34, 56, 117).let { it.phone == "123456" && it.posTime.isEmpty() && abs(it.pos!!.lat - 42.83) < 0.01 })
         ck("a position asked for and told", call(120, 21, 10, 0, 1, 0, 108, 0, 22, 41, 2, 20, 121, 126, 126, 126, 126, 126, 126, 126, 117).let { DscText.what(it) == "Asks for the position" } &&
             call(120, 0, 22, 41, 2, 20, 108, 21, 10, 0, 1, 0, 121, 126, 55, 3, 64, 20, 12, 30, 14, 5, 122).let { it.posTime == "14:05" && ex(it).contains("its position: 36°42′N 012°30′E, as of 14:05 UTC.") } &&
             call(120, 0, 22, 41, 2, 20, 108, 21, 10, 0, 1, 0, 121, 126, 3, 64, 20, 12, 30, 126, 14, 5, 122).let { it.posTime == "14:05" && it.pos != null })
