@@ -1,0 +1,1560 @@
+# Stations that send weather charts, their frequencies (kHz, as published: the dial goes 1.9 kHz lower, USB) and times (UTC).
+# From OpenX6100 (Hany El Imam), after weatherfax.com, 11 October 2026; compared with NOAA's "Worldwide Marine Radiofacsimile Broadcast Schedules"
+# (7 March 2025) and the US weather service's pages, 23 December 2026. Made by tools/wefax/stations.py. You can bring in a list of your own:
+# S|country|place|call|kHz[:call] kHz ...|note|latitude,longitude     G|kHz kHz ... those the next lines are for     E|HHMM|what
+S|Germany|Hamburg|DDH3/DDK6|3855.0:DDH3 7880.0:DDK3 13882.5:DDK6||53.67,9.81
+G|3855.0 7880.0 13882.5
+E|0430|Surface analysis north Atlantic, Europe
+E|0512|36 h forecast surface pressure
+E|0525|Surface pressure analysis
+E|0638|Information of tropical storms, north Atlantic (during season)
+E|0651|12 h, 24 h 500hPa H+T, surface pressure
+E|0704|12 h, 24 h 850hPa H+T, 700hPa relative humidity
+E|0717|Rebroadcast of 0512
+E|0730|48 h forecast surface pressure
+E|0743|60 h forecast surface pressure
+E|0804|84 h forecast surface pressure
+E|0817|108 h forecast surface pressure
+E|0830|24 h forecast significant height of combined wind waves and swell, wind 10m
+E|0842|48 h forecast significant height of combined wind waves and swell, wind 10m
+E|0854|72 h forecast significant height of combined wind waves and swell, wind 10m
+E|0906|96 h forecast significant height of combined wind waves and swell, wind 10m
+E|0930|36 h, 48 h 500hPa H+T, surface pressure
+E|0945|Sea surface temperature north sea
+E|1007|Ice conditions chart western Baltic sea or special area
+E|1029|48 h wave prediction north Atlantic
+E|1050|Surface analysis north Atlantic, Europe
+E|1111|36 h, 48 h 850hPa H+T, 700hPa relative humidity
+E|1123|60 h, 72 h 500hPa H+T, surface pressure
+E|1135|60 h, 72 h 850hPa H+T, 700hPa relative humidity
+E|1236|Rebroadcast of 1050
+E|1256|Rebroadcast of 0512
+E|1308|Rebroadcast of 0730
+E|1320|Rebroadcast of 0743
+E|1332|Rebroadcast of 0804
+E|1344|Rebroadcast of 0817
+E|1356|Rebroadcast of 1050
+E|1425|Broadcast schedule (Part 1)
+E|1445|Broadcast schedule (Part 2)
+E|1508|Ice conditions chart northwest Atlantic, Canadian ice service or int. ice patrol
+E|1520|Ice conditions chart Baltic sea or special area
+E|1540|Ice conditions chart European Arctic sea or special area
+E|1636|Surface analysis north Atlantic, Europe
+E|1800|Surface pressure analysis
+E|1821|Information of tropical storms, north Atlantic (during season)
+E|1834|36 h forecast surface pressure
+E|1847|48 h forecast surface pressure
+E|1900|84 h forecast surface pressure
+E|1913|24 h forecast significant height of combined wind waves and swell, wind 10m
+E|1926|48 h forecast significant height of combined wind waves and swell, wind 10m
+E|1939|72 h forecast significant height of combined wind waves and swell, wind 10m
+E|2100|Ice conditions chart northwest Atlantic
+E|2115|Ice conditions chart Baltic sea or special area
+E|2136|48 h wave prediction surface weather chart north Atlantic
+E|2200|Surface analysis north Atlantic, Europe
+S|UK|Northwood|GYA|2618.5 4610.0 8040.0 11086.5||51.62,-0.41
+G|2618.5
+E|0000|18Z surface analysis
+E|0012|18Z surface prognosis (24 h)
+E|0024|18Z precipitation and visibility (12 h)
+E|0036|18Z precipitation and visibility (24 h)
+E|0048|18Z surface analysis
+E|0100|18Z surface prognosis (24 h)
+E|0112|18Z swell height and direction (48 h)
+E|0124|18Z swell height and direction (72 h)
+E|0136|Ocean fronts
+E|0148|18Z swell height and direction (24 h)
+E|0200|18Z surface analysis
+E|0212|00Z sea surface temperature
+E|0224|18Z surface prognosis (24 h)
+E|0236|00Z surface analysis
+E|0300|00Z surface analysis
+E|0324|18Z 10m wind (24 h)
+E|0336|00Z ANPS prognosis (24 h)
+E|0348|00Z ANPS prognosis (72 h)
+E|0400|00Z surface analysis
+E|0424|18Z 10m wind (24 h)
+E|0436|00Z surface prognosis (24 h)
+E|0448|18Z 10m wind (48 h)
+E|2200|18Z surface analysis
+E|2212|18Z surface prognosis (24 h)
+E|2236|00Z ANPS prognosis (24 h)
+E|2300|18Z surface analysis
+E|2312|18Z surface prognosis (24 h)
+E|2324|18Z swell height and direction (24 h)
+E|2336|18Z surface prognosis (24 h)
+E|2348|18Z swell height and direction (24 h)
+G|4610.0 8040.0
+E|0000|18Z surface analysis
+E|0012|18Z surface prognosis (24 h)
+E|0024|18Z precipitation and visibility (12 h)
+E|0036|18Z precipitation and visibility (24 h)
+E|0048|18Z surface analysis
+E|0100|18Z surface prognosis (24 h)
+E|0112|18Z swell height and direction (48 h)
+E|0124|18Z swell height and direction (72 h)
+E|0136|Ocean fronts
+E|0148|18Z swell height and direction (24 h)
+E|0200|18Z surface analysis
+E|0212|00Z sea surface temperature
+E|0224|18Z surface prognosis (24 h)
+E|0236|00Z surface analysis
+E|0300|00Z surface analysis
+E|0324|18Z 10m wind (24 h)
+E|0336|00Z ANPS prognosis (24 h)
+E|0348|00Z ANPS prognosis (72 h)
+E|0400|00Z surface analysis
+E|0424|18Z 10m wind (24 h)
+E|0436|00Z surface prognosis (24 h)
+E|0448|18Z 10m wind (48 h)
+E|0500|00Z surface analysis
+E|0512|00Z surface prognosis (24 h)
+E|0524|00Z surface prognosis (48 h)
+E|0548|06Z gale warning
+E|0612|00Z surface analysis
+E|0624|00Z surface prognosis (24 h)
+E|0636|00Z surface analysis
+E|0648|00Z surface prognosis (24 h)
+E|0700|00Z surface analysis
+E|0712|00Z surface prognosis (24 h)
+E|0724|00Z surface prognosis (48 h)
+E|0736|00Z surface prognosis (72 h)
+E|0748|00Z surface prognosis (96 h)
+E|0800|00Z surface prognosis (120 h)
+E|0812|00Z surface prognosis (48 h)
+E|0824|00Z precipitation and visibility (12 h)
+E|0836|00Z precipitation and visibility (24 h)
+E|0848|00Z surface prognosis (24 h)
+E|0900|06Z surface analysis
+E|0924|00Z ANPS prognosis (24 h)
+E|0936|00Z ANPS prognosis (120 h)
+E|1000|06Z surface analysis
+E|1012|06Z surface prognosis (24 h)
+E|1036|00Z ANPS prognosis (24 h)
+E|1100|06Z surface analysis
+E|1112|06Z surface prognosis (24 h)
+E|1124|06Z swell height and direction (24 h)
+E|1136|06Z surface prognosis (24 h)
+E|1148|06Z swell height and direction (24 h)
+E|1200|06Z surface analysis
+E|1212|06Z surface prognosis (24 h)
+E|1224|06Z precipitation and visibility (12 h)
+E|1236|06Z precipitation and visibility (24 h)
+E|1248|06Z surface analysis
+E|1300|06Z surface prognosis (24 h)
+E|1312|06Z 10m wind (24 h)
+E|1324|06Z gale warning
+E|1336|Ocean fronts
+E|1348|06Z swell height and direction (24 h)
+E|1400|00Z sea surface temperature
+E|1412|06Z surface analysis
+E|1424|06Z surface prognosis (24 h)
+E|1436|12Z surface analysis
+E|1500|12Z surface analysis
+E|1512|00Z ANPS prognosis (24 h)
+E|1524|00Z ANPS prognosis (120 h)
+E|1536|06Z swell height and direction (48 h)
+E|1600|12Z surface analysis
+E|1624|06Z 10m wind (24 h)
+E|1636|12Z surface prognosis (24 h)
+E|1648|06Z surface winds (48 h)
+E|1700|12Z surface analysis
+E|1712|12Z surface prognosis (24 h)
+E|1724|12Z surface prognosis (48 h)
+E|1748|06Z swell height and direction (72 h)
+E|1800|12Z surface analysis
+E|1812|12Z surface prognosis (24 h)
+E|1824|12Z surface analysis
+E|1836|12Z surface prognosis (24 h)
+E|1848|12Z surface analysis
+E|1900|12Z surface prognosis (24 h)
+E|1924|12Z surface prognosis (48 h)
+E|1936|12Z surface prognosis (72 h)
+E|1948|12Z surface prognosis (96 h)
+E|2012|12Z surface prognosis (120 h)
+E|2024|12Z surface prognosis (48 h)
+E|2036|12Z precipitation and visibility (12 h)
+E|2048|12Z surface prognosis (24 h)
+E|2100|18Z surface analysis
+E|2112|12Z precipitation and visibility (24 h)
+E|2124|00Z ANPS prognosis (24 h)
+E|2136|00Z ANPS prognosis (120 h)
+E|2200|18Z surface analysis
+E|2212|18Z surface prognosis (24 h)
+E|2236|00Z ANPS prognosis (24 h)
+E|2300|18Z surface analysis
+E|2312|18Z surface prognosis (24 h)
+E|2324|18Z swell height and direction (24 h)
+E|2336|18Z surface prognosis (24 h)
+E|2348|18Z swell height and direction (24 h)
+G|11086.5
+E|0612|00Z surface analysis
+E|0624|00Z surface prognosis (24 h)
+E|0636|00Z surface analysis
+E|0648|00Z surface prognosis (24 h)
+E|0700|00Z surface analysis
+E|0712|00Z surface prognosis (24 h)
+E|0724|00Z surface prognosis (48 h)
+E|0736|00Z surface prognosis (72 h)
+E|0748|00Z surface prognosis (96 h)
+E|0800|00Z surface prognosis (120 h)
+E|0812|00Z surface prognosis (48 h)
+E|0824|00Z precipitation and visibility (12 h)
+E|0836|00Z precipitation and visibility (24 h)
+E|0848|00Z surface prognosis (24 h)
+E|0900|06Z surface analysis
+E|0924|00Z ANPS prognosis (24 h)
+E|0936|00Z ANPS prognosis (120 h)
+E|1000|06Z surface analysis
+E|1012|06Z surface prognosis (24 h)
+E|1036|00Z ANPS prognosis (24 h)
+E|1100|06Z surface analysis
+E|1112|06Z surface prognosis (24 h)
+E|1124|06Z swell height and direction (24 h)
+E|1136|06Z surface prognosis (24 h)
+E|1148|06Z swell height and direction (24 h)
+E|1200|06Z surface analysis
+E|1212|06Z surface prognosis (24 h)
+E|1224|06Z precipitation and visibility (12 h)
+E|1236|06Z precipitation and visibility (24 h)
+E|1248|06Z surface analysis
+E|1300|06Z surface prognosis (24 h)
+E|1312|06Z 10m wind (24 h)
+E|1324|06Z gale warning
+E|1336|Ocean fronts
+E|1348|06Z swell height and direction (24 h)
+E|1400|00Z sea surface temperature
+E|1412|06Z surface analysis
+E|1424|06Z surface prognosis (24 h)
+E|1436|12Z surface analysis
+E|1500|12Z surface analysis
+E|1512|00Z ANPS prognosis (24 h)
+E|1524|00Z ANPS prognosis (120 h)
+E|1536|06Z swell height and direction (48 h)
+E|1600|12Z surface analysis
+E|1624|06Z 10m wind (24 h)
+E|1636|12Z surface prognosis (24 h)
+E|1648|06Z 10m wind (48 h)
+E|1700|12Z surface analysis
+E|1712|12Z surface prognosis (24 h)
+E|1724|12Z surface prognosis (48 h)
+E|1748|06Z swell height and direction (72 h)
+E|1800|12Z surface analysis
+E|1812|12Z surface prognosis (24 h)
+E|1824|12Z surface analysis
+E|1836|12Z surface prognosis (24 h)
+E|1848|12Z surface analysis
+E|1900|12Z surface prognosis (24 h)
+E|1924|12Z surface prognosis (48 h)
+E|1936|12Z surface prognosis (72 h)
+E|1948|12Z surface prognosis (96 h)
+S|Greece|Athens|SVJ4|4482.9 8106.9||37.98,23.73
+G|4482.9 8106.9
+E|0845|Surface analysis
+E|0857|-
+E|0909|-
+E|0921|-
+E|0933|-
+E|0945|-
+E|0957|-
+E|1009|30 h wave height and direction forecast
+E|1021|36 h wave height and direction forecast
+E|1033|42 h wave height and direction forecast
+E|1045|48 h wave height and direction forecast
+S|USA|Point Reyes|NMC|4346.0 8682.0 12786.0 17151.2 22527.0|The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made|38.10,-122.94
+G|4346.0
+E|0140|Test pattern
+E|0143|NE Pacific GOES IR satellite image
+E|0154|Pacific GOES IR satellite image
+E|0205|Tropical sea state analysis
+E|0215|Tropical 48 h surface forecast
+E|0225|Tropical 48 h wind / wave forecast
+E|0235|Tropical 72 h wind / wave forecast
+E|0245|500MB analysis
+E|0255|Sea state analysis, wind / wave analysis
+E|0305|Preliminary surface analysis (part 1 NE Pacific)
+E|0318|Preliminary surface analysis (part 2 NW Pacific)
+E|0331|Final surface analysis (part 1 NE Pacific)
+E|0344|Final surface analysis (part 2 NW Pacific)
+E|0357|Cyclone danger area or 48 h high wind / waves
+E|0408|Tropical surface analysis
+E|0655|Test pattern
+E|0657|Rebroadcast of 1953 (96 h 500MB)
+E|0707|Rebroadcast of 1933 (96 h surface)
+E|0717|Rebroadcast of 1943 (96 h wind / wave)
+E|0727|Rebroadcast of 2003 (96 h wave period)
+E|0737|Tropical GOES IR satellite image
+E|0748|Wind / wave analysis
+E|0758|24 h surface forecast
+E|0808|24 h wind / wave forecast
+E|0818|24 h 500MB forecast
+E|0828|48 h surface forecast
+E|0838|48 h wind / wave forecast
+E|0848|48 h 500MB forecast
+E|0858|48 h wave period / direction
+E|0908|Pacific GOES IR satellite image
+E|0919|Surface analysis (part 1 NE Pacific)
+E|0932|Surface analysis (part 2 NW Pacific)
+E|0945|Tropical surface analysis
+E|0959|Tropical 24 h wind / wave forecast
+E|1009|Cyclone danger area or 48 h high wind / waves
+E|1120|Test pattern
+E|1124|Broadcast schedule (part 1)
+E|1135|Broadcast schedule (part 2)
+E|1146|Request for comments
+E|1157|Product notice bulletin
+E|1208|Tropical 48 h wind / wave forecast
+E|1218|Tropical 72 h wind / wave forecast
+E|1228|Tropical 48 h wave period / direction
+E|1400|Test pattern
+E|1403|NE Pacific GOES IR satellite image
+E|1414|Pacific GOES IR satellite image
+E|1425|Tropical sea state analysis
+E|1435|Tropical 48 h surface forecast
+E|1445|500MB analysis
+E|1455|Sea state analysis, wind / wave analysis
+E|1505|Preliminary surface analysis (part 1 NE Pacific)
+E|1518|Preliminary surface analysis (part 2 NW Pacific)
+E|1531|Final surface analysis (part 1 NE Pacific)
+E|1544|Final surface analysis (part 2 NW Pacific)
+E|1557|Cyclone danger area or 48 h high wind / waves
+E|1608|Tropical surface analysis
+G|8682.0 12786.0 17151.2
+E|0140|Test pattern
+E|0143|NE Pacific GOES IR satellite image
+E|0154|Pacific GOES IR satellite image
+E|0205|Tropical sea state analysis
+E|0215|Tropical 48 h surface forecast
+E|0225|Tropical 48 h wind / wave forecast
+E|0235|Tropical 72 h wind / wave forecast
+E|0245|500MB analysis
+E|0255|Sea state analysis, wind / wave analysis
+E|0305|Preliminary surface analysis (part 1 NE Pacific)
+E|0318|Preliminary surface analysis (part 2 NW Pacific)
+E|0331|Final surface analysis (part 1 NE Pacific)
+E|0344|Final surface analysis (part 2 NW Pacific)
+E|0357|Cyclone danger area or 48 h high wind / waves
+E|0408|Tropical surface analysis
+E|0655|Test pattern
+E|0657|Rebroadcast of 1953 (96 h 500MB)
+E|0707|Rebroadcast of 1933 (96 h surface)
+E|0717|Rebroadcast of 1943 (96 h wind / wave)
+E|0727|Rebroadcast of 2003 (96 h wave period)
+E|0737|Tropical GOES IR satellite image
+E|0748|Wind / wave analysis
+E|0758|24 h surface forecast
+E|0808|24 h wind / wave forecast
+E|0818|24 h 500MB forecast
+E|0828|48 h surface forecast
+E|0838|48 h wind / wave forecast
+E|0848|48 h 500MB forecast
+E|0858|48 h wave period / direction
+E|0908|Pacific GOES IR satellite image
+E|0919|Surface analysis (part 1 NE Pacific)
+E|0932|Surface analysis (part 2 NW Pacific)
+E|0945|Tropical surface analysis
+E|0959|Tropical 24 h wind / wave forecast
+E|1009|Cyclone danger area or 48 h high wind / waves
+E|1120|Test pattern
+E|1124|Broadcast schedule (part 1)
+E|1135|Broadcast schedule (part 2)
+E|1146|Request for comments
+E|1157|Product notice bulletin
+E|1208|Tropical 48 h wind / wave forecast
+E|1218|Tropical 72 h wind / wave forecast
+E|1228|Tropical 48 h wave period / direction
+E|1400|Test pattern
+E|1403|NE Pacific GOES IR satellite image
+E|1414|Pacific GOES IR satellite image
+E|1425|Tropical sea state analysis
+E|1435|Tropical 48 h surface forecast
+E|1445|500MB analysis
+E|1455|Sea state analysis, wind / wave analysis
+E|1505|Preliminary surface analysis (part 1 NE Pacific)
+E|1518|Preliminary surface analysis (part 2 NW Pacific)
+E|1531|Final surface analysis (part 1 NE Pacific)
+E|1544|Final surface analysis (part 2 NW Pacific)
+E|1557|Cyclone danger area or 48 h high wind / waves
+E|1608|Tropical surface analysis
+E|1820|Test pattern
+E|1822|24 h surface forecast
+E|1832|24 h wind / wave forecast
+E|1842|24 h 500MB forecast
+E|1852|SST analysis
+E|1902|SST analysis
+E|1913|Tropical GOES IR satellite image
+E|1923|Wind / wave analysis
+E|1933|96 h surface forecast
+E|1943|96 h wind/wave forecast
+E|1953|96 h 500MB forecast
+E|2003|96 h wave period / direction
+E|2013|48 h surface forecast
+E|2023|48 h wind / wave forecast
+E|2033|48 h 500MB forecast
+E|2043|48 h wave period / direction
+E|2053|72 h surface forecast
+E|2103|72 h wind / wave forecast
+E|2113|Pacific GOES IR satellite image
+E|2124|Surface analysis (part 1 NE Pacific)
+E|2137|Surface analysis (part 2 NW Pacific)
+E|2150|Tropical surface analysis
+E|2204|Tropical 24 h wind / wave forecast
+E|2214|Cyclone danger area or 48 h high wind / waves
+E|2320|Test pattern
+E|2324|Broadcast schedule (part 1)
+E|2335|Broadcast schedule (part 2)
+E|2346|Tropical 48 h wave period / direction
+E|2356|Tropical 72 h wave period / direction
+G|22527.0
+E|1820|Test pattern
+E|1822|24 h surface forecast
+E|1832|24 h wind / wave forecast
+E|1842|24 h 500MB forecast
+E|1852|SST analysis
+E|1902|SST analysis
+E|1913|Tropical GOES IR satellite image
+E|1923|Wind / wave analysis
+E|1933|96 h surface forecast
+E|1943|96 h wind/wave forecast
+E|1953|96 h 500MB forecast
+E|2003|96 h wave period / direction
+E|2013|48 h surface forecast
+E|2023|48 h wind / wave forecast
+E|2033|48 h 500MB forecast
+E|2043|48 h wave period / direction
+E|2053|72 h surface forecast
+E|2103|72 h wind / wave forecast
+E|2113|Pacific GOES IR satellite image
+E|2124|Surface analysis (part 1 NE Pacific)
+E|2137|Surface analysis (part 2 NW Pacific)
+E|2150|Tropical surface analysis
+E|2204|Tropical 24 h wind / wave forecast
+E|2214|Cyclone danger area or 48 h high wind / waves
+E|2320|Test pattern
+E|2324|Broadcast schedule (part 1)
+E|2335|Broadcast schedule (part 2)
+E|2346|Tropical 48 h wave period / direction
+E|2356|Tropical 72 h wave period / direction
+S|USA|Boston|NMF|4235.0 6340.5 9110.0 12750.0|The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made|41.70,-70.50
+G|4235.0
+E|0230|Test pattern
+E|0233|Preliminary surface analysis SFCA
+E|0243|Broadcast schedule (part 1)
+E|0254|Broadcast schedule (part 2)
+E|0305|Request for comments
+E|0315|Wind/wave analysis
+E|0325|Surface analysis (part 1 NE Atlantic)
+E|0338|Surface analysis (part 2 NW Atlantic)
+E|0351|Satellite image
+E|0402|Rebroadcast of 0325 / 1525 (NE Atlantic)
+E|0415|Rebroadcast of 0338 / 1538 (NW Atlantic)
+E|0428|500MB analysis
+E|0438|Ice chart (rebroadcast) map
+E|0452|Cyclone danger area or 48 h high wind / waves map
+E|0745|Test pattern
+E|0755|Preliminary surface analysis SFCA
+E|0805|24 h surface forecast
+E|0815|24 h wind / wave forecast map
+E|0825|24 h 500MB forecast map
+E|0835|36 h 500MB forecast map
+E|0845|48 h surface forecast map
+E|0855|48 h wind / wave forecast map
+E|0905|48 h 500MB forecast map
+E|0915|48 h wave period forecast map
+E|0925|Surface analysis (part 1 NE Atlantic)
+E|0938|Surface analysis (part 2 NW Atlantic)
+E|0951|Satellite image
+E|1002|Rebroadcast of 0925 / 2125 (NE Atlantic)
+E|1015|Rebroadcast of 0938 / 2138 (NW Atlantic)
+E|1028|Cyclone danger area or 48 h high wind / waves map
+E|1039|Rebroadcast / N American ice service chart NAIS
+G|6340.5 9110.0
+E|0230|Test pattern
+E|0233|Preliminary surface analysis SFCA
+E|0243|Broadcast schedule (part 1)
+E|0254|Broadcast schedule (part 2)
+E|0305|Request for comments
+E|0315|Wind/wave analysis
+E|0325|Surface analysis (part 1 NE Atlantic)
+E|0338|Surface analysis (part 2 NW Atlantic)
+E|0351|Satellite image
+E|0402|Rebroadcast of 0325 / 1525 (NE Atlantic)
+E|0415|Rebroadcast of 0338 / 1538 (NW Atlantic)
+E|0428|500MB analysis
+E|0438|Ice chart (rebroadcast) map
+E|0452|Cyclone danger area or 48 h high wind / waves map
+E|0745|Test pattern
+E|0755|Preliminary surface analysis SFCA
+E|0805|24 h surface forecast
+E|0815|24 h wind / wave forecast map
+E|0825|24 h 500MB forecast map
+E|0835|36 h 500MB forecast map
+E|0845|48 h surface forecast map
+E|0855|48 h wind / wave forecast map
+E|0905|48 h 500MB forecast map
+E|0915|48 h wave period forecast map
+E|0925|Surface analysis (part 1 NE Atlantic)
+E|0938|Surface analysis (part 2 NW Atlantic)
+E|0951|Satellite image
+E|1002|Rebroadcast of 0925 / 2125 (NE Atlantic)
+E|1015|Rebroadcast of 0938 / 2138 (NW Atlantic)
+E|1028|Cyclone danger area or 48 h high wind / waves map
+E|1039|Rebroadcast / N American ice service chart NAIS
+E|1400|Test pattern
+E|1405|Broadcast schedule (part 1)
+E|1420|Broadcast schedule (part 2)
+E|1433|Request for comments
+E|1443|Product notice bulletin
+E|1453|Preliminary surface analysis SFCA
+E|1503|Satellite image
+E|1515|Wind / wave analysis
+E|1525|Surface analysis (part 1 NE Atlantic)
+E|1538|Surface analysis (part 2 NW Atlantic)
+E|1600|Ice chart (rebroadcast) map
+E|1720|Test pattern
+E|1723|Rebroadcast of 0325 / 1525 (NE Atlantic)
+E|1736|Rebroadcast of 0338 / 1538 (NW Atlantic)
+E|1749|500MB analysis
+E|1759|Sea state analysis
+E|1810|24 h surface forecast
+E|1824|Cyclone danger area or 48 h high wind / waves map
+E|1835|24 h wind / wave forecast map
+E|1855|24 h 500MB forecast map
+E|1905|36 h 500MB forecast map
+E|1915|96 h surface forecast
+E|1925|96 h wind / wave forecast
+E|1935|96 h 500MB forecast
+E|1945|96 h wave period forecast
+E|1955|48 h surface forecast map
+E|2005|48 h wind / wave forecast map
+E|2015|48 h 500MB forecast map
+E|2025|48 h wave period forecast map
+E|2035|Preliminary surface analysis SFCA
+E|2045|72 h surface forecast
+E|2055|72 h wind / wave forecast
+E|2105|72 h 500MB forecast
+E|2115|72 h wave period forecast
+E|2125|Surface analysis (part 1 NE Atlantic)
+E|2138|Surface analysis (part 2 NW Atlantic)
+E|2151|Satellite image
+E|2202|Rebroadcast of 0925 / 2125 (NE Atlantic)
+E|2215|Rebroadcast of 0938 / 2138 (NW Atlantic)
+E|2228|Cyclone danger area or 48 h high wind / waves map
+E|2239|Rebroadcast / N American ice service chart NAIS
+G|12750.0
+E|1400|Test pattern
+E|1405|Broadcast schedule (part 1)
+E|1420|Broadcast schedule (part 2)
+E|1433|Request for comments
+E|1443|Product notice bulletin
+E|1453|Preliminary surface analysis SFCA
+E|1503|Satellite image
+E|1515|Wind / wave analysis
+E|1525|Surface analysis (part 1 NE Atlantic)
+E|1538|Surface analysis (part 2 NW Atlantic)
+E|1600|Ice chart (rebroadcast) map
+E|1720|Test pattern
+E|1723|Rebroadcast of 0325 / 1525 (NE Atlantic)
+E|1736|Rebroadcast of 0338 / 1538 (NW Atlantic)
+E|1749|500MB analysis
+E|1759|Sea state analysis
+E|1810|24 h surface forecast
+E|1824|Cyclone danger area or 48 h high wind / waves map
+E|1835|24 h wind / wave forecast map
+E|1855|24 h 500MB forecast map
+E|1905|36 h 500MB forecast map
+E|1915|96 h surface forecast
+E|1925|96 h wind / wave forecast
+E|1935|96 h 500MB forecast
+E|1945|96 h wave period forecast
+E|1955|48 h surface forecast map
+E|2005|48 h wind / wave forecast map
+E|2015|48 h 500MB forecast map
+E|2025|48 h wave period forecast map
+E|2035|Preliminary surface analysis SFCA
+E|2045|72 h surface forecast
+E|2055|72 h wind / wave forecast
+E|2105|72 h 500MB forecast
+E|2115|72 h wave period forecast
+E|2125|Surface analysis (part 1 NE Atlantic)
+E|2138|Surface analysis (part 2 NW Atlantic)
+E|2151|Satellite image
+E|2202|Rebroadcast of 0925 / 2125 (NE Atlantic)
+E|2215|Rebroadcast of 0938 / 2138 (NW Atlantic)
+E|2228|Cyclone danger area or 48 h high wind / waves map
+E|2239|Rebroadcast / N American ice service chart NAIS
+S|USA|New Orleans|NMG|4317.9 8503.9 12789.9 17146.4|The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made|29.88,-89.94
+G|4317.9 8503.9 12789.9
+E|0000|Test pattern
+E|0005|U.S. / tropical surface analysis (W)
+E|0020|Tropical surface analysis (E)
+E|0035|Rebroadcast of 1925 / 0725 (24 h wind / waves)
+E|0045|Rebroadcast of 1950 / 0750 (48 h wind / waves)
+E|0055|Rebroadcast of 2015 / 0815 (72 h wind / waves)
+E|0105|Rebroadcast of 1855 / 0655 (24 h surface)
+E|0115|Rebroadcast of 1905 / 0705 (48 h surface)
+E|0125|Rebroadcast of 1915 / 0715 (72 h surface)
+E|0135|Cyclone danger area or 48 h high wind / waves
+E|0150|Rebroadcast of 0825 (72 h wave PD / swell)
+E|0200|GOES IR tropical satellite image
+E|0215|Sea state analysis
+E|0225|Request for comments / product notice
+E|0245|High seas forecast
+E|0600|Test pattern
+E|0605|U.S. / tropical surface analysis (W)
+E|0620|Tropical surface analysis (E)
+E|0635|48 h wave period / swell direction
+E|0645|Rebroadcast of 0215 / 1415 (sea state analysis)
+E|0655|24 h surface forecast
+E|0705|48 h surface forecast
+E|0715|72 h surface forecast
+E|0725|24 h wind / wave forecast
+E|0735|Cyclone danger area or 48 h high wind / waves
+E|0750|48 h wind / wave forecast
+E|0800|GOES IR tropical satellite image
+E|0815|72 h wind / wave forecast
+E|0825|72 h wave period / swell direction
+E|0835|Rebroadcast of 0215 (sea state analysis)
+E|0845|High seas forecast
+E|1200|Test pattern
+E|1205|U.S. / tropical surface analysis (W)
+E|1220|Tropical surface analysis (E)
+E|1235|Rebroadcast of 1925 / 0725 (24 h wind / waves)
+E|1245|Rebroadcast of 1950 / 0750 (48 h wind / waves)
+E|1255|Rebroadcast of 2015 / 0815 (72 h wind / waves)
+E|1305|Rebroadcast of 1855 / 0655 (24 h surface)
+E|1315|Rebroadcast of 1905 / 0705 (48 h surface)
+E|1325|Rebroadcast of 1915 / 0715 (72 h surface)
+E|1335|Cyclone danger area or 48 h high wind / waves
+E|1350|36 h wind / wave forecast
+E|1400|GOES IR tropical satellite image
+E|1415|Sea state analysis
+E|1425|Request for comments / product notice
+E|1445|High seas forecast
+E|1800|Test pattern
+E|1805|U.S. / tropical surface analysis (W)
+E|1820|Tropical surface analysis (E)
+E|1835|48 h wave period / swell direction
+E|1845|Rebroadcast of 0215 / 1415 (sea state analysis)
+E|1855|24 h surface forecast
+E|1905|48 h surface forecast
+E|1915|72 h surface forecast
+E|1925|24 h wind / wave forecast
+E|1935|Cyclone danger area or 48 h high wind / waves
+E|1950|48 h wind / wave forecast
+E|2000|GOES IR tropical satellite image
+E|2015|72 h wind / wave forecast
+E|2025|Broadcast schedule
+E|2045|High seas forecast
+G|17146.4
+E|1200|Test pattern
+E|1205|U.S. / tropical surface analysis (W)
+E|1220|Tropical surface analysis (E)
+E|1235|Rebroadcast of 1925 / 0725 (24 h wind / waves)
+E|1245|Rebroadcast of 1950 / 0750 (48 h wind / waves)
+E|1255|Rebroadcast of 2015 / 0815 (72 h wind / waves)
+E|1305|Rebroadcast of 1855 / 0655 (24 h surface)
+E|1315|Rebroadcast of 1905 / 0705 (48 h surface)
+E|1325|Rebroadcast of 1915 / 0715 (72 h surface)
+E|1335|Cyclone danger area or 48 h high wind / waves
+E|1350|36 h wind / wave forecast
+E|1400|GOES IR tropical satellite image
+E|1415|Sea state analysis
+E|1425|Request for comments / product notice
+E|1445|High seas forecast
+E|1800|Test pattern
+E|1805|U.S. / tropical surface analysis (W)
+E|1820|Tropical surface analysis (E)
+E|1835|48 h wave period / swell direction
+E|1845|Rebroadcast of 0215 / 1415 (sea state analysis)
+E|1855|24 h surface forecast
+E|1905|48 h surface forecast
+E|1915|72 h surface forecast
+E|1925|24 h wind / wave forecast
+E|1935|Cyclone danger area or 48 h high wind / waves
+E|1950|48 h wind / wave forecast
+E|2000|GOES IR tropical satellite image
+E|2015|72 h wind / wave forecast
+E|2025|Broadcast schedule
+E|2045|High seas forecast
+S|USA|Kodiak|NOJ|2054.0 4298.0 8459.0 12412.5|The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made|57.78,-152.53
+G|2054.0 4298.0 8459.0 12412.5
+E|0340|Test pattern
+E|0343|Sea ice analysis / rebroadcast of 1057
+E|0403|Surface analysis
+E|0427|Rebroadcast of 2203 / 1017 (24 h surface forecast)
+E|0437|Rebroadcast of 2227 / 1037 (48 h surface forecast)
+E|0447|Rebroadcast of 2348 (96 h surface forecast)
+E|0456|Sea state analysis / rebroadcast
+E|0506|GOES IR satellite image
+E|0517|500 MB analysis
+E|0527|Symbols and contractions / schedule
+E|0548|Request for comments / product notice
+E|0558|24 h 500 MB forecast
+E|0950|Test pattern
+E|0953|Surface analysis
+E|1017|24 h surface forecast
+E|1027|24 h wind / wave forecast
+E|1037|48 h surface forecast
+E|1047|48 h wind / wave forecast
+E|1057|5-day sea ice forecast / rebroadcast of 0343
+E|1117|GOES IR satellite image
+E|1128|48 h wave period, swell direction
+E|1138|48 h 500 MB forecast
+E|1148|Sea surface temperature analysis
+E|1159|Cook Inlet sea ice forecast
+E|1540|Test pattern
+E|1543|Sea ice analysis / rebroadcast of 1057
+E|1603|Surface analysis
+E|1627|Rebroadcast of 2203 / 1017 (24 h surface forecast)
+E|1637|Rebroadcast of 2227 / 1037 (48 h surface forecast)
+E|1647|Rebroadcast of 2348 (96 h surface forecast)
+E|1656|Sea state analysis / rebroadcast
+E|1706|GOES IR satellite image
+E|1717|500 MB analysis
+E|1727|Symbols and contractions / schedule
+E|1748|Request for comments / product notice
+E|1758|24 h 500 MB forecast
+E|1808|48 h 500 MB forecast
+E|2150|Test pattern
+E|2153|Surface analysis
+E|2203|24 h surface forecast
+E|2217|24 h wind / wave forecast
+E|2227|48 h surface forecast
+E|2237|48 h wind / wave forecast
+E|2247|48 h wave period, swell direction
+E|2257|5-day sea ice forecast / rebroadcast of 0343
+E|2307|GOES IR satellite image
+E|2317|72 h surface forecast
+E|2328|72 h wind / wave forecast
+E|2338|72 h wave period, swell direction
+E|2348|96 h surface forecast
+E|2358|96 h wind / wave forecast
+E|0008|96 h wave period, swell direction
+E|0018|96 h 500 MB forecast
+S|USA|Honolulu|KVM70|9982.5 11090.0 16135.0|The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made|21.31,-158.07
+G|9982.5
+E|0519|Test pattern
+E|0535|Cyclone danger area
+E|0555|Streamline analysis
+E|0615|Surface analysis
+E|0635|East Pacific GOES IR satellite image
+E|0649|SW Pacific GOES IR satellite image
+E|0701|24 h surface forecast
+E|0714|48 h surface forecast
+E|0727|72 h surface forecast
+E|0740|Wind / wave analysis
+E|0753|24 h wind / wave forecast
+E|0806|24 h wind / wave forecast
+E|0816|48 h surface forecast
+E|0826|48 h wind / wave forecast
+E|0836|48/96 h wave period, swell direction
+E|0846|Rebroadcast / 96 h surface forecast
+E|0856|Rebroadcast / 96 h wind / wave forecast
+E|0906|Pacific GOES IR satellite image
+E|0917|Surface analysis (part 1 NE Pacific)
+E|0930|Surface analysis (part 2 NW Pacific)
+E|0943|Tropical GOES IR satellite image
+E|0954|Tropical surface analysis
+E|1008|24 h tropical wind / wave forecast
+E|1042|Cyclone danger area
+E|1102|48 h wind / wave forecast
+E|1115|72 h wind / wave forecast
+E|1128|Sea surface temperatures
+E|1141|Rebroadcast 24 h wind / wave forecast
+E|1154|Streamline analysis
+E|1214|Surface analysis
+E|1234|East Pacific GOES IR satellite image
+E|1248|SW Pacific GOES IR satellite image
+E|1300|Broadcast schedule (part 1)
+E|1320|Broadcast schedule (part 2)
+E|1340|Symbols or product notice bulletin
+E|1400|24 h tropical surface forecast
+E|1410|48 h tropical surface forecast
+E|1420|72 h tropical surface forecast
+E|1430|48/72 h tropical wave period, swell direction
+E|1440|Tropical sea state analysis
+E|1450|Rebroadcast 24 h tropical wind / wave forecast
+E|1500|48 h tropical wind / wave forecast
+E|1510|72 h tropical wind / wave forecast
+E|1520|Rebroadcast / sea state analysis
+E|1530|Surface analysis (part 1 NE Pacific)
+E|1543|Surface analysis (part 2 NW Pacific)
+E|1556|East Pacific surface analysis
+G|11090.0
+E|0014|Surface analysis
+E|0034|East Pacific GOES IR satellite image
+E|0048|SW Pacific GOES IR satellite image
+E|0100|Broadcast schedule (part 1)
+E|0120|Broadcast schedule (part 2)
+E|0140|Symbols or product notice bulletin
+E|0200|24 h tropical surface forecast
+E|0210|48 h tropical surface forecast
+E|0220|72 h tropical surface forecast
+E|0230|48/72 h tropical wave period, swell direction
+E|0240|Tropical sea state analysis
+E|0250|Rebroadcast 24 h tropical wind / wave forecast
+E|0300|48 h tropical wind / wave forecast
+E|0310|72 h tropical wind / wave forecast
+E|0320|Rebroadcast / sea state analysis
+E|0330|Surface analysis (part 1 NE Pacific)
+E|0343|Surface analysis (part 2 NW Pacific)
+E|0356|East Pacific surface analysis
+E|0519|Test pattern
+E|0535|Cyclone danger area
+E|0555|Streamline analysis
+E|0615|Surface analysis
+E|0635|East Pacific GOES IR satellite image
+E|0649|SW Pacific GOES IR satellite image
+E|0701|24 h surface forecast
+E|0714|48 h surface forecast
+E|0727|72 h surface forecast
+E|0740|Wind / wave analysis
+E|0753|24 h wind / wave forecast
+E|0806|24 h wind / wave forecast
+E|0816|48 h surface forecast
+E|0826|48 h wind / wave forecast
+E|0836|48/96 h wave period, swell direction
+E|0846|Rebroadcast / 96 h surface forecast
+E|0856|Rebroadcast / 96 h wind / wave forecast
+E|0906|Pacific GOES IR satellite image
+E|0917|Surface analysis (part 1 NE Pacific)
+E|0930|Surface analysis (part 2 NW Pacific)
+E|0943|Tropical GOES IR satellite image
+E|0954|Tropical surface analysis
+E|1008|24 h tropical wind / wave forecast
+E|1042|Cyclone danger area
+E|1102|48 h wind / wave forecast
+E|1115|72 h wind / wave forecast
+E|1128|Sea surface temperatures
+E|1141|Rebroadcast 24 h wind / wave forecast
+E|1154|Streamline analysis
+E|1214|Surface analysis
+E|1234|East Pacific GOES IR satellite image
+E|1248|SW Pacific GOES IR satellite image
+E|1300|Broadcast schedule (part 1)
+E|1320|Broadcast schedule (part 2)
+E|1340|Symbols or product notice bulletin
+E|1400|24 h tropical surface forecast
+E|1410|48 h tropical surface forecast
+E|1420|72 h tropical surface forecast
+E|1430|48/72 h tropical wave period, swell direction
+E|1440|Tropical sea state analysis
+E|1450|Rebroadcast 24 h tropical wind / wave forecast
+E|1500|48 h tropical wind / wave forecast
+E|1510|72 h tropical wind / wave forecast
+E|1520|Rebroadcast / sea state analysis
+E|1530|Surface analysis (part 1 NE Pacific)
+E|1543|Surface analysis (part 2 NW Pacific)
+E|1556|East Pacific surface analysis
+E|1719|Test pattern
+E|1735|Cyclone danger area
+E|1755|Streamline analysis
+E|1815|Surface analysis
+E|1835|East Pacific GOES IR satellite image
+E|1849|SW Pacific GOES IR satellite image
+E|1901|24 h surface forecast
+E|1914|48 h surface forecast
+E|1927|72 h surface forecast
+E|1940|Wind / wave analysis
+E|1953|24 h wind / wave forecast
+E|2006|24 h wind / wave forecast
+E|2016|48 h surface forecast
+E|2026|48 h wind / wave forecast
+E|2036|48/96 h wave period, swell direction
+E|2046|Rebroadcast / 96 h surface forecast
+E|2056|Rebroadcast / 96 h wind / wave forecast
+E|2106|Pacific GOES IR satellite image
+E|2117|Surface analysis (part 1 NE Pacific)
+E|2130|Surface analysis (part 2 NW Pacific)
+E|2143|Tropical GOES IR satellite image
+E|2154|Tropical surface analysis
+E|2208|24 h tropical wind / wave forecast
+E|2242|Cyclone danger area
+E|2302|48 h wind / wave forecast
+E|2315|72 h wind / wave forecast
+E|2328|Sea surface temperatures
+E|2341|Rebroadcast 24 h wind / wave forecast
+E|2354|Streamline analysis
+G|16135.0
+E|0014|Surface analysis
+E|0034|East Pacific GOES IR satellite image
+E|0048|SW Pacific GOES IR satellite image
+E|0100|Broadcast schedule (part 1)
+E|0120|Broadcast schedule (part 2)
+E|0140|Symbols or product notice bulletin
+E|0200|24 h tropical surface forecast
+E|0210|48 h tropical surface forecast
+E|0220|72 h tropical surface forecast
+E|0230|48/72 h tropical wave period, swell direction
+E|0240|Tropical sea state analysis
+E|0250|Rebroadcast 24 h tropical wind / wave forecast
+E|0300|48 h tropical wind / wave forecast
+E|0310|72 h tropical wind / wave forecast
+E|0320|Rebroadcast / sea state analysis
+E|0330|Surface analysis (part 1 NE Pacific)
+E|0343|Surface analysis (part 2 NW Pacific)
+E|0356|East Pacific surface analysis
+E|1719|Test pattern
+E|1735|Cyclone danger area
+E|1755|Streamline analysis
+E|1815|Surface analysis
+E|1835|East Pacific GOES IR satellite image
+E|1849|SW Pacific GOES IR satellite image
+E|1901|24 h surface forecast
+E|1914|48 h surface forecast
+E|1927|72 h surface forecast
+E|1940|Wind / wave analysis
+E|1953|24 h wind / wave forecast
+E|2006|24 h wind / wave forecast
+E|2016|48 h surface forecast
+E|2026|48 h wind / wave forecast
+E|2036|48/96 h wave period, swell direction
+E|2046|Rebroadcast / 96 h surface forecast
+E|2056|Rebroadcast / 96 h wind / wave forecast
+E|2106|Pacific GOES IR satellite image
+E|2117|Surface analysis (part 1 NE Pacific)
+E|2130|Surface analysis (part 2 NW Pacific)
+E|2143|Tropical GOES IR satellite image
+E|2154|Tropical surface analysis
+E|2208|24 h tropical wind / wave forecast
+E|2242|Cyclone danger area
+E|2302|48 h wind / wave forecast
+E|2315|72 h wind / wave forecast
+E|2328|Sea surface temperatures
+E|2341|Rebroadcast 24 h wind / wave forecast
+E|2354|Streamline analysis
+S|Australia|Charleville|VMC|2628.0 5100.0 11030.0 13920.0 20469.0||-26.33,146.27
+G|2628.0
+E|0900|Australian 36 h MSLP prognosis (rebroadcast)
+E|0915|Australian MSLP 4-day forecast, Days 1 and 2 (rebroadcast)
+E|0930|Australian MSLP 4-day forecast, Days 3 and 4 (rebroadcast)
+E|1015|Casey E and W high seas 24 h
+E|1030|S.H. 500hPa 48 h forecast
+E|1045|S.H. 48 h MSLP forecast
+E|1100|Casey E and W high seas 36 h
+E|1115|S.H. 500hPa analysis
+E|1130|Asian SST analysis (Weekly)
+E|1145|Information notice
+E|1200|Australian 36 h MSLP prognosis
+E|1215|Broadcast schedule (part 1)
+E|1230|Broadcast schedule (part 2)
+E|1245|Indian Ocean 36 h MSLP prognosis
+E|1315|South Pacific Ocean total waves 48 h
+E|1330|Indian Ocean total waves 48 h
+E|1345|Pacific Ocean SST (Weekly)
+E|1400|Indian Ocean SST (Weekly)
+E|1415|Casey E and W high seas 48 h
+E|1430|Australian MSLP analysis
+E|1500|Australian 500hPa analysis
+E|1515|Australian 36 h MSLP prognosis
+E|1530|Australian MSLP 4-day forecast, Days 1 and 2
+E|1545|Australian MSLP 4-day forecast, Days 3 and 4
+E|1600|Australian 500hPa 24 h prognosis
+E|1630|IPS recommended frequencies for VMC
+E|1700|IPS recommended frequencies for VMW
+E|1800|Asian gradient level wind analysis (Part A)
+E|1823|Asian gradient level wind analysis (Part B)
+G|5100.0 11030.0 13920.0
+E|0015|Broadcast schedule (part 1)
+E|0030|Broadcast schedule (part 2)
+E|0045|Information notice
+E|0100|IPS recommended frequencies for VMC
+E|0130|IPS recommended frequencies for VMW
+E|0200|Australian 36 h MSLP prognosis
+E|0245|Australian MSLP analysis
+E|0300|Australian 500hPa analysis
+E|0315|Voice broadcast information
+E|0400|Australian 500hPa 24 h prognosis
+E|0430|Australian MSLP 4-day forecast, Days 1 and 2
+E|0445|Australian MSLP 4-day forecast, Days 3 and 4
+E|0600|Asian gradient level wind analysis (Part A)
+E|0623|Asian gradient level wind analysis (Part B)
+E|0645|Asian MSLP analysis
+E|0730|Indian Ocean MSLP analysis
+E|0745|Australian wind waves height prognosis
+E|0800|Australian swell waves height 24 h prognosis
+E|0830|South Pacific Ocean MSLP analysis
+E|0845|Australian MSLP analysis
+E|0900|Australian 36 h MSLP forecast (rebroadcast)
+E|0915|Australian MSLP 4-day forecast, Days 1 and 2 (rebroadcast)
+E|0930|Australian MSLP 4-day forecast, Days 3 and 4 (rebroadcast)
+E|1015|Casey E and W high seas 24 h
+E|1030|S.H. 500hPa 48 h prognosis
+E|1045|S.H. 48 h MSLP prognosis
+E|1100|Casey E and W high seas 36 h
+E|1115|S.H. 500hPa analysis
+E|1130|Asian SST analysis (Weekly)
+E|1145|Information notice
+E|1200|Australian 36 h MSLP prognosis
+E|1215|Broadcast schedule (part 1)
+E|1230|Broadcast schedule (part 2)
+E|1245|Indian Ocean 36 h MSLP prognosis
+E|1315|South Pacific Ocean total waves 48 h
+E|1330|Indian Ocean total waves 48 h
+E|1345|Pacific Ocean SST (Weekly)
+E|1400|Indian Ocean SST (Weekly)
+E|1415|Casey E and W high seas 48 h
+E|1430|Australian MSLP analysis
+E|1500|Australian 500hPa analysis
+E|1515|Australian 36 h MSLP prognosis
+E|1530|Australian MSLP 4-day forecast, Days 1 and 2
+E|1545|Australian MSLP 4-day forecast, Days 3 and 4
+E|1600|Australian 500hPa 24 h prognosis
+E|1630|IPS recommended frequencies for VMC
+E|1700|IPS recommended frequencies for VMW
+E|1800|Asian gradient level wind analysis (Part A)
+E|1823|Asian gradient level wind analysis (Part B)
+E|1915|Indian Ocean MSLP analysis
+E|1930|Australian wind waves height prognosis
+E|1945|Australian swell waves height 24 h prognosis
+E|2000|South Pacific Ocean MSLP analysis
+E|2015|Casey E and W high seas 24 h
+E|2030|Australian MSLP analysis
+E|2215|Casey E and W high seas 36 h
+E|2230|S.H. 500hPa 48 h prognosis
+E|2245|S.H. 48 h MSLP prognosis
+E|2300|S.H. 500hPa analysis
+E|2315|Casey E and W high seas 48 h
+E|2330|Australian 36 h MSLP prognosis
+E|2345|Indian Ocean 48 h MSLP prognosis
+G|11030.0
+E|0000|Indian Ocean MSLP analysis
+E|0345|Australian MSLP analysis
+E|0500|Australian MSLP 4-day forecast, Days 1 and 2
+E|0515|Australian MSLP 4-day forecast, Days 3 and 4
+G|20469.0
+E|0015|Broadcast schedule (part 1)
+E|0030|Broadcast schedule (part 2)
+E|0045|Information notice
+E|0100|IPS recommended frequencies for VMC
+E|0130|IPS recommended frequencies for VMW
+E|0200|Australian 36 h MSLP prognosis
+E|0245|Australian MSLP analysis
+E|0300|Australian 500hPa analysis
+E|0315|Voice broadcast information
+E|0400|Australian 500hPa 24 h prognosis
+E|0430|Australian MSLP 4-day forecast, Days 1 and 2
+E|0445|Australian MSLP 4-day forecast, Days 3 and 4
+E|0600|Asian gradient level wind analysis (Part A)
+E|0623|Asian gradient level wind analysis (Part B)
+E|0645|Asian MSLP analysis
+E|0730|Indian Ocean MSLP analysis
+E|0745|Australian wind waves height prognosis
+E|0800|Australian swell waves height 24 h prognosis
+E|0830|South Pacific Ocean MSLP analysis
+E|0845|Australian MSLP analysis
+E|1915|Indian Ocean MSLP analysis
+E|1930|Australian wind waves height prognosis
+E|1945|Australian swell waves height 24 h prognosis
+E|2000|South Pacific Ocean MSLP analysis
+E|2015|Casey E and W high seas 24 h
+E|2030|Australian MSLP analysis
+E|2215|Casey E and W high seas 36 h
+E|2230|S.H. 500hPa 48 h prognosis
+E|2245|S.H. 48 h MSLP prognosis
+E|2300|S.H. 500hPa analysis
+E|2315|Casey E and W high seas 48 h
+E|2330|Australian 36 h MSLP prognosis
+E|2345|Indian Ocean 48 h MSLP prognosis
+S|Australia|Wiluna|VMW|5755.0 7535.0 10555.0 15615.0 18060.0||-26.34,120.56
+G|5755.0
+E|1100|Casey E and W high seas 36 h
+E|1115|S.H. 500hPa analysis
+E|1130|Asian SST analysis (Weekly)
+E|1145|Information notice
+E|1200|Australian 36 h MSLP prognosis
+E|1215|Broadcast schedule (part 1)
+E|1230|Broadcast schedule (part 2)
+E|1245|Indian Ocean 36 h MSLP prognosis
+E|1315|South Pacific Ocean total waves 48 h
+E|1330|Indian Ocean total waves 48 h
+E|1345|Pacific Ocean SST (Weekly)
+E|1400|Indian Ocean SST (Weekly)
+E|1415|Casey E and W high seas 48 h
+E|1430|Australian MSLP analysis
+E|1500|Australian 500hPa analysis
+E|1515|Australian 36 h MSLP prognosis
+E|1530|Australian MSLP 4-day forecast, Days 1 and 2
+E|1545|Australian MSLP 4-day forecast, Days 3 and 4
+E|1600|Australian 500hPa 24 h prognosis
+E|1630|IPS recommended frequencies for VMC
+E|1700|IPS recommended frequencies for VMW
+E|1800|Asian gradient level wind analysis (Part A)
+E|1823|Asian gradient level wind analysis (Part B)
+E|1915|Indian Ocean MSLP analysis
+E|1930|Australian wind waves height prognosis
+E|1945|Australian swell waves height 24 h prognosis
+E|2000|South Pacific Ocean MSLP analysis
+E|2015|Casey E and W high seas 24 h
+E|2030|Australian MSLP analysis
+G|7535.0 10555.0 15615.0
+E|0015|Broadcast schedule (part 1)
+E|0030|Broadcast schedule (part 2)
+E|0045|Information notice
+E|0100|IPS recommended frequencies for VMC
+E|0130|IPS recommended frequencies for VMW
+E|0200|Australian 36 h MSLP prognosis
+E|0245|Australian MSLP analysis
+E|0300|Australian 500hPa analysis
+E|0315|Voice broadcast information
+E|0400|Australian 500hPa 24 h prognosis
+E|0430|Australian MSLP 4-day forecast, Days 1 and 2
+E|0445|Australian MSLP 4-day forecast, Days 3 and 4
+E|0600|Asian gradient level wind analysis (Part A)
+E|0623|Asian gradient level wind analysis (Part B)
+E|0645|Asian MSLP analysis
+E|0730|Indian Ocean MSLP analysis
+E|0745|Australian wind waves height prognosis
+E|0800|Australian swell waves height 24 h prognosis
+E|0830|South Pacific Ocean MSLP analysis
+E|0845|Australian MSLP analysis
+E|0900|Australian 36 h MSLP prognosis (rebroadcast)
+E|0915|Australian MSLP 4-day forecast, Days 1 and 2 (rebroadcast)
+E|0930|Australian MSLP 4-day forecast, Days 3 and 4 (rebroadcast)
+E|1015|Casey E and W high seas 24 h
+E|1030|S.H. 500hPa 48 h prognosis
+E|1045|S.H. 48 h MSLP prognosis
+E|1100|Casey E and W high seas 36 h
+E|1115|S.H. 500hPa analysis
+E|1130|Asian SST analysis (Weekly)
+E|1145|Information notice
+E|1200|Australian 36 h MSLP prognosis
+E|1215|Broadcast schedule (part 1)
+E|1230|Broadcast schedule (part 2)
+E|1245|Indian Ocean 36 h MSLP prognosis
+E|1315|South Pacific Ocean total waves 48 h
+E|1330|Indian Ocean total waves 48 h
+E|1345|Pacific Ocean SST (Weekly)
+E|1400|Indian Ocean SST (Weekly)
+E|1415|Casey E and W high seas 48 h
+E|1430|Australian MSLP analysis
+E|1500|Australian 500hPa analysis
+E|1515|Australian 36 h MSLP prognosis
+E|1530|Australian MSLP 4-day forecast, Days 1 and 2
+E|1545|Australian MSLP 4-day forecast, Days 3 and 4
+E|1600|Australian 500hPa 24 h prognosis
+E|1630|IPS recommended frequencies for VMC
+E|1700|IPS recommended frequencies for VMW
+E|1800|Asian gradient level wind analysis (Part A)
+E|1823|Asian gradient level wind analysis (Part B)
+E|1915|Indian Ocean MSLP analysis
+E|1930|Australian wind waves height prognosis
+E|1945|Australian swell waves height 24 h prognosis
+E|2000|South Pacific Ocean MSLP analysis
+E|2015|Casey E and W high seas 24 h
+E|2030|Australian MSLP analysis
+E|2215|Casey E and W high seas 36 h
+E|2230|S.H. 500hPa 48 h prognosis
+E|2245|S.H. 48 h MSLP prognosis
+E|2300|S.H. 500hPa analysis
+E|2315|Casey E and W high seas 48 h
+E|2330|Australian 36 h MSLP prognosis
+E|2345|Indian Ocean 48 h MSLP prognosis
+G|18060.0
+E|0015|Broadcast schedule (part 1)
+E|0030|Broadcast schedule (part 2)
+E|0045|Information notice
+E|0100|IPS recommended frequencies for VMC
+E|0130|IPS recommended frequencies for VMW
+E|0200|Australian 36 h MSLP prognosis
+E|0245|Australian MSLP analysis
+E|0300|Australian 500hPa analysis
+E|0315|Voice broadcast information
+E|0400|Australian 500hPa 24 h prognosis
+E|0430|Australian MSLP 4-day forecast, Days 1 and 2
+E|0445|Australian MSLP 4-day forecast, Days 3 and 4
+E|0600|Asian gradient level wind analysis (Part A)
+E|0623|Asian gradient level wind analysis (Part B)
+E|0645|Asian MSLP analysis
+E|0730|Indian Ocean MSLP analysis
+E|0745|Australian wind waves height prognosis
+E|0800|Australian swell waves height 24 h prognosis
+E|0830|South Pacific Ocean MSLP analysis
+E|0845|Australian MSLP analysis
+E|0900|Australian 36 h MSLP prognosis (rebroadcast)
+E|0915|Australian MSLP 4-day forecast, Days 1 and 2 (rebroadcast)
+E|0930|Australian MSLP 4-day forecast, Days 3 and 4 (rebroadcast)
+E|1015|Casey E and W high seas 24 h
+E|1030|S.H. 500hPa 48 h prognosis
+E|1045|S.H. 48 h MSLP prognosis
+E|2215|Casey E and W high seas 36 h
+E|2230|S.H. 500hPa 48 h prognosis
+E|2245|S.H. 48 h MSLP prognosis
+E|2300|S.H. 500hPa analysis
+E|2315|Casey E and W high seas 48 h
+E|2330|Australian 36 h MSLP prognosis
+E|2345|Indian Ocean 48 h MSLP prognosis
+S|Canada|Sydney, NS|VCO|4416.0 6915.1||46.19,-59.89
+G|4416.0
+E|2200|Ice analysis Gulf of St. Lawrence
+E|2331|Ice analysis east or southeast Newfoundland waters
+G|6915.1
+E|1121|Ice analysis Gulf of St. Lawrence
+E|1142|Ice analysis east or southeast Newfoundland waters
+E|1741|Ice analysis iceberg limit
+S|Canada|Inuvik|VFA|4292.0 8456.0|NOAA lists it as closed since 2019|68.33,-133.60
+G|4292.0
+E|0600|Marine wind prognosis, ice analysis (mid-Jul to Oct 15)
+E|2100|Marine surface prognosis, ice analysis (mid-Jul to Oct 15)
+G|8456.0
+E|0200|Marine wind prognosis, ice analysis (mid-Jul to Oct 15)
+E|1630|Marine surface prognosis, ice analysis (mid-Jul to Oct 15)
+S|Canada|Iqaluit|VFF|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|63.73,-68.55
+G|3253.0
+E|0600|Marine surface analysis (Arctic)
+E|0700|Ice analysis
+E|2100|Marine surface analysis (Arctic)
+E|2200|Ice analysis
+G|7710.0
+E|0100|Marine surface analysis (Arctic)
+E|0200|Ice analysis
+E|1000|Marine surface analysis (Arctic)
+E|1100|Ice analysis
+S|Canada|Resolute|VFR|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|74.75,-94.97
+G|3253.0
+E|0600|Marine surface analysis (Arctic)
+E|0700|Ice analysis
+E|2100|Marine surface analysis (Arctic)
+E|2200|Ice analysis
+G|7710.0
+E|0100|Marine surface analysis (Arctic)
+E|0200|Ice analysis
+E|1000|Marine surface analysis (Arctic)
+E|1100|Ice analysis
+S|Chile|Punta Arenas|CBM|4322.0 8696.0||-53.17,-70.93
+G|4322.0 8696.0
+E|0350|48 h surface forecast
+E|0405|Satellite image
+E|1550|Test chart, broadcast schedule
+E|1605|12 h surface forecast
+E|1620|Satellite image
+E|1730|Surface chart
+E|1745|Satellite image
+E|2005|Significant wave map forecast
+E|2020|Satellite image
+E|2240|36 h surface forecast
+E|2255|Surface chart
+E|2310|Winds barb isotachs forecast
+S|Chile|Valparaiso|CBV|4228.0 8677.0 17146.4||-33.02,-71.64
+G|4228.0 8677.0 17146.4
+E|1100|Broadcast schedule
+E|1115|Surface analysis 0600Z
+E|1130|Satellite image 0900Z
+E|1630|24 h surface forecast
+E|1645|Satellite image 1500Z
+E|1915|Surface analysis 1200Z
+E|1930|Satellite image 1800Z
+E|2200|24 h waves forecast
+E|2215|Surface analysis 1800Z
+E|2230|24 h wind forecast
+E|2310|48 h surface forecast
+E|2325|Satellite image 2100Z
+S|China|Shanghai|XSG|4170.0 8302.0 12382.0 16559.0||31.10,121.54
+G|4170.0 8302.0 12382.0 16559.0
+E|0000|Broadcast schedule and manual amendments
+E|0025|24 h marine weather forecast
+E|0050|48 h marine weather forecast
+E|0115|72 h marine weather forecast
+E|0140|Infrared image
+E|0230|Tropical cyclone forecast
+E|0255|24 h 500hPa and surface forecast
+E|0320|48 h 500hPa and surface forecast
+E|0345|72 h 500hPa and surface forecast
+E|0410|24 h wave height forecast
+E|0435|48 h wave height forecast
+E|0500|72 h wave height forecast
+E|0525|24 h ocean current forecast
+E|0550|48 h ocean current forecast
+E|0615|72 h ocean current forecast
+E|0640|Infrared image
+E|0730|Surface analysis
+E|0755|24 h surface forecast
+E|0820|48 h surface forecast
+E|0845|Tropical cyclone forecast
+E|1425|Tropical cyclone forecast
+E|2025|Tropical cyclone forecast
+S|China|Guangzhou|XSQ|4199.75 8412.5 12629.25 16826.25||23.15,113.51
+G|4199.75 8412.5 12629.25 16826.25
+E|0000|Broadcast schedule and manual amendments
+E|0025|24 h surface forecast FSAS024
+E|0050|48 h surface forecast FSAS048
+E|0115|72 h surface forecast FSAS072
+E|0140|24 h South China Sea forecast FSSS024
+E|0215|120 h tropical cyclone forecast
+E|0240|48 h South China Sea forecast FSSS048
+E|0305|72 h South China Sea forecast FSSS072
+E|0330|24 h wave height, surface wind forecast FWEA024
+E|0400|Surface analysis ASPN
+E|0425|48 h wave height, surface wind forecast FWEA048
+E|0450|72 h wave height, surface wind forecast FWEA072
+E|0515|Rebroadcast of tropical cyclone forecast
+E|0815|120 h tropical cyclone forecast
+E|1225|24 h surface forecast FSAS024
+E|1250|48 h surface forecast FSAS048
+E|1315|72 h surface forecast FSAS072
+E|1340|24 h South China Sea forecast FSSS024
+E|1415|120 h tropical cyclone forecast
+E|1440|48 h South China Sea forecast FSSS048
+E|1505|72 h South China Sea forecast FSSS072
+E|1600|24 h wave height, surface wind forecast FWEA024
+E|1625|48 h wave height, surface wind forecast FWEA048
+E|1650|72 h wave height, surface wind forecast FWEA072
+E|2015|120 h tropical cyclone forecast
+S|Japan|Tokyo|JMH|3622.5 7795.0 13988.5||36.20,139.80
+G|3622.5 7795.0 13988.5
+E|0000|Rebroadcast of 2200 / 0750 - in case of tropical cyclone
+E|0020|96 h surface pressure, precipitation prognosis
+E|0040|120 h surface pressure, precipitation prognosis FSAS12
+E|0103|Test chart
+E|0110|Meteorological satellite picture
+E|0130|Rebroadcast of 1019 FIOH / 0730
+E|0150|Tropical cyclone forecast - in case of tropical cyclone
+E|0210|Sea surface current, water temperature at 100m depth - every Tuesday and Friday
+E|0229|Radio prediction - on the 20TH and 21ST
+E|0240|Surface analysis ASAS
+E|0300|Sea surface water temperature (2) COPQ1
+E|0320|The first retransmission of 0240 / 1440 ASAS
+E|0340|Broadcast schedule and manual amendments
+E|0400|Tropical cyclone forecast WTAS12 - if a tropical cyclone is expected in 4 days
+E|0421|Ocean wave analysis AWPN
+E|0440|Coastal wave analysis AWJP
+E|0459|500hPa height, temperature AUAS50
+E|0518|850hPa height, temperature, dew point depression AUAS85
+E|0537|24 h 500hPa height, vorticity prognosis FUFE502, FSFE02
+E|0548|24 h surface pressure, wind, fog, icing, sea ice prognosis FSAS24
+E|0610|Rebroadcast of 0150 / 1350 - in case of tropical cyclone
+E|0630|48 / 72 h surface pressure, precipitation prognosis
+E|0651|24 h wave prognosis (north Pacific) FWPN
+E|0710|Meteorological satellite picture
+E|0730|24 h coastal wave prognosis
+E|0750|Tropical cyclone forecast - in case of tropical cyclone
+E|0809|36 h 500hPa height, vorticity prognosis, 36 h surface pressure, precipitation prognosis
+E|0820|48 h surface pressure, wind, fog, icing, sea ice prognosis FSAS48
+E|0840|Surface analysis ASAS
+E|0900|Tropical cyclone forecast WTAS12 - if a tropical cyclone is expected in 4 days
+E|0920|Rebroadcast of 0840 / 2040 ASAS
+E|0940|Rebroadcast of 0630 / 1950
+E|1000|Rebroadcast of 0820 FSAS48
+E|1019|Sea ice condition analysis (4), 24 - 192 h forecast FIOH - every Wednesday and Saturday (seasonal), rebroadcast at 0130 on the next day
+E|1040|Rebroadcast of 0548 / 1950
+E|1100|Rebroadcast of 0421 / 1930
+E|1119|Rebroadcast of 0440 / 1719 AWJP
+E|1140|Rebroadcast of 0651 / 2100
+E|1200|Rebroadcast of 2200 / 0750 - in case of tropical cyclone
+E|1220|12 / 24 / 48 / 72 h ocean wave prognosis
+E|1240|24 h 500hPa temperature and 700hPa dew point depression prognosis, 24 h 850hPa temperature, wind and 700hPa vertical P-velocity prognosis
+E|1251|36 h 500hPa temperature and 700hPa dew point depression prognosis, 36 h 850hPa temperature, wind and 700hPa vertical P-velocity prognosis
+E|1303|Test chart
+E|1310|Meteorological satellite picture
+E|1330|Rebroadcast of 1019 FIOH / 0730
+E|1350|Tropical cyclone forecast - in case of tropical cyclone
+E|1420|Rebroadcast of 0210 - every Tuesday and Friday
+E|1440|Surface analysis ASAS
+E|1520|Rebroadcast of 0240 / 1440 ASAS
+E|1540|Tropical cyclone forecast WTAS12 - if a tropical cyclone is expected in 4 days
+E|1600|Sea surface water temperature (2) COPQ1
+E|1620|Ocean wave analysis AWPN
+E|1640|500hPa height, temperature AUAS50
+E|1700|850hPa height, temperature, dew point depression AUAS85
+E|1719|Coastal wave analysis AWJP
+E|1739|24 h 500hPa height, vorticity prognosis FUFE502, FSFE02
+E|1750|Rebroadcast of 0150 / 1350 - in case of tropical cyclone
+E|1810|36 h 500hPa height, vorticity prognosis, 36 h surface pressure, precipitation prognosis
+E|1821|24 h 500hPa temperature and 700hPa dew point depression prognosis, 24 h 850hPa temperature, wind and 700hPa vertical P-velocity prognosis
+E|1832|36 h 500hPa temperature and 700hPa dew point depression prognosis, 36 h 850hPa temperature, wind and 700hPa vertical P-velocity prognosis
+E|1850|12 / 24 / 48 / 72 h ocean wave prognosis
+E|1910|Meteorological satellite picture
+E|1930|24 h surface pressure, wind, fog, icing, sea ice prognosis FSAS24
+E|1950|Tropical cyclone forecast - in case of tropical cyclone
+E|2010|24 h coastal wave prognosis - in case of tropical cyclone
+E|2040|Surface analysis ASAS
+E|2100|48 h surface pressure, wind, fog, icing, sea ice prognosis FSAS48
+E|2120|Rebroadcast of 0840 / 2040 ASAS
+E|2140|Tropical cyclone forecast WTAS12 - if a tropical cyclone is expected in 4 days
+E|2200|48 / 72 h surface pressure, precipitation prognosis
+E|2220|24 h ocean wave prognosis
+E|2240|Rebroadcast of 0548 / 1950
+E|2300|Rebroadcast of 0421 / 1930
+E|2320|Rebroadcast of 0440 / 1719 AWJP
+E|2340|Rebroadcast of 0651 / 2100
+S|Japan|Kagoshima|JFX|4274.0 8658.0 13074.0 16907.5 22559.6||31.60,130.60
+G|4274.0
+E|0700|Sea surface temperature around Japan - Tuesday and Friday only
+E|0730|Weather information - Tuesday and Friday only
+E|1100|Notifications from radio stations
+G|8658.0
+E|0020|Surface pressure forecast
+E|0110|Broadcast schedule - Monday only
+E|0330|Fish market information
+E|0400|Surface pressure forecast (rebroadcast)
+E|0440|Tropical cyclone information - in case of tropical cyclone
+E|0830|Tuna market information
+E|0930|Coast guard navigational warnings
+E|1100|Notifications from radio stations
+E|1800|JFX NOAA information
+E|2200|General navigational warnings
+E|2240|Marine weather (Kagoshima, Nagasaki, Okinawa)
+G|13074.0
+E|0020|Surface pressure forecast
+E|0110|Broadcast schedule - Monday only
+E|0330|Fish market information
+E|0440|Tropical cyclone information - in case of tropical cyclone
+E|0700|Sea surface temperature around Japan - Tuesday and Friday only
+E|0730|Weather information - Tuesday and Friday only
+E|0800|Pacific saury fishing information - August to December
+E|0830|Tuna market information
+E|0930|Coast guard navigational warnings
+G|16907.5
+E|0310|Surface analysis JMH ASAS
+E|0400|Surface pressure forecast (rebroadcast)
+E|0610|JFX NOAA information (rebroadcast)
+E|0700|Misaki fishing port frozen tuna market - Monday and Wednesday only
+E|0800|Pacific saury fishing information - August to December
+E|1030|Maritime security intelligence
+G|22559.6
+E|0700|Misaki fishing port frozen tuna market - Monday and Wednesday only
+S|Japan|Tokyo|JJC|16971.0|Kyodo News: a newspaper, for ships. It may have ended in September 2026|35.70,139.70
+G|16971.0
+E|0200|Kyodo news (evening) - Tuesday - Sunday
+E|0200|Kyodo Furusato news - Monday
+E|0300|Kyodo news (morning), Kyodo news sports (morning), Japan navigational warnings
+E|0700|Ocean current forecasting (map) (3) Sunday, Monday
+E|0710|Kyodo news (English edition) (4) Tue Wed Thu Fri? Sat
+E|0730|Marine administration news (5) Sat
+E|0745|Kyodo news (evening), Kyodo Kaiun-Suisan news - Monday - Saturday
+E|0745|Kyodo Furusato news, marine administration news - Sunday
+E|0940|Sumo match table
+E|1000|Kyodo Furusato news - Sunday
+E|1020|Kyodo news sports (morning), Kyodo news (morning)
+E|1130|Japan navigational warnings, Sumo match table
+E|1200|Kyodo news (English edition) Mon Tue Wed Thu Fri? Sat?
+E|1400|Kyodo Kaiun-Suisan news Mon Tue Wed Thu Fri Sat?
+E|1500|Kyodo news (morning), Kyodo news sports (morning), Japan navigational warnings
+E|1645|Kyodo news (evening)
+E|2030|Japan navigational warnings, marine administration news - Saturday
+E|2300|Kyodo news (morning), Kyodo news sports (morning), Japan navigational warnings, Kyodo Kaiun-Suisan news
+S|Korea|Seoul|HLL2|3585.0 5857.5 7433.5 9165.0 13570.0|The times differ between sources|37.57,126.97
+G|3585.0 5857.5 7433.5 9165.0 13570.0
+E|0000|Broadcast schedule
+E|0014|Asia surface analysis ASAS
+E|0026|Asia surface pressure ASAS KMA
+E|0039|24 h Asia synoptic forecast FXAS24
+E|0100|48 h wind, wave direction and height forecast FWK04
+E|0114|60 h wind, wave direction and height forecast FWK05
+E|0128|72 h wind, wave direction and height forecast FWK06
+E|0147|East Asia surface analysis
+E|0200|Typhoon information map
+E|0214|24 h 500hPa forecast FUAS50
+E|0232|48 h east Asia surface forecast (wind, wave height) FWAS
+E|0248|24 h Asia synoptic forecast FXAS24
+E|0310|Global sea surface forecast GSSF72
+E|0340|Daily sea surface temperature SST
+E|0400|Asia surface analysis ASAS
+E|0414|Wave analysis AWKO
+E|0430|East Asia satellite image GK2A
+E|0447|East Asia surface analysis ASFE
+E|0500|500hPa height, temperature
+E|0513|24 h 500hPa forecast FUAS50
+E|0530|48 h 500hPa forecast FUAS50
+E|0548|Asia surface pressure
+E|0600|Typhoon information map
+E|0625|72 h global sea surface forecast
+E|0648|24 h Asia synoptic forecast FXAS24
+E|0700|12 h wind, wave direction and height forecast FWK01
+E|0714|24 h wind, wave direction and height forecast FWK02
+E|0728|36 h wind, wave direction and height forecast
+E|0747|East Asia surface analysis ASFE
+E|0800|Typhoon information map
+E|0814|48 h east Asia surface forecast (wind, wave height) map
+E|0830|24 h Asia synoptic forecast FXAS24
+E|0843|Wave analysis
+E|0900|24 h surface temperature forecast FSST01
+E|0915|48 h surface temperature forecast FSST02
+E|0930|72 h surface temperature forecast FSST03
+E|0945|500hPa height, temperature
+E|1000|Typhoon information map
+E|1014|24 h global sea surface forecast
+E|1030|East Asia satellite image GK2A
+E|1047|East Asia surface analysis ASFE
+E|1100|Sea ice
+E|1115|24 h sea ice forecast
+E|1130|48 h sea ice forecast FSI02
+E|1147|Notice broadcast
+E|1200|Test chart
+E|1214|Asia surface analysis ASAS
+E|1226|Asia surface pressure
+E|1239|24 h Asia synoptic forecast FXAS24
+E|1300|48 h wind, wave direction and height forecast FWK04
+E|1314|60 h wind, wave direction and height forecast FWK05
+E|1328|72 h wind, wave direction and height forecast FWK06
+E|1347|East Asia surface analysis ASFE
+E|1400|Typhoon information map
+E|1414|24 h 500hPa forecast FUAS50
+E|1432|48 h east Asia surface forecast (wind, wave height) map
+E|1448|24 h Asia synoptic forecast FXAS24
+E|1510|Global sea surface
+E|1540|Daily sea surface temperature
+E|1600|Asia surface analysis ASAS
+E|1614|Wave analysis
+E|1630|East Asia satellite image GK2A
+E|1647|East Asia surface analysis ASFE
+E|1700|500hPa height, temperature
+E|1713|24 h 500hPa forecast FUAS50
+E|1730|48 h 500hPa forecast FUAS50
+E|1748|Asia surface pressure
+E|1800|Typhoon information map
+E|1825|72 h global sea surface forecast
+E|1848|24 h Asia synoptic forecast FXAS24
+E|1900|12 h wind, wave direction and height forecast FWK01
+E|1914|24 h wind, wave direction and height forecast FWK02
+E|1928|36 h wind, wave direction and height forecast
+E|1947|East Asia surface analysis ASFE
+E|2000|Typhoon information map
+E|2014|48 h east Asia surface forecast (wind, wave height) map
+E|2030|24 h Asia synoptic forecast FXAS24
+E|2043|Wave analysis
+E|2100|24 h surface temperature forecast FSST01
+E|2115|48 h surface temperature forecast FSST02
+E|2130|72 h surface temperature forecast FSST03
+E|2145|500hPa height, temperature
+E|2200|24 h global sea surface forecast
+E|2230|East Asia satellite image GK2A
+E|2247|East Asia surface analysis ASFE
+S|Russia|Murmansk|UDK2|6328.5 8444.0|NOAA has heard it on 8444 kHz in 2024; other sources give 6446 and 7907 kHz too|68.97,33.08
+G|6328.5 8444.0
+E|0330|Surface prognosis
+E|1030|Synoptic prognosis
+E|1330|Surface prognosis
+E|1445|Hydroacoustic conditions prognosis
+E|2000|Wave prognosis
+S|Russia|St. Petersburg||2640.0 4212.0||59.93,30.33
+S|Russia|Vanino||6456.9||49.09,140.26
+S|Thailand|Bangkok|HSW64|7396.9|The times differ between sources|13.73,100.57
+G|7396.9
+E|0030|Test chart
+E|0100|Forecast for shipping (0000Z)
+E|0120|Surface pressure forecast (1200Z)
+E|0140|Surface analysis (1800Z)
+E|0200|Broadcast schedule
+E|0300|24 h surface pressure forecast (1200Z)
+E|0320|48 h surface pressure forecast (1200Z)
+E|0340|72 h surface pressure forecast (1200Z)
+E|0400|Forecast for shipping (0300Z)
+E|0420|24 h 850hPa wind / temperature forecast (1200Z)
+E|0500|Surface analysis (0000Z)
+E|0520|850hPa analysis (0000Z)
+E|0540|700hPa analysis (0000Z)
+E|0600|500hPa analysis (0000Z)
+E|0700|Forecast for shipping (0500Z)
+E|0720|Ocean wave heights and directions forecast
+E|0740|48 h surface pressure forecast (1200Z)
+E|0800|72 h surface pressure forecast (1200Z)
+E|0820|24 h 850hPa wind / temperature forecast (1200Z)
+E|1000|Forecast for shipping (0900Z)
+E|1020|Surface analysis (0600Z)
+E|1300|Forecast for shipping (1200Z)
+E|1700|Forecast for shipping (1700Z)
+E|1720|Surface analysis (1200Z)
+E|2300|Forecast for shipping (1700Z)
+E|2320|Surface analysis (1800Z)
