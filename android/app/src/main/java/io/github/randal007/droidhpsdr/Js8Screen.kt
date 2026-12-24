@@ -115,7 +115,7 @@ internal fun Js8Screen(close: () -> Unit) {
             }
             if (view != Js8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (!typing) {
-                    Chats(Modifier.width(264.dp).fillMaxHeight().background(Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
+                    Chats(Modifier.width(290.dp).fillMaxHeight().background(Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().background(Panel)) {
@@ -216,8 +216,8 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
             items(list, key = { "s${it.s.call}" }) { e ->
                 val s = e.s
                 val worked = remember(s.call, logged) { Ft8Log.isWorked(s.call) }
-                val sub = listOf(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", if (s.heardMe) "hears you${s.reported?.let { " ${Js8Text.db(it)}" } ?: ""}" else if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS gate" else "",
-                    e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")
+                val sub = listOf(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "",
+                    if (s.heardMe) "hears you${s.reported?.let { " ${Js8Text.db(it)}" } ?: ""}" else if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS gate" else "").filter { it.isNotEmpty() }.joinToString(" · ")
                 ChatRow("", s.call + if (worked) " ✓" else "", sub, Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call, !s.now, s.heardMe) { Js8.pick(s.call) }
             }
         }
@@ -226,18 +226,18 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
 
 @Composable
 private fun ChatRow(badge: String, name: String, sub: String, time: String, unread: Int, on: Boolean, old: Boolean, hears: Boolean = false, tap: () -> Unit) {
-    // one line each, small: more of them on the screen (Randal, 2026-12-24)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(30.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF0E3B31) else Color.Transparent)
+    // one line each: more of them on the screen; signal and distance big enough to read (Randal, 2026-12-24)
+    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF0E3B31) else Color.Transparent)
         .clickable(onClick = tap).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
             if (badge.isNotEmpty()) Text(badge, color = Color(0xFF7BEFC4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             else Box(Modifier.size(7.dp).clip(CircleShape).background(if (hears) HearsC else Color(0xFF2A3854)))
         }
-        Text(name, color = if (old) Dim else Txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(sub, color = Dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(name, color = if (old) Dim else Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(sub, color = if (old) Dim else Color(0xFFC3CEE0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Js8C).padding(horizontal = 6.dp))
-        Text(time, color = Dim, fontSize = 10.sp, maxLines = 1)
+        Text(time, color = Dim, fontSize = 11.5.sp, maxLines = 1)
     }
 }
 
