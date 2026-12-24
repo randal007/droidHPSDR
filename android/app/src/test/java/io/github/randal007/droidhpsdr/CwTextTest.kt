@@ -52,6 +52,11 @@ fun main() {
     check(CwText.shown("K1ABC n = k") == "K1ABC <KN> = <SK>", "prosigns")
     for ((w, x) in listOf("QTH" to "place", "QRL?" to "busy?", "HW?" to "copy", "579" to "strength 7", "5NN" to "599", "<SK>" to "end", "ES" to "and", "73" to "best", "=" to "break", "TTN" to "009", "1A" to "11", "TNX." to "thanks")) check(CwText.explain(w)?.contains(x) == true, "$w: ${CwText.explain(w)}")
     for (w in listOf("K1ABC", "HELLO", "NET", "TEN", "TO", "", "?", "NOT", "2024")) check(CwText.explain(w) == null, "nothing to say about $w: ${CwText.explain(w)}")
+    // the app was restarted: the server says all of it again; on the screen, but not into the file a second time
+    val again = CwStore { }; val file = StringBuilder(); again.onText = { _, l, from -> file.append(l.text.substring(from)) }
+    again.place("z:9,b:2"); check(again.place() == "z:9,b:2", "the place isn't lost before anything came: ${again.place()}")
+    again.begin(T); for ((i, w) in listOf("CQ ", "DE ", "K1ABC ").withIndex()) again.line(t("b", i, 1, w).split('\t'), T); again.line("n\tb\t3".split('\t'), T)
+    check(again.stations.single().size == 12 && file.toString() == "K1ABC ", "only what's new goes into the file: '$file'"); check(again.place() == "z:9,b:3", "how far: ${again.place()}")
     println("CW reader's words: ${all - bad}/$all")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

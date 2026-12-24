@@ -84,7 +84,7 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
         val hz = Radio.status.value.let { it.filterHigh - it.filterLow }
         var from = 20
         var n = bins - 20
-        if (!narrow && hz in 1..1200) {
+        if (!narrow && hz in 1..2700) {
             n = (hz * bins / 3000).coerceAtLeast(6)
             var sum = 0
             var most = -1

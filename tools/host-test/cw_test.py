@@ -62,6 +62,7 @@ try:
     cmd(f'freq 0 {F}',f'mode {USB} 0','fpre 2 0','ac 0 0 cw clear'); w(1); L.clear(); until(lambda: near(700) and near(1500),30); cmd('drive 0 0','ptt 0 1'); ck('your own sending: it rests',until(lambda: st()[2]=='1',4),st()); w(1.5); L.clear(); w(1.5); get(); quiet=not of('t'); cmd('ptt 0 0')
     ck('...nothing read meanwhile',quiet,of('t')); L.clear(); ck('...and goes on after it, as the same stations',until(lambda: st()[2]=='0' and near(700) and 'VE7XYZ' in text(F+700),30),st())
     cmd('app 0 0 cw'); w(.6); k=len(of('t')); cmd('app 1 0 cw'); L.clear(); cmd('ac 0 0 cw all'); w(1); get(); ck('closed and opened: the text is kept',[tuple(f) for f in of('t')][:20]==all_[:20],len(of('t')))
+    cmd('app 0 0 cw','app 1 0 psk'); w(.6); cmd('app 1 0 cw'); w(.6); cmd('app 0 0 psk'); w(1); get(); L.clear(); ck('another app closed late: this one still hears',until(lambda: 'VE7XYZ' in text(F+700),40),st())
     cmd('ac 0 0 cw','ac 0 0 cw pick','ac 0 0 cw pick|nan','ac 0 0 cw pick|1e9','ac 0 0 cw pick|-5','ac 0 0 cw all|zz|-9','ac 0 0 cw all||','ac 0 0 cw '+'x'*400); w(2); L.clear(); ck('nonsense: still there',until(lambda: of('s'),4),st())
     print('load',[f[3] for f in of('s')][-1],'% of a core',flush=True)
     ck('never on the air by itself',tx()['onair']=='0')

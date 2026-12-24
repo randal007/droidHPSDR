@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -246,14 +247,19 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
             val narrow = maxWidth < 600.dp
             Column(
                 Modifier.widthIn(max = 820.dp).fillMaxWidth().glass(18).background(Color(0xF50A0E1A))
-                    .clickable(enabled = false) {}.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                    .clickable(enabled = false) {}.padding(horizontal = 16.dp),
             ) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // stays at the top when the rest scrolls: the box covers nearly all of the screen, and it's the way out (Randal, 2026-12-24)
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹ Back", color = Acc, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Acc.copy(alpha = 0.14f))
+                        .clickable { if (view == AppsView.STATION) view = AppsView.GRID else close() }.padding(horizontal = 18.dp, vertical = 9.dp))
+                    Spacer(Modifier.width(14.dp))
                     Text(if (view == AppsView.STATION) "My station" else "Apps", color = Txt, fontSize = 17.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.weight(1f))
                     Text(if (view == AppsView.STATION) "used by every app" else note.ifEmpty { "SOON = not built yet" },
                         color = if (note.isNotEmpty() && view == AppsView.GRID) Amb else Dim, fontSize = 10.5.sp)
                 }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 12.dp)) {
                 if (view == AppsView.STATION) { StationSetup { view = AppsView.GRID }; return@Column }
                 val talk = @Composable { m: Modifier ->
                     Column(m) {
@@ -282,6 +288,7 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
                     }
                 }
                 StationRow(narrow, open = { view = AppsView.STATION }, web = { tap("web") })
+                }
             }
         }
     }

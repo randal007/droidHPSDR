@@ -32,10 +32,14 @@ internal class CwStore(private val ask: (String) -> Unit) {
     var now: Now? = null
         private set
     var stateAt = 0L; private set                  // when it last said how it stands
-    /** Settled text that came new, for the file. */
+    /** Settled text that came new, for the file: not what was in there before the app was restarted ([filed]). */
     var onText: (CwStation, CwLine, Int) -> Unit = { _, _, _ -> }
     private var run = ""
     private val next = LinkedHashMap<String, Long>()
+    private val filed = LinkedHashMap<String, Long>()
+    /** How far it has come, to be kept, and given back at the next start of the app. */
+    fun place() = (filed + next).entries.toList().takeLast(7).joinToString(",") { "${it.key}:${it.value}" }
+    fun place(t: String) { for (r in t.split(',')) r.split(':').let { if (it.size == 2) filed[it[0]] = it[1].toLongOrNull() ?: 0 } }
     private var caughtUp = false
     private var askedAt = 0L
     private val waiting = ArrayList<List<String>>()
@@ -117,7 +121,7 @@ internal class CwStore(private val ask: (String) -> Unit) {
         // it comes out of the tail: that says so itself a moment later
         if (st.tail.startsWith(t)) { st.tail = st.tail.drop(t.length); st.tailSure = st.tailSure.drop(t.length) } else { st.tail = ""; st.tailSure = "" }
         CwText.sender(st.lines)?.let { st.call = it }
-        onText(st, l, from)
+        if (nr >= (filed[f[1]] ?: 0)) onText(st, l, from)
     }
     companion object { const val PAUSE = 14_000L; const val MOST = 40 }
 }

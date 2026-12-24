@@ -42,6 +42,7 @@ internal object CwReader {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private var users = 0                          // the screen, the line on the main screen
     private var startedAt = 0L
+    private var held = false                       // the one shown is the one the receiver was told to stay with
     private var picking = 0L                       // a tone was tapped: the station that's picked next is the one to show
     private var lastMain: String? = null
     private var target = 0L                        // where "Hear 3 kHz" goes, until it's there
@@ -51,10 +52,11 @@ internal object CwReader {
         prefs = p
         file = File(ctx.filesDir, "cw.txt")
         opts.value = Opts(p.getInt("size", 1), p.getBoolean("line", false), p.getBoolean("keep", false))
+        store.place(p.getString("place", "") ?: "")
         store.onText = { st, l, from -> if (opts.value.keep) unsaved.getOrPut(st.key) { Part(l.at, l.hz) }.text.append(l.text.substring(from)) }
     }
     fun set(o: Opts) {
-        if (opts.value.keep && !o.keep) write(true)
+        if (opts.value.keep != o.keep) write(true)
         opts.value = o
         prefs?.edit()?.putInt("size", o.size)?.putBoolean("line", o.line)?.putBoolean("keep", o.keep)?.apply()
     }
@@ -62,7 +64,8 @@ internal object CwReader {
 
     fun open() {
         if (users++ > 0) return
-        if (going) { going = false; main.removeCallbacks(end); return }       // from the main screen's line to the app, and back: the text goes on
+        // from the main screen's line to the app, and back: the text goes on (another app may have been open between)
+        if (going) { going = false; main.removeCallbacks(end) }
         begin()
     }
     private fun begin() {
@@ -82,7 +85,13 @@ internal object CwReader {
         going = false
         engine.appOn(ID, false)
         poll()
+        main.postDelayed(::ended, 800)              // it reads what it has to the end first
+    }
+    private fun ended() {
+        if (users > 0 || going) return
+        poll()
         write(true)
+        shown = null; held = false
         store.stations.forEach { it.live = false; it.main = false; it.picked = false; it.tail = ""; it.tailSure = "" }
         version.intValue++
     }
@@ -102,6 +111,8 @@ internal object CwReader {
         store.tick(ms)
         store.stations.firstOrNull { it.main }?.let { lastMain = it.key }
         if (picking > 0) store.stations.firstOrNull { it.picked }?.let { if (shown != it.key) { shown = it.key; some = true }; if (ms - picking > 1200) picking = 0 }
+        // the receiver has let go of the one picked (another band, out of the filter): so does the screen. One that was gone when it was tapped stays, to be read
+        if (shown != null && store.now?.sending == false) store.stations.firstOrNull { it.key == shown }.let { if (it?.picked == true) held = true else if (held) { shown = null; held = false; some = true } }
         if (some || was !== store.now) version.intValue++
         write(false)
     }
@@ -121,6 +132,7 @@ internal object CwReader {
     /** A tap on a station. One that's gone: only its text. */
     fun pick(st: CwStation) {
         shown = st.key
+        held = false
         picking = 0
         if (st.live) engine.appCmd(ID, "pick\t${st.tone}")
         version.intValue++
@@ -161,20 +173,28 @@ internal object CwReader {
 
     // ---- the file
 
-    private class Part(val at: Long, val hz: Long, val text: StringBuilder = StringBuilder())
+    private class Part(var at: Long, val hz: Long, val text: StringBuilder = StringBuilder())
     private val unsaved = LinkedHashMap<String, Part>()
     private fun write(all: Boolean) {
+        if (all) keepPlace()
         if (unsaved.isEmpty()) return
         val out = StringBuilder()
         val i = unsaved.entries.iterator()
         while (i.hasNext()) {
             val (k, p) = i.next()
             val st = store.stations.firstOrNull { it.key == k }
-            if (!all && st != null && st.live && st.idle < 12 && p.text.length < 300) continue
-            if (p.text.isNotBlank()) out.append(CwText.fileLine(UTC.format(Instant.ofEpochMilli(p.at).atZone(ZoneOffset.UTC)), p.hz, st?.call ?: "", p.text.toString()))
+            if (!all && st != null && st.live && st.idle < 12) {
+                val to = if (p.text.length < 300) -1 else p.text.lastIndexOf(' ')          // a long one in pieces, but whole words
+                if (to <= 0) continue
+                out.append(line(p, st, p.text.substring(0, to)))
+                p.text.delete(0, to + 1); p.at = st.last
+                continue
+            }
+            if (p.text.isNotBlank()) out.append(line(p, st, p.text.toString()))
             i.remove()
         }
         val f = file ?: return
+        if (out.isNotEmpty()) keepPlace()
         if (out.isNotEmpty()) disk.execute {
             try {
                 if (f.length() > 4_000_000) File(f.path + ".tmp").let { t -> t.writeText(f.readText().takeLast(2_000_000).substringAfter('\n')); t.renameTo(f) }
@@ -182,8 +202,10 @@ internal object CwReader {
             } catch (e: IOException) { main.post { say("The text couldn't be kept: ${e.message}") } }
         }
     }
+    private fun line(p: Part, st: CwStation?, t: String) = CwText.fileLine(UTC.format(Instant.ofEpochMilli(p.at).atZone(ZoneOffset.UTC)), p.hz, st?.call ?: "", t)
+    private fun keepPlace() { prefs?.edit()?.putString("place", store.place())?.apply() }
     fun kept(): File? = file?.takeIf { it.exists() }
-    fun forgetKept() { unsaved.clear(); val f = file ?: return; disk.execute { f.delete() } }
+    fun forgetKept(done: () -> Unit) { unsaved.clear(); val f = file ?: return; disk.execute { f.delete(); main.post(done) } }
     /** All that a station sent, for sharing. */
     fun text(st: CwStation): String = st.lines.joinToString("") { CwText.fileLine(UTC.format(Instant.ofEpochMilli(it.at).atZone(ZoneOffset.UTC)), it.hz, st.call, it.text.toString()) }
 

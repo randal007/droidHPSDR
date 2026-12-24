@@ -344,9 +344,13 @@ static void *work(void *x) {
 
 void droid_app_on(const char *id, int on) {
   static pthread_mutex_t one = PTHREAD_MUTEX_INITIALIZER;
+  static const droid_app *last;                /* the one switched on last */
   const droid_app *a = find(id);
   if (on ? !a : id && !a) return;
   pthread_mutex_lock(&one);
+  /* one that's closed late, after another was opened: the sound and the transmitter are the other's; one that's open already: it goes on */
+  if (on ? a == last && started && atomic_load(&state) == S_IDLE : a && a != last) { pthread_mutex_unlock(&one); return; }
+  last = on ? a : NULL;
   if (on && !started) {
     pthread_t t;
     pthread_mutex_lock(&lock);

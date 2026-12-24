@@ -312,7 +312,7 @@ private fun MoreBox(o: CwReader.Opts, version: Int, close: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val some = remember(done) { CwReader.kept() != null }
             SmallButton("Export the file", enabled = some) { export.launch("cw.txt") }
-            SmallButton("Delete it", enabled = some) { CwReader.forgetKept(); done = "deleted" }
+            SmallButton("Delete it", enabled = some) { CwReader.forgetKept { done = "deleted" } }
             Text(done.ifEmpty { if (some) "" else "nothing kept yet" }, color = Dim, fontSize = 11.5.sp)
         }
         Note("Tap a callsign to log it. Tap a word like QTH, 5NN or <KN> for what it means. White letters: both of its networks read the same. Pale ones are guesses, in weak or broken signals.")
