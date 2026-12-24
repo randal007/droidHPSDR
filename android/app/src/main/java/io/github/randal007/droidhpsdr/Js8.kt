@@ -374,7 +374,7 @@ internal fun appsEngineChanged() {
     Navtex.engineChanged()
     Dsc.engineChanged()
     CwReader.engineChanged()
-    android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
+    android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.js8.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 
 internal val Js8C = Color(0xFF22C98A)

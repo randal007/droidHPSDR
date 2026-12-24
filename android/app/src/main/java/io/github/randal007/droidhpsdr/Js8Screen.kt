@@ -129,7 +129,7 @@ internal fun Js8Screen(close: () -> Unit) {
             }
             if (view != Js8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (!typing) {
-                    Chats(Modifier.width(336.dp).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
+                    Chats(Modifier.width(372.dp).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
                     Box(Modifier.width(1.dp).fillMaxHeight().background(if (see) Color(0x29FFFFFF) else Color(0x12FFFFFF)))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().background(if (see) Color.Transparent else Panel)) {
@@ -200,7 +200,7 @@ private fun Waterfall(o: Js8.Opts, version: Int, modifier: Modifier) {
         if (!o.marks) emptyList() else b.marks.map { WaterfallMark((it[0] - b.drift) / 1000.0, it[1].toInt(), Js8Text.SPEEDS[Js8Text.speedOf(it[2].toInt())].width,
             MARKS[it[3].toInt().coerceIn(0, 3)]) }
     }
-    AudioWaterfall(AudioWaterfallState.shared, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks, strip = STRIP,
+    AudioWaterfall(AudioWaterfallState.js8, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks, strip = STRIP,
         onHold = { hz -> b.stations.values.filter { hz - it.hz in -10..Js8Text.SPEEDS[Js8Text.speedOf(it.submode)].width + 10 }.maxByOrNull { it.ms }?.let { Js8.pick(it.call, it.hz) } ?: Js8.say("No station was heard at $hz Hz") },
         onTap = { Js8.set(o.copy(hz = it - sp.width / 2)) })
 }
@@ -218,12 +218,15 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
     val groups = remember(o.groups) { groupsOf(o) }
     Column(modifier) {
         // everything, and your groups: always in sight
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (g in listOf("") + groups) Text(g.ifEmpty { "Everything" }, color = if (g == chat) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (g in listOf("") + groups) Text(g.ifEmpty { "Everything" } + (if (g.isEmpty()) "" else Js8.book.rows.values.lastOrNull { it.to == g }?.let { " · " + Js8Text.ago(now + Js8.book.clock - it.ms) } ?: ""), color = if (g == chat) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (g == chat) Color(0xFF0E3B31) else Color(0x0EFFFFFF)).clickable { Js8.pick(g) }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
-        Row(Modifier.fillMaxWidth().height(22.dp).clickable(onClick = sort).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${list.count { it.s.now }}${if (Js8.ever) " · ALL TIME" else ""} · ${by.label} ▾", color = Acc, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        Text("${if (Js8.ever) "all time · " else ""}${by.label} ▾", color = Acc, fontSize = 12.sp, maxLines = 1, modifier = Modifier.clickable(onClick = sort).padding(horizontal = 12.dp, vertical = 8.dp))
+        }
+        Row(Modifier.fillMaxWidth().height(20.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(list.count { it.s.now }.let { if (it == 1) "1 STATION" else "$it STATIONS" }, color = Dim, fontSize = 9.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
             @Composable fun H(t: String, w: Dp) = Text(t, color = Dim, fontSize = 9.5.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(w))
             H("SIGNAL", SIG); H("DISTANCE", DIST); H("HEARS YOU", HEARS); H("AGO", AGO)
         }
@@ -231,7 +234,7 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
             items(list, key = { "s${it.s.call}" }) { e ->
                 val s = e.s
                 val worked = remember(s.call, logged) { Ft8Log.isWorked(s.call) }
-                StationRow(s, if (worked) " ✓" else "", e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "", Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call)
+                StationRow(s, worked, e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "", Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call)
             }
         }
     }
@@ -240,18 +243,19 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
 private val SIG = 38.dp
 private val DIST = 74.dp
 private val HEARS = 56.dp
-private val AGO = 32.dp
+private val AGO = 42.dp
 
 /** Green, yellow, orange: how well one is heard. */
 private fun strong(db: Int) = if (db >= -8) Color(0xFF6DF0A0) else if (db >= -15) Color(0xFFFFE07A) else Color(0xFFFFA26B)
 
 /** One station, a line of the table (picture J1): signal and distance big enough to read. */
 @Composable
-private fun StationRow(s: Js8Station, worked: String, far: String, ago: String, unread: Int, on: Boolean) {
+private fun StationRow(s: Js8Station, worked: Boolean, far: String, ago: String, unread: Int, on: Boolean) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xD90E3B31) else Color.Transparent)
         .clickable { Js8.pick(s.call) }.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(s.call + worked, color = if (s.now) Txt else Dim, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(s.call, color = if (s.now) Txt else Dim, fontSize = if (s.call.length > 7) 12.5.sp else 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (worked) Text("✓", color = Grn, fontSize = 12.sp)
             if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Js8C).padding(horizontal = 6.dp))
         }
         Text(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", color = if (s.now) strong(s.snr) else Dim, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(SIG))

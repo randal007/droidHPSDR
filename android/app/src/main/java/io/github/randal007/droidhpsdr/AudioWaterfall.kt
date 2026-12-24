@@ -39,7 +39,7 @@ import kotlin.math.floor
  * and the rest later; WSPR has a narrow one, [narrow]), so another app shows what was heard before it opened. New rows come about 12 a second; the
  * picture slides between them with every frame of the screen, so it moves evenly (Randal, 2026-12-23).
  */
-class AudioWaterfallState(private val keep: Int = 1300, val seconds: Double = 15.4, private val narrow: Boolean = false) {
+class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.4, private val narrow: Boolean = false) {
     /** The audio frequencies at its two sides. */
     val low = if (narrow) 1312.5f else 0f
     val high = if (narrow) 1687.5f else 3000f
@@ -134,6 +134,16 @@ class AudioWaterfallState(private val keep: Int = 1300, val seconds: Double = 15
     internal fun lineOf(row: Long) = keep - 1 - (row % keep).toInt()
     internal fun timeOf(row: Long): Double? = if (row < 0 || row >= count || row < count - keep) null else times[(row % keep).toInt()]
 
+    /** The row that came at [t], from [top] down, at most [n] of them; -1: none, it's in a gap (nothing comes while transmitting).
+     *  What was decoded just after the last row before a gap goes there. */
+    internal fun rowAt(t: Double, top: Long, n: Int): Long {
+        var a = maxOf(top - n, count - keep, 0L)
+        var b = top
+        if (a > b || (timeOf(a) ?: return -1) > t) return -1
+        while (a < b) { val m = (a + b + 1) / 2; if ((timeOf(m) ?: return -1) <= t) a = m else b = m - 1 }
+        return if (t - (timeOf(a) ?: return -1) < 5) a else -1
+    }
+
     companion object {
         private const val DARK = 0xFF04103E.toInt()
         // the X6100's waterfall colours (the mock-ups' FT8 waterfall)
@@ -149,6 +159,8 @@ class AudioWaterfallState(private val keep: Int = 1300, val seconds: Double = 15
 
         /** The one all the apps show. */
         val shared by lazy { AudioWaterfallState() }
+        /** JS8's: a hundred seconds of them, behind the whole screen. */
+        val js8 by lazy { AudioWaterfallState(1450) }
         /** WSPR's 375 Hz, half a minute of them. */
         val wspr by lazy { AudioWaterfallState(460, 30.0, true) }
     }
@@ -191,7 +203,6 @@ fun AudioWaterfall(
         val base = state.rows
         val h = (if (strip.isSpecified) strip.toPx() else size.height) / base
         val rows = if (strip.isSpecified) ceil(size.height / h).toInt().coerceAtMost(state.most) else base
-        val rate = base / state.seconds                           // rows in a second
         val part = (state.shown - top).toFloat()                 // how much of the top row has come in, 0..1
         fun y(row: Long) = (top - row + part - 1) * h
         if (top >= 0) {
@@ -211,11 +222,11 @@ fun AudioWaterfall(
             if (a != null && floor((a + shift) / slot) != floor((t + shift) / slot)) drawLine(Color(0x38FFFFFF), Offset(0f, y(r)), Offset(size.width, y(r)), 2f, pathEffect = dash)
             was = t
         }
-        if (marks.isNotEmpty()) state.timeOf(top)?.let { t0 ->
+        if (marks.isNotEmpty() && top >= 0) {
             for (m in marks) {
-                val back = t0 - m.time
-                if (back * rate > rows || back < -1) continue
-                val yy = y(top) + (back * rate).toFloat() * h
+                val r = state.rowAt(m.time, top, rows)
+                if (r < 0) continue
+                val yy = y(r)
                 // |-----| as JS8Call draws them, the signal's width
                 val tall = 9.dp.toPx()
                 val thick = 1.7.dp.toPx()
