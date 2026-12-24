@@ -1,7 +1,7 @@
 # Stations that send weather charts, their frequencies (kHz, as published: the dial goes 1.9 kHz lower, USB) and times (UTC).
 # From OpenX6100 (Hany El Imam), after weatherfax.com, 11 October 2026; compared with NOAA's "Worldwide Marine Radiofacsimile Broadcast Schedules"
 # (7 March 2025) and the US weather service's pages, 23 December 2026. Made by tools/wefax/stations.py. You can bring in a list of your own:
-# S|country|place|call|kHz[:call] kHz ...|note|latitude,longitude     G|kHz kHz ... those the next lines are for     E|HHMM|what
+# S|country|place|call|kHz[:call] kHz ...|note|latitude,longitude|months it sends (none: all)     G|kHz kHz ... those the next lines are for     E|HHMM|what
 S|Germany|Hamburg|DDH3/DDK6|3855.0:DDH3 7880.0:DDK3 13882.5:DDK6||53.67,9.81
 G|3855.0 7880.0 13882.5
 E|0430|Surface analysis north Atlantic, Europe
@@ -1193,14 +1193,14 @@ G|6915.1
 E|1121|Ice analysis Gulf of St. Lawrence
 E|1142|Ice analysis east or southeast Newfoundland waters
 E|1741|Ice analysis iceberg limit
-S|Canada|Inuvik|VFA|4292.0 8456.0|NOAA lists it as closed since 2019|68.33,-133.60
+S|Canada|Inuvik|VFA|4292.0 8456.0|NOAA lists it as closed since 2019|68.33,-133.60|7-10
 G|4292.0
 E|0600|Marine wind prognosis, ice analysis (mid-Jul to Oct 15)
 E|2100|Marine surface prognosis, ice analysis (mid-Jul to Oct 15)
 G|8456.0
 E|0200|Marine wind prognosis, ice analysis (mid-Jul to Oct 15)
 E|1630|Marine surface prognosis, ice analysis (mid-Jul to Oct 15)
-S|Canada|Iqaluit|VFF|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|63.73,-68.55
+S|Canada|Iqaluit|VFF|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|63.73,-68.55|6-11
 G|3253.0
 E|0600|Marine surface analysis (Arctic)
 E|0700|Ice analysis
@@ -1211,7 +1211,7 @@ E|0100|Marine surface analysis (Arctic)
 E|0200|Ice analysis
 E|1000|Marine surface analysis (Arctic)
 E|1100|Ice analysis
-S|Canada|Resolute|VFR|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|74.75,-94.97
+S|Canada|Resolute|VFR|3253.0 7710.0|Mid-June to late November only. NOAA lists it as closed since 2019|74.75,-94.97|6-11
 G|3253.0
 E|0600|Marine surface analysis (Arctic)
 E|0700|Ice analysis

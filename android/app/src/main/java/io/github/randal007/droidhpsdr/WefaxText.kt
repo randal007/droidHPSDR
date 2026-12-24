@@ -16,9 +16,11 @@ internal data class WefaxFreq(val call: String, val hz: Long, val entries: List<
     val dial get() = hz - WefaxText.CENTRE
     val khz get() = WefaxText.khz(hz)
 }
-internal data class WefaxStation(val country: String, val place: String, val call: String, val note: String, val at: Pair<Double, Double>?, val freqs: List<WefaxFreq>) {
+internal data class WefaxStation(val country: String, val place: String, val call: String, val note: String, val at: Pair<Double, Double>?, val months: IntRange?, val freqs: List<WefaxFreq>) {
     val name get() = call.ifEmpty { place }
     val key get() = "$call|$place"
+    /** It sends at this time of year. */
+    fun sends(utc: Long) = months == null || java.time.Instant.ofEpochSecond(utc).atZone(java.time.ZoneOffset.UTC).monthValue in months
 }
 
 /** What's known about a chart beside its points (<id>.txt). shift and slant: where its lines begin and how they lean, points (wefax_app.h). */
@@ -72,7 +74,7 @@ internal object WefaxText {
 
     fun khz(hz: Long) = (hz / 1000.0).let { v -> "%.2f".format(Locale.US, v).removeSuffix("0").removeSuffix(".0") }
 
-    /** OpenX6100's format (tools/wefax/stations.py): S|country|place|call|kHz[:call] ...|note[|lat,lon], G|kHz ..., E|HHMM|what. Lines it can't read are left out. */
+    /** OpenX6100's format (tools/wefax/stations.py): S|country|place|call|kHz[:call] ...|note[|lat,lon[|6-11, months]], G|kHz ..., E|HHMM|what. Lines it can't read are left out. */
     fun stations(text: String): List<WefaxStation> {
         class Raw(val f: List<String>) { val freqs = LinkedHashMap<Long, Pair<String, MutableList<WefaxEntry>>>() }
         val all = ArrayList<Raw>()
@@ -95,7 +97,7 @@ internal object WefaxText {
         }
         return all.filter { it.freqs.isNotEmpty() }.map { r ->
             val at = r.f.getOrNull(6)?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 && abs(it[0]) <= 90 && abs(it[1]) <= 180 }?.let { it[0] to it[1] }
-            WefaxStation(r.f[1], r.f[2], r.f[3], r.f.getOrElse(5) { "" }, at, r.freqs.map { (h, v) -> WefaxFreq(v.first, h, v.second.sortedBy { it.minute }) })
+            WefaxStation(r.f[1], r.f[2], r.f[3], r.f.getOrElse(5) { "" }, at, r.f.getOrNull(7)?.split('-')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { it[0]..it[1] }, r.freqs.map { (h, v) -> WefaxFreq(v.first, h, v.second.sortedBy { it.minute }) })
         }
     }
 

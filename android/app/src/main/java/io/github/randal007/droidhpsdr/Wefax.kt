@@ -394,7 +394,7 @@ internal object Wefax {
         }
     }
     /** What was changed by hand: how it lies, its name. */
-    fun change(c: WefaxChart) { if (charts.value.any { it.id == c.id }) { keep(c); if (c.mine) remember(c) } }
+    fun change(id: String, how: (WefaxChart) -> WefaxChart) { val c = charts.value.firstOrNull { it.id == id } ?: return; val n = how(c); keep(n); if (n.mine && n.slant != c.slant) remember(n) }
     fun delete(l: List<WefaxChart>) {
         val ids = l.map { it.id }.toSet()
         charts.value = charts.value.filter { it.id !in ids }

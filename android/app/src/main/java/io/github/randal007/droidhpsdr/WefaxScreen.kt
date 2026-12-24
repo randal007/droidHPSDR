@@ -232,7 +232,7 @@ private fun Main(now: Long, close: () -> Unit, open: (FaxBox) -> Unit, look: (St
 private fun Doing(s: Wefax.State, live: Wefax.Live?) {
     Wefax.version.intValue.let {}
     val (what, more) = when {
-        live != null -> "Receiving, line ${live.lines.rows}" to "${mins(live.lines.rows * 60 / live.lpm)} · ${live.lpm} a minute${if (live.ioc == 288) " · IOC 288" else ""}${if (live.how == 'j') " · joined" else ""}"
+        live != null -> "Receiving, line ${live.lines.rows}" to "${mins(live.lines.rows * 60 / live.lpm)}${if (live.how == 'j') " · joined" else ""} · ${live.lpm} a minute${if (live.ioc == 288) " · IOC 288" else ""}"
         s.rx == 1 -> "Start tone" to "a chart begins"
         s.rx == 2 -> "Phasing" to "finding where its lines begin"
         Wefax.cleaning.isNotEmpty() -> "Cleaning the last chart" to "${(Wefax.cleaned * 100).roundToInt()} %"
@@ -275,7 +275,7 @@ private fun Today(at: Pair<WefaxStation, WefaxFreq>?, minute: Int, now: Long, s:
     val next = WefaxText.next(f.entries, minute).firstOrNull()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("${f.call.ifEmpty { st.place }}  ${f.khz} kHz", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        Text(when { s.rx != 0 -> ""; on != null -> "if it can be heard here, ${on.time} is on the air"; next != null -> "the next ${WefaxText.inTime(WefaxText.wait(next, minute))}"; else -> "" }, color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(when { s.rx != 0 -> ""; !st.sends(now / 1000) -> "it doesn't send at this time of year"; on != null -> "if it can be heard here, ${on.time} is on the air"; next != null -> "the next ${WefaxText.inTime(WefaxText.wait(next, minute))}"; else -> "" }, color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text("${clock(now)} UTC", color = Dim, fontSize = 12.sp, maxLines = 1)
     }
     if (st.note.isNotEmpty()) Text(st.note, color = Dim, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, modifier = Modifier.padding(top = 3.dp))
@@ -358,7 +358,21 @@ private fun Charts(now: Long, back: () -> Unit, look: (String) -> Unit) = Column
 }
 
 /** How a chart lies on the screen. x, y: its point in the middle; zoom: the screen's points for one of its own, 0 = the whole of it. */
-private class Pose { var x by mutableFloatStateOf(0f); var y by mutableFloatStateOf(0f); var zoom by mutableFloatStateOf(0f) }
+private class Pose {
+    var x by mutableFloatStateOf(0f); var y by mutableFloatStateOf(0f); var zoom by mutableFloatStateOf(0f)
+    /** The chart's size as it's seen, the screen's. */
+    var cw = 1f; var ch = 1f; var w = 1f; var h = 1f; var fixing = false
+    val whole get() = minOf(w / cw, h / ch)
+    val z get() = if (zoom != 0f) zoom else if (fixing) w / cw else whole
+    /** Not off the edge; smaller than the screen: in its middle. */
+    fun go(x: Float, y: Float, k: Float) {
+        zoom = if (k <= whole * 1.001f && !fixing) 0f else k.coerceIn(minOf(whole, 8f), 8f)
+        val hx = w / z / 2
+        val hy = h / z / 2
+        this.x = if (2 * hx >= cw) cw / 2 else x.coerceIn(hx, cw - hx)
+        this.y = if (2 * hy >= ch) ch / 2 else y.coerceIn(hy, ch - hy)
+    }
+}
 
 /** One chart, on the whole screen: moved and made bigger with the fingers. id "": the one coming in. */
 @Composable
@@ -412,20 +426,10 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
     var size by remember { mutableStateOf(IntSize(1, 1)) }
     val cw = if (turn % 2 == 0) WefaxText.W.toFloat() else rows * tall
     val ch = if (turn % 2 == 0) rows * tall else WefaxText.W.toFloat()
-    val whole = minOf(size.width / cw, size.height / ch)
-    val z = if (fixing && pose.zoom == 0f) size.width / cw else if (pose.zoom == 0f) whole else pose.zoom
-    fun go(x: Float, y: Float, zoom: Float) {                    // not off the edge; smaller than the screen: in its middle
-        pose.zoom = if (zoom <= whole * 1.001f && !fixing) 0f else zoom.coerceIn(whole, 8f)
-        val k = if (pose.zoom == 0f) whole else pose.zoom
-        val hx = size.width / k / 2
-        val hy = size.height / k / 2
-        pose.x = if (2 * hx >= cw) cw / 2 else x.coerceIn(hx, cw - hx)
-        pose.y = if (2 * hy >= ch) ch / 2 else y.coerceIn(hy, ch - hy)
-    }
-    LaunchedEffect(id, size, turn, fixing, live == null) { go(if (pose.zoom == 0f) cw / 2 else pose.x, if (pose.zoom == 0f) (if (fixing) 0f else ch / 2) else pose.y, if (fixing && pose.zoom == 0f) size.width / cw else pose.zoom) }
-    if (live != null && !fixing && pose.zoom == 0f) LaunchedEffect(rows) { go(cw / 2, ch / 2, 0f) }
-    val goto = rememberUpdatedState(::go)
-    val zNow = rememberUpdatedState(z)
+    pose.cw = cw; pose.ch = ch; pose.w = size.width.toFloat(); pose.h = size.height.toFloat(); pose.fixing = fixing
+    val z = pose.z
+    LaunchedEffect(id, size, turn, fixing, live == null) { pose.go(if (pose.zoom == 0f) cw / 2 else pose.x, if (pose.zoom == 0f) (if (fixing) 0f else ch / 2) else pose.y, if (fixing && pose.zoom == 0f) size.width / cw else pose.zoom) }
+    if (live != null && !fixing && pose.zoom == 0f) LaunchedEffect(rows) { pose.go(cw / 2, ch / 2, 0f) }
     var which by remember(id) { mutableIntStateOf(0) }           // what a finger changes: 0 shift, 1 slant
     val whichNow = rememberUpdatedState(which)
     val paint = remember(negative) { Paint(Paint.FILTER_BITMAP_FLAG).apply { if (negative) colorFilter = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f))) } }
@@ -441,9 +445,9 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
                 Text(if (live != null) "line $rows" else listOf(c!!.call.ifEmpty { c.place }, WefaxText.khz(c.hz + WefaxText.CENTRE) + " kHz", day(c.utc) + " UTC").filter { it.isNotEmpty() }.joinToString("  ·  "), color = Dim, fontSize = 10.5.sp, maxLines = 1)
             }
             if (fixing) Text(if (which == 0) "Drag left or right until the edge of the paper is at the screen's edge. Up and down moves over the chart." else "Drag low on the chart, left or right, until what should stand upright does.", color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            else Said(now, Modifier.weight(0.6f))
+            else Spacer(Modifier.weight(0.6f))
             if (!fixing) {
-                Box(Modifier.width(190.dp)) { Seg(listOf("All", "Width", "1:1"), if (pose.zoom == 0f) 0 else if (abs(z - size.width / cw) < 0.002f) 1 else if (abs(z - 1f) < 0.002f) 2 else -1) { goto.value(pose.x, if (pose.zoom == 0f && it == 1) 0f else pose.y, when (it) { 0 -> 0f; 1 -> size.width / cw; else -> 1f }) } }
+                Box(Modifier.width(190.dp)) { Seg(listOf("All", "Width", "1:1"), if (pose.zoom == 0f) 0 else if (abs(z - size.width / cw) < 0.002f) 1 else if (abs(z - 1f) < 0.002f) 2 else -1) { pose.go(pose.x, if (pose.zoom == 0f && it == 1) 0f else pose.y, when (it) { 0 -> 0f; 1 -> size.width / cw; else -> 1f }) } }
                 if (live == null && c != null) {
                     SmallButton("‹ newer", enabled = at > 0) { look(charts[at - 1].id) }
                     SmallButton("older ›", enabled = at in 0 until charts.size - 1) { look(charts[at + 1].id) }
@@ -452,8 +456,8 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
         }
         Canvas(Modifier.weight(1f).fillMaxWidth().clipToBounds().background(Color(0xFF0D1422)).onSizeChanged { size = it }
             .pointerInput(id, fixing) { if (!fixing) detectTapGestures(onDoubleTap = { p ->
-                val k = zNow.value
-                if (pose.zoom == 0f) goto.value(pose.x + (p.x - this.size.width / 2) / k, pose.y + (p.y - this.size.height / 2) / k, maxOf(1f, k * 2)) else goto.value(pose.x, pose.y, 0f)
+                val k = pose.z
+                if (pose.zoom == 0f) pose.go(pose.x + (p.x - this.size.width / 2) / k, pose.y + (p.y - this.size.height / 2) / k, maxOf(1f, k * 2)) else pose.go(pose.x, pose.y, 0f)
             }) { plain = !plain } }
             .pointerInput(id, fixing, live == null) { awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -462,7 +466,7 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
                     if (e.changes.none { it.pressed }) break
                     val pan = e.calculatePan()
                     val by = e.calculateZoom()
-                    val k = zNow.value
+                    val k = pose.z
                     if (fixing && e.changes.count { it.pressed } == 1) {
                         if (abs(pan.x) >= abs(pan.y)) {
                             val d = pan.x / k
@@ -470,11 +474,11 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
                                 val row = (pose.y + (e.changes[0].position.y - this.size.height / 2) / k) / tall
                                 slant = (slant - d / maxOf(150f, row)).coerceIn(-6.0, 6.0)
                             }
-                        } else goto.value(pose.x, pose.y - pan.y / k, k)
+                        } else pose.go(pose.x, pose.y - pan.y / k, k)
                     } else if (by != 1f || pan != Offset.Zero) {
                         val m = e.calculateCentroid() - Offset(this.size.width / 2f, this.size.height / 2f)
                         val n = (k * by).coerceIn(minOf(k, 0.05f), 8f)
-                        if (m.x.isFinite()) goto.value(pose.x + m.x / k - m.x / n - pan.x / n, pose.y + m.y / k - m.y / n - pan.y / n, if (by == 1f && pose.zoom == 0f) 0f else n)
+                        if (m.x.isFinite()) pose.go(pose.x + m.x / k - m.x / n - pan.x / n, pose.y + m.y / k - m.y / n - pan.y / n, if (by == 1f && pose.zoom == 0f) 0f else n)
                     }
                     e.changes.forEach { if (it.positionChanged()) it.consume() }
                 }
@@ -495,7 +499,7 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
             if (fixing) for (i in 1..7) drawLine(Acc.copy(alpha = 0.35f), Offset(size.width * i / 8f, 0f), Offset(size.width * i / 8f, size.height.toFloat()), 2f)       // to see what's upright
         }
         if (fixing) Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.width(190.dp)) { Seg(listOf("Where it begins", "Slant"), which) { which = it } }
+            Box(Modifier.width(190.dp)) { Seg(listOf("Edge", "Slant"), which) { which = it } }
             // slant: so many points further at the bottom
             for (d in listOf(-25, -5, -1, 1, 5, 25)) SmallButton(if (d < 0) "◂ ${-d}" else "$d ▸") { if (which == 0) shift = WefaxText.near(shift - d) else slant = (slant - d / maxOf(1.0, rows.toDouble())).coerceIn(-6.0, 6.0) }
             Text(if (which == 0) "${shift.roundToInt()}" else "${(slant * rows).roundToInt()} at the bottom", color = Dim, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
@@ -503,7 +507,7 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
             SmallButton(if (busy) "Looking..." else "By itself", enabled = !busy && rows >= 64) { busy = true; Wefax.byItself(live, c, slant) { a -> busy = false; if (a == null) Wefax.say("Nothing upright found: by hand, then") else { shift = a.first; slant = a.second } } }
             SmallButton("Undo") { shift = undo.first; slant = undo.second }
             Btn("Done", WefaxC, true, Modifier.width(90.dp)) {
-                if (live != null) Wefax.straighten(shift, slant) else if (c != null && (shift to slant) != undo) Wefax.change(c.copy(shift = shift, slant = slant, mine = true))
+                if (live != null) Wefax.straighten(shift, slant) else if (c != null && (shift to slant) != undo) Wefax.change(c.id) { it.copy(shift = shift, slant = slant, mine = true) }
                 fixing = false
             }
         } else if (!plain) Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -512,21 +516,23 @@ private fun Chart(id: String, fix: Boolean, now: Long, back: () -> Unit, look: (
                 SmallButton("End and keep") { Wefax.end(true) }
             } else if (c != null) {
                 SmallButton("Details") { info = true }
-                SmallButton("↻ Turn") { Wefax.change(c.copy(turn = (c.turn + 1) and 3)); pose.zoom = 0f }
-                SmallButton("Negative", on = c.negative) { Wefax.change(c.copy(negative = !c.negative)) }
-                SmallButton("Mirror", on = c.mirror) { Wefax.change(c.copy(mirror = !c.mirror)) }
+                SmallButton("↻ Turn") { Wefax.change(c.id) { it.copy(turn = (it.turn + 1) and 3) }; pose.zoom = 0f }
+                SmallButton("Negative", on = c.negative) { Wefax.change(c.id) { it.copy(negative = !it.negative) } }
+                SmallButton("Mirror", on = c.mirror) { Wefax.change(c.id) { it.copy(mirror = !it.mirror) } }
                 if (c.cleaned) Box(Modifier.width(180.dp)) { Seg(listOf("Cleaned", "As received"), if (asCame) 1 else 0) { asCame = it == 1 } }
                 else if (Wefax.cleaning == c.id) Text("cleaning...", color = Dim, fontSize = 11.5.sp)
                 else SmallButton("Clean it") { Wefax.cleanUp(c) }
             }
             Spacer(Modifier.weight(1f))
             if (live == null && c != null) { SmallButton("Share") { Wefax.share(ctx, c, asCame) }; SmallButton("Save to the phone") { Wefax.export(listOf(c), asCame) } }
-            Btn("Straighten", WefaxC, true) { asCame = asCame; begin(); pose.zoom = 0f }
+            Btn("Straighten", WefaxC, true) { begin(); pose.zoom = 0f }
         }
     }
+        val note by Wefax.note.collectAsState()
+        if (now - note.second < 5000) Text(note.first, color = Amb, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 54.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xE60A0E1A)).padding(horizontal = 12.dp, vertical = 5.dp))
         if (info && c != null && live == null) Page("Chart", { info = false }, 620) {
             var sure by remember { mutableStateOf(false) }
-            SpotField("What it is", c.title, clean = { it.take(80) }) { t -> Wefax.charts.value.firstOrNull { it.id == c.id }?.let { Wefax.change(it.copy(title = t.trim())) } }
+            SpotField("What it is", c.title, clean = { it.take(80) }) { t -> Wefax.change(c.id) { it.copy(title = t.trim()) } }
             Note(listOfNotNull(listOf(c.call, c.place).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "No station of the list is on this frequency" }, "${WefaxText.khz(c.hz + WefaxText.CENTRE)} kHz (dial ${"%.2f".format(Locale.US, c.hz / 1000.0)})", "${day(c.utc)} UTC, ${mins(c.secs)}",
                 "${c.rows} lines, ${c.lpm} a minute, IOC ${c.ioc}", when (c.how) { 's' -> "from its start tone"; 'p' -> "from its phasing lines"; 'j' -> "it was already under way"; else -> "started by hand" },
                 when (c.end) { 't' -> "to its stop tone"; 'n' -> "until the next one began"; 'g' -> "until the signal went"; 'f' -> "as long as they get"; 'q' -> "until the sound stopped or the dial moved"; else -> "ended by hand" }).joinToString("  ·  "))
@@ -565,7 +571,8 @@ private fun StationsBox(now: Long, close: () -> Unit) {
                 LazyColumn(Modifier.weight(1f), state, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(l) { s ->
                         val f = s.freqs.first()
-                        val e = s.freqs.firstNotNullOfOrNull { WefaxText.onAir(it.entries, minute) }
+                        val sends = s.sends(now / 1000)
+                        val e = if (!sends) null else s.freqs.firstNotNullOfOrNull { WefaxText.onAir(it.entries, minute) }
                         val n = s.freqs.flatMap { it.entries }.minByOrNull { WefaxText.wait(it, minute) }
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (s === on) Acc.copy(alpha = 0.2f) else Color(0x0DFFFFFF)).clickable { on = s }.padding(horizontal = 10.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -573,7 +580,7 @@ private fun StationsBox(now: Long, close: () -> Unit) {
                                 Text(s.call.ifEmpty { f.call }, color = Dim, fontSize = 11.5.sp, maxLines = 1)
                                 if (home != null && s.at != null) Text("${WefaxText.km(home, s.at)} km", color = Dim, fontSize = 11.5.sp, maxLines = 1)
                             }
-                            Text(if (e != null) "now  ${e.text}" else if (n != null) "${WefaxText.inTime(WefaxText.wait(n, minute))}  ${n.text}" else "times not known", color = if (e != null) Grn else Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (e != null) "now  ${e.text}" else if (!sends) "not at this time of year" else if (n != null) "${WefaxText.inTime(WefaxText.wait(n, minute))}  ${n.text}" else "times not known", color = if (e != null) Grn else Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

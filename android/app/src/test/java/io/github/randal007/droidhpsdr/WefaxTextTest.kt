@@ -33,6 +33,7 @@ fun main() {
     ck("which chart it is", w(299) == "b" && w(302) == "b" && w(318) == "c" && w(322) == "c" && w(335) == null && w(335, true) == "c" && w(318, true) == "b" && w(1439) == null && w(1432) == "d", listOf(w(299), w(302), w(318), w(322), w(335), w(335, true), w(318, true), w(1439)))
     ck("times", WefaxText.inTime(0) == "now" && WefaxText.inTime(5) == "in 5 min" && WefaxText.inTime(120) == "in 2 h" && WefaxText.inTime(61) == "in 1 h 1 min")
     ck("where the dial is", WefaxText.at(l, 8_680_100, 0)?.first?.call == "NMC" && WefaxText.at(l, 8_680_350, 0)?.first?.call == "NMC" && WefaxText.at(l, 8_682_000, 0) == null)
+    ck("one that sends in summer only", l.first { it.call == "VFF" }.let { !it.sends(1_798_070_400) && it.sends(1_785_000_000) } && nmc.sends(1_798_070_400))
     val shared = WefaxText.at(l, 3_251_100, l.first { it.call == "VFR" }.freqs[0].entries[0].minute)
     ck("a shared frequency: one of the two", shared?.first?.call in listOf("VFF", "VFR"), shared?.first?.call)
 

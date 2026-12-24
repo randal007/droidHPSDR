@@ -19,12 +19,13 @@ AT = {'DDH3/DDK6': (53.67, 9.81), 'GYA': (51.62, -0.41), 'SVJ4': (37.98, 23.73),
 PLACE = {'St. Petersburg': (59.93, 30.33), 'Vanino': (49.09, 140.26)}
 US = 'The US weather service proposed in June 2026 to end its shortwave charts towards the end of 2026; not decided when this list was made'
 NORTH = 'Mid-June to late November only. NOAA lists it as closed since 2019'
+MONTHS = {'VFA': '7-10', 'VFF': '6-11', 'VFR': '6-11'}
 NOTE = {'NMC': US, 'NMF': US, 'NMG': US, 'NOJ': US, 'KVM70': US, 'VFA': 'NOAA lists it as closed since 2019', 'VFF': NORTH, 'VFR': NORTH, 'UDK2': 'NOAA has heard it on 8444 kHz in 2024; other sources give 6446 and 7907 kHz too',
   'HLL2': 'The times differ between sources', 'HSW64': 'The times differ between sources', 'JJC': 'Kyodo News: a newspaper, for ships. It may have ended in September 2026'}
 out = ['# Stations that send weather charts, their frequencies (kHz, as published: the dial goes 1.9 kHz lower, USB) and times (UTC).',
   '# From OpenX6100 (Hany El Imam), after weatherfax.com, 11 October 2026; compared with NOAA\'s "Worldwide Marine Radiofacsimile Broadcast Schedules"',
   '# (7 March 2025) and the US weather service\'s pages, 23 December 2026. Made by tools/wefax/stations.py. You can bring in a list of your own:',
-  '# S|country|place|call|kHz[:call] kHz ...|note|latitude,longitude     G|kHz kHz ... those the next lines are for     E|HHMM|what']
+  '# S|country|place|call|kHz[:call] kHz ...|note|latitude,longitude|months it sends (none: all)     G|kHz kHz ... those the next lines are for     E|HHMM|what']
 for l in open('third_party/openx6100-wefax/wefax_stations.txt'):
     f = l.rstrip('\n').split('|')
     if f[0] == 'S':
@@ -34,7 +35,7 @@ for l in open('third_party/openx6100-wefax/wefax_stations.txt'):
         fr = f[4]
         if call == 'XSQ': fr = '4199.75 8412.5 12629.25 16826.25'
         if call == 'NOJ': fr = '2054.0 ' + fr
-        out.append('|'.join(['S', c, f[2], call, fr, NOTE.get(call, ''), '%.2f,%.2f' % la]))
+        out.append('|'.join(['S', c, f[2], call, fr, NOTE.get(call, ''), '%.2f,%.2f' % la] + ([MONTHS[call]] if call in MONTHS else [])))
     elif f[0] == 'G':
         g = f[1]
         if call == 'XSQ': g = '4199.75 8412.5 12629.25 16826.25'
