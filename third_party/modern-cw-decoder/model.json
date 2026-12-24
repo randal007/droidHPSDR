@@ -1,0 +1,16 @@
+{
+  "name": "cw-v1-s-v7",
+  "feature_version": 1,
+  "n_feat": 23,
+  "vocab": 49,
+  "rf": 109,
+  "stride": 4,
+  "chunk": 4,
+  "gru_layers": 2,
+  "gru_hidden": 192,
+  "trained_steps": 20000,
+  "git_commit": "7c214248",
+  "notes": "",
+  "torch_version": "2.15.0",
+  "onnx_opset": 17
+}
