@@ -104,7 +104,7 @@ internal fun Toggle(label: String, on: Boolean, modifier: Modifier = Modifier, e
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f).padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {      // the switch keeps its size
             Text(label, color = if (enabled) Txt else Dim.copy(alpha = 0.5f), fontSize = 13.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1)
             if (sub.isNotEmpty()) Text(sub, color = Dim, fontSize = 9.5.sp, maxLines = 1)

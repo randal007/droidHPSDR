@@ -112,11 +112,11 @@ internal fun Js8Screen(close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         })
-        // the waterfall runs on behind the lists and buttons (Randal, 2026-12-24, picture J1b: 30 % see-through)
+        // the waterfall runs on behind the lists and buttons (OverWaterfall)
         val see = view == Js8.View.CHAT && !typing
         if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
             Waterfall(o, version, Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().padding(top = STRIP).background(Color(0xFF060A12).copy(alpha = 0.7f)))
+            Box(Modifier.fillMaxSize().padding(top = STRIP).background(OverWaterfall))
         }
         ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).then(if (typing) Modifier.imePadding() else Modifier)) {

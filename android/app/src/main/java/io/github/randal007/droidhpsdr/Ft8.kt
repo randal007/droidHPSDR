@@ -263,12 +263,12 @@ internal fun Ft8Screen(close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         })
-        // the list: the waterfall runs on behind it, 30 % see-through, as JS8's (Randal, 2026-12-24)
+        // the list: the waterfall runs on behind it, as JS8's (OverWaterfall)
         val see = view == Ft8.View.LIST
         if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
             AudioWaterfall(AudioWaterfallState.long, Modifier.fillMaxSize(), strip = STRIP, rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
                 onHold = { Ft8Tx.set(txo.copy(hz = it - mode.width / 2)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
-            Box(Modifier.fillMaxSize().padding(top = STRIP).background(Color(0xFF060A12).copy(alpha = 0.7f)))
+            Box(Modifier.fillMaxSize().padding(top = STRIP).background(OverWaterfall))
         }
         ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {

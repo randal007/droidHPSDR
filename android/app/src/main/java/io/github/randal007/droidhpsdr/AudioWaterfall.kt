@@ -34,6 +34,9 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
+/** What lies over the waterfall in JS8, FT8, FT4 and FT2: 45 % see-through (Randal, 2026-12-24: first J1b's 30 %, then "one more", J1c). */
+internal val OverWaterfall = Color(0xFF060A12).copy(alpha = 0.55f)
+
 /**
  * The apps' waterfall of the receiver's sound, 0..3000 Hz (apps/common/audio_wf.c): one for all of them (FT8, JS8; PSK
  * and the rest later; WSPR has a narrow one, [narrow]), so another app shows what was heard before it opened. New rows come about 12 a second; the

@@ -505,7 +505,7 @@ private fun SpotsMain(open: (SpotView) -> Unit) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1.45f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Seg(listOf("This band", "All bands", "DX cluster", "Reverse Beacon"), tab) { tab = it }
+            Seg(listOf("This band", "All bands", "DX cluster", "RBN"), tab) { tab = it }
             if (l.isEmpty()) Text(emptyText(), color = Dim, fontSize = 12.sp, modifier = Modifier.padding(8.dp))
             LazyColumn(Modifier.height(212.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { items(l) { SpotRow(it, freq, wide = true) } }
         }
@@ -521,8 +521,8 @@ private fun SpotsMain(open: (SpotView) -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Toggle("CW", cw, Modifier.weight(1f), enabled = rbn) { Spots.setRbnCw(it) }
                 Toggle("RTTY", rtty, Modifier.weight(1f), enabled = rbn) { Spots.setRbnRtty(it) }
-                Toggle("Only CQ", cq, Modifier.weight(1.3f), enabled = rbn) { Spots.setRbnCq(it) }
             }
+            Toggle("Only CQ", cq, Modifier.fillMaxWidth(), enabled = rbn) { Spots.setRbnCq(it) }
             Label("CALLS STAY FOR (Reverse Beacon: 1 minute)")
             val lives = listOf(5, 15, 30, 60, 720)
             Seg(listOf("5 m", "15 m", "30 m", "1 h", "12 h"), lives.indexOf(life)) { Spots.setLifeMin(lives[it]) }
