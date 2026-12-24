@@ -46,6 +46,8 @@ try:
     whole=lambda t,hz: [f for f in of('m') if f[7]=='1' and f[8].strip()==t and abs(float(f[3])-hz)<3]
     ck('hears a CQ',until(lambda: whole('CQ K1ABC CQ',1500),60),of('m')[-3:]); ck('...and another station beside it',until(lambda: whole('W9XYZ 599 012',1700),30),[f[8] for f in of('m')])
     m=whole('W9XYZ 599 012',1700); ids=[f for f in of('m') if m and f[1]==m[0][1]]; ck('...which grows piece by piece, one line',len(ids)>1 and len(ids[0][8].strip())<len(m[0][8].strip()),[f[8] for f in ids]); ck('...with its strength',m and -4<float(m[0][4])<4,m[:1])
+    new(); ok_=until(lambda: any(f[7]=='0' for f in of('m')),40); m=[f for f in L if f[0]=='m' and f[7]=='0'][-1:]; cmd('ac 0 0 jtty forget|14091000'); w(.8); l=[f for f in of('m')+of('f')]; e=[f for f in L if f[0]=='m' and m and f[1]==m[0][1]]
+    ck('the dial moves: a half message ends as not whole, then it says from where the new ones are',ok_ and e[-1][6:8]==['1','1'] and L.index(e[-1])<L.index(['f','14091000']),(e[-1:],[f for f in L if f[0]=='f']))
     # --- send
     new(); cmd('fcap 1 0 '+C,key('a',1,1500)); w(1.2); a=on(); ck('F1 goes out',a=='1' and until(lambda: why()==['20'],20) and on()=='0',(a,why())); r,c=read(); ck('...on the air: that, where it should be',[x[2] for x in r]==['CQ VE7XYZ CQ'] and abs(float(r[0][0])-1500)<2,(r,c)); s=st('a'); ck('...and said so as it went',s[0]=='w' and 'a' in s and s[-1]=='d',s)
     ck("...our own isn't taken for a station",not [f for f in of('m') if 'VE7XYZ' in f[8]])

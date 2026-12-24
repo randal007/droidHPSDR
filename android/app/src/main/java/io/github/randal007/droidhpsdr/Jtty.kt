@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -52,11 +53,11 @@ internal object Jtty {
         if (isOpen) return
         isOpen = true
         qso.me = Spots.call.value.trim().uppercase()
-        dial = 0L
         begin()
-        AppRadio.open(near = 20) { JttyText.BANDS.map { it.second } }
+        // back to where you were on that band. No few kHz of leeway instead: FT8 is that close to it on 80 and 160 m
+        AppRadio.open(near = 20) { JttyText.BANDS.map { (_, f) -> if (Adif.band(f) == Adif.band(qso.dial)) qso.dial else f } }
     }
-    private fun begin() { tx = 0; engine.appOn(ID, true) }
+    private fun begin() { tx = 0; dial = 0L; engine.appOn(ID, true) }
     fun close() {
         if (!isOpen) return
         isOpen = false
@@ -74,18 +75,14 @@ internal object Jtty {
         main.post { if (isOpen) { AppTx.ask = null; qso.lost(); qso.deaf(); changed(); begin() } }
     }
 
-    private var dial = 0L
+    private var dial = 0L                          // the last the core was told; qso.dial: the one its messages are from
     /** Several times a second while it's open. */
     fun poll() {
         AppRadio.setUp()
         qso.me = Spots.call.value.trim().uppercase()
         if (tx == 2) watts = maxOf(watts, Tx.v.value[Tx.FWD])
         val f = Radio.freq.value
-        if (AppRadio.live() && f != dial) {
-            if (dial != 0L && Adif.band(f) != Adif.band(dial)) { qso.moved(); changed() }      // the list is of one band
-            if (dial != 0L && kotlin.math.abs(f - dial) > 5) engine.appCmd(ID, "forget")
-            dial = f
-        }
+        if (AppRadio.live() && abs(f - dial) > 5) { dial = f; engine.appCmd(ID, "forget\t$f") }      // its answer moves the list: older messages still come before that
         for (l in engine.appTake(ID).split('\n')) if (l.isNotEmpty()) line(l.split('\t'))
     }
 
@@ -97,6 +94,7 @@ internal object Jtty {
                 val r = JttyRow(s(1), n(2).toLong(), n(3).roundToInt(), n(4).roundToInt(), s(8).trim(), done = s(7) == "1", gap = s(6) == "1")
                 if (r.text.isNotEmpty()) qso.heard(r)
             }
+            "f" -> f.getOrNull(1)?.toLongOrNull()?.let { qso.at(it); save() }
             "t" -> {
                 qso.state(s(1), s(2).firstOrNull() ?: 'n', n(4).toInt(), n(5).toInt(), s(6))
                 when (s(2)) { "f" -> say("Not sent: too many are waiting already"); "c" -> say("Not sent: a callsign that doesn't fit JTTY's keys"); "e" -> say("Nothing to send") }
@@ -133,6 +131,7 @@ internal object Jtty {
     private fun go(plan: () -> JttyQso.Plan, cmd: (String, JttyQso.Plan) -> String, sent: () -> Unit = {}) {
         plan().let { if (it.text.isEmpty()) { say(it.no); return } }
         AppTx.ready(::say) {
+            if (abs(Radio.freq.value - qso.dial) > 5) { say("Just tuned: once more"); return@ready }       // the frequencies in the list are the old dial's still
             val p = plan()                         // Transmit may have been asked about meanwhile
             if (!isOpen || p.text.isEmpty()) return@ready
             val tag = "${System.currentTimeMillis().toString(36)}-${count++}"
@@ -152,19 +151,21 @@ internal object Jtty {
 
     // ---- the log
     private var seen = -1
-    private var worked: Set<String> = emptySet()
-    /** Worked before in JTTY on this band: a contest wants them once. */
+    private var worked: Map<String, Long> = emptyMap()
+    /** Worked before in JTTY on this band, in the last three days (longer than any contest): a contest wants them once. */
     fun dupe(call: String): Boolean {
         val v = Ft8Log.version.intValue
-        if (v != seen) { seen = v; worked = Ft8Log.list().filter { it.mode == "JTTY" }.mapTo(HashSet()) { "${it.call}|${it.band}" } }
-        return call.isNotEmpty() && "$call|${Adif.band(Radio.freq.value)}" in worked
+        if (v != seen) { seen = v; worked = Ft8Log.list().filter { it.mode == "JTTY" }.groupBy { "${it.call}|${it.band}" }.mapValues { (_, l) -> l.maxOf { it.began } } }
+        return call.isNotEmpty() && (worked["$call|${Adif.band(Radio.freq.value)}"] ?: 0) > System.currentTimeMillis() / 1000 - 72 * 3600
     }
     private fun log(e: JttyQso.Entry) {
         val now = System.currentTimeMillis() / 1000
-        val hz = Radio.freq.value + qso.hz
+        val began = e.began.coerceIn(now - 86_400, now)
         val nr = e.got.toIntOrNull()
         fun extra(n: String, v: String) = if (v.isEmpty()) "" else "<$n:${v.length}>$v "
-        val q = Qso(e.call, "", "599", "599", e.began.coerceIn(now - 86_400, now), now, hz, Adif.band(hz), "JTTY", qso.me, Station.grid.value,
+        val old = Ft8Log.list().firstOrNull { it.call == e.call && it.began == began && it.band == Adif.band(e.hz) && it.mode == "JTTY" }
+        val q = if (old != null) old.copy(stx = e.nr, srx = nr?.toString() ?: "", extra = extra("SRX_STRING", if (nr == null) e.got else "") + old.extra.replace(Regex("<SRX_STRING:\\d+>[^<]*"), ""))
+        else Qso(e.call, "", "599", "599", began, now, e.hz, Adif.band(e.hz), "JTTY", qso.me, Station.grid.value,
             stx = e.nr, srx = nr?.toString() ?: "", extra = extra("SRX_STRING", if (nr == null) e.got else "") + extra("TX_PWR", if (watts >= 0.05) "%.1f".format(Locale.US, watts) else ""))
         if (!Ft8Log.add(q)) Ft8Log.again(q)
         say("Logged ${e.call}  ${if (e.nr > 0) JttyText.number(e.nr) else "-"} / ${e.got.ifEmpty { "-" }}")

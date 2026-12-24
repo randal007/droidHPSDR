@@ -282,6 +282,28 @@ int main(int argc, char **argv) {
   cmd("send\tA\t1500\tNOT NOW"); sending = 0; app_jtty.tx_end(FTS_MODE);
   ok(strstr(lines, "e\t23") && !sending, "refused by the radio: %s", strchr(lines, 'e'));
 
+  {                                            /* the dial moves in the middle of a message, and a dropout */
+    float x[256];
+    int good = 0;
+    for (int way = 0; way < 2; way++) {
+      noise(16, 1);
+      station("W2XX N0DX 599 018", 1500, 1, 0, 0, 0);
+      app_jtty.close(); app_jtty.open();
+      lines[0] = 0;
+      for (int i = 0; i + 256 <= bn; i += 256) {
+        int now = i / 256 == 220;              /* 4.7 s */
+        if (now && way == 0) cmd("forget\t7079000");
+        for (int k = 0; k < 256; k++) x[k] = 0.01f * (now || i / 256 > 220 ? gauss() : band[i + k]);
+        app_jtty.audio(x, 256, 1000 + i / 12000.0, i == 0 || (now && way == 1));
+      }
+      char *end = NULL, *f = strstr(lines, "f\t7079000\n");
+      double at = 0;
+      int fr, gap, done, n = 0, first = 1;
+      for (char *l = lines; *l; l = strchr(l, '\n') + 1) if (*l == 'm') { end = l; n++; if (sscanf(l, "m\t%*s\t%lf\t%*f\t%*f\t%d\t%d\t%d", &at, &fr, &gap, &done) != 4 || fabs(at - 1001) > 0.1) first = 0; }
+      if (end && first && n > 1 && gap == 1 && done == 1 && (way || (f && f > end))) good++; else printf("%s", lines);
+    }
+    ok(good == 2, "the dial moves in the middle of a message, a dropout: it ends there, as not whole: %d of 2", good);
+  }
   if (argc > 1 && !strcmp(argv[1], "crowd")) goto crowd;
   /* what comes in */
   if (plain) printf("     (OX: the engine as it came)\n");

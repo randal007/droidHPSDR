@@ -8,12 +8,13 @@
  *   key TAG N HZ MY HIS NR   function key 1..8, WSJT-X's (jtty_pack.h), HZ: where its lowest tone goes
  *   send TAG HZ TEXT         any text: capitals, 80 characters
  *   stop                     back to receive now, and nothing more of what waits
- *   forget                   another band: what's half received is dropped
+ *   forget DIAL              the dial has moved: what's half received ends there (m lines: DONE and GAP), then comes f DIAL
  * What it says back:
  *   m ID TIME HZ DB FRAMES GAP DONE TEXT   a message as it stands, again with every frame: TIME: UTC of its start; HZ: its lowest tone;
  *                            DB: over the noise in 2.5 kHz; GAP: a frame in it wasn't read; DONE: that's all of it
  *   t TAG STATE HZ FRAME FRAMES TEXT   one of ours, TEXT: as they'll read it. STATE: w waits, a on the air (FRAME of FRAMES), d gone out,
  *                            x stopped in it, n not sent, and refused: c a callsign it needs isn't a plain one, f too many wait, e nothing to send
+ *   f DIAL                   from here on, HZ in the m lines is from this dial
  *   e WHY                    back in receive: app_tx.h's FTS_* or transmit.c's TXR_*; 20 = as it should
  *   s TX MUTED               when it's new: TX 0 no, 1 asked for, 2 on the air; MUTED: the AF slider is at its bottom
  * GPL v3 or later.

@@ -24,13 +24,33 @@ static double zero;                            /* UTC of the receiver's sample 0
 static long long born;                         /* so that a message's name is never one of an earlier opening's */
 static int deaf;                               /* ticks our own signal is still coming out of the receiver */
 
-static void on_msg(const jtty_msg_t *m, void *x) {
-  (void)x;
-  app_say("m\t%llx.%u\t%.2f\t%.1f\t%.0f\t%d\t%d\t%d\t%s", born, m->id, zero + (double)m->start / JTTY_RATE, m->freq, m->snr, m->frames, m->gap, m->done, m->text);
+static struct { jtty_msg_t m; double at; } coming[24];     /* still arriving: as many as jtty_rx.c follows */
+static int ncoming;
+
+static void say_msg(const jtty_msg_t *m, double at) {
+  app_say("m\t%llx.%u\t%.2f\t%.1f\t%.0f\t%d\t%d\t%d\t%s", born, m->id, at, m->freq, m->snr, m->frames, m->gap, m->done, m->text);
 }
+static void on_msg(const jtty_msg_t *m, void *x) {
+  int i = 0;
+  (void)x;
+  while (i < ncoming && coming[i].m.id != m->id) i++;
+  double at = zero + (double)m->start / JTTY_RATE;
+  say_msg(m, at);
+  if (m->done) { if (i < ncoming) coming[i] = coming[--ncoming]; return; }
+  if (i == 24) return;
+  if (i == ncoming) ncoming++;
+  coming[i].m = *m;
+  coming[i].at = at;
+}
+/* What's half received ends here. A new receiver: jtty_rx_reset() would call those messages whole, and only seconds later. */
 static void fresh_start(void) {
-  if (rx) jtty_rx_reset(rx);
+  for (int i = 0; i < ncoming; i++) { coming[i].m.done = coming[i].m.gap = true; say_msg(&coming[i].m, coming[i].at); }
+  ncoming = 0;
   jtty_hear_fresh();
+  if (rx) jtty_rx_destroy(rx);
+  rx = jtty_rx_create(on_msg, NULL);
+  if (rx) jtty_rx_set_band(rx, LOW, HIGH - JTTY_BW_HZ);
+  born++;                                      /* it counts its messages from 1 again */
 }
 
 static void jtty_audio(const float *x, int n, double t0, int fresh) {
@@ -181,9 +201,8 @@ static void jtty_open(void) {
   born = t.tv_sec * 1000LL + t.tv_nsec / 1000000;
   njobs = running = stopping = deaf = 0;
   before.tag[0] = last[0] = 0;
-  jtty_hear_fresh();
-  rx = jtty_rx_create(on_msg, NULL);
-  if (rx) jtty_rx_set_band(rx, LOW, HIGH - JTTY_BW_HZ);
+  ncoming = 0;
+  fresh_start();
 }
 static void jtty_close(void) {
   njobs = 0;
@@ -200,7 +219,7 @@ static void jtty_cmd(int n, char **w) {
     stopping = 1;
     app_send_cut();
   }
-  else if (!strcmp(w[0], "forget")) fresh_start();
+  else if (!strcmp(w[0], "forget")) { fresh_start(); app_say("f\t%s", n > 1 ? w[1] : ""); }
 }
 
 static void jtty_tick(void) {

@@ -48,11 +48,13 @@ internal object JttyText {
      *  and "W9XYZ 599 012" is said to W9XYZ. */
     fun said(text: String): Said {
         val w = text.split(' ').filter { it.isNotEmpty() }
-        val calls = w.indices.filter { standard(w[it]) }
-        val e = w.indices.firstOrNull { w[it] == "599" && it + 1 < w.size && w[it + 1] != "599" }?.let { w[it + 1] } ?: ""
+        val x = w.indices.firstOrNull { w[it] == "599" && it + 1 < w.size && w[it + 1] != "599" }?.plus(1) ?: -1
+        val e = if (x < 0 || w[x] == "...") "" else w[x]
+        val calls = w.indices.filter { it != x && (standard(w[it]) || TextQso.looksCall(w[it])) }
         val cq = w.indexOf("CQ")
-        if (cq >= 0 && calls.isNotEmpty()) {
-            val from = calls.firstOrNull { it > cq } ?: calls.last { it < cq }
+        if (cq >= 0) {
+            // "TU K1ABC CQ" too; but the start of "W9XYZ TU CQ K1ABC CQ" isn't W9XYZ's
+            val from = calls.firstOrNull { it > cq } ?: calls.firstOrNull { it == cq - 1 && w.last() == "CQ" } ?: return Said("", calls.firstOrNull()?.let { w[it] } ?: "", true, e)
             return Said(w[from], calls.firstOrNull { it < from && it < cq }?.let { w[it] } ?: "", true, e)
         }
         val de = calls.firstOrNull { it > 0 && w[it - 1] == "DE" }
@@ -66,16 +68,17 @@ internal object JttyText {
 /** The messages, the station you've picked, the contacts under way and the contest number. now: seconds. */
 internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis() / 1000 }) {
     /** One you're working: sent: the number you gave it, 0 = none yet; got: theirs; called: you answered its CQ; again: it asked for yours once more;
-     *  logged: only kept so that it can ask that. */
-    class Contact(val call: String, val began: Long) { var sent = 0; var got = ""; var called = false; var again = false; var logged = false }
+     *  logged: only kept so that it can ask that, or you correct it. hz: where on the band your number went out. */
+    class Contact(val call: String, val began: Long) { var hz = 0L; var sent = 0; var got = ""; var called = false; var again = false; var logged = false }
     /** One to log. */
-    data class Entry(val call: String, val nr: Int, val got: String, val began: Long)
+    data class Entry(val call: String, val nr: Int, val got: String, val began: Long, val hz: Long)
     /** A key as it would go out now; text "": why not, in [no]. */
     class Plan(val key: Int, val call: String, val nr: Int, val hz: Int, val text: String, val no: String = "")
 
     var me = ""
     val rows = ArrayList<JttyRow>()                // the newest last
     var hz = 1500                                  // where we send: the lowest tone
+    var dial = 0L; private set                     // the dial that hz, and the rows', are from; kept while it's closed
     var serial = 1
         private set
     var sel = ""; private set                      // the picked message
@@ -101,6 +104,7 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     fun stationOf(r: JttyRow): String {
         val s = JttyText.said(r.text)
         if (s.from.isNotEmpty() && s.from != me) return s.from
+        if (s.cq) return ""
         val i = rows.indexOfFirst { it.id == r.id }.let { if (it < 0) rows.size else it }
         val before = rows.subList(0, i).asReversed().filter { abs(it.hz - r.hz) < 20 && r.at - it.at < 900 }
         if (s.to.isNotEmpty()) {
@@ -121,6 +125,7 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     /** A message, or more of it. */
     fun heard(r: JttyRow) {
         val i = rows.indexOfFirst { it.id == r.id }
+        if (i >= 0 && rows[i].done && rows[i].gap) return              // cut off: it isn't whole any more
         if (i >= 0) rows[i] = r else { rows.add(r); total++; trim() }
         val s = JttyText.said(r.text)
         val to = s.to.isEmpty() || s.to == me
@@ -134,10 +139,12 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
                 if (r.done && c.sent > 0 && ("AGN?" in r.text.split(' ') || c.logged && c.called && s.to == me && s.exch.isNotEmpty())) c.again = true
             }
         }
-        // nobody picked: the one who calls you is: by your call, or by answering near your CQ, where nobody else calls CQ. Not before it's all there, a call may be the start of "W9XYZ 599 012"
-        if (sel.isEmpty() && call.isEmpty() && r.done && (toMe(r) || (to && !s.cq && answers(r)))) pick(r, from)
+        // nobody picked: the one who calls you is: by your call, or by answering near your CQ, where nobody else calls CQ. Not before it's all there, a call
+        // may be the start of "W9XYZ 599 012". Not its closing "VE7XYZ TU CQ K1ABC CQ", and one that's logged only when something didn't get through
+        val open = contact(from)?.let { !it.logged || it.again || s.exch.isNotEmpty() } ?: true
+        if (sel.isEmpty() && call.isEmpty() && r.done && !r.gap && !s.cq && open && (toMe(r) || to && answers(r))) pick(r, from)
     }
-    private fun answers(r: JttyRow) = abs(r.hz - hz) <= 150 && rows.any { it.tx && it.state in "ad" && now() - it.at < 180 && JttyText.said(it.text).cq } &&
+    private fun answers(r: JttyRow) = rows.any { it.tx && it.state in "ad" && now() - it.at < 180 && abs(r.hz - it.hz) <= 150 && JttyText.said(it.text).cq } &&
         rows.none { !it.tx && abs(it.hz - r.hz) < 20 && r.at - it.at < 180 && JttyText.said(it.text).cq }
     private fun trim() { while (rows.size > 300) rows.removeAt(0) }
 
@@ -148,9 +155,22 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     /** A call you typed. */
     fun work(c: String) { sel = ""; call = c.uppercase() }
     fun clear() { rows.clear(); pick(null) }
-    /** Another band: nobody here is there. */
-    fun moved() { clear(); contacts.clear(); last = "" }
-    fun setGot(t: String) { if (call.isNotEmpty()) contactFor(call).got = t.uppercase() }
+    /** Another band: nobody here is there. What's on its way out may still take back its number, nothing else. */
+    fun moved() { clear(); contacts.clear(); last = ""; jobs.values.forEach { it.undo = {} } }
+    /** The dial is at [f] now: everybody is that much further up or down in the sound, and who's out of it is gone. You stay with the one you're working. */
+    fun at(f: Long) {
+        val was = dial
+        dial = f
+        if (was == 0L || f == was) return
+        if (Adif.band(f) != Adif.band(was)) { moved(); return }
+        deaf()
+        val new = rows.filter { it.tx && !it.done || it.hz - (f - was) in 200..2690 }.map { it.copy(hz = (it.hz - (f - was)).toInt()) }
+        rows.clear(); rows.addAll(new)
+        if (sel.isNotEmpty() && picked() == null) pick(null)
+        else if (call.isNotEmpty() && hz - (f - was) in 200..2690) hz = (hz - (f - was)).toInt()
+    }
+    /** Its number, typed: also to correct one that's logged. */
+    fun setGot(t: String) { if (call.isNotEmpty()) (contact(call) ?: contactFor(call)).got = t.uppercase() }
     fun picked() = rows.firstOrNull { it.id == sel }
     /** Your frequency onto the picked station's. */
     fun onto() { picked()?.takeIf { !it.tx }?.let { hz = it.hz } }
@@ -188,7 +208,7 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
     private fun up(n: Int) = if (n >= JttyText.NR_MAX) 1 else n + 1
 
     /** One on its way out: what to log when it has gone, what to take back when it hasn't. */
-    private class Job(val logs: List<Contact>, val undo: () -> Unit)
+    private class Job(val logs: List<Contact>, val number: () -> Unit, var undo: () -> Unit)
     private val jobs = HashMap<String, Job>()
 
     /** It's handed to the core as [tag]; what follows from that (the next number, who's picked) holds at once. */
@@ -202,8 +222,8 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
         val wasSel = sel
         val wasCall = call
         val wasLast = last
-        fun nr(n: Int) { serial = n; undo.add { if (serial == n) serial = was } }
-        fun leave() { pick(null); undo.add { if (sel.isEmpty() && call.isEmpty()) { sel = wasSel; call = wasCall } } }
+        fun nr(n: Int) { serial = n }
+        fun leave() { pick(null); undo.add { if (sel.isEmpty() && call.isEmpty() && (wasSel.isEmpty() || rows.any { it.id == wasSel })) { sel = wasSel; call = wasCall } } }
         val gives = p.key == 2 || p.key == 6 || p.key == 8 || p.key == 0 && JttyText.number(p.nr) in p.text
         if (p.key == 4 && p.call.isNotEmpty()) contactFor(p.call).called = true
         if (gives && p.call.isNotEmpty()) {
@@ -213,6 +233,7 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
             val again = c.again
             c.sent = p.nr
             c.again = false
+            if (!c.logged) c.hz = dial + p.hz
             undo.add { c.sent = had; c.again = again; if (before == null && had == 0 && c.got.isEmpty()) contacts.remove(c); last = wasLast }
             last = p.call
             if (c.logged) leave()                  // the same number once more: it's in the log
@@ -229,7 +250,8 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
             leave()
         }
         if (p.key == 1) pick(null)
-        jobs[tag] = Job(logs) { undo.asReversed().forEach { it() } }
+        val used = serial
+        jobs[tag] = Job(logs, { if (serial == used) serial = was }) { undo.asReversed().forEach { it() } }
     }
 
     /** The core says how it goes with one of ours. */
@@ -239,23 +261,23 @@ internal class JttyQso(private val now: () -> Long = { System.currentTimeMillis(
         if (state in "wa") return
         val j = jobs.remove(tag) ?: return
         if (state == 'd') j.logs.forEach { log(it) }
-        else { j.undo(); j.logs.forEach { onLost(it.call) } }
+        else { j.number(); j.undo(); j.logs.forEach { onLost(it.call) } }
     }
     /** The core went away with whatever it had. */
-    fun lost() { rows.filter { it.tx && !it.done }.forEach { state(it.id, if (it.state == 'a') 'x' else 'n', it.frame, it.frames, it.text) } }
+    fun lost() { rows.filter { it.tx && !it.done }.forEach { state(it.id, if (it.state == 'a') 'x' else 'n', it.frame, it.frames, it.text) }; jobs.keys.toList().forEach { state(it, 'n', 0, 0, "") } }
     fun waiting() = rows.count { it.tx && it.state == 'w' }
 
     private fun log(c: Contact) {
         if (c.logged) return
         c.logged = true
         if (last == c.call) last = ""
-        onLog(Entry(c.call, c.sent, c.got, c.began))
+        onLog(Entry(c.call, c.sent, c.got, c.began, if (c.hz > 0) c.hz else dial + hz))
     }
-    /** The picked station, or the last one worked, now. false: there's none. */
+    /** The picked station, or the last one worked, now; again: corrected. false: there's none. */
     fun logNow(): Boolean {
         val who = call.ifEmpty { last }
         if (who.isEmpty()) return false
-        val c = contactFor(who)
+        val c = contact(who) ?: contactFor(who)
         c.logged = false
         val used = c.sent == serial
         log(c)
