@@ -15,6 +15,7 @@
 #include "apps.h"
 #include "app_tap.h"
 #include "rade_mode.h"
+#include "finder_app.h"
 #include "radio.h"
 #include "transmitter.h"
 extern int cw_key_down, pa_enabled;
@@ -101,7 +102,7 @@ int main(int c, char **v) {
   if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
   if (c < 3) return 0;
   droid_start_opts o = {0}; char msg[256] = "";
-  o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = 48000; o.pixels = 512; o.fps = 10;
+  o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = getenv("RATE") ? atoi(getenv("RATE")) : 48000; o.pixels = 512; o.fps = 10;
   snprintf(o.radio_ip, 64, "%s", v[1]); snprintf(o.props_dir, 256, "%s", v[2]);
   { char d[600]; snprintf(d, sizeof d, "%s/js8", v[2]); droid_js8_dir(d); }
   int r = droid_radio_start(&o, msg, sizeof msg);
@@ -204,7 +205,9 @@ int main(int c, char **v) {
     else if (!strcmp(k, "hcap")) { char *l = rest(); if (f) { hcap = fopen(l, "wb"); app_tap(TAP_JS8, hcap_got); } else { app_tap(TAP_JS8, NULL); fclose(hcap); printf("@@ heard\n"); fflush(stdout); } }
     else if (!strcmp(k, "rc")) droid_rade_cmd(rest());
     else if (!strcmp(k, "rget")) { char s[128]; droid_rade_state(s, sizeof s); droid_status st; droid_get_status(&st); double t[TX_COUNT] = {0}; droid_tx_get(t);
-      printf("@@ mode=%d lo=%d hi=%d filter=%d onair=%.0f rade=%s\n", st.mode, st.filter_low, st.filter_high, st.filter, t[TXS_ON_AIR], s); fflush(stdout); }
+      printf("@@ mode=%d lo=%d hi=%d filter=%d onair=%.0f dbm=%.1f rade=%s\n", st.mode, st.filter_low, st.filter_high, st.filter, t[TXS_ON_AIR], st.meter_dbm, s); fflush(stdout); }
+    else if (!strcmp(k, "finder")) droid_finder_on(f);
+    else if (!strcmp(k, "fget")) { static char s[8192]; droid_finder_text(s, sizeof s); for (char *c = s; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = '|'; printf("@@ %s\n", s); fflush(stdout); }
     else if (!strcmp(k, "stop")) { droid_radio_stop(); printf("@@ stopped\n"); fflush(stdout); }
     else if (!strcmp(k, "start")) { r = droid_radio_start(&o, msg, sizeof msg); printf("@@ start %d %s\n", r, msg); fflush(stdout); }
   }

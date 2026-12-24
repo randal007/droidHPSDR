@@ -136,6 +136,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
         val dismiss = { sheet = if (fromMenu && sheet != Sheet.MENU) Sheet.MENU else null; fromMenu = false }
         val done = { sheet = null; fromMenu = false }
         BackHandler(enabled = sheet != null) { dismiss() }
+        val goApp by Finder.go.collectAsState()                    // a tap on the mode finder's lane
+        LaunchedEffect(goApp) { if (goApp != null) { sheet = Sheet.APPS; fromMenu = false } }
         var flash by remember { mutableStateOf("" to 0L) }
         var spotList by remember { mutableStateOf(false) }   // the band's spots over the waterfall (U9)
         BackHandler(enabled = spotList && sheet == null) { spotList = false }
@@ -262,6 +264,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
     val beaconsOn by Hl2.beacons.collectAsState()
     val contestOn by Hl2.contestFree.collectAsState()
     val showBandBar by Disp.showBandBar.collectAsState()
+    val finder by Finder.on.collectAsState()
+    val heard by Finder.list.collectAsState()
     val measurer = rememberTextMeasurer()
     val spots by Spots.list.collectAsState()
     val spotRows by Spots.rows.collectAsState()
@@ -314,6 +318,7 @@ private fun SpectrumOverlay(modifier: Modifier) {
                 fling[0]?.cancel()
                 // the call under the finger now: by the time it lifts they may have moved
                 val spotHere = Spots.at(down.position, 8.dp.toPx())
+                val heardHere = if (spotHere == null) Finder.at(down.position, 5.dp.toPx()) else null
                 val w = size.width.toFloat()
                 val sp0 = Radio.span.value
                 val hzpx = sp0 / w
@@ -425,6 +430,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
                 val spot = if (moved) null else spotHere
                 if (spot != null) {
                     Spots.tap(spot)
+                } else if (!moved && heardHere != null) {
+                    Finder.tap(heardHere)
                 } else if (!moved) {
                     val f = lo + down.position.x * hzpx
                     val t = down.uptimeMillis.toFloat()
@@ -581,7 +588,10 @@ private fun SpectrumOverlay(modifier: Modifier) {
         }
 
         // band bar: red outside the bands, the plan's segments inside
-        if (showBandBar) bandBar(region, lo, lo + span, splitY + (if (showAxis) axisH / 2 else 0f), ::x, measurer)
+        val under = splitY + (if (showAxis) axisH / 2 else 0f)
+        val lane = if (finder) Finder.LANE.dp.toPx() else 0f
+        if (showBandBar) bandBar(region, lo, lo + span, under, lane, ::x, measurer)
+        if (finder) with(Finder) { drawLane(spotMeasurer, heard, lo, span, under + if (showBandBar) 4.dp.toPx() else 0f) } else Finder.noLane()
 
         // peak labels (deskHPSDR's "Peak Labels on Panadapter"), over the 2D trace or the front 3D ridge
         val nf = Radio.displayFloor
@@ -636,7 +646,7 @@ internal fun levelToY(splitY: Float, nf: Double, dbm: Double, flat: Boolean, sty
 }
 
 private fun DrawScope.bandBar(
-    region: Int, lo: Double, hi: Double, y: Float, x: (Double) -> Float,
+    region: Int, lo: Double, hi: Double, y: Float, lane: Float, x: (Double) -> Float,       // lane: the mode finder's, between the bar and its names
     measurer: androidx.compose.ui.text.TextMeasurer,
 ) {
     val barH = 4.dp.toPx()
@@ -654,7 +664,7 @@ private fun DrawScope.bandBar(
         drawRect(s.kind.color, Offset(a + 0.5f, y), Size(e - a - 1f, barH))
         if (e - a > 44.dp.toPx()) {
             drawText(measurer.measure(s.kind.label.uppercase(), ls.copy(color = s.kind.color)),
-                topLeft = Offset(a + 5.dp.toPx(), y + barH + 2.dp.toPx()))
+                topLeft = Offset(a + 5.dp.toPx(), y + barH + lane + 2.dp.toPx()))
         }
     }
 }

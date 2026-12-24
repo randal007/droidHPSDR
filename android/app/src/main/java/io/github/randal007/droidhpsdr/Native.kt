@@ -157,6 +157,8 @@ object Native : Engine {
     override external fun ft8Status(): String
     override external fun radeCmd(cmd: String)
     override external fun radeState(): String
+    override external fun finderOn(on: Boolean)
+    override external fun finderList(): String
     override external fun ft8Cmd(cmd: String)
     override external fun ft8TxState(): String
     override external fun awfTake(): ByteArray

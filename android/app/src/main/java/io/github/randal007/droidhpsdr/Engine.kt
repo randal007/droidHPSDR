@@ -78,6 +78,8 @@ interface Engine {
     fun ft8TxState(): String           // what it does, tabs between (Ft8Tx.State)
     fun radeCmd(cmd: String)           // RADE (apps/rade/rade_mode.h)
     fun radeState(): String
+    fun finderOn(on: Boolean)          // the mode finder (apps/finder/finder_app.h)
+    fun finderList(): String
     fun ft8Status(): String            // on,slots,last count,last ms,level dB,muted
     fun js8On(on: Boolean)
     fun js8Cmd(cmd: String)            // the JS8 app (apps/js8/js8_app.cpp, command()): words between tabs

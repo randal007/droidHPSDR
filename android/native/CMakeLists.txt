@@ -47,7 +47,7 @@ add_library(droidcore STATIC
   headless/xvtr_band.c)
 # the FT8 app's way to the receiver's sound (apps/ft8/ft8_app.c): receiver.c's hand-off to TCI goes through there
 set_source_files_properties(${UPSTREAM}/receiver.c PROPERTIES COMPILE_DEFINITIONS
-  "tci_audio_is_active=droid_rx_tap_on;tci_audio_rx_block=droid_rx_tap;fexchange0=droid_rx_exchange")   # the last: RADE (apps/rade/rade_mode.c)
+  "tci_audio_is_active=droid_rx_tap_on;tci_audio_rx_block=droid_rx_tap;fexchange0=droid_rx_exchange;tci_rx_iq_block=droid_rx_iq")   # RADE (apps/rade/rade_mode.c); the mode finder (apps/finder/finder_app.c)
 # a VFO tuned out of a transverter band (headless/xvtr_band.h), and its band's drive (transmit.c, xvtr.c)
 set_source_files_properties(${UPSTREAM}/vfo.c PROPERTIES COMPILE_DEFINITIONS
   "set_drive=droid_band_drive")
@@ -160,6 +160,7 @@ add_library(droidhpsdr SHARED
   apps/rade/rade_mode.c apps/rade/rade_voice.c   # RADE V1 and V2, FreeDV's digital voice: as modes of the radio; the voice itself
   ${FDVTEXT}/pipeline/rade_text.cpp ${FDVTEXT}/pipeline/ldpc_decode.cpp ${FDVTEXT}/pipeline/ldpc_encode.cpp   # third_party/freedv-text, untouched: the callsign with it
   ${DEPS}/rade/rade.o            # android/deps/build-rade.sh
+  apps/finder/finder_app.c apps/finder/finder.c   # the mode finder: everything received, on a thread of its own; its engine
   apps/wspr/wspr_app.c           # the WSPR app: two-minute slots, decoded
   apps/wspr/wspr_tx.c            #     its beacon, keyed through transmit.c
   ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c   # third_party/openx6100-wspr, untouched
@@ -178,6 +179,7 @@ set_source_files_properties(apps/ft8/ft4_wsjtx.c ${FT8Q}/components/ft8_lib/ft8/
   PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2")
 set_source_files_properties(${FDVTEXT}/pipeline/rade_text.cpp ${FDVTEXT}/pipeline/ldpc_decode.cpp ${FDVTEXT}/pipeline/ldpc_encode.cpp PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/rade/standin/util")
 set_source_files_properties(apps/rade/rade_voice.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(apps/finder/finder.c PROPERTIES COMPILE_OPTIONS "-O3;-fopenmp-simd")
 set_source_files_properties(${DEPS}/rade/rade.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 # apps/text/standin: headers in place of OpenX6100's own, for its files only
 set_source_files_properties(${OXTEXT} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-iquote;${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin")
@@ -220,7 +222,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/navtex apps/dsc apps/cwread apps/rade ${FDVTEXT}/pipeline ${DEPS}/rade/include apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/navtex apps/dsc apps/cwread apps/finder apps/rade ${FDVTEXT}/pipeline ${DEPS}/rade/include apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both

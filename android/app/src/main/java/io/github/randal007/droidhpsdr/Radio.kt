@@ -258,6 +258,7 @@ object Radio {
         Dsc.init(ctx)
         CwReader.init(ctx)
         Rade.init(ctx)
+        Finder.init(ctx)
         Channels.init(ctx)
         Recorder.init(ctx)
         // Screen → Save zoom level: off starts at the default span
@@ -730,6 +731,7 @@ object Radio {
                     )
                     if (rateChanged && Remote.engine != null) fitSpan()   // the server's rate came: span and zoom by it
                     Rade.poll()
+                    Finder.poll()
                     if (Rade.state.value.version != status.value.rade) status.value = status.value.copy(rade = Rade.state.value.version)
                     if (status.value.phase == Phase.RUNNING && ++liveStatus == 10) AppRadio.radioLive()
                     // The radio moves the frequency itself on band changes, A/B swaps and memory

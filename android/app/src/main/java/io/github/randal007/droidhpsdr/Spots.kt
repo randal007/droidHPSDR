@@ -510,6 +510,8 @@ private fun SpotsMain(open: (SpotView) -> Unit) {
             LazyColumn(Modifier.height(212.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) { items(l) { SpotRow(it, freq, wide = true) } }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val finder by Finder.on.collectAsState()
+            SwitchRow("Find digital modes", if (finder) "named under the frequencies; tap one to go there" else "names what's on the spectrum, by listening", finder) { Finder.setOn(it) }
             SwitchRow("DX cluster", stateText(cluster, Spots.clusterState.collectAsState().value, "stations other hams report"), cluster) {
                 Spots.setCluster(it)
                 if (it && Spots.call.value.isEmpty()) open(SpotView.SETUP)

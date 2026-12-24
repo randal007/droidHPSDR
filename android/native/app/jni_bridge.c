@@ -624,6 +624,7 @@ JNIEXPORT jbyteArray JNICALL FN(wsprEvents)(JNIEnv *env, jobject self) { (void)s
 /* the newer apps (apps/common/apps.h), by their id; NULL and off: whichever is open */
 #include "apps.h"
 #include "rade_mode.h"
+#include "finder_app.h"
 JNIEXPORT void JNICALL FN(appOn)(JNIEnv *env, jobject self, jstring id, jboolean on) {
   (void)self;
   const char *a = id ? (*env)->GetStringUTFChars(env, id, NULL) : NULL;
@@ -689,6 +690,8 @@ JNIEXPORT jstring JNICALL FN(ft8Status)(JNIEnv *env, jobject self) {
   droid_ft8_status(b, sizeof b);
   return (*env)->NewStringUTF(env, b);
 }
+JNIEXPORT void JNICALL FN(finderOn)(JNIEnv *env, jobject self, jboolean on) { (void)env; (void)self; droid_finder_on(on); }
+JNIEXPORT jstring JNICALL FN(finderList)(JNIEnv *env, jobject self) { (void)self; return long_text(env, droid_finder_text); }
 JNIEXPORT void JNICALL FN(radeCmd)(JNIEnv *env, jobject self, jstring cmd) {
   (void)self;
   const char *c = (*env)->GetStringUTFChars(env, cmd, NULL);

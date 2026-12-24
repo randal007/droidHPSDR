@@ -337,7 +337,7 @@ static float rtty(const cpx *x, int n, double lo, double hi, double baud, int *r
   if (both < 0.55 * (pa < pb ? pa : pb) || both < 0.3 * (pa + pb) / 2) {     /* one or the other, not both */
     double step = NRATE / baud;
     for (int r = 0; r < 2; r++) {
-      float g = r ? 1.0f : -1.0f;              /* mark is the upper one (as it is on the air in LSB), or the lower */
+      float g = r ? 1.0f : -1.0f;              /* mark is the upper one, as on the air, or the lower */
       int good = 0, bad = 0;
       for (int i = 1; i + (int)(7 * step) < n;) {
         if (!(g * d[i - 1] > 0 && g * d[i] <= 0)) { i++; continue; }
@@ -564,12 +564,12 @@ static void narrow_look(finder *f, const cpx *x, int n, double hz) {
       double w = 0, u = 0; for (int j = -10; j <= 10; j++) { w += s[at + j] + s[at + d + j]; u += (s[at + j] + s[at + d + j]) * j; }
       double lo = HZ(at) + 2 * u / w, hi = lo + SHIFT[q];
       taken[nt][0] = lo - 5; taken[nt][1] = hi + 5;
-      float best = 0; int rev = 0;
-      for (int k = 0; k < 3; k++) { int r = 0; float v = rtty(x, n, lo, hi, BAUD[k], &r, a, b); if (v > best) { best = v; rev = r; } }
-      (void)rev;
+      float best = 0; int rev = 0, of = 0;
+      for (int k = 0; k < 3; k++) { int r = 0; float v = rtty(x, n, lo, hi, BAUD[k], &r, a, b); if (v > best) { best = v; rev = r; of = k; } }
+      char kind[12]; snprintf(kind, sizeof kind, "%d/%d%s", (int)BAUD[of], SHIFT[q], rev ? "r" : "");   /* the mark is the upper tone on the air */
       if (best > fnd_best[7]) fnd_best[7] = best;
       if (best >= 1) {
-        found(f, FND_RTTY, "", hz + lo - 25, hz + hi + 25, hz + (lo + hi) / 2, best);
+        found(f, FND_RTTY, kind, hz + lo - 25, hz + hi + 25, hz + (lo + hi) / 2, best);
         taken[nt][0] = lo - 60; taken[nt][1] = hi + 60;
         if (nt < 23) nt++;
       } else { for (int j = -6; j <= 6; j++) sm[at + j] = 0; }

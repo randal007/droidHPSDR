@@ -16,7 +16,7 @@ for f in app tx; do gcc $CF -DWSPR_TEST -c android/native/apps/wspr/wspr_$f.c -o
 gcc -o "$OUT/cattest" $(ls "$OUT"/o/*.o | grep -v '/wspr_[a-z]*\.o$') "$OUT"/wspr_test_{app,tx}.o "$OUT/main.o" "${LIBS[@]}" -Wl,--wrap=old_protocol_iq_audio_samples -Wl,--wrap=audio_get_next_mic_sample
 tools/ft8/build.sh --robot >/dev/null 2>&1   # the radio simulator with FT8 stations that answer
 tools/wspr/build.sh --band >/dev/null      # ...and with a WSPR band
-tools/rade/build.sh >/dev/null; tools/apps/build.sh; tools/text/build.sh -b 2>/dev/null; tools/sstv/build.sh -b 2>/dev/null; tools/jtty/build.sh -b; tools/dsc/build.sh -b; tools/wefax/build.sh -b; tools/navtex/build.sh -b; tools/cwread/build.sh -b   # ...and one that plays a sound file, for the newer apps
+tools/rade/build.sh >/dev/null; tools/apps/build.sh; tools/text/build.sh -b 2>/dev/null; tools/sstv/build.sh -b 2>/dev/null; tools/jtty/build.sh -b; tools/dsc/build.sh -b; tools/wefax/build.sh -b; tools/navtex/build.sh -b; tools/cwread/build.sh -b; tools/finder/build.sh --band   # ...and one that plays a sound file, for the newer apps
 gcc -O2 -Iandroid/native/app tools/host-test/sound_test.c android/native/app/remote_sound.c android/native/app/recorder.c -lopus -lm -pthread -o "$OUT/soundtest"
 export WISDOM="$OUT/"
 [ -f "$OUT/wdspWisdom01" ] || "$OUT/cattest" > /dev/null
@@ -32,4 +32,4 @@ test1() {
   return "$(cat "$OUT/t/$1/rc")"
 }
 export -f test1; export JOBS=${JOBS:-$(nproc)}
-printf '%s\n' ${TESTS:-cat tci midi oc tx ft8 ft8qso ft4qso ft2qso js8 wspr text sstv jtty wefax navtex dsc cw rade xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'
+printf '%s\n' ${TESTS:-cat tci midi oc tx ft8 ft8qso ft4qso ft2qso js8 wspr text sstv jtty wefax navtex dsc cw rade finder xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'

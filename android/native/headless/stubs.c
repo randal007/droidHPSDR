@@ -162,6 +162,7 @@ __attribute__((weak)) void tci_audio_monitor_set_active(int active) { (void)acti
 __attribute__((weak)) int tci_audio_tx_enabled(void) { return 0; }
 __attribute__((weak)) void tci_audio_rx_block(RECEIVER *rx, const float *samples, guint frames) { (void)rx; (void)samples; (void)frames; }
 __attribute__((weak)) void tci_rx_iq_block(RECEIVER *rx, const double *iq, guint frames) { (void)rx; (void)iq; (void)frames; }
+__attribute__((weak)) void droid_rx_iq(RECEIVER *rx, const double *iq, guint frames) { (void)rx; (void)iq; (void)frames; }   /* the mode finder in the app */
 __attribute__((weak)) void tci_mute_changed(int receiver_id) { (void)receiver_id; }
 __attribute__((weak)) void tci_rx_bin_enable_changed(int receiver_id) { (void)receiver_id; }
 void new_protocol_audio_samples(short left_audio_sample, short right_audio_sample) {

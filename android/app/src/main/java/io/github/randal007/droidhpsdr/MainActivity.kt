@@ -27,7 +27,12 @@ class MainActivity : ComponentActivity() {
     /** Going to the background: write deskHPSDR's props file now (the stream keeps running). */
     override fun onStop() {
         super.onStop()
+        Finder.seen = false
         Radio.save()
+    }
+    override fun onStart() {
+        super.onStart()
+        Finder.seen = true
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

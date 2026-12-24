@@ -197,47 +197,37 @@ private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWe
 
 private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, JTTY, SSTV, FAX, NAVTEX, DSC, CW, LOG, CHANNELS, RECORDER }
 
+private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" to AppsView.WSPR, "psk" to AppsView.PSK, "rtty" to AppsView.RTTY, "oli" to AppsView.OLIVIA, "jtty" to AppsView.JTTY, "sstv" to AppsView.SSTV, "dsc" to AppsView.DSC, "fax" to AppsView.FAX, "cw" to AppsView.CW, "nav" to AppsView.NAVTEX, "log" to AppsView.LOG, "rec" to AppsView.RECORDER, "chan" to AppsView.CHANNELS)
+
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
 internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
-    var view by remember { mutableStateOf(AppsView.GRID) }
+    val sent = remember { Finder.takeGo()?.let { VIEWS[it] } }      // opened by a tap on the mode finder's lane: closing it goes back to the spectrum
+    var view by remember { mutableStateOf(sent ?: AppsView.GRID) }
+    val back = { if (sent != null) done() else view = AppsView.GRID }
     var note by remember { mutableStateOf("") }
     val webUrl by Station.webUrl.collectAsState()
     if (view == AppsView.WEB && webUrl.isNotEmpty()) { WebPage { view = AppsView.GRID }; return }
-    if (view == AppsView.FT8) { Ft8Screen { view = AppsView.GRID }; return }
-    if (view == AppsView.JS8) { Js8Screen { view = AppsView.GRID }; return }
-    if (view == AppsView.WSPR) { WsprScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.PSK) { TextScreen(TextKind.PSK) { view = AppsView.GRID }; return }
-    if (view == AppsView.RTTY) { TextScreen(TextKind.RTTY) { view = AppsView.GRID }; return }
+    if (view == AppsView.FT8) { Ft8Screen(back); return }
+    if (view == AppsView.JS8) { Js8Screen(back); return }
+    if (view == AppsView.WSPR) { WsprScreen(back); return }
+    if (view == AppsView.PSK) { TextScreen(TextKind.PSK, back); return }
+    if (view == AppsView.RTTY) { TextScreen(TextKind.RTTY, back); return }
     if (view == AppsView.CHANNELS) { ChannelsScreen({ view = AppsView.GRID }, done); return }
-    if (view == AppsView.RECORDER) { RecorderScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.LOG) { LogScreen(map = true) { view = AppsView.GRID }; return }
-    if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA) { view = AppsView.GRID }; return }
-    if (view == AppsView.JTTY) { JttyScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.SSTV) { SstvScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.DSC) { DscScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.FAX) { WefaxScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.CW) { CwReaderScreen { view = AppsView.GRID }; return }
-    if (view == AppsView.NAVTEX) { NavtexScreen { view = AppsView.GRID }; return }
+    if (view == AppsView.RECORDER) { RecorderScreen(back); return }
+    if (view == AppsView.LOG) { LogScreen(map = true, back); return }
+    if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA, back); return }
+    if (view == AppsView.JTTY) { JttyScreen(back); return }
+    if (view == AppsView.SSTV) { SstvScreen(back); return }
+    if (view == AppsView.DSC) { DscScreen(back); return }
+    if (view == AppsView.FAX) { WefaxScreen(back); return }
+    if (view == AppsView.CW) { CwReaderScreen(back); return }
+    if (view == AppsView.NAVTEX) { NavtexScreen(back); return }
     BackHandler(enabled = view == AppsView.STATION) { view = AppsView.GRID }
     val tap: (String) -> Unit = { k ->
         when {
             k == "web" -> view = if (webUrl.isEmpty()) AppsView.STATION else AppsView.WEB
-            k == "ft8" -> view = AppsView.FT8
-            k == "js8" -> view = AppsView.JS8
-            k == "wspr" -> view = AppsView.WSPR
-            k == "psk" -> view = AppsView.PSK
-            k == "rtty" -> view = AppsView.RTTY
-            k == "oli" -> view = AppsView.OLIVIA
-            k == "jtty" -> view = AppsView.JTTY
-            k == "sstv" -> view = AppsView.SSTV
-            k == "dsc" -> view = AppsView.DSC
-            k == "fax" -> view = AppsView.FAX
-            k == "cw" -> view = AppsView.CW
-            k == "nav" -> view = AppsView.NAVTEX
-            k == "log" -> view = AppsView.LOG
-            k == "rec" -> view = AppsView.RECORDER
-            k == "chan" -> view = AppsView.CHANNELS
+            k in VIEWS -> view = VIEWS.getValue(k)
             else -> note = "${APPS.getValue(k).name} isn't built yet"
         }
     }

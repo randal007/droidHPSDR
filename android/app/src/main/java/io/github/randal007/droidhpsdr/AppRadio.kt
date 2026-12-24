@@ -44,6 +44,8 @@ internal object AppRadio {
     private var near = 3000
     private var also: () -> List<Long> = { emptyList() }
     private var mode: (Long) -> Int = { Modes.DIGU }
+    /** The dial for the app about to open (the mode finder), in place of the nearest of its own; once. */
+    var goTo: Long? = null
     private var ritOff = false                     // the app wants the dial to say where it listens
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -77,7 +79,8 @@ internal object AppRadio {
             savedOn = engineKey()
         }
         val f = Radio.freq.value
-        val to = if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 } else null
+        val sent = goTo; goTo = null
+        val to = sent ?: if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 } else null
         val m = mode(to ?: f)
         if (st.shown != m) Radio.setMode(m)
         Radio.filterPreset(filter)
@@ -88,7 +91,7 @@ internal object AppRadio {
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
      *  (radioLive): a stopped radio's settings aren't all the phone's to write (code review 3). */
-    fun close() { freqs = null; done = false; restore() }
+    fun close() { goTo = null; freqs = null; done = false; restore() }
 
     private fun restore() {
         val s = saved ?: return
@@ -106,7 +109,7 @@ internal object AppRadio {
     fun radioLive() { main.post { if (freqs != null) setUp() else restore() } }
 
     /** Remote connected or gone: the new engine gets the setup itself; what to put back stays, for the engine it came from. */
-    fun engineChanged() { Rade.engineChanged(); done = false; setUp() }
+    fun engineChanged() { Rade.engineChanged(); Finder.engineChanged(); done = false; setUp() }
 }
 
 /** What every app that transmits shares: Transmit must be on (you're asked), and why something wasn't sent. */

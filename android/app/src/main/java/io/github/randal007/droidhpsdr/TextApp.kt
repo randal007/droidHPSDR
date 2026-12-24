@@ -68,6 +68,8 @@ internal class TextMode(val kind: TextKind) {
         prefs?.edit()?.putInt("hz", o.hz)?.putInt("sql", o.sql)?.putString("rate", "${o.rate}")?.putInt("shift", o.shift)?.putBoolean("reverse", o.reverse)?.putBoolean("afc", o.afc)?.putBoolean("usos", o.usos)?.putString("olivia", o.olivia)?.apply()
         tell(was)
     }
+    /** Before it opens: where the mode finder heard a signal, and how it's sent. */
+    fun aim(o: Opts) { if (Digi.open === this) set(o) else opts.value = o }
     /** The core gets what's new; was null: all of it. */
     private fun tell(was: Opts?) {
         val o = opts.value

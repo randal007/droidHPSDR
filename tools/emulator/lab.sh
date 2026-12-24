@@ -1,7 +1,8 @@
 #!/bin/bash
 # A lab for looking at an app in Remote with a simulated radio: a network of its own (nothing reaches the LAN: the simulator answers
 # discovery like a radio) with the radio simulator, droidhpsdr-server and the virtual phone (run.sh). It never touches the installed server.
-#   tools/emulator/lab.sh start [band.f32 [dB]]   runs it (in the background; Ctrl+C or kill ends all of it). The band: 48 kHz mono float, tools/apps/band.c
+#   tools/emulator/lab.sh start [band.f32 [dB]]   runs it (in the background; Ctrl+C or kill ends all of it). The band: 48 kHz mono float, tools/apps/band.c;
+#     or FILE.iq [middle, Hz]: a whole band of I and Q (tools/finder/build.sh --band)
 #   ... band FILE [dB]      another band    ... server      the server again, newly built    ... install   the app, newly built
 #   ... app COLUMN ROW      starts the app fresh and opens an app's card (columns 1-4, rows 1-4 as in the Apps box)
 #   ... adb ...             adb in the lab   ... shot FILE.jpg   a picture, 1560 wide; screen taps are in 3120x1440
@@ -10,7 +11,7 @@
 R=$(cd "$(dirname "$0")/../.." && pwd); L=${DROID_LAB:-$HOME/.cache/droidhpsdr-lab}; ADB=${EMULATOR_SDK:-$HOME/Android/emulator-sdk}/platform-tools/adb
 in_lab() { nsenter -t "$(cat "$L/pid")" -U -n --preserve-credentials "$@"; }
 a() { in_lab "$ADB" -s emulator-5580 "$@"; }
-sim() { cp -f "$R/build-android/apps/bandsim" "$L/sim-app"; cd "$L"; APPBAND=$1 APPBAND_DB=${2:-15} setsid ./sim-app -hermeslite2 > sim.log 2>&1 < /dev/null & echo $! > "$L/simpid"; }
+sim() { cp -f "$R/build-android/apps/bandsim" "$L/sim-app"; cd "$L"; case $1 in *.iq) export APPIQ=$1 APPIQ_HZ=${2:-14080000} ;; esac; APPBAND=$1 APPBAND_DB=${2:-15} setsid ./sim-app -hermeslite2 > sim.log 2>&1 < /dev/null & echo $! > "$L/simpid"; }
 srv() { cp -f "$R/build-android/host-test/droidhpsdr-server" "$L/srv-app"; cd "$L"; unset DBUS_SESSION_BUS_ADDRESS
   XDG_DATA_HOME=$L/data XDG_CONFIG_HOME=$L/conf XDG_RUNTIME_DIR=$L setsid ./srv-app --config "$L/server.conf" > server.log 2>&1 < /dev/null & echo $! > "$L/srvpid"; }
 stop() { kill "$(cat "$L/$1")" 2>/dev/null; sleep 1; }

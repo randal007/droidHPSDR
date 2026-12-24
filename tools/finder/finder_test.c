@@ -155,6 +155,20 @@ int main(int c, char **v) {
   for (int i = 1; i < c; i++) if (strstr(v[i], ".f32")) { FILE *f = fopen(v[i], "rb"); if (f) { fseek(f, 0, SEEK_END); vn = ftell(f) / 4; rewind(f); vo = malloc((size_t)vn * 4); vn = (long)fread(vo, 4, (size_t)vn, f); fclose(f); } }
   static fnd_sig l[256]; int n;
 
+  if (getenv("MAKE")) {                        /* a minute of band for the radio simulator (tools/apps/band.c, APPIQ) */
+    band(60, 1);
+    for (int s = -1; s < 5; s++) { static const double F[] = { 410, 760, 1200, 1333, 1890, 2210, 2660 }; for (int i = 0; i < 7; i++) if ((i + s) & 1) ft8(14074000 + F[i], 2 - 2 * i % 9, .5 + 15 * s, 0); }
+    for (int s = -1; s < 5; s++) { ft8(14078900, 0, .5 + 15 * s, 1); if (s & 1) ft8(14079700, -4, .5 + 15 * s, 1); }
+    pskmod(14070950, 8, 31.25); pskmod(14072400, 10, 62.5); mfsk(14071900 - 400, 10, 8, .032, 31.25, 0);
+    rttymod(14084300, 12, 45.45, 170); rttymod(14086730, 10, 45.45, 170);
+    mfsk(14090200, 10, 16, 1 / 15.625, 15.625, 0); hellmod(14092800, 14);
+    cw(14040400, 8, 18, .1); cw(14041530, 12, 28, .2); cw(14043000, 20, 35, .1); cw(14062000, 10, 22, .1);
+    FILE *o = fopen(getenv("MAKE"), "wb");
+    int ok = o && fwrite(iq, 8, (size_t)total, o) == (size_t)total;
+    if (o) fclose(o);
+    return !ok;
+  }
+
   /* ONLY=k: just the k-th mode at every strength; REST=1: all but those (build.sh runs them side by side) */
   int only = getenv("ONLY") ? atoi(getenv("ONLY")) : getenv("REST") ? 99 : -1;
   if (only >= 0 && only < 99) goto modes;
