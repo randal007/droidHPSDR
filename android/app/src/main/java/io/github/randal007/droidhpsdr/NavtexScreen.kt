@@ -191,7 +191,7 @@ private fun whose(min: Int, hz: Long): String {
     val ch = NavtexText.channel(hz)
     val a = Navtex.area()
     val l = NavtexText.stations.filter { it.hz == ch && it.state != 'o' && it.starts.isNotEmpty() && (a == 0 || it.area == a) }
-    if (l.isEmpty()) return if (hz == 0L) "" else if (a == 0) "Your grid is missing: Apps → My station. With it the timetable shows your own area" else "No station of NAVAREA ${NavtexText.ROMAN[a]} is known on ${NavtexText.khz(ch)} kHz"
+    if (l.isEmpty()) return if (hz < 100_000) "" else if (a == 0) "Your grid is missing: Apps → My station. With it the timetable shows your own area" else "No station of NAVAREA ${NavtexText.ROMAN[a]} is known on ${NavtexText.khz(ch)} kHz"
     fun name(s: NavStation) = "${if (s.letter != ' ') "${s.letter} " else ""}${s.name}"
     val on = l.filter { it.wait(min) == 0 }
     val next = l.filter { it.wait(min) > 0 }.minBy { it.wait(min) }.takeIf { on.size < l.size } ?: return "On now: ${on.joinToString(", ") { name(it) }}"
@@ -383,7 +383,7 @@ private fun NavtexMap(version: Int, o: Navtex.Opts, now: Long, read: (String) ->
     val me by Spots.call.collectAsState()
     val grid by Station.grid.collectAsState()
     val min = minute(now)
-    val ch = NavtexText.channel(Navtex.state.hz.let { if (it > 0) it else Radio.freq.value + NavtexText.CENTRE })
+    val ch = NavtexText.channel(Navtex.state.hz.let { if (it > 100_000) it else Radio.freq.value + NavtexText.CENTRE })
     var switches by remember { mutableStateOf(false) }
     val focus = Navtex.focus                                   // the message whose places all show
     val about = remember(version, o, ch, min, me, grid, load, focus, Navtex.only) { HashMap<String, Pair<String, NavMsg?>>() }     // by the mark's name, which is its label
