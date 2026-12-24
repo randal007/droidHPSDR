@@ -46,6 +46,7 @@ class RemoteEngine private constructor(
     class Refused(val code: String, val words: String) : Exception("$code: $words")
 
     companion object {
+        const val DROPPED = "The link to the server dropped"
         const val PROTO = 14   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
@@ -465,7 +466,7 @@ class RemoteEngine private constructor(
         val end = nowMs() + 30_000
         synchronized(lock) {
             while (true) {
-                gone?.let { return "The link to the server dropped: $it" }
+                gone?.let { return "$DROPPED: $it" }
                 if (radioState == "running" && st[0] != 0.0) return ""
                 if (radioState == "error" || radioState == "waiting") return radioWords
                 val left = end - nowMs()

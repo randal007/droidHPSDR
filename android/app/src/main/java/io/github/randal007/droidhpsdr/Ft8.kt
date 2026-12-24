@@ -450,6 +450,7 @@ private fun BottomRow(view: Ft8.View, log: () -> Unit, band: () -> Unit) {
 /** The mode's frequencies; a tap tunes there. */
 @Composable
 private fun BandPicker(freq: Long, close: () -> Unit) {
+    BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close), contentAlignment = Alignment.Center) {
         Column(Modifier.glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

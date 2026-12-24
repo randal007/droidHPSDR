@@ -163,7 +163,7 @@ class RadioService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "droidHPSDR:radio").apply { acquire() }
         thread(name = "radio-start") {
             try {
-                if (Remote.selected.value) { startRemote(); return@thread }
+                if (Remote.selected.value) { while (startRemote()) Thread.sleep(2000); return@thread }
                 val net = bindNetwork()
                 if (net == "WiFi" && wifiLock?.isHeld != true) {
                     wifiLock = getSystemService(WifiManager::class.java)
@@ -237,8 +237,10 @@ class RadioService : Service() {
      * the radio (step 2b5): none of the phone's own settings (frequency, volume, HL2, transmit, CAT, TCI,
      * MIDI) are sent; the screens take the server's. Only the phone's display settings go (spectrum rows).
      * Not bound to Ethernet: the default network (WiFi, mobile data, Tailscale).
+     * true: the link dropped again while the radio was starting: once more (mobile data does that).
      */
-    private fun startRemote() {
+    private fun startRemote(): Boolean {
+        val again = Remote.relinking.value
         Native.setPsLink(false, filesDir.absolutePath)   // no PureSignal in remote (Randal, 2026-12-13): the drawer says so
         getSystemService(ConnectivityManager::class.java).bindProcessToNetwork(null)
         boundNet = null
@@ -254,18 +256,18 @@ class RadioService : Service() {
         while (c.isNotEmpty() && Remote.relinking.value && Remote.retryable && wanted) {
             Radio.setPhase(Phase.CONNECTING, "trying again every 2 s (${++tries}) · the radio is in receive", "Remote")
             Thread.sleep(2000)
-            if (!wanted) return
+            if (!wanted) return false
             c = Remote.connect()
         }
         Remote.relinking.value = false
         if (!wanted) {   // Stop pressed while it was connecting: shutdown() has said so already; hang up
             Remote.engine?.stop()
-            return
+            return false
         }
         if (c.isNotEmpty()) {
             Radio.setPhase(Phase.ERROR, c)
             getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $c"))
-            return
+            return false
         }
         Radio.setPhase(Phase.CONNECTING, "Starting the radio on the shack PC")
         val s = Radio.status.value
@@ -286,10 +288,16 @@ class RadioService : Service() {
             getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
         } else {
             synchronized(this) { engine.stop() }   // hang up: the server lets go of the HL2
+            if (again && wanted && err.startsWith(RemoteEngine.DROPPED)) {
+                Remote.relinking.value = true
+                Radio.setPhase(Phase.CONNECTING, "trying again every 2 s · the radio is in receive", "Remote")
+                return true
+            }
             Remote.msg.value = Remote.Msg(Remote.Tone.AMBER, err.substringBefore(':'), err.substringAfter(':', "").trim())
             Radio.setPhase(Phase.ERROR, err)
             getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $err"))
         }
+        return false
     }
 
     /** Binds the process to Ethernet if present, else WiFi. Returns which. */
