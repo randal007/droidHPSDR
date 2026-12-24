@@ -229,6 +229,8 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
   exchanges than 599 and a number as keys (type them), calls with a stroke in the keys (JTTY's packing hasn't got them; typed text has).
 - **Tests:** `tools/jtty/build.sh`, host test `jtty`, `./gradlew jttyTest`.
 
+**RADE, built 2026-12-24** is not an app but two modes (`Rade.kt`, native `apps/rade/`; CLAUDE.md). The JS8 and FT8 screens are 30 % see-through over the waterfall (Randal's J1b).
+
 **WeFax, built 2026-12-23** (weather charts by shortwave, receive only; `Wefax.kt`, `WefaxScreen.kt`):
 - **Engine:** the receiver is ours (`apps/wefax/wefax_rx.c`). OpenX6100's (Hany El Imam) knows one speed and one size, needs the start tone, and took none of five recordings off the air by
   itself; it's the yardstick in our test now. From his app: the network that cleans a chart and the stations' list (`third_party/openx6100-wefax/`). Ours: 60, 90, 120 and 240 lines a minute, IOC 576 and 288 by

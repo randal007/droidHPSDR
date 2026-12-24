@@ -6,6 +6,15 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2
+1000-2000 Hz with the callsign in it, always upper sideband; a line on the main screen says found or not, SNR, how far off, who, and how loud the microphone is. V2 is what FreeDV 3 uses; V1 is for
+FreeDV 2.4. Left out: V1's callsign, FreeDV Reporter (ask Randal). **What a mode can't use is greyed with the reason** (`ByMode.kt`). **JS8 (his pick J1b, 30 %) and FT8 / FT4 / FT2 are see-through over
+the waterfall.** The speech processor no longer touches the apps' signals. An SSTV picture that broke off in its first eighth isn't kept. **LINK_PROTO 15: app and server go together.** Tested on the
+PC and the virtual phone, both ways through the simulated radio; **not on the S26, not on the air.** Code review round 1 of `897e7ce5..5a894223` done and fixed.
+**Next:** install (ask Randal), then the radio test: a RADE V2 station (14.236 MHz), its sound in Direct and Remote, the phone's load, then an over at low drive.
+**Watch for:** once, while the preview video was made in Remote, the automatic levels stayed much too bright after pinching back out to the full width, until the app restarted. Tried again on every span
+with the SPAN button: always right. If it comes back: which bandwidth, and what was touched before it.
+
 *2026-12-23, late:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
 he decides). Built, reviewed twice, seen on the virtual phone: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder, FT4 and FT2 in the
 FT8 app, CW reader** (APPS-PLAN.md). All 26 host tests pass (2026-12-24). The Apps box has a Back button at its top (Randal couldn't get out of it). Also from him that day: any frequency can be typed in FT8, JS8, PSK31, RTTY, Olivia, JTTY and SSTV (`OwnFreqs.kt`; it stays in the box), CB in FT8 (27.265) and JS8 (27.245), deskHPSDR's band check refuses transmit there unless "Transmit out of band" is on (☰ → TX); JS8's list has OpenX6100's Show (All, No heartbeats, CQ, Hears me, For me) and a compact station list. The SWR scan is left out (Randal, 2026-12-24). Also from him that day: the log goes to QRZ.com at the press of a button, with the logbook's API key (`Qrz.kt`; tried only against made-up answers, the first real upload is his), and JS8's decode marks are JS8Call's brackets. Next: Randal's radio tests. How: docs/BUILDING-AN-APP.md.

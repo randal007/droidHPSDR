@@ -433,7 +433,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(14 since 2026-12-23: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(15 since 2026-12-24: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -534,6 +534,12 @@ every step, then report. Nothing may live only in this conversation.
   host tests `ft8`, `ft8qso`, `ft4qso`, `ft2qso`, `./gradlew ft8Test ft8LogTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
+- **RADE V1 and V2 (FreeDV's digital voice) are modes, not an app** (Randal, 2026-12-24): `droid_set_mode(21 / 22)`, native `apps/rade/` (`rade_mode.h` says how it hangs in
+  deskHPSDR: USB-D with a filter of its own, receiver.c's `fexchange0` renamed), Kotlin `Rade.kt`. deskHPSDR only ever sees USB-D; which entry of a band's list, memory or channel is in RADE is ours to
+  remember. Always upper sideband. The engine is built by `android/deps/build-rade.sh`, not in the repository. Tests: `tools/rade/build.sh`, host test `rade`. **Never report to FreeDV Reporter from a test.**
+- **What a mode can't use is greyed, with the reason in words** (Randal, 2026-12-24: "so people aren't wondering why"): the reasons are in `ByMode.kt`, shown by `WhyNot()`, `Chip(off=)`. A new control that does
+  nothing in some mode goes in there.
+- **The speech processing (processor, CESSB, CFC, EQ, leveler, phase rotator) is kept out of the apps' and RADE's signals** by transmit.c's `speech_out_of_it()`: deskHPSDR leaves it on in USB-D.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).
   Tests: `tools/wspr/build.sh`, host test `wspr`, `./gradlew wsprTest`. **Never test uploads against the real WSPRnet or with Randal's call.**
 - **Tests:** `tools/js8/build.sh` (the engine, 6 min), host test `js8` (keying, on the simulated radio), `./gradlew js8Test`;
@@ -544,7 +550,7 @@ every step, then report. Nothing may live only in this conversation.
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
-  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-dsc` (what a DSC call says, country numbers, the ship list's script), `openx6100-map` (the map).
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-dsc` (what a DSC call says, country numbers, the ship list's script), `openx6100-map` (the map), `freedv-text` (the callsign in RADE V2). RADE's own code (freedv/rade_c, BSD) and its Opus are fetched by `build-rade.sh`.
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ).
 - **AGPL-3.0 code and weights may be used** (Randal, 2026-12-23; the September ban on `sdroxide-deepcw` is lifted). GPLv3 section 13

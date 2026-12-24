@@ -251,7 +251,7 @@ static void done(int keep, int lost) {
   p->rows = k;
   p->ppm = s->hits >= 3 ? s->clock_ppm : 0;
   p->nosync = s->state == SSTV_LS_SEARCH;
-  if (keep && k >= 4) {
+  if (keep && k >= p->kind->h / 8) {          /* less than that would be a black picture among the others */
     for (int i = 0; i < 3; i++) if (!who[i].on || i == 2) {
       who[i].on = 1;
       snprintf(who[i].id, sizeof who[i].id, "%s", p->id);
