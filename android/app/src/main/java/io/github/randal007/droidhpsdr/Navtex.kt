@@ -44,6 +44,9 @@ internal object Navtex {
     val map = WorldMapState()
     /** The message whose places the map shows, all of them. */
     var focus by mutableStateOf<String?>(null)
+    /** Only that message, near: its places and its station. */
+    var only by mutableStateOf(false)
+    fun toMap(id: String) { focus = id; only = true; map.picked = null; map.mode = MapMode.AUTO; setView(View.MAP) }
     /** All that comes in, as it comes: the text, and for each character how sure it is, or 'm' for a line of ours. */
     val live = StringBuilder(); val liveSure = StringBuilder()
     private var liveAt = 0L; private var liveHz = 0L
@@ -57,6 +60,8 @@ internal object Navtex {
     private var sent = 0L                          // where it was last told to go
     private val next = LinkedHashMap<String, Long>()   // by who counted them (a server, this phone; since it started): the first piece of text not seen yet
     private var caughtUp = false                   // all from before has come
+    private var askedAt = 0L
+    private val waiting = ArrayList<NavPiece>()    // what came before that
     private var stateAt = 0L                       // when the receiver last said how it stands
     private var lastAt = 0L; private var lastCame = 0L   // the last piece: when it was sent by its clock, when it came by ours
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -107,8 +112,13 @@ internal object Navtex {
     private fun here(): Long = Radio.freq.value.let { f -> (NavtexText.MAIN.map { it.first } + NavtexText.SAFETY).firstOrNull { abs(f + NavtexText.CENTRE - it) <= 60 || abs(f - it) <= 60 } ?: 0 }
     private fun begin() {
         state = State()
-        caughtUp = false
         engine.appOn(ID, true)
+        ask()
+    }
+    /** What was said since the last piece seen. What comes meanwhile waits for it: it may be from after a gap (a link that was away). */
+    private fun ask() {
+        caughtUp = false
+        askedAt = System.currentTimeMillis()
         engine.appCmd(ID, "all" + next.entries.joinToString("") { "\t${it.key}\t${it.value}" })
     }
     fun close() {
@@ -133,6 +143,7 @@ internal object Navtex {
         val now = System.currentTimeMillis()
         if (want > 0 && AppRadio.live()) { val w = want; want = 0; if (abs(Radio.freq.value + NavtexText.CENTRE - w) > 5) go(w) }
         for (l in engine.appTake(ID).split('\n')) if (l.isNotEmpty()) line(l.split('\t'), now)
+        if (!caughtUp && now - askedAt > 5000 && now - stateAt < 3000) ask()       // the answer got lost
         if (!state.there && caughtUp && now - stateAt < 3000) maker.tick(lastAt + (now - lastCame))   // not while the link is down; the two clocks needn't agree
         if (state.there && now - stateAt > 3000) state = state.copy(there = false, near = 0)     // the link, or the radio, is gone
         if (ended) { ended = false; keepPlace() }
@@ -158,17 +169,28 @@ internal object Navtex {
             }
             "t" -> {
                 val p = NavPiece(s(1), n(2).toLong(), n(3).toLong(), n(4).toLong(), s(5).firstOrNull() ?: '=', s(6), s(7))
-                if (p.nr < (next[p.run] ?: 0)) return
-                next.remove(p.run); next[p.run] = p.nr + 1
-                while (next.size > 7) next.remove(next.keys.first())
-                lastAt = p.at; lastCame = now
-                maker.piece(p)
-                live(p)
-                if (caughtUp && abs(p.hz - (scan?.hz ?: 0)) < 100) scan?.characters(p.sure.count { it > '3' })
-                changed()
+                val due = next[p.run] ?: 0
+                if (p.nr < due) return
+                if (caughtUp && p.nr > due) ask()
+                if (caughtUp) take(p, now) else waiting.add(p)
             }
-            "n" -> { caughtUp = true; keepPlace() }
+            "n" -> {
+                caughtUp = true
+                waiting.filter { it.run == s(1) }.sortedBy { it.nr }.forEach { take(it, now) }
+                waiting.clear()
+                keepPlace()
+            }
         }
+    }
+    private fun take(p: NavPiece, now: Long) {
+        if (p.nr < (next[p.run] ?: 0)) return
+        next.remove(p.run); next[p.run] = p.nr + 1
+        while (next.size > 7) next.remove(next.keys.first())
+        lastAt = p.at; lastCame = now
+        maker.piece(p)
+        live(p)
+        if (waiting.isEmpty() && abs(p.hz - (scan?.hz ?: 0)) < 100) scan?.characters(p.sure.count { it > '3' })
+        changed()
     }
     /** The message that's coming in, as far as it is. */
     fun now(): NavMsg? = maker.now()

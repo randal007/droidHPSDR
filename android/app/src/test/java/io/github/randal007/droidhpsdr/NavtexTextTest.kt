@@ -85,6 +85,17 @@ fun main() {
     check(no == 0 && after < before / 4 && wrong <= 12, "two weak ones make a better one: $no not joined, lost %.1f %% -> %.1f %%, $wrong wrong".format(before / 40, after / 40))
     val cut = warn.length / 2
     NavtexText.join(msg(warn.take(cut)).copy(noEnd = true), msg(warn.drop(cut - 60), code = "").copy(noEnd = false)).let { check(it?.text == warn && !it.noEnd && !it.noStart && it.code == "HA42", "the first half and the second make a whole: ${it?.text?.length} of ${warn.length}") }
+    for (gap in listOf(20, 60, 140)) for (lost in listOf(12, 60, 110).filter { it <= gap }) {
+        val part = warn.take(90) + "*".repeat(gap) + warn.drop(90 + lost); val q = "9".repeat(90) + "0".repeat(gap) + "9".repeat(warn.length - 90 - lost)
+        for ((a, b) in listOf(msg(warn) to msg(part, q), msg(part, q) to msg(warn))) check(NavtexText.join(a, b)?.text == warn, "$lost characters away, said to be $gap: ${NavtexText.join(a, b)?.text}")
+    }
+    run {                                                                      // back in the middle of a number: its shift is lost
+        val at = warn.indices.last { warn[it] in '0'..'9' }
+        val part = StringBuilder(warn).also { it[at] = "PQWERTYUIO"[warn[at] - '0'] }.toString()
+        check(part != warn, "a figure to change")
+        val three = NavtexText.join(NavtexText.join(msg(warn), msg(warn))!!, msg(warn))!!
+        for ((a, b) in listOf(msg(warn) to msg(part), msg(part) to msg(warn), three to msg(part))) check(NavtexText.join(a, b)?.shown() == msg(warn).shown(), "a letter for a figure: ${NavtexText.join(a, b)?.shown()}")
+    }
     check(NavtexText.join(msg(warn), msg(warn, code = "HA43")) == null, "another number is another message")
     check(NavtexText.join(msg(warn), msg(warn, hz = 490_000)) == null, "another frequency: another station")
     check(NavtexText.join(msg(warn), msg("240110 UTC DEC 26\nGALE WARNING HECATE STRAIT\nSOUTHEAST WINDS 40 KNOTS THIS EVENING\nSEAS BUILDING TO 6 METRES BY MIDNIGHT")) == null, "the same number for other text, a hundred messages later")
@@ -140,16 +151,18 @@ fun main() {
     // --- the search
     val list = listOf(490_000L, 518_000L, 4_209_500L)
     var sc = NavtexScan(list, 517_000, false)
-    var ms = T
+    var ms = T; var went = T
     check(sc.begin(ms) == 518_000L, "from the nearest")
-    fun go(secs: Double, there: Boolean, near: Int, hz: Long = sc.hz): Long? = sc.step(ms, hz, secs, there, near)
+    /** So many seconds after it went to this one. */
+    fun go(secs: Double, there: Boolean, near: Int, hz: Long = sc.hz, heard: Double = secs): Long? { ms = went + (secs * 1000).toLong(); return sc.step(ms, hz, heard, there, near).also { if (it != null) went = ms } }
     check(go(1.0, false, 0) == null && go(3.6, false, 20) == 4_209_500L, "nothing there: the next after a few seconds")
     check(go(5.0, false, 80) == null && go(8.1, false, 80) == 490_000L, "something like it: a little longer")
     check(go(5.0, true, 100) == null && go(26.0, true, 100) == 518_000L, "a rhythm and no text: a marker, on")
     sc.characters(20); check(go(9.0, true, 100) == null && sc.found, "a station: stay"); check(go(300.0, true, 100) == null, "...to its end")
-    check(go(301.0, false, 0) == null, "it may only have faded"); ms += 16_000; check(go(317.0, false, 0) == 4_209_500L && !sc.found, "gone: on")
-    check(sc.step(ms + 1000, 518_000, 50.0, true, 100) == null && sc.step(ms + 6000, 518_000, 50.0, true, 100) == 490_000L, "one the radio doesn't go to is left out")
-    sc = NavtexScan(list, 0, true); sc.begin(ms); sc.characters(12); check(go(5.0, true, 100) == null && sc.over && go(50.0, false, 0) == null, "or stay there for good")
+    check(go(301.0, false, 0) == null, "it may only have faded"); check(go(317.0, false, 0) == 4_209_500L && !sc.found, "gone: on")
+    check(go(1.0, true, 100, 518_000, 50.0) == null && go(6.0, true, 100, 518_000, 50.0) == 490_000L, "one the radio doesn't go to is left out")
+    sc = NavtexScan(list, 0, true); sc.begin(ms); went = ms; sc.characters(12); check(go(5.0, true, 100) == null && sc.over && go(50.0, false, 0) == null, "or stay there for good")
+    sc = NavtexScan(list, 518_000, false); sc.begin(ms); went = ms; check(go(0.5, true, 100, heard = 400.0) == null, "started while on a station: it's given time too")
     println(if (bad == 0) "all $all checks passed" else "$bad of $all failed")
     if (bad > 0) throw AssertionError("$bad failed")
 }

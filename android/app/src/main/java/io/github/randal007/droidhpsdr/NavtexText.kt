@@ -74,7 +74,7 @@ internal object NavtexText {
     val ROMAN = listOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI")
     /** The NAVAREAs in words. */
     val AREAS = listOf("", "north-east Atlantic, North Sea, Baltic", "east Atlantic", "Mediterranean, Black Sea", "west Atlantic, Caribbean", "Brazil", "Argentina, Uruguay", "southern Africa", "Indian Ocean", "Arabian Sea, Red Sea, Gulf", "Australia",
-        "east Asia", "west coast of North America, Hawaii", "north-west Pacific", "New Zealand", "Chile", "Peru", "Arctic Canada, west", "Arctic Canada, Greenland", "Arctic Norway", "Arctic Russia, west", "Arctic Russia, east")
+        "east Asia", "Alaska to Ecuador, Hawaii", "north-west Pacific", "New Zealand", "Chile", "Peru", "Arctic Canada, west", "Arctic Canada, Greenland", "Arctic Norway", "Arctic Russia, west", "Arctic Russia, east")
 
     val stations: List<NavStation> by lazy {
         fun mins(t: String) = t.split(' ').filter { it.length == 4 }.map { it.take(2).toInt() * 60 + it.drop(2).toInt() }
@@ -122,6 +122,8 @@ internal object NavtexText {
     private const val KEYS = "QWERTYUIOP"
     fun digit(c: Char): Int = if (c in '0'..'9') c - '0' else KEYS.indexOf(c).let { if (it < 0) -1 else (it + 1) % 10 }
     private fun figure(c: Char): Char? = when { c in KEYS -> '0' + digit(c); c == 'M' -> '.'; c == 'N' -> ','; c == 'A' -> '-'; else -> null }
+
+    private fun sameKey(a: Char, b: Char) = a != b && (figure(a) == b || figure(b) == a)
 
     /** ZCZC and the four characters, with one of each wrong: station, kind, number; null: it isn't one. */
     fun header(l: String): Triple<Char?, Char?, Int?>? {
@@ -247,15 +249,17 @@ internal object NavtexText {
         val wide = 2 * w + 1
         val from = ByteArray((n + 1) * wide)
         var prev = IntArray(wide); var row = IntArray(wide)
-        fun price(i: Int, j: Int): Int { val a = old.text[i]; val b = new.text[j]; return if (a == b) -2 else if (old.sure[i] < '4' || new.sure[j] < '4') 1 else 4 }
+        fun price(i: Int, j: Int): Int { val a = old.text[i]; val b = new.text[j]; return if (a == b) -2 else if (sameKey(a, b) || old.sure[i] < '4' || new.sure[j] < '4') 1 else 4 }
+        // a stretch that was away (NavtexMaker) is only about as long as it says: that costs nothing
+        fun away(m: NavMsg, i: Int) = m.text[i] == '*' && m.sure[i] == '0'
         for (i in 0..n) {
             for (k in 0 until wide) {
                 val j = i + k - w
                 if (j < 0 || j > m) { row[k] = BIG; continue }
                 if (i == 0 || j == 0) { row[k] = 0; from[i * wide + k] = if (i == 0) 2 else 1; continue }
                 var c = prev[k] + price(i - 1, j - 1); var d = 0
-                val up = if (k + 1 < wide) prev[k + 1] + (if (j == m) 0 else 3) else BIG          // old has a character more
-                val left = if (k > 0) row[k - 1] + (if (i == n) 0 else 3) else BIG
+                val up = if (k + 1 < wide) prev[k + 1] + (if (j == m || away(old, i - 1)) 0 else 3) else BIG          // old has a character more
+                val left = if (k > 0) row[k - 1] + (if (i == n || away(new, j - 1)) 0 else 3) else BIG
                 if (up < c) { c = up; d = 1 }
                 if (left < c) { c = left; d = 2 }
                 row[k] = c; from[i * wide + k] = d.toByte()
@@ -280,6 +284,11 @@ internal object NavtexText {
             if (a >= 0 && b >= 0) {
                 val x = old.sure[a] - '0'; val y = new.sure[b] - '0'
                 if (old.text[a] == new.text[b]) { t.append(old.text[a]); s.append('0' + (x + y).coerceAtMost(9)) }
+                // only the shift was lost in one: the one heard more often, else the figure (a receiver that comes in halfway starts with letters)
+                else if (sameKey(old.text[a], new.text[b]) && x > 0 && y > 0) {
+                    val o = if (old.copies != new.copies) old.copies > new.copies else figure(new.text[b]) == old.text[a]
+                    t.append(if (o) old.text[a] else new.text[b]); s.append('0' + (if (o) x else y))
+                }
                 else { val o = x > y || x == y && old.text[a] != '*'; t.append(if (o) old.text[a] else new.text[b]); s.append('0' + abs(x - y)) }
                 k++
                 continue
@@ -291,7 +300,7 @@ internal object NavtexText {
             for (p in k until e) {
                 val c = if (a >= 0) old.text[path[p][0]] else new.text[path[p][1]]
                 val q = if (a >= 0) old.sure[path[p][0]] else new.sure[path[p][1]]
-                if (end || e - k > 3 || q >= '1') { t.append(c); s.append(q) }
+                if (end || e - k > 3 && c != '*' || q >= '1') { t.append(c); s.append(q) }
             }
             k = e
         }
@@ -449,8 +458,9 @@ internal class NavtexScan(val list: List<Long>, start: Long, private val stay: B
     fun begin(ms: Long): Long { since = ms; return hz }
     fun characters(n: Int) { read += n }
     /** What the receiver says, twice a second (navtex_app.h, "s"); null: stay; else the frequency to go to. */
-    fun step(ms: Long, at: Long, secs: Double, there: Boolean, near: Int): Long? {
+    fun step(ms: Long, at: Long, heard: Double, there: Boolean, near: Int): Long? {
         if (over) return null
+        val secs = minOf(heard, (ms - since) / 1000.0)      // it may have been there long before the search
         if (abs(at - hz) > 20) return if (ms - since > 5000) next(ms) else null      // it didn't go there: out of the radio's range, locked
         if (there && read >= ENOUGH) { found = true; quiet = 0; if (stay) over = true; return null }
         return when {

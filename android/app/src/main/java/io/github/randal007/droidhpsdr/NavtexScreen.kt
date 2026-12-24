@@ -118,7 +118,7 @@ internal fun NavtexScreen(close: () -> Unit) {
             if (view == Navtex.View.LIST || view == Navtex.View.TEXT) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(66.dp), rxHz = NavtexText.CENTRE - 85, width = 170, slot = 0.0, onTap = { Navtex.centre(it) })
             Box(Modifier.weight(1f).fillMaxWidth().background(Panel)) {
                 when (view) {
-                    Navtex.View.LIST -> Messages(version, o, picked, { picked = it }) { picked = it; Navtex.focus = it; Navtex.setView(Navtex.View.MAP) }
+                    Navtex.View.LIST -> Messages(version, o, picked, { picked = it }) { picked = it; Navtex.toMap(it) }
                     Navtex.View.TEXT -> Running(version, o)
                     Navtex.View.MAP -> NavtexMap(version, o, now) { picked = it; Navtex.setView(Navtex.View.LIST) }
                     Navtex.View.TIMES -> Times(version, o, now) { box = NavBox.AREA }
@@ -215,7 +215,7 @@ private fun Bottom(view: Navtex.View, version: Int, open: (NavBox) -> Unit) {
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Navtex.View.entries.forEach { v ->
                 Text(v.label, color = if (v == view) Acc else Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (v == view) Acc.copy(alpha = 0.2f) else Color.Transparent).clickable { Navtex.setView(v) }.padding(horizontal = 12.dp, vertical = 8.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (v == view) Acc.copy(alpha = 0.2f) else Color.Transparent).clickable { Navtex.only = false; Navtex.setView(v) }.padding(horizontal = 12.dp, vertical = 8.dp))
             }
         }
         SmallButton("Frequency") { open(NavBox.FREQ) }
@@ -240,7 +240,7 @@ private fun Messages(version: Int, o: Navtex.Opts, picked: String, pick: (String
         Column(Modifier.width(346.dp).fillMaxHeight().padding(start = 6.dp)) {
             if (rows.isEmpty() && coming == null) Text(if (Navtex.messages.isEmpty()) "Messages show here as they come in: from ZCZC to NNNN, by station and kind. NAVTEX stations take turns, ten minutes each every four hours: the timetable says when it's yours." else "All the messages are hidden: What shows, below.",
                 color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
-            LazyColumn(Modifier.fillMaxSize(), state = atTop(rows.firstOrNull()?.m?.id ?: ""), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            LazyColumn(Modifier.fillMaxSize(), state = atTop("${coming != null} ${rows.firstOrNull()?.m?.id}"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (coming != null) item("coming") { Coming(coming, row == null) { pick("") } }
                 items(rows, key = { it.m.id }) { r -> Card(r, r === row) { pick(r.m.id); Navtex.read(r.m) } }
             }
@@ -296,8 +296,8 @@ private fun Read(r: NavRow, o: Navtex.Opts, newer: NavMsg?, older: NavMsg?, go: 
             }
             if (sure) { SmallButton("Keep it") { sure = false }; Btn("Delete", Red, true, tap = delete) }
             else {
-                SmallButton("◂", enabled = newer != null) { newer?.let(go) }
-                SmallButton("▸", enabled = older != null) { older?.let(go) }
+                SmallButton("Newer", enabled = newer != null) { newer?.let(go) }
+                SmallButton("Older", enabled = older != null) { older?.let(go) }
                 if (reading.places.isNotEmpty()) SmallButton("Map") { map(m.id) }
                 SmallButton("Share") { shareText(ctx, NavtexText.share(m, r.st?.first) { "${day(it)} UTC" }) }
                 SmallButton("Delete") { sure = true }
@@ -386,15 +386,17 @@ private fun NavtexMap(version: Int, o: Navtex.Opts, now: Long, read: (String) ->
     val ch = NavtexText.channel(Navtex.state.hz.let { if (it > 0) it else Radio.freq.value + NavtexText.CENTRE })
     var switches by remember { mutableStateOf(false) }
     val focus = Navtex.focus                                   // the message whose places all show
-    val about = remember(version, o, ch, min, me, grid, load, focus) { HashMap<String, Pair<String, NavMsg?>>() }     // by the mark's name, which is its label
-    val scene = remember(version, o, ch, min, me, grid, load, focus) {
+    val about = remember(version, o, ch, min, me, grid, load, focus, Navtex.only) { HashMap<String, Pair<String, NavMsg?>>() }     // by the mark's name, which is its label
+    val only = Navtex.only && focus != null
+    val scene = remember(version, o, ch, min, me, grid, load, focus, only) {
         val at = Navtex.home()
         val area = Navtex.area()
         val marks = ArrayList<MapMark>()
         val day = Navtex.messages.filter { now - it.last < 86_400_000 }
         val heard = day.mapNotNull { m -> NavtexText.station(m, at)?.first?.let { it to m } }.groupBy({ it.first }, { it.second })
+        val from = if (only) Navtex.messages.firstOrNull { it.id == focus }?.let { NavtexText.station(it, at)?.first } else null
         for (s in NavtexText.stations) {
-            if (s.hz != ch || area != 0 && s.area != area && s !in heard) continue
+            if (if (only) s != from else s.hz != ch || area != 0 && s.area != area && s !in heard) continue
             val id = "${if (s.letter != ' ') "${s.letter} " else ""}${s.name}"
             if (id in about) continue
             val got = heard[s]
@@ -405,14 +407,14 @@ private fun NavtexMap(version: Int, o: Navtex.Opts, now: Long, read: (String) ->
         }
         for (m in Navtex.messages) {
             val all = m.id == focus
-            if (now - m.last > 3 * 86_400_000L && !all || m.kept) continue
+            if ((only || now - m.last > 3 * 86_400_000L) && !all || m.kept) continue
             val p = NavtexText.read(m).places
             val name = m.code.ifEmpty { "SITOR-B" }.let { if (it in about) "$it ${day(m.last)}" else it }
             (if (all) p else p.take(1)).forEachIndexed { i, q ->
                 val id = if (i == 0) name else "$name, ${i + 1}"
                 if (id !in about) {
                     marks.add(MapMark(id, spot(q.lat, q.lon), kindColor(m), 1f, if (all) 3 else 1, if (i == 0) kindColor(m) else null, 0.3f, heard = false))
-                    about[id] = "${title(m)}: ${NavtexText.summary(m).let { "${it.title} ${it.more}" }.take(60)}" to m
+                    about[id] = "$id  ${title(m)}" to m
                 }
             }
         }
@@ -428,6 +430,7 @@ private fun NavtexMap(version: Int, o: Navtex.Opts, now: Long, read: (String) ->
             Status("${NavtexText.khz(ch)} kHz" + if (Navtex.area() > 0) " · NAVAREA ${NavtexText.ROMAN[Navtex.area()]}" else " · all stations")
             if (scene.home == null && load == MapData.Load.READY) Status("Your callsign or grid is missing: Apps → My station", Amb)
             val m = state.picked?.let { about[it]?.second }
+            if (only) Text("Show all", color = Acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xE6101827)).clickable { Navtex.only = false }.padding(horizontal = 14.dp, vertical = 8.dp))
             if (m != null) Text("Read ${m.code.ifEmpty { "it" }}", color = Acc, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xE6101827)).clickable { read(m.id) }.padding(horizontal = 14.dp, vertical = 8.dp))
         }
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(LEGEND.dp).background(Color(0xB3060A14)).padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(13.dp)) {
@@ -522,12 +525,12 @@ private fun FreqBox(o: Navtex.Opts, close: () -> Unit) {
         Head("MARINE SAFETY ON HF (GMDSS), SITOR-B")
         Chips { NavtexText.SAFETY.forEach { chip(it, "") } }
         if (pick) {
-            Toggle("The coast stations on HF too", o.coast, Modifier.fillMaxWidth(), sub = "all below, ${remember { coast().size }} frequencies") { Navtex.set(o.copy(coast = it)) }
+            Toggle("The coast stations on HF too", o.coast, Modifier.fillMaxWidth(), sub = "${remember { coast().size }} frequencies, longer to go round") { Navtex.set(o.copy(coast = it)) }
             Toggle("Stay with the first it finds", o.stay, Modifier.fillMaxWidth(), sub = "off: to the end of what it sends, then on") { Navtex.set(o.copy(stay = it)) }
             Note("The search listens a few seconds on each, longer where something like a station is, and stops when you turn the dial.")
         } else {
             Head("COAST STATIONS ON HF, SITOR-B")
-            remember { coast().map { it.name }.distinct() }.forEach { name -> Text(name, color = NavC, fontSize = 11.sp); Chips { NavtexText.stations.filter { it.letter == ' ' && it.name == name && it.hz !in NavtexText.SAFETY }.forEach { chip(it.hz, "") } } }
+            remember { coast().map { it.name }.distinct() }.forEach { name -> Row(verticalAlignment = Alignment.CenterVertically) { Text(name, color = NavC, fontSize = 11.5.sp, modifier = Modifier.width(150.dp)); Chips { NavtexText.stations.filter { it.letter == ' ' && it.name == name && it.hz !in NavtexText.SAFETY }.forEach { chip(it.hz, "") } } } }
             Note("The frequency is the station's, halfway between its two tones; the dial is 1500 Hz below it. For any other, turn the dial or tap the station in the waterfall.")
         }
     }
