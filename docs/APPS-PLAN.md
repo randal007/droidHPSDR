@@ -251,6 +251,18 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 - **Not in it:** 518 and 490 kHz at the same time (it takes a second receiver); Japan's 424 and China's 486 kHz (other letters).
 - **Tests:** `tools/navtex/build.sh` (`quick`; `OX=<OpenX6100's src/navtex>` its receiver beside ours), host test `navtex`, `./gradlew navtexTest`.
 
+**DSC, built 2026-12-23** (ships' digital selective calls on MF and HF, receive only; `Dsc.kt`, `DscScreen.kt`):
+- **Engine:** the receiver is ours (`apps/dsc/dsc_rx.c`), after ITU-R M.493-16. It finds a call by its known start, tries every shape a call can have and keeps what fits the sound and the error check best; a call is
+  "checked" only when nothing else comes near. All of 200 calls right at -6 dB (in 2500 Hz), 96 of 100 at -7, half at -8; all right too with fading (at 10 dB), 70 Hz off tune, a wrong clock or a strong carrier beside it; OpenX6100's gave at most 80 of 100.
+  Four hours of noise, Morse, RTTY and speech-like sound: no call. Every channel in the 3 kHz is read at the same time (8414.5 to 8416 kHz: four).
+- **A call:** who calls whom (flag, country, ship or coast station, name), what about, frequencies, position, in one sentence as well; the call it answers or its answer; Listen on the voice frequency, and back. What's read in part shows
+  with question marks and "in part". Repeats are one line. A distress call stays as a red line until it's tapped.
+- **Names:** OpenX6100's ship list comes with the app (272,403, `assets/dsc/ships.bin`, 7.6 MB; `third_party/openx6100-dsc/README.md` says how to make it anew); your own go first, one by one or from a file.
+- **Scan:** the six distress channels, or any groups; it stays while a call comes in, and stops when you turn the dial. Filter and search. The newest 5000 calls are kept on the phone, distress and urgency for good; export as a table.
+- **Map:** coast stations at their town (629 places, `assets/dsc/coast.txt`), ships where they said they were, a line between the two when both are known.
+- **Not in it:** the QR code (a VesselFinder button instead); a ship database of your own as `ships.bin` (a file of names does it); VHF channel 70 (the HL2 doesn't get there).
+- **Tests:** `tools/dsc/build.sh`, host test `dsc`, `./gradlew dscTest`. Not checked off the air.
+
 **Log, Channels and Recorder, built 2026-12-23:**
 - **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.

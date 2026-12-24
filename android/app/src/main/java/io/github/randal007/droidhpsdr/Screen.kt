@@ -1482,6 +1482,12 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "DSC: what a call says and the names of ships and coast stations from OpenX6100 by Hany El Imam, LGPL 2.1 and GPLv3. The names: FCC, NOAA, Wikidata, SDRangel's list by " +
+            "Jon Beniston M7RCE; Fintraffic / digitraffic.fi, CC BY 4.0; historical AIS data taken from the Danish AIS system under the Danish Emergency Management Agency. " +
+            "Where the coast stations are: GeoNames, CC BY 4.0.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "2D background pictures: NASA (ISS crews, STS-39, SDO, JPL-Caltech/DSN, Apollo 8 / Bill Anders); " +
             "Cosmic Cliffs: NASA, ESA, CSA, STScI (CC BY 4.0, resized). NASA does not endorse this app.",
         color = Dim, fontSize = 10.5.sp,

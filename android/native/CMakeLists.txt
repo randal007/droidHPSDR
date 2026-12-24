@@ -150,6 +150,7 @@ add_library(droidhpsdr SHARED
   apps/wefax/wefax_rx.c apps/wefax/wefax_image.c apps/wefax/wefax_jni.c   # the receiver; a chart straightened and cleaned; for Kotlin
   ${OXWEFAX_DIR}/wefax_pp.c      # untouched: the cleaning network
   apps/navtex/navtex_app.c apps/navtex/sitor_rx.c   # NAVTEX: its commands and pieces of text; the receiver, ours
+  apps/dsc/dsc_app.c apps/dsc/dsc_rx.c   # DSC: its commands; the receiver
   apps/sstv/sstv_app.c           # SSTV: its commands, a picture finished and sent
   apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c
   ${OXSSTV}                      # third_party/openx6100-sstv, untouched
@@ -182,6 +183,7 @@ set_source_files_properties(apps/wefax/wefax_image.c PROPERTIES COMPILE_DEFINITI
 # apps/sstv/standin: no libsndfile, nothing on stderr; quick enough in a debug build too. The neural denoiser's network is built in.
 set_source_files_properties(${OXSSTV} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O3;-include;${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin/quiet.h;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/sstv/standin")
 set_source_files_properties(apps/navtex/sitor_rx.c PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(apps/dsc/dsc_rx.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(apps/sstv/sstv_rx.c apps/sstv/sstv_tx.c apps/sstv/sstv_work.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(apps/sstv/sstv_work.c PROPERTIES COMPILE_DEFINITIONS "SSTV_MODEL=${OXSSTV_DIR}/sstv_dnn.bin" OBJECT_DEPENDS ${OXSSTV_DIR}/sstv_dnn.bin)
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
@@ -205,7 +207,7 @@ set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
-target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/navtex apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
+target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/navtex apps/dsc apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
 target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both

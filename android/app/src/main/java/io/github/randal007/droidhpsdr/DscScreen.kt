@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -94,6 +95,7 @@ internal fun DscScreen(close: () -> Unit) {
     val view by Dsc.view.collectAsState()
     val freq by Radio.freq.collectAsState()
     val all = remember(version) { DscText.group(Dsc.calls) }
+    val links = remember(all) { DscText.links(all) }
     val list = remember(all, o, Dsc.find, Dsc.cleared, Dsc.named) {
         val f = DscText.Filter(o.sure, o.tests, o.urgent, Dsc.find)
         all.filter { it.last.ms > Dsc.cleared && DscText.shows(it.call, f, Dsc::name) }
@@ -111,7 +113,7 @@ internal fun DscScreen(close: () -> Unit) {
                 Dsc.View.MAP -> DscMap(Modifier.weight(1f).fillMaxWidth(), true, list, show)
                 Dsc.View.SPLIT -> DscMap(Modifier.fillMaxWidth().height(150.dp), false, list, show)
             }
-            if (view != Dsc.View.MAP) Calls(Modifier.weight(1f).fillMaxWidth().background(Panel), list, all, now, o, show)
+            if (view != Dsc.View.MAP) Calls(Modifier.weight(1f).fillMaxWidth().background(Panel), list, all, links, now, o, show)
             Strip(now, freq, list) { a -> all.firstOrNull { i -> i.times.any { it.key == a.heard.key } }?.let(show) }
             BottomRow(view, o, freq) { box = it }
         }
@@ -125,7 +127,7 @@ internal fun DscScreen(close: () -> Unit) {
             DscBox.CALL -> {
                 val at = all.indexOfFirst { it.call.heard.key == picked }
                 if (at < 0) LaunchedEffect(Unit) { box = DscBox.NONE }
-                else { val i = list.indexOfFirst { it.call.heard.key == picked }; CallBox(all[at], all, list.getOrNull(i - 1).takeIf { i > 0 }, if (i >= 0) list.getOrNull(i + 1) else null, now, show, close1) }
+                else { val i = list.indexOfFirst { it.call.heard.key == picked }; CallBox(all[at], links, list.getOrNull(i - 1).takeIf { i > 0 }, if (i >= 0) list.getOrNull(i + 1) else null, now, show, close1) }
             }
         }
     } }
@@ -141,7 +143,7 @@ private fun TopBar(freq: Long, now: Long, o: Dsc.Opts, close: () -> Unit, open: 
         AppIcon("dsc")
         val at = Dsc.here(freq)
         Tag(if (at != null) "${DscText.khz(at)} kHz" else "dial ${DscText.khz(freq)} kHz", if (at != null) Acc else Amb, Modifier.clickable { open(DscBox.FREQ) })
-        if (at != null) Text(Dsc.group(at).label, color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+        if (at != null) Text(Dsc.group(at).label, color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 250.dp))
         if (Dsc.scanning) Tag(if (s.busy != 0L) "scan: a call" else "scanning", Grn, Modifier.clickable { open(DscBox.SCAN) })
         if (o.urgent || o.sure || !o.tests || Dsc.find.isNotBlank()) Tag("filter on", Amb, Modifier.clickable { open(DscBox.FILTER) })
         if (st.phase == Phase.RUNNING && st.mode != Modes.DIGU) Tag(Modes.name(st.mode), Amb)
@@ -166,7 +168,7 @@ private fun ofWhat(i: DscId?): String = i?.let { (if (it.country.isEmpty()) "" e
 
 /** What was heard, the newest on top; big: two lines each. A tap opens it. */
 @Composable
-private fun Calls(modifier: Modifier, list: List<DscText.Item>, all: List<DscText.Item>, now: Long, o: Dsc.Opts, show: (DscText.Item) -> Unit) {
+private fun Calls(modifier: Modifier, list: List<DscText.Item>, all: List<DscText.Item>, links: DscText.Links, now: Long, o: Dsc.Opts, show: (DscText.Item) -> Unit) {
     if (list.isEmpty()) {
         Column(modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (all.isEmpty()) "No calls yet. Ships and coast stations call each other here with short bursts of tones, about six seconds each."
@@ -180,9 +182,7 @@ private fun Calls(modifier: Modifier, list: List<DscText.Item>, all: List<DscTex
             val c = i.call
             val col = dscColor(c)
             val high = c.cat == DscCall.Cat.DISTRESS || c.cat == DscCall.Cat.URGENCY
-            val reply = remember(all, i) { DscText.answered(c, all) != null }
-            val got = remember(all, i) { DscText.answers(c, all) != null }
-            val tail = listOfNotNull(DscText.where(c).ifEmpty { null }, c.pos?.let { DscText.pos(it) }, if (reply) "an answer" else if (got) "was answered" else null, if (i.times.size > 1) "${i.times.size} times" else null)
+            val tail = listOfNotNull(DscText.where(c).ifEmpty { null }, c.pos?.let { DscText.pos(it) }, if (i in links.asked) "an answer" else if (i in links.answer) "was answered" else null, if (i.times.size > 1) "${i.times.size} times" else null)
             Row(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(7.dp)).background(if (high) col.copy(alpha = 0.16f) else Color(0x08FFFFFF)).clickable { show(i) }.height(if (o.big) 46.dp else 26.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(4.dp).fillMaxHeight().background(col))
@@ -197,16 +197,16 @@ private fun Calls(modifier: Modifier, list: List<DscText.Item>, all: List<DscTex
                         Text(who(c.to, c.toText), color = Txt, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(DscText.what(c), color = col, fontSize = 12.sp, fontWeight = if (high) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                        Text(DscText.headline(c), color = col, fontSize = 12.sp, fontWeight = if (high) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
                         Text(tail.joinToString(" · "), color = Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 } else {
                     Text("${who(c.from, "?")}  →  ${who(c.to, c.toText)}", color = Txt, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1.4f))
-                    Text(DscText.what(c), color = col, fontSize = 11.5.sp, fontWeight = if (high) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.8f).padding(start = 8.dp))
+                    Text(if (c.cat == DscCall.Cat.URGENCY) DscText.headline(c) else DscText.what(c), color = col, fontSize = 11.5.sp, fontWeight = if (high) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.8f).padding(start = 8.dp))
                     Text(tail.joinToString(" · "), color = Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.7f).padding(start = 8.dp))
                 }
                 Column(Modifier.width(if (o.big) 92.dp else 76.dp).padding(end = 10.dp), horizontalAlignment = Alignment.End) {
-                    Text("${i.last.db} dB".replace('-', '−'), color = Dim, fontSize = 11.sp, maxLines = 1)
+                    if (o.big || c.heard.ok) Text("${i.last.db} dB".replace('-', '−'), color = Dim, fontSize = 11.sp, maxLines = 1)
                     if (!c.heard.ok) Text("in part", color = Amb, fontSize = 11.sp, maxLines = 1) else if (o.big) Text("checked", color = Dim.copy(alpha = 0.6f), fontSize = 10.5.sp, maxLines = 1)
                 }
             }
@@ -287,7 +287,7 @@ private fun FreqBox(freq: Long, o: Dsc.Opts, close: () -> Unit) = Page("Channels
     val fits = hz != null && hz in 1_600_000..29_000_000
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.width(260.dp)) { SpotField("Another, kHz", typed, number = true, clean = { t -> t.filter { it.isDigit() || it == '.' || it == ',' }.take(9) }, live = true) { typed = it } }
-        SmallButton("Add", enabled = fits && hz!! !in Dsc.channels()) { Dsc.addOwn(hz!!); Dsc.tune(hz); close() }
+        SmallButton(if (fits && hz!! in Dsc.channels()) "Go there" else "Add", enabled = fits) { Dsc.addOwn(hz!!); Dsc.tune(hz); close() }
         if (at != null && at in o.own) SmallButton("Remove ${DscText.khz(at)}") { Dsc.dropOwn(at) }
     }
     Note("The dial goes 1 kHz below, in USB-D. Channels within 1.7 kHz above it are read at the same time.")
@@ -315,7 +315,7 @@ private fun FilterBox(o: Dsc.Opts, n: Int, close: () -> Unit) = Page("Filter", c
     Toggle("Only what was read whole", o.sure, Modifier.fillMaxWidth(), sub = "error check right") { Dsc.set(o.copy(sure = it)) }
     Toggle("Test calls", o.tests, Modifier.fillMaxWidth()) { Dsc.set(o.copy(tests = it)) }
     Toggle("Only distress and urgency", o.urgent, Modifier.fillMaxWidth()) { Dsc.set(o.copy(urgent = it)) }
-    Note("Distress and urgency calls always show, whatever is off here.")
+    Note("Distress and urgency calls always show, unless Find leaves them out.")
     if (Dsc.find.isNotEmpty() || o.sure || !o.tests || o.urgent) SmallButton("Everything again") { Dsc.find = ""; Dsc.set(o.copy(sure = false, tests = true, urgent = false)) }
 }
 
@@ -359,13 +359,13 @@ private fun browse(ctx: Context, url: String) { try { ctx.startActivity(Intent(I
 
 /** One call, all of it. */
 @Composable
-private fun CallBox(i: DscText.Item, all: List<DscText.Item>, newer: DscText.Item?, older: DscText.Item?, now: Long, show: (DscText.Item) -> Unit, close: () -> Unit) {
+private fun CallBox(i: DscText.Item, links: DscText.Links, newer: DscText.Item?, older: DscText.Item?, now: Long, show: (DscText.Item) -> Unit, close: () -> Unit) {
     val ctx = LocalContext.current
     val c = i.call
     val col = dscColor(c)
     var naming by remember(c) { mutableStateOf<String?>(null) }
     var sure by remember(c) { mutableStateOf(false) }
-    Page(DscText.what(c), close, 820, sub = "${clock(c.ms, now)} UTC · ${DscText.khz(c.heard.hz)} kHz", buttons = {
+    Page(DscText.headline(c), close, 820, sub = "${clock(i.last.ms, now)} UTC · ${DscText.khz(i.last.hz)} kHz", buttons = {
         SmallButton("Newer", enabled = newer != null) { newer?.let(show) }
         SmallButton("Older", enabled = older != null) { older?.let(show) }
     }) {
@@ -390,11 +390,11 @@ private fun CallBox(i: DscText.Item, all: List<DscText.Item>, newer: DscText.Ite
         naming?.let { m ->
             SpotField("Your name for $m", if (Dsc.isMine(m)) Dsc.name(m) ?: "" else "", clean = { it.take(60) }) { Dsc.setName(m, it); naming = null }
         }
-        val asked = remember(all, c) { DscText.answered(c, all) }
-        val answer = remember(all, c) { DscText.answers(c, all) }
+        val asked = links.asked[i]
+        val answer = links.answer[i]
         if (asked != null || answer != null) Chips {
             asked?.let { SmallButton("The call it answers, ${clock(it.last.ms, now)}") { show(it) } }
-            answer?.let { SmallButton("Its answer, ${clock(it.call.ms, now)}") { show(it) } }
+            answer?.let { SmallButton("Its answer, ${clock(it.last.ms, now)}") { show(it) } }
         }
         Head("WHAT WAS SENT")
         val f = remember(c) { DscText.fields(c) }
@@ -410,7 +410,7 @@ private fun CallBox(i: DscText.Item, all: List<DscText.Item>, newer: DscText.Ite
                 val t = DscText.card(c, Dsc::name)
                 try { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), null)) } catch (_: ActivityNotFoundException) { }
             }
-            c.pos?.let { SmallButton("On the map") { Dsc.map.picked = "p" + c.heard.key; Dsc.setView(Dsc.View.MAP); close() } }
+            c.pos?.let { SmallButton("On the map") { Dsc.map.picked = markOf(c); Dsc.setView(Dsc.View.MAP); close() } }
             SmallButton(if (sure) "Delete it: sure?" else "Delete") { if (sure) { Dsc.delete(i); close() } else sure = true }
         }
     }
@@ -420,6 +420,8 @@ private fun CallBox(i: DscText.Item, all: List<DscText.Item>, newer: DscText.Ite
 
 private fun place(p: DscPos, approx: Boolean, where: String) = MapPlace(p.lat, p.lon, Math.toDegrees(ln(tan(PI / 4 + Math.toRadians(p.lat.coerceIn(-85.0, 85.0)) / 2))), approx, "", where)
 
+/** Its mark on the map: one for a ship, wherever it said it was last. */
+private fun markOf(c: DscCall) = "p" + ((if (c.cat == DscCall.Cat.DISTRESS) c.ship else c.from)?.takeIf { it.known }?.mmsi ?: c.heard.key)
 private class DscShown(val scene: MapScene, val items: Map<String, DscText.Item>, val heard: Int, val placed: Int)
 
 /** Coast stations where their town is, ships where they said they were; lines between the two ends of a call. */
@@ -440,10 +442,11 @@ private fun shown(list: List<DscText.Item>): DscShown {
         val high = c.cat == DscCall.Cat.DISTRESS || c.cat == DscCall.Cat.URGENCY
         val a = at(c.from); val b = at(c.to)
         if (c.pos != null) {
-            val k = "p" + c.heard.key
+            val k = markOf(c)
+            val was = marks[k]
             val s = if (c.cat == DscCall.Cat.DISTRESS) c.ship else c.from
-            marks[k] = MapMark(k, place(c.pos!!, false, ""), col, 1f, if (high) 3 else 1, if (high) col else Txt, strength(i.last.db), if (high) Red else null)
-            items[k] = i
+            if (was == null || (high && was.ring == null)) marks[k] = MapMark(k, was?.place ?: place(c.pos!!, false, ""), col, 1f, if (high) 3 else 1, if (high) col else Txt, strength(i.last.db), if (high) Red else null)
+            if (was == null || marks[k] !== was) items[k] = i
             if (s != null && high && a != null && c.from?.mmsi != s.mmsi) links["$k|"] = MapData.link(a, marks[k]!!.place, col.copy(alpha = 0.7f), 1.5f)
         }
         for ((id, p) in listOf(c.from to a, c.to to b)) if (id != null && p != null && id.kind == DscId.Kind.COAST && id.mmsi !in marks) {

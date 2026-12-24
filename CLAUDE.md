@@ -524,6 +524,8 @@ every step, then report. Nothing may live only in this conversation.
   Android in it), `Wefax.kt`, `WefaxScreen.kt`; the stations' list is made by `tools/wefax/stations.py`. It never transmits. Tests: `tools/wefax/build.sh` (`quick`), host test `wefax`, `./gradlew wefaxTest`.
 - **NAVTEX:** native `apps/navtex/` (commands and lines: `navtex_app.h`; `sitor_rx.c` the receiver, ours), Kotlin `NavtexText.kt` (no Android in it: messages, repeats, positions, stations, the search), `NavtexStations.kt` (the
   list), `Navtex.kt`, `NavtexScreen.kt`. It never transmits. Tests: `tools/navtex/build.sh` (`quick`), host test `navtex`, `./gradlew navtexTest`.
+- **DSC:** native `apps/dsc/` (commands and lines: `dsc_app.h`; `dsc_rx.c` the receiver, ours), Kotlin `DscText.kt` (no Android in it: what a call says, channels, the scan, the ship list), `Dsc.kt`, `DscScreen.kt`; `tools/dsc/coast_places.py`
+  makes the coast stations' places. It never transmits. Tests: `tools/dsc/build.sh`, host test `dsc`, `./gradlew dscTest`.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **WSPR:** native `apps/wspr/` (`wspr_app.h` lists its events), Kotlin `Wspr*.kt` (`WsprText.kt`, `WsprNet.kt` have no Android in them).
@@ -536,7 +538,7 @@ every step, then report. Nothing may live only in this conversation.
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
 - **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
-  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-map` (the map).
+  `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-dsc` (what a DSC call says, country numbers, the ship list's script), `openx6100-map` (the map).
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ).
 - **AGPL-3.0 code and weights may be used** (Randal, 2026-12-23; the September ban on `sdroxide-deepcw` is lifted). GPLv3 section 13

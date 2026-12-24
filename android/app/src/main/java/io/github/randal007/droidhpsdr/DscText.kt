@@ -241,6 +241,9 @@ internal object DscText {
         else -> "Call, telecommand ${c.tc1}"
     }
 
+    /** The same with its category, where the words don't say it. */
+    fun headline(c: DscCall): String = what(c).let { if (c.test || c.cat == DscCall.Cat.DISTRESS || c.cat == DscCall.Cat.AUTO || c.cat == DscCall.Cat.UNKNOWN) it else "${c.cat.label} · $it" }
+
     /** The frequencies it goes on, short: "8291 kHz", "8291 / 8779 kHz". */
     fun where(c: DscCall): String {
         val a = c.rx?.text ?: ""
@@ -365,14 +368,27 @@ internal object DscText {
         return out.map { Item(it.first, it.second) }.sortedByDescending { it.last.ms }
     }
 
-    /** What an answer answers: the call the other way round (or the alert it's about) in the half hour before. */
-    fun answered(c: DscCall, all: List<Item>): Item? {
-        fun before(o: Item) = o.call !== c && c.ms - o.last.ms in 0..1_800_000
-        if (c.cat == DscCall.Cat.DISTRESS && c.tc1 == 110) return all.firstOrNull { before(it) && it.call.alert && it.call.from?.known == true && it.call.from?.mmsi == c.ship?.mmsi }
-        if (c.end != DscCall.End.ANSWERS || c.from?.known != true || c.to?.known != true) return null
-        return all.firstOrNull { val o = it.call; before(it) && o.end == DscCall.End.ASKS && o.from?.mmsi == c.to?.mmsi && (o.to?.mmsi == c.from?.mmsi || o.to == null) && (o.tc1 == c.tc1 || c.tc1 == 104) }
+    /** Which call an answer answers: the call the other way round (or the alert it's about) in the half hour before; and which answer a call got. */
+    class Links(val asked: Map<Item, Item>, val answer: Map<Item, Item>)
+    fun links(all: List<Item>): Links {
+        val asks = all.filter { it.call.from?.known == true && (it.call.alert || it.call.end == DscCall.End.ASKS) }.groupBy { it.call.from!!.mmsi }
+        val asked = LinkedHashMap<Item, Item>()
+        val answer = HashMap<Item, Item>()
+        for (i in all) {
+            val c = i.call
+            val ack = c.cat == DscCall.Cat.DISTRESS && c.tc1 == 110
+            if (!ack && c.end != DscCall.End.ANSWERS) continue
+            val who = (if (ack) c.ship else c.to)?.takeIf { it.known } ?: continue
+            if (c.from?.known != true && !ack) continue
+            val o = asks[who.mmsi]?.firstOrNull { o ->
+                o !== i && o.times.any { t -> i.times.any { it.ms - t.ms in 0..1_800_000 } } &&
+                    (if (ack) o.call.alert else !o.call.alert && (o.call.to == null || o.call.to?.mmsi == c.from?.mmsi) && (o.call.tc1 == c.tc1 || c.tc1 == 104))
+            } ?: continue
+            asked[i] = o
+            answer[o] = i                                   // all: the newest first, so the first answer stays
+        }
+        return Links(asked, answer)
     }
-    fun answers(c: DscCall, all: List<Item>): Item? = all.lastOrNull { it.call.ms >= c.ms && it.call !== c && answered(it.call, all)?.call === c }
 
     /** What shows. Distress and urgency always do, but for a search. */
     data class Filter(val sure: Boolean = false, val tests: Boolean = true, val urgent: Boolean = false, val find: String = "")

@@ -7,7 +7,7 @@ next, what's waiting on whom. Session history lives in git and in
 ## Now (in short)
 
 *2026-12-23, night:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
-he decides). Done: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, Log, Channels, Recorder** (APPS-PLAN.md). To do: DSC, CW reader,
+he decides). Done: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder** (APPS-PLAN.md). To do: CW reader,
 FT8's FT4 / FT2, then the SWR scan decision. How: docs/BUILDING-AN-APP.md; by an agent or not, whichever suits the job (no rule). LINK_PROTO 13: app and server go
 together. Nothing of this is installed or on the air yet.
 

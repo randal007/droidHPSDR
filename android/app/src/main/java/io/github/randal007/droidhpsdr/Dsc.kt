@@ -135,7 +135,10 @@ internal object Dsc {
     fun group(hz: Long) = DscText.CHANNELS.firstOrNull { it.hz == hz }?.group ?: DscGroup.OWN
     /** The channel it's on: its tones nearest to 1000 Hz. */
     fun here(dial: Long = Radio.freq.value): Long? = DscText.nearest(dial, channels())?.takeIf { it - dial in 300..2700 }
-    fun tune(hz: Long) { stopScan(); back = 0; go(hz) }
+    fun tune(hz: Long) {
+        if (Radio.status.value.locked) { say("The frequency is locked"); return }
+        stopScan(); back = 0; note.value = "" to 0L; go(hz)
+    }
     private fun go(hz: Long) = Radio.tune(DscText.dial(hz).toDouble(), exact = true)
     /** The next channel of the same group, up or down. */
     fun step(dir: Int) {

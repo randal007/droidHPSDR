@@ -23,8 +23,8 @@ internal object DscTextTest {
         ck("what a test call means", ex(test) == "Ship SHIP B (Germany) sends a test call to coast station COAST A (Spain). Nothing follows but an automatic answer.", ex(test))
         val ans = call(120, 21, 10, 0, 1, 0, 108, 0, 22, 41, 2, 20, 118, 126, 126, 126, 126, 126, 126, 126, 122, ms = clock + 60_000)
         val items = DscText.group(listOf(test, ans))
-        ck("an answer finds its call, and the call its answer", items.size == 2 && DscText.answered(ans, items)?.call === test && DscText.answers(test, items)?.call === ans && DscText.answered(test, items) == null)
-        ck("too late is no answer", DscText.answered(call(120, 21, 10, 0, 1, 0, 108, 0, 22, 41, 2, 20, 118, 126, 126, 126, 126, 126, 126, 126, 122, ms = clock + 2_000_000), items) == null)
+        ck("an answer finds its call, and the call its answer", items.size == 2 && DscText.links(items).let { l -> l.asked.size == 1 && l.asked[items[0]] === items[1] && l.answer[items[1]] === items[0] && l.answer.size == 1 })
+        ck("too late is no answer", DscText.links(DscText.group(listOf(test, call(120, 21, 10, 0, 1, 0, 108, 0, 22, 41, 2, 20, 118, 126, 126, 126, 126, 126, 126, 126, 122, ms = clock + 2_000_000)))).asked.isEmpty())
 
         val alert = call(112, 21, 10, 0, 1, 0, 101, 3, 64, 20, 12, 30, 14, 5, 109, 127)      // quadrant 0: 36 42 N, 012 30 E
         ck("a distress alert", alert.cat == DscCall.Cat.DISTRESS && alert.alert && DscText.pos(alert.pos!!) == "36°42′N 012°30′E" && alert.posTime == "14:05" && DscText.nature(alert.nature) == "flooding", ex(alert))
@@ -33,7 +33,7 @@ internal object DscTextTest {
         ck("south and west, no time", DscText.pos(west.pos!!) == "48°59′S 064°35′W" && west.posTime == "" && ex(west).contains("is in distress at 48"), ex(west))
         ck("no position", call(112, 21, 10, 0, 1, 0, 107, 99, 99, 99, 99, 99, 88, 88, 109, 127).let { it.pos == null && ex(it).startsWith("Distress alert: ship SHIP B (Germany) is in distress.") })
         val ack = call(116, 112, 0, 22, 41, 2, 20, 110, 21, 10, 0, 1, 0, 101, 3, 64, 20, 12, 30, 14, 5, 109, 127, ms = clock + 90_000)
-        ck("a distress acknowledgement", ack.tc1 == 110 && ack.ship?.mmsi == "211000010" && DscText.answered(ack, DscText.group(listOf(alert, ack)))?.call === alert, ex(ack))
+        ck("a distress acknowledgement", ack.tc1 == 110 && ack.ship?.mmsi == "211000010" && DscText.links(DscText.group(listOf(alert, ack))).asked.values.singleOrNull()?.call === alert, ex(ack))
         ck("a false alert taken back", call(116, 112, 21, 10, 0, 1, 0, 110, 21, 10, 0, 1, 0, 107, 99, 99, 99, 99, 99, 88, 88, 109, 127).let { it.cancel && DscText.what(it) == "Distress alert cancelled" })
         ck("a relay for a ship nobody knows", call(120, 0, 22, 41, 2, 20, 112, 21, 10, 0, 1, 0, 112, 126, 126, 126, 126, 126, 107, 3, 64, 20, 12, 30, 88, 88, 109, 117).let { it.ship == null && it.tc1 == 112 && it.pos != null && ex(it).contains("a ship that isn't identified") })
 

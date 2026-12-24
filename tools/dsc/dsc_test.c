@@ -143,7 +143,31 @@ static score quiet(int k) {
   return S;
 }
 
+/* make FILE SECONDS AT:HZ:AMP:sym,sym,... ...: calls as a band for tools/apps/band.c, 48 kHz float (the error check is worked out here) */
+static int make(int argc, char **argv) {
+  int n = atoi(argv[3]) * 12000;
+  float *x = calloc((size_t)n + 1, sizeof *x);
+  way w = { 0 };
+  for (int i = 4; i < argc; i++) {
+    double at, hz, amp;
+    int k = 0;
+    call c = { .n = 0 };
+    if (sscanf(argv[i], "%lf:%lf:%lf:%n", &at, &hz, &amp, &k) < 3 || !k) return 1;
+    int end = 0;
+    for (char *p = argv[i] + k, *e; *p && c.n < 37; p = *e ? e + 1 : e) { end = (int)strtol(p, &e, 10); if (e == p) return 1; if (*e) put_(&c, end); }
+    end_(&c, end);
+    bits b = code_call(&c, 200);
+    add_call(x, n, at * 12000, &b, hz, amp, &w);
+  }
+  FILE *f = fopen(argv[2], "wb");
+  if (!f) return 1;
+  for (int i = 0; i < n; i++) for (int k = 0; k < 4; k++) { float v = x[i] + (x[i + 1] - x[i]) * (float)k / 4; fwrite(&v, 4, 1, f); }
+  free(x);
+  return fclose(f) != 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc > 4 && !strcmp(argv[1], "make")) return make(argc, argv);
   int calls = argc > 1 ? atoi(argv[1]) : 200, bad = 0, all = CASES + FALSES, next = 0;
   int (*pipes)[2] = calloc((size_t)all, sizeof *pipes);
   long cpus = sysconf(_SC_NPROCESSORS_ONLN), run_ = 0;

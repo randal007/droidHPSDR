@@ -12,4 +12,4 @@
  */
 #pragma once
 #include "apps.h"
-extern const droid_app dsc_app;
+extern const droid_app app_dsc;

@@ -84,4 +84,4 @@ static void tick(void) {
   app_say("%s", t);
 }
 
-const droid_app dsc_app = { .id = "dsc", .open = open_, .close = clear, .cmd = cmd, .audio = audio, .tick = tick };
+const droid_app app_dsc = { .id = "dsc", .open = open_, .close = clear, .cmd = cmd, .audio = audio, .tick = tick };
