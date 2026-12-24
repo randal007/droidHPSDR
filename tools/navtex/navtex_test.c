@@ -28,7 +28,10 @@ static char out[1 << 22];                       /* its lines */
 static size_t on;
 static long long dial = 516500;
 long long app_heard_on(void) { return dial; }
-int app_tap_muted(void) { return 0; }
+static int muted;
+int app_tap_muted(void) { return muted; }
+static double t_mono = 100;
+double sim_mono(void) { return t_mono; }
 void app_say(const char *f, ...) {
   va_list a;
   va_start(a, f);
@@ -91,6 +94,7 @@ static void run(float *x, int n) {              /* sound, in blocks of 20 ms, a 
   for (int i = 0; i < n; i += 240) {
     app_navtex.audio(x + i, n - i < 240 ? n - i : 240, t_utc, 0);
     t_utc += 0.02;
+    t_mono += 0.02;
     if (i % 1200 == 0) app_navtex.tick();
     if (!seen && strstr(out, "\ns\t1\t")) { seen = 1; first = i / 12000.0; }
   }
@@ -273,6 +277,50 @@ static void nothing(double minutes) {
 
 /* ---- the app ---- */
 static int count(const char *s, const char *f) { int n = 0; for (; (s = strstr(s, f)); s++) n++; return n; }
+static void no_sound(void) {                    /* the AF goes all the way down in the middle, and comes back */
+  seed(3);
+  noise(30, 1);
+  station(MSG, (sim_tx){ .hz = CTR, .at = 1, .db = 10 });
+  app_navtex.open();
+  on = 0; out[0] = 0;
+  run(band, 12000 * 20);
+  collect();
+  ok(!strstr(out, "\t-\t") && pieces > 3, "a station, coming in");
+  on = 0; out[0] = 0;
+  muted = 1;
+  for (int i = 0; i < 300; i++) { t_mono += 0.1; app_navtex.tick(); }
+  const char *l = strrchr(out, 's');
+  int st = -1, m = 0;
+  if (l) sscanf(l, "s\t%d\t%*d\t%*d\t%*d\t%d", &st, &m);
+  ok(count(out, "s\t") >= 55 && count(out, "s\t") <= 62 && !st && m, "no sound: it still says how it stands, %d times in 30 s, no station, AF down", count(out, "s\t"));
+  collect();
+  ok(count(out, "\t-\t") == 1 && pieces >= 1, "...and the station has ended, what was held is said");
+  muted = 0;
+  on = 0; out[0] = 0;
+  t_utc += 30;
+  noise(60, 1);
+  station("\nZCZC DE01\nSECOND\nNNNN\n", (sim_tx){ .hz = CTR, .at = 1, .db = 10 });
+  run(band, bn);
+  collect();
+  ok(strstr(text, "ZCZC DE01\nSECOND\nNNNN") != NULL, "...and when it's back, the next one is read");
+  app_navtex.close();
+}
+static void long_strong(void) {                 /* hours beside a strong station, then a weak one: its sums mustn't run out of digits */
+  seed(4);
+  app_navtex.open();
+  noise(60, 1);
+  carrier(CTR + 85, 55);
+  for (int i = 0; i < 30; i++) run(band, bn);
+  noise(110, 1);
+  station(MSG, (sim_tx){ .hz = CTR, .at = 20, .db = -3 });
+  on = 0; out[0] = 0;
+  run(band, bn);
+  collect();
+  app_navtex.close();
+  int d = edits(MSG, text), db = 99, hz = 99, a, b;
+  for (char *l = out; *l; l = strchr(l, '\n') + 1) if (sscanf(l, "s\t1\t%d\t%d", &a, &b) == 2) { db = a; hz = b; }
+  ok(d <= 8 && abs(db + 3) <= 4 && abs(hz) <= 8, "a station at -3 dB after half an hour of a carrier 58 dB stronger: %d edits, it says %d dB, %d Hz", d, db, hz);
+}
 static void off_tune(void) {                    /* where it says a station is */
   for (int k = 0; k < 9; k++) {
     static const int HZ[9] = { 0, 0, 0, 25, 25, -40, -40, 55, 55 }, DB[9] = { 25, 10, -5, 25, -3, 20, 0, 20, 0 };
@@ -361,7 +409,7 @@ int main(int c, char **v) {
     puts(text);
     return 0;
   }
-  if (c > 1 && !strcmp(v[1], "off")) { off_tune(); return pass != all; }
+  if (c > 1 && !strcmp(v[1], "off")) { off_tune(); no_sound(); long_strong(); return pass != all; }
   if (c > 4 && !strcmp(v[1], "one")) {          /* one KIND(0..) DB SEED: how that one reads */
     seed(atoi(v[4]));
     make(&BAND[atoi(v[2]) % 13], atof(v[3]));
@@ -372,6 +420,8 @@ int main(int c, char **v) {
   int quick = c > 1 && !strcmp(v[1], "quick");
   app();
   off_tune();
+  no_sound();
+  long_strong();
   nothing(quick ? 1 : 10);
   levels(quick ? 2 : 12);
   printf("%d of %d; %.1f %% of one of this PC's cores\n", pass, all, 100 * spent / listened);

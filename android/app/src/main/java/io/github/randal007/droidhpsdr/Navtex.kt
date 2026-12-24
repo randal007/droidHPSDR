@@ -97,7 +97,7 @@ internal object Navtex {
         if (isOpen) return
         isOpen = true
         want = here().let { if (it > 0) it else last }
-        AppRadio.open(near = 1) { listOf(Radio.freq.value) }         // where to: go()
+        AppRadio.open(near = 1, ritOff = true) { listOf(Radio.freq.value) }         // where to: go()
         if (loaded) begin() else disk.execute {
             val all = (dir?.listFiles() ?: emptyArray()).filter { it.name.endsWith(".txt") }.mapNotNull { f -> try { NavtexText.load(f.name.removeSuffix(".txt"), f.readText()) } catch (_: IOException) { null } }.sortedByDescending { it.last }
             main.post { if (!loaded) { loaded = true; messages = all; changed(); if (isOpen) begin() } }
@@ -134,6 +134,7 @@ internal object Navtex {
         if (want > 0 && AppRadio.live()) { val w = want; want = 0; if (abs(Radio.freq.value + NavtexText.CENTRE - w) > 5) go(w) }
         for (l in engine.appTake(ID).split('\n')) if (l.isNotEmpty()) line(l.split('\t'), now)
         if (!state.there && caughtUp && now - stateAt < 3000) maker.tick(lastAt + (now - lastCame))   // not while the link is down; the two clocks needn't agree
+        if (state.there && now - stateAt > 3000) state = state.copy(there = false, near = 0)     // the link, or the radio, is gone
         if (ended) { ended = false; keepPlace() }
     }
 
@@ -147,9 +148,10 @@ internal object Navtex {
                 val c = scan
                 if (c != null) {
                     if (Radio.status.value.locked) { scan = null; say("The search has stopped: the dial is locked") }
+                    else if (state.muted || !Radio.running) { scan = null; say(if (state.muted) "The search has stopped: AF is all the way down" else "The search has stopped: the radio isn't running") }
                     else if (sent > 0 && abs(Radio.freq.value + NavtexText.CENTRE - sent) > 20 && now - moved > 1500) { scan = null; say("The search has stopped: the dial was turned") }
                     else {
-                        c.step(now, state.hz, state.secs, state.there, state.near)?.let(::go)
+                        c.step(now, state.hz - Radio.status.value.let { if (it.ritOn) it.rit else 0 }, state.secs, state.there, state.near)?.let(::go)
                         if (c.over) { scan = null; at(c.hz); say("${NavtexText.khz(c.hz)} kHz: a station") }
                     }
                 } else if (state.hz > 0) NavtexText.channel(state.hz).let { if (it != last && AppRadio.live() && want == 0L) at(it) }
@@ -199,9 +201,7 @@ internal object Navtex {
         ended = true
         val again = messages.firstOrNull { it.id == m.id }
         if (again != null && (again.copies > 1 || again.text.length >= m.text.length)) return     // had it, whole or better
-        var tries = 0
-        // three days: a warning is sent again as long as it's in force, a forecast has another number by then
-        val (old, both) = if (again != null) again to m.copy(new = again.new) else messages.filter { m.last - it.last < 3 * 86_400_000L }.firstNotNullOfOrNull { o -> if (o.code != m.code && o.code.length == 4 && m.code.length == 4 || tries > 25 || NavtexText.channel(o.hz) != NavtexText.channel(m.hz)) null else { tries++; NavtexText.join(o, m)?.let { o to it } } } ?: (null to m)
+        val (old, both) = if (again != null) again to m.copy(new = again.new) else NavtexText.again(messages, m) ?: (null to m)
         put(both, old?.id)
         say(listOf(if (old != null && again == null) "Again:" else "New:", m.code, m.kind?.let { NavtexText.KINDS[it]?.first } ?: "a message").filter { it.isNotEmpty() }.joinToString(" "))
     }

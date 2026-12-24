@@ -30,13 +30,13 @@ import kotlin.math.abs
 /**
  * The radio while one of the apps that work with its sound is open (FT8, JS8, WSPR): USB-D (DIGU, deskHPSDR's 0-3000 Hz
  * filter; for WSPR 1000-2000), no noise blanker, on one of the app's frequencies; deskHPSDR itself keeps NR, SNB and ANF out of the
- * digital modes. Closing the app puts back the frequency, mode, filter and noise blanker it found. That's done on the
+ * digital modes. RIT goes off for an app that asks. Closing the app puts back the frequency, mode, filter and noise blanker it found. That's done on the
  * radio that's running: again when the radio starts, and on the new engine when Remote connects or goes (code review),
  * each time only once the radio's own status has come (Radio.liveStatus); what was found on one engine is only ever put
  * back on that one. Main thread, but radioLive.
  */
 internal object AppRadio {
-    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double)
+    private class Saved(val freq: Long, val mode: Int, val filter: Int, val lo: Int, val hi: Int, val nb: Double, val rit: Boolean)
     private var saved: Saved? = null               // what the app found, to put back
     private var savedOn = ""                       // on which engine: "direct" or "remote"
     private var freqs: (() -> List<Long>)? = null  // the open app's
@@ -44,6 +44,7 @@ internal object AppRadio {
     private var near = 3000
     private var also: () -> List<Long> = { emptyList() }
     private var mode: (Long) -> Int = { Modes.DIGU }
+    private var ritOff = false                     // the app wants the dial to say where it listens
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private fun engineKey() = if (engine === Native) "direct" else "remote"
@@ -57,7 +58,7 @@ internal object AppRadio {
 
     /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one.
      *  mode: which for a frequency: USB-D, but SSTV's is LSB-D below 10 MHz (their filters have the same numbers). */
-    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, f: () -> List<Long>) { freqs = f; this.also = also; this.mode = mode; this.filter = filter; this.near = near; done = false; setUp() }
+    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, ritOff: Boolean = false, f: () -> List<Long>) { freqs = f; this.also = also; this.mode = mode; this.filter = filter; this.near = near; this.ritOff = ritOff; done = false; setUp() }
 
     /** What was there is kept for close(), once (a restore still waiting from the last close is kept: that's the
      *  user's own). Only on a live radio: the app's poll and radioLive() call it again. */
@@ -68,7 +69,7 @@ internal object AppRadio {
         done = true
         val st = Radio.status.value
         if (saved == null || savedOn != engineKey()) {
-            saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB])
+            saved = Saved(Radio.freq.value, st.mode, st.filter, st.filterLow, st.filterHigh, Radio.dsp.value[Dsp.NB], ritOff && st.ritOn)
             savedOn = engineKey()
         }
         val f = Radio.freq.value
@@ -77,6 +78,7 @@ internal object AppRadio {
         if (st.mode != m) Radio.setMode(m)
         Radio.filterPreset(filter)
         if (Radio.dsp.value[Dsp.NB] != 0.0) Radio.setDsp(Dsp.NB, 0.0)
+        if (ritOff && st.ritOn) Radio.rit(false)
         if (to != null) Radio.tune(to.toDouble(), exact = true)
     }
 
@@ -93,6 +95,7 @@ internal object AppRadio {
         if (s.filter in 0..11) Radio.filterPreset(s.filter) else Radio.setFilter(s.lo, s.hi)
         Radio.tune(s.freq.toDouble(), exact = true)
         if (s.nb != 0.0) Radio.setDsp(Dsp.NB, s.nb)
+        if (s.rit) Radio.rit(true)
     }
 
     /** The radio's own status has come (Radio's poll, any thread): set it up, or put back what waits. */

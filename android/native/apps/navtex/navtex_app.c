@@ -14,6 +14,7 @@
 
 #define PIECE 64
 #define KEPT 12288                              /* five hours or more of a station that never stops */
+#define HUSH 10                                 /* no sound for this long, s: the radio was stopped, or the AF turned all the way down */
 #define SETTLE 0.4                              /* after the dial was turned: what's still on its way is of before, s */
 
 typedef struct { long long ms, hz; char what, t[PIECE + 1], q[PIECE + 1]; } piece;
@@ -24,7 +25,14 @@ static int cur_n;
 
 static sitor_rx *rx;
 static long long dial, hz;
-static double upto, heard, wait_until, said_at;  /* UTC of the end of the sound so far; seconds of it on this frequency */
+#ifdef NAVTEX_MONO                              /* the bench runs faster than time */
+double NAVTEX_MONO(void);
+#define mono NAVTEX_MONO
+#else
+static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + (double)t.tv_nsec * 1e-9; }
+#endif
+static double sound_at;                         /* when the last sound came, by mono() like said_at; 0: nothing to end any more */
+static double upto, heard, wait_until, said_at;  /* UTC of the end of the sound so far; seconds of it on this frequency; the last status, by mono() */
 
 static void say_piece(long long n) {
   const piece *p = &ring[n % KEPT];
@@ -72,7 +80,7 @@ static void nav_open(void) {
   if (!rx || !ring) return;
   cur_n = 0;
   cur.what = '=';
-  upto = said_at = 0;
+  upto = said_at = sound_at = 0;
   moved(app_heard_on());
   wait_until = 0;
 }
@@ -97,6 +105,7 @@ static void nav_audio(const float *x, int n, double t0, int fresh) {
   if (fresh && heard > 0) { sitor_flush(rx); sitor_reset(rx); }
   if (llabs(app_heard_on() - dial) > 2) { if (!upto) upto = t0; moved(app_heard_on()); }
   upto = t0 + n / 12000.0;
+  sound_at = mono();
   if (t0 < wait_until && wait_until - t0 < 5) return;
   sitor_hear(rx, x, n);
   heard += n / 12000.0;
@@ -104,9 +113,11 @@ static void nav_audio(const float *x, int n, double t0, int fresh) {
 static void nav_tick(void) {
   if (!rx || !ring) return;
   if (llabs(app_heard_on() - dial) > 2) moved(app_heard_on());
-  if (cur_n && upto * 1000 - cur.ms > 4500) cut();                       /* a slow or broken one: what there is */
-  if (fabs(upto - said_at) < 0.5 && upto) return;
-  said_at = upto;
+  double now = mono();
+  if (cur_n && (upto * 1000 - cur.ms > 4500 || now - sound_at > 3)) cut();       /* a slow or broken one: what there is */
+  if (sound_at && now - sound_at > HUSH) { sitor_flush(rx); cut(); sitor_reset(rx); sound_at = 0; }
+  if (now - said_at < 0.5) return;
+  said_at = now;
   sitor_state s = sitor_now(rx);
   app_say("s\t%d\t%.0f\t%.0f\t%.0f\t%d\t%lld\t%.1f", s.locked, s.locked ? s.db : -99, s.locked ? s.off : 0, 100 * s.lead, app_tap_muted(), hz, heard);
 }

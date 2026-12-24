@@ -90,6 +90,19 @@ fun main() {
     check(NavtexText.join(msg(warn), msg("240110 UTC DEC 26\nGALE WARNING HECATE STRAIT\nSOUTHEAST WINDS 40 KNOTS THIS EVENING\nSEAS BUILDING TO 6 METRES BY MIDNIGHT")) == null, "the same number for other text, a hundred messages later")
     check(NavtexText.join(msg(warn), msg("TEXT WITH NOTHING IN COMMON, FORTY LETTERS AND MORE OF THEM", code = "")) == null, "no header, other text")
     check(NavtexText.join(msg(warn), msg(warn, code = "?A42".replace('?', 'D'))) == null && NavtexText.join(msg(warn).copy(station = null), msg(warn))?.code == "HA42", "a header half read gets the rest")
+    // which of the kept ones it is: as they come out of the text
+    run {
+        val kept = ArrayList<NavMsg>()
+        fun keep(m: NavMsg) { val (o, both) = NavtexText.again(kept, m) ?: (null to m); kept.remove(o); kept.add(0, both) }
+        val k = NavtexMaker(::keep)
+        fun all(t: String, hz: Long = 518_000) { now += 14_400_000; pieces(t, hz = hz).forEach(k::piece); k.tick(now + 30_000) }
+        val other = "231200 UTC DEC 26\nGALE WARNING HECATE STRAIT AND DIXON ENTRANCE\nSOUTHEAST 40 KNOTS"
+        all("\nZCZC HA4*\n$warn\nNNNN\n"); all("\nZCZC HB07\n$other\nNNNN\n"); check(kept.map { it.code } == listOf("HB07", "HA??"), "two kept: ${kept.map { it.code }}")
+        all("\nZCZC HA42\n$warn\nNNNN\n"); check(kept.map { it.code to it.copies } == listOf("HA42" to 2, "HB07" to 1), "a header half read, then whole: one message: ${kept.map { it.code to it.copies }}")
+        all("\nZCZC *A42\n$warn\nNNNN\n"); all("\n$warn\nNNNN\n"); check(kept.map { it.code to it.copies } == listOf("HA42" to 4, "HB07" to 1), "...the other way round, and with no header: ${kept.map { it.code to it.copies }}")
+        all("\nZCZC HA43\n$warn\nNNNN\n"); all("\nZCZC HA42\n$warn\nNNNN\n", 490_000); check(kept.size == 4, "another number, another frequency: new ones: ${kept.map { it.code }}")
+        now += 4 * 86_400_000L; all("\nZCZC HA42\n$warn\nNNNN\n"); check(kept.size == 5, "after four days: a new one")
+    }
     check(NavtexText.join(msg(""), msg("", id = "z"))?.copies == 2 && NavtexText.join(msg("", code = ""), msg("", code = "")) == null, "empty ones")
     System.nanoTime().let { t0 -> val l = warn.repeat(30).take(12_000); NavtexText.join(msg(l), msg(l.drop(200))); check((System.nanoTime() - t0) / 1e6 < 1500, "the longest: ${(System.nanoTime() - t0) / 1_000_000} ms") }
 

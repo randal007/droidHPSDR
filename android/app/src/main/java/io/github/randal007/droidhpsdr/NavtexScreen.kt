@@ -115,7 +115,7 @@ internal fun NavtexScreen(close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(now, version, close) { box = it }
-            if (view == Navtex.View.LIST || view == Navtex.View.TEXT) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(66.dp), rxHz = NavtexText.CENTRE, width = 170, slot = 0.0, onTap = { Navtex.centre(it) })
+            if (view == Navtex.View.LIST || view == Navtex.View.TEXT) AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(66.dp), rxHz = NavtexText.CENTRE - 85, width = 170, slot = 0.0, onTap = { Navtex.centre(it) })
             Box(Modifier.weight(1f).fillMaxWidth().background(Panel)) {
                 when (view) {
                     Navtex.View.LIST -> Messages(version, o, picked, { picked = it }) { picked = it; Navtex.focus = it; Navtex.setView(Navtex.View.MAP) }

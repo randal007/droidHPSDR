@@ -300,6 +300,11 @@ internal object NavtexText {
     }
     private const val BIG = 1 shl 28
 
+    /** The one of [all] that [m] is another hearing of, and the two as one; null: it's a new one. Three days: a warning is sent again as long as it's in
+     *  force, a forecast has another number by then. */
+    fun again(all: List<NavMsg>, m: NavMsg): Pair<NavMsg, NavMsg>? = all.asSequence().filter { m.last - it.last < 3 * 86_400_000L && channel(it.hz) == channel(m.hz) }
+        .filter { it.code == m.code || '?' in it.code + m.code || it.code.isEmpty() || m.code.isEmpty() }.take(25).firstNotNullOfOrNull { o -> join(o, m)?.let { o to it } }
+
     // ---- kept on the phone: one file each
 
     fun save(m: NavMsg): String = "NAVTEX 1\n${m.hz}\n${m.station ?: '-'}${m.kind ?: '-'}${m.number ?: '-'}\n${m.at} ${m.last} ${m.copies}\n" +

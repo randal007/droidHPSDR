@@ -46,7 +46,7 @@ struct sitor_rx {
   /* per millisecond */
   int64_t now;                                  /* ms heard */
   float e[RING][NB], g[RING];                   /* power of each tone over the 10 ms from here; noise beside them */
-  float sum[RING][NB];                          /* of e where there's no static, added up; */
+  double sum[RING][NB];                         /* of e where there's no static, added up; */
   int cnt[RING];                                /*   how many of those */
   double run[NB];
   int runs;
@@ -127,7 +127,7 @@ static void likelihoods(sitor_rx *s, int64_t t) {
   int n = s->cnt[M(b)] - s->cnt[M(a)];
   float g = s->g[M(t)], extra = g > 2.5f * s->quiet ? g - 1.5f * s->quiet : 0, f[NB];
   for (int i = 0; i < NB; i++) {
-    float no = s->floor[i], av = n > 60 ? (s->sum[M(b)][i] - s->sum[M(a)][i]) / n : no, a2 = 2 * (av - no);
+    float no = s->floor[i], av = n > 60 ? (float)(s->sum[M(b)][i] - s->sum[M(a)][i]) / (float)n : no, a2 = 2 * (av - no);
     if (a2 < 1.5f * no) a2 = 1.5f * no;
     no += extra;
     f[i] = -a2 / no + ln_i0(2 * sqrtf(a2 * s->e[M(t)][i]) / no);
@@ -237,6 +237,7 @@ static void character(sitor_rx *s) {
   put(s, s->figs ? FIGS[w] == '\a' ? '*' : FIGS[w] : 'A' + w, sure, t);
 }
 
+static float power(const sitor_rx *s, int tone, int64_t k) { return (float)(s->sum[M(k + LOOK)][tone] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][tone]); }
 #define FOUND 18.0f                             /* nats; noise alone came to 11 in hours of it (tools/navtex) */
 #define MOST 45.0f
 static void millisecond(sitor_rx *s) {          /* now has gone up by one */
@@ -306,14 +307,14 @@ static void millisecond(sitor_rx *s) {          /* now has gone up by one */
     int64_t k = s->next;
     int best = 0;
     for (int i = 0; i < NH; i++) {
-      float p = s->sum[M(k + LOOK)][i + 17] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][i + 17] + s->sum[M(k + LOOK)][i] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][i];
+      float p = power(s, i + 17, k) + power(s, i, k);
       s->tones[i] += 0.08f * (p - s->tones[i]);
       if (s->tones[i] > s->tones[best]) best = i;
     }
     float l = best ? s->tones[best - 1] : 0, u = best < NH - 1 ? s->tones[best + 1] : 0, c = s->tones[best], at = 10.0f * (best - NH / 2);
     if (l > 0 && u > 0 && 2 * c - l - u > 0) at += 5 * (u - l) / (2 * c - l - u);
     s->off += 0.1f * (at - s->off);
-    float hi = (s->sum[M(k + LOOK)][s->bh + 17] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][s->bh + 17]), lo = (s->sum[M(k + LOOK)][s->bh] - s->sum[M(k - LOOK > 0 ? k - LOOK : 0)][s->bh]);
+    float hi = power(s, s->bh + 17, k), lo = power(s, s->bh, k);
     int n = s->cnt[M(k + LOOK)] - s->cnt[M(k - LOOK > 0 ? k - LOOK : 0)];
     if (n > 60) { float no = s->far, a = (hi + lo) / n - 2 * no; if (a > 0.02f * no) s->db += 0.1f * (10 * log10f(a / no) - 14 - s->db); }
   }
@@ -361,7 +362,7 @@ void sitor_hear(sitor_rx *s, const float *x, int n) {
     if (!s->quiet || s->g[m] < 4 * s->quiet) { for (int k = 0; k < NB; k++) s->run[k] += v[k]; s->runs++; }
     s->now++;
     m = M(s->now);
-    for (int k = 0; k < NB; k++) s->sum[m][k] = (float)s->run[k];
+    for (int k = 0; k < NB; k++) s->sum[m][k] = s->run[k];
     s->cnt[m] = s->runs;
     millisecond(s);
   }
