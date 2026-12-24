@@ -23,8 +23,8 @@ def until(f,t):
     return None
 res=[]
 def ck(n,ok,i=''): res.append(bool(ok)); print(('PASS ' if ok else 'FAIL ')+n+(f'   [{i}]' if i!='' else ''),flush=True)
-def sentlist(): return [x[5] for x in lines if x[-1]=='-1']
-def logged(): return [x[5] for x in lines if x[-1]=='-2']
+def sentlist(): return [x[5] for x in lines if x[6]=='-1']
+def logged(): return [x[5] for x in lines if x[6]=='-2']
 try:
     l=Q.get(timeout=60); ck('radio starts',l.startswith('start 0'),l)
     cmd('txen 0 1','freq 0 14074000','mode 7 0','tx 4 50','fc 0 0 opts|VE7XYZ|CN89|1|6|1500|0||0',f'fc 0 0 mode|{MODE}','ft8 1 0')

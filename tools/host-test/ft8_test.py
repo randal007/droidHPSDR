@@ -57,7 +57,7 @@ try:
     till(14.9); w(.2); own=int(st()['seq']); cmd('cap 1 0'); w(.9); cmd('hear 900 -7 VE7XYZ K1ABC FN42'); w(.1); s=st()
     ck('an answer 1 s into our slot: the message changes',s['sending']=='1' and s['now']=='K1ABC VE7XYZ -07',s); till(13.7); c=cap(); ck('...and the radio got the new one',c['text'].split('|')[0]=='K1ABC VE7XYZ -07',c)
     till(14.95); w(.1); till(14.0); cmd('hear 900 -7 X X'); till(.2); cmd('hear 900 -9 VE7XYZ K1ABC R-15'); w(.3); s=st(); ck('R-report: RR73',s['now']=='K1ABC VE7XYZ RR73' and s['got']=='-15',s)
-    till(13.7); s=st(); q=[x for x in seen if x[-1]=='-2']; n=[x[5] for x in seen if x[-1]=='-1']
+    till(13.7); s=st(); q=[x for x in seen if x[6]=='-2']; n=[x[5] for x in seen if x[6]=='-1']
     ck('...the QSO is in the lines once, with its reports and the frequency',len(q)==1 and q[0][5].startswith('K1ABC|FN42|-07|-15|') and q[0][5].endswith('|14075500|FT8'),q); ck('...and what was sent',n==['CQ VE7XYZ CN89']*2+['K1ABC VE7XYZ -07']*2+['K1ABC VE7XYZ RR73'],n); ck('...CQ next',s['next']=='CQ VE7XYZ CN89' and s['armed']=='1',s)
     # --- Halt, in the middle
     def go(**k):
@@ -70,7 +70,7 @@ try:
     # --- the last message is finished, whatever is picked meanwhile (code review 2)
     cmd('fc 0 0 halt'); w(.8)
     if into()>13.5: till(.3)
-    mine=1-seq(); opts(s=1-mine); cmd(f'fc 0 0 call|{"000015" if mine==0 else "000000"}|900|-7|VE7XYZ W9ZZZ R-12'); nxt(1.0); a=tx(); cmd('fc 0 0 cq'); w(.5); opts(s=1-mine,hz=1700); w(4); b=tx(); till(13.8); st(); q=[x for x in seen if x[-1]=='-2']
+    mine=1-seq(); opts(s=1-mine); cmd(f'fc 0 0 call|{"000015" if mine==0 else "000000"}|900|-7|VE7XYZ W9ZZZ R-12'); nxt(1.0); a=tx(); cmd('fc 0 0 cq'); w(.5); opts(s=1-mine,hz=1700); w(4); b=tx(); till(13.8); st(); q=[x for x in seen if x[6]=='-2']
     ck('CQ (the other half) pressed while RR73 goes out: RR73 is finished',a['onair']+b['onair']=='11',f'{a} {b}'); ck('...and the QSO logged, where it was sent',q[-1][5].startswith('W9ZZZ||-07|-12|') and q[-1][5].endswith('|14075500|FT8'),q[-1]); nxt(1.5); a=tx(); s=st(); ck('...then CQ, in its half',a['onair']=='1' and s['now']=='CQ VE7XYZ CN89',f'{a} {s}')
     # --- the operator
     go(); cmd('ptt 0 1'); w(.4); a=tx(); s=st(); cmd('ptt 0 0'); w(.8); b=tx(); ck('PTT pressed meanwhile: it is the operator\'s, FT8 stops',a['onair']+b['onair']+s['armed']+s['sending']=='1000' and s['why']=='29',f'{a} {b} {s}')

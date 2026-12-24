@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 LWS=${LWS:-$HOME/Work/deskhpsdr/libwebsockets-5/build}
 export WLIBS=${WLIBS:-$HOME/Work/deskhpsdr/wdsp-libs} OUT=${OUT:-$PWD/build-android/host-test}
 mkdir -p "$OUT/o" "$OUT/w"
-rm -f "$OUT/o/main.o"   # each program brings its own main (it was here before)
+rm -f "$OUT/o/main.o" "$OUT/o/q_ft8_wsjtx.o"   # each program brings its own main (it was here before)
 export W=wdsp-2.20   # the WDSP deskHPSDR builds; also rebuilt when the library came from another one (review 2026-12-19)
 if [ ! -f "$OUT/libwdsp.a" ] || [ "$(cat "$OUT/libwdsp.dir" 2>/dev/null)" != "$W" ] ||
    [ -n "$(find $W -name '*.[ch]' -newer "$OUT/libwdsp.a" -print -quit)" ]; then

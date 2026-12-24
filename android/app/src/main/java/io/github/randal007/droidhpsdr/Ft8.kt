@@ -113,16 +113,19 @@ object Ft8 {
         if (!isOpen) return
         Ft8Tx.moved()
         Ft8Tx.sendMode()
+        Ft8Tx.set(Ft8Tx.opts.value)                 // a wider signal: not over the filter's edge
+        setRx(rxHz.value)
         clearList()
         // off the old one's frequency by a little: they've tuned themselves, but a band has one place for each mode
-        (m.freqs.firstOrNull { it.first == here?.first } ?: m.near(Radio.freq.value))?.let { Radio.tune(it.second.toDouble(), exact = true) }
+        val to = m.freqs.firstOrNull { it.first == here?.first }
+        if (to != null) Radio.tune(to.second.toDouble(), exact = true) else Ft8Tx.say("${m.name} has no frequency of its own${here?.let { " on ${it.first} m" } ?: " here"}: pick a band")
     }
 
     fun open() {
         if (isOpen) return
         isOpen = true
         start()
-        AppRadio.open { mode.value.freqs.map { it.second } }
+        AppRadio.open(near = 1500) { mode.value.freqs.map { it.second } }
     }
 
     fun close() {
@@ -145,7 +148,7 @@ object Ft8 {
     fun settings() = engine.ft8Settings(3, 200, 3000, rxHz.value, Spots.call.value, "", "")
 
     fun setRx(hz: Int) {
-        rxHz.value = hz.coerceIn(200, 2950)
+        rxHz.value = hz.coerceIn(200, 3000 - mode.value.width)
         prefs?.edit()?.putInt("rxHz", rxHz.value)?.apply()
         if (isOpen) settings()
     }
@@ -169,8 +172,6 @@ object Ft8 {
         if (live && abs(Radio.freq.value - lastFreq) > 1000) { if (lastFreq != 0L) Ft8Tx.moved(); lastFreq = Radio.freq.value }
         if (live) bands.note(band, now)
         val t = engine.ft8Take()
-        val st = engine.ft8Status()
-        val theirs = st.substringAfterLast(',') == mode.value.name        // what's decoded there is this mode's by now
         if (t.isNotEmpty()) {
             // a slot is only a time of day: yesterday's go first, or the same message at the same time would be there twice
             val old = seen.entries.takeWhile { now - it.value > 12 * 3_600_000L }.map { it.key }.toSet()
@@ -190,7 +191,7 @@ object Ft8 {
                     if (sent.size > 100) sent.removeAt(0)
                     continue
                 }
-                if (!theirs) continue
+                if (f.getOrNull(7) != mode.value.name) continue        // from before a switch
                 if (seen.putIfAbsent("${m.slot}|${m.text}", now) != null) continue
                 val on = bands.of(m.slot, now, mode.value.period) ?: band
                 if (on == band) msgs.add(m)         // the list is this band's: not a slot that ended after a band change
@@ -198,7 +199,7 @@ object Ft8 {
             }
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
-        status.value = st
+        status.value = engine.ft8Status()
         Ft8Tx.poll()
         Ft8Heard.sync(isOpen, band, Spots.call.value, mode.value.name)
     }
@@ -285,8 +286,8 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
     val muted = s.getOrNull(5) == "1"
     val m by Ft8.mode.collectAsState()
     val into = (now / 1000.0) % m.period
-    // everyone's DT in the last slots: over 0.7 s in the middle (FT2, whose slots are short: 0.35), it's this clock, not theirs
-    val off = remember(slots) { Ft8.msgs.takeLast(40).map { it.dt }.sorted().takeIf { it.size >= 8 }?.let { it[it.size / 2] }?.takeIf { abs(it) > if (m == Ft8Mode.FT2) 0.35f else 0.7f } }
+    // everyone's DT in the last slots: over 0.7 s in the middle (FT2, whose slots are short: 0.5; some begin 0.35 s after others), it's this clock, not theirs
+    val off = remember(slots) { Ft8.msgs.takeLast(40).map { it.dt }.sorted().takeIf { it.size >= 8 }?.let { it[it.size / 2] }?.takeIf { abs(it) > if (m == Ft8Mode.FT2) 0.5f else 0.7f } }
     val utc = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneOffset.UTC)
     Row(
         Modifier.fillMaxWidth().height(44.dp).background(Color(0xF7080C16)).padding(horizontal = 12.dp),

@@ -68,7 +68,7 @@ internal object Ft8Tx {
     }
 
     fun set(o: Opts) {
-        val v = o.copy(hz = o.hz.coerceIn(200, 2800))
+        val v = o.copy(hz = o.hz.coerceIn(200, 2850 - Ft8.mode.value.width))        // within the usual TX filter, 2900
         if (v == opts.value) return
         opts.value = v
         prefs?.edit()?.putBoolean("txAuto", v.auto)?.putInt("txWatchdog", v.watchdog)?.putInt("txHz", v.hz)?.putBoolean("txHold", v.hold)

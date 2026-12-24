@@ -81,6 +81,7 @@ typedef struct {
   int n;
   char seen[SEEN_N][40];
   float hz[SEEN_N];
+  int width;            /* Hz, a signal of this mode */
 } slot_run;
 
 /* Who sent it: the second call, without <>; "" for a CQ or free text */
@@ -106,7 +107,7 @@ static int made_up(const slot_run *r, const char *msg, float freq, int nap) {
   if (!who[0]) return 0;
   for (int i = 0; i < r->n && i < SEEN_N; i++) {
     sender(r->seen[i], other);
-    if (!strcmp(who, other) && fabsf(freq - r->hz[i]) < 50) return 1;   /* further off: a DXpedition's other stream */
+    if (!strcmp(who, other) && fabsf(freq - r->hz[i]) < r->width) return 1;   /* further off: a DXpedition's other stream */
   }
   return 0;
 }
@@ -164,6 +165,7 @@ static void begin(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb, vo
   known(o->mycall);
   known(o->hiscall);
   memset(&run, 0, sizeof run);
+  run.width = ft8d_modes[o->mode].width;
   run.cb = cb;
   run.ctx = ctx;
 }
@@ -182,6 +184,7 @@ int ft8d_decode_late(const int16_t *wave, int n, const ft8d_opts *o, ft8d_cb cb,
   pthread_mutex_lock(&lock);
   load(wave, n);
   int before = run.n;
+  run.width = ft8d_modes[o->mode].width;
   run.cb = cb;
   run.ctx = ctx;
   wsx_decode_late(slot, &prm, on_decode, &run);

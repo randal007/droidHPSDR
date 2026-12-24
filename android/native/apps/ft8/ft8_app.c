@@ -68,7 +68,7 @@ static int opts_set;
 static char save_dir[256];
 
 #define Q 1000
-static struct { uint64_t n; int slot; double t; ft8d_msg m; char note[96]; } q[Q];   /* t: when it was decoded (wall clock); note: ft8_tx.c's, in the place of m.text */
+static struct { uint64_t n; int slot, mode; double t; ft8d_msg m; char note[96]; } q[Q];   /* t: when it was decoded (wall clock); note: ft8_tx.c's, in the place of m.text */
 static uint64_t q_n;
 static unsigned slots_done;
 static int last_count, last_ms;
@@ -94,13 +94,14 @@ void droid_ft8_save_slots(const char *dir) {
   pthread_mutex_unlock(&q_lock);
 }
 
-typedef struct { int hhmmss; int64_t start;  int mode; } slot_id;
+typedef struct { int hhmmss; int64_t start; int mode; } slot_id;
 
-static void put(int hhmmss, const ft8d_msg *m, const char *note) {
+static void put(int hhmmss, int md, const ft8d_msg *m, const char *note) {
   pthread_mutex_lock(&q_lock);
   uint64_t n = ++q_n;
   q[n % Q].n = n;
   q[n % Q].slot = hhmmss;
+  q[n % Q].mode = md;
   q[n % Q].t = wall();
   q[n % Q].m = *m;
   snprintf(q[n % Q].note, sizeof q[0].note, "%s", note);
@@ -110,7 +111,7 @@ static void put(int hhmmss, const ft8d_msg *m, const char *note) {
 static void got(void *ctx, const ft8d_msg *m) {
   const slot_id *s = ctx;
   if (s->mode != atomic_load(&mode)) return;   /* switched meanwhile */
-  put(s->hhmmss, m, "");
+  put(s->hhmmss, s->mode, m, "");
   droid_log("%s %06d %3d %4.1f %4.0f %s%s", ft8d_modes[s->mode].name, s->hhmmss, m->snr, m->dt, m->freq, m->text, m->ap ? " a" : "");
   droid_ft8_tx_heard(s->start, (int)lrintf(m->freq), m->snr, m->text);
 }
@@ -124,7 +125,7 @@ static int clock_of(int64_t t) {
 
 void droid_ft8_note(int what, int64_t t, int hz, const char *text) {
   ft8d_msg m = { .freq = hz, .ap = what };
-  put(clock_of(t), &m, text);
+  put(clock_of(t), atomic_load(&mode), &m, text);
 }
 
 uint64_t droid_ft8_lines(uint64_t after, char *buf, int size) {
@@ -137,8 +138,8 @@ uint64_t droid_ft8_lines(uint64_t after, char *buf, int size) {
   for (uint64_t n = first; n <= q_n; n++) {
     char line[192];
     const ft8d_msg *m = &q[n % Q].m;
-    int k = snprintf(line, sizeof line, "%llu\t%06d\t%d\t%.1f\t%.0f\t%s\t%d\n", (unsigned long long)n, q[n % Q].slot,
-                     m->snr, m->dt, m->freq, m->ap < 0 ? q[n % Q].note : m->text, m->ap);
+    int k = snprintf(line, sizeof line, "%llu\t%06d\t%d\t%.1f\t%.0f\t%s\t%d\t%s\n", (unsigned long long)n, q[n % Q].slot,
+                     m->snr, m->dt, m->freq, m->ap < 0 ? q[n % Q].note : m->text, m->ap, ft8d_modes[q[n % Q].mode].name);
     if (used + k >= size) break;
     memcpy(buf + used, line, (size_t)k + 1);
     used += k;

@@ -190,7 +190,7 @@ complete it, and then we'll test it"; no picture round, the chat is A6):
   to the real one); `tools/wspr/build.sh --band` makes a radio simulator with a WSPR band.
 
 **All the rest, from 2026-12-23** (Randal: "complete every single app one at a time ... all the features that we have for those apps in that program
-should come here"; no pictures, SWR scan last and only researched). How they're built: BUILDING-AN-APP.md. LINK_PROTO 13 has one channel for all of them.
+should come here"; no pictures, SWR scan last and only researched). How they're built: BUILDING-AN-APP.md. LINK_PROTO 14 has one channel for all of them.
 
 **PSK31, RTTY and Olivia, built 2026-12-23**, one screen for the three (`TextApp.kt`, `TextScreen.kt`), the contact shared, so changing mode keeps it:
 - **Engine:** OpenX6100's PSK31 and Olivia coders, untouched (`third_party/openx6100-text/`); `apps/text/` around them. RTTY's receiver is ours
