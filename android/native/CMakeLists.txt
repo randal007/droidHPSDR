@@ -160,7 +160,7 @@ add_library(droidhpsdr SHARED
   apps/rade/rade_mode.c apps/rade/rade_voice.c   # RADE V1 and V2, FreeDV's digital voice: as modes of the radio; the voice itself
   ${FDVTEXT}/pipeline/rade_text.cpp ${FDVTEXT}/pipeline/ldpc_decode.cpp ${FDVTEXT}/pipeline/ldpc_encode.cpp   # third_party/freedv-text, untouched: the callsign with it
   ${DEPS}/rade/rade.o            # android/deps/build-rade.sh
-  apps/finder/finder_app.c apps/finder/finder.c   # the mode finder: everything received, on a thread of its own; its engine
+  apps/finder/finder_app.c apps/finder/finder.c apps/finder/finder_wide.c   # the mode finder: everything received, on a thread of its own; its engine
   apps/wspr/wspr_app.c           # the WSPR app: two-minute slots, decoded
   apps/wspr/wspr_tx.c            #     its beacon, keyed through transmit.c
   ${OXWSPR}/wspr_encode.c ${OXWSPR}/wspr_demod.c ${OXWSPR}/wspr_fano.c   # third_party/openx6100-wspr, untouched
@@ -179,7 +179,7 @@ set_source_files_properties(apps/ft8/ft4_wsjtx.c ${FT8Q}/components/ft8_lib/ft8/
   PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2")
 set_source_files_properties(${FDVTEXT}/pipeline/rade_text.cpp ${FDVTEXT}/pipeline/ldpc_decode.cpp ${FDVTEXT}/pipeline/ldpc_encode.cpp PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/rade/standin/util")
 set_source_files_properties(apps/rade/rade_voice.c PROPERTIES COMPILE_OPTIONS "-O2")
-set_source_files_properties(apps/finder/finder.c PROPERTIES COMPILE_OPTIONS "-O3;-fopenmp-simd")
+set_source_files_properties(apps/finder/finder.c apps/finder/finder_wide.c PROPERTIES COMPILE_OPTIONS "-O3;-fopenmp-simd")
 set_source_files_properties(${DEPS}/rade/rade.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 # apps/text/standin: headers in place of OpenX6100's own, for its files only
 set_source_files_properties(${OXTEXT} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-iquote;${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin")

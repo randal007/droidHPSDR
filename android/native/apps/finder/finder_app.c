@@ -73,8 +73,11 @@ static void write_down(finder *f) {
   int n = f ? fnd_list(f, s, MOST) : 0;
   size_t l = 0;
   t[0] = 0;
-  for (int i = 0; i < n && l + 100 < sizeof t; i++)
-    l += (size_t)snprintf(t + l, sizeof t - l, "%s\t%s\t%d\t%.0f\t%.0f\t%.0f\n", fnd_name(s[i].mode), s[i].kind, fnd_sure(&s[i]), s[i].lo, s[i].hi, s[i].hz);
+  for (int i = 0; i < n && l + 100 < sizeof t; i++) {
+    const char *name = fnd_name(s[i].mode), *kind = s[i].kind;
+    if (!*name) { name = kind; kind = ""; }     /* one only its RSID names */
+    l += (size_t)snprintf(t + l, sizeof t - l, "%s\t%s\t%d\t%.0f\t%.0f\t%.0f\n", name, kind, fnd_sure(&s[i]), s[i].lo, s[i].hi, s[i].hz);
+  }
   pthread_mutex_lock(&text_lock);
   memcpy(text, t, l + 1);
   pthread_mutex_unlock(&text_lock);
@@ -101,6 +104,7 @@ static void *run(void *arg) {
         atomic_store(&tail, t + 1);
         did = 1;
       }
+      if (did) { struct timespec u; clock_gettime(CLOCK_REALTIME, &u); fnd_clock(f, (double)u.tv_sec + (double)u.tv_nsec * 1e-9); }      /* WSPR's overs go by it */
       int looked = did && fnd_work(f);
       if (mono() - told > 1) { told = mono(); write_down(f); }
       if (!looked) usleep(40000);

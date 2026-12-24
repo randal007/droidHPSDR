@@ -127,10 +127,44 @@ static void voice(double hz, double db) {      /* speech in upper sideband on hz
   }
 }
 
+/* OFDM: Nc carriers R Hz apart, each symbol with its last guard seconds sent first */
+static void ofdmmod(double hz, double db, int nc, double R, double guard, double on, double every) {
+  double T = 1 / R + guard, amp = pow(10, db / 20) / sqrt(nc), ph[100] = { 0 }; long s = -1;
+  for (long i = 0; i < total; i++) {
+    double t = (double)i / fs; if (every > 0 && fmod(t, every) > on) continue;
+    long q = (long)(t / T); if (q != s) { s = q; for (int c = 0; c < nc; c++) ph[c] = M_PI / 2 * (rnd() & 3); }
+    double u = t - q * T - guard, x = 0, y = 0;
+    for (int c = 0; c < nc; c++) { double p = 2 * M_PI * (c - (nc - 1) / 2.0) * R * u + ph[c]; x += cos(p); y += sin(p); }
+    double w = fmod((hz - hz0) * t, 1) * 2 * M_PI, C = cos(w), S = sin(w);
+    iq[2 * i] += (float)(amp * (x * C - y * S)); iq[2 * i + 1] += (float)(amp * (x * S + y * C));
+  }
+}
+static void hopmod(double hz, double db, double wide, double on, double every) {   /* VARA's control frames */
+  osc o = start(hz, db); long s = -1; int k = 0, half = (int)(wide / 2 / 23.4375);
+  for (long i = 0; i < total; i++) { double t = (double)i / fs; int up = fmod(t, every) < on; long q = (long)(fmod(t, every) * 48000 / 2048) + (long)(t / every) * 1000; if (q != s) { s = q; k = (int)(rnd() % (unsigned)(2 * half + 1)) - half; } put(&o, i, k * 23.4375, up); }
+}
+static const uint8_t WS[162] = { 1,1,0,0,0,0,0,0,1,0,0,0,1,1,1,0,0,0,1,0,0,1,0,1,1,1,1,0,0,0,0,0,0,0,1,0,0,1,0,1,0,0,0,0,0,0,1,0,1,1,0,0,1,1,0,1,0,0,0,1,1,0,1,0,0,0,0,1,1,0,1,0,1,0,1,0,1,0,0,1,0,0,1,0,
+  1,1,0,0,0,1,1,0,1,0,1,0,0,0,1,0,0,0,0,0,1,0,0,1,0,0,1,1,1,0,1,1,0,0,1,1,0,1,0,0,0,1,1,1,0,0,0,0,0,1,0,1,0,0,1,1,0,0,0,0,0,0,0,1,1,0,1,0,1,1,0,0,0,1,1,0,0,0 };
+static double utc0;                            /* the band's beginning, seconds of the day; 0 = not told */
+static void wspr(double hz, double db) { int t[162]; for (int i = 0; i < 162; i++) t[i] = WS[i] + 2 * (int)(rnd() & 1); fsk(hz, db, t, 162, 8192 / 12000., 12000 / 8192., 1.3 - fmod(utc0, 120)); }
+static void jtty(double hz, double db, double t0, int frames) { static const int S[13] = { 0, 2, 2, 3, 0, 0, 3, 2, 1, 3, 1, 2, 0 }; int t[59 * 8]; for (int i = 0; i < 59 * frames; i++) t[i] = i % 59 < 13 ? S[i % 59] : (int)(rnd() & 3); fsk(hz, db, t, 59 * frames, .032, 31.25, t0); }
+/* the burst of fldigi's Olivia 8/250 (69) as its own Encode() makes it; hz: the middle */
+static void rsid(double hz, double db, int id, double t0) {
+  static const int SQ1[12] = { 2, 4, 8, 9, 11, 15, 7, 14, 5, 10, 13, 3 };
+  int w[15] = { id >> 8, id >> 4 & 15, id & 15 };
+  for (int i = 0; i < 12; i++) { for (int j = 14; j >= 0; j--) { int a = w[j], b = SQ1[i], p = 0; for (int k = 0; k < 4; k++) { if (b >> k & 1) p ^= a << k; } for (int k = 7; k > 3; k--) if (p >> k & 1) p ^= 0x19 << (k - 4); w[j] = (j ? w[j - 1] : 0) ^ p; } }
+  fsk(hz - 7.5 * 11025 / 1024, db, w, 15, 1024 / 11025., 11025 / 1024., t0);
+}
+static void sstvmod(double hz, double db, double line, double sync) {              /* hz: the dial, upper sideband; a picture of chance */
+  osc o = start(hz, db); double f = 1500, want = 1500;
+  for (long i = 0; i < total; i++) { double t = fmod((double)i / fs, line); if (i % (fs / 400) == 0) want = uni() < .1 ? 1500 + 800 * uni() : want; f += ((t < sync ? 1200 : t < sync + .002 ? 1500 : want) - f) / (fs * .0003); put(&o, i, f, 1); }
+}
+
 static double cpu, slowest;
 static int run(fnd_sig *l, int max, finder *f) {              /* the band through the finder, a tenth of a second at a time */
   int n = fs / 10, own = !f;
   if (own) f = fnd_new();
+  if (utc0 > 0) fnd_clock(f, utc0);
   memset(fnd_best, 0, sizeof(float) * 12);
   cpu = slowest = 0;
   for (long i = 0; i + n <= total; i += n) {
@@ -163,6 +197,9 @@ int main(int c, char **v) {
     rttymod(14084300, 12, 45.45, 170); rttymod(14086730, 10, 45.45, 170);
     mfsk(14090200, 10, 16, 1 / 15.625, 15.625, 0); hellmod(14092800, 14);
     cw(14040400, 8, 18, .1); cw(14041530, 12, 28, .2); cw(14043000, 20, 35, .1); cw(14062000, 10, 22, .1);
+    ofdmmod(14101500, 12, 14, 62.5, .004, 0, 0); sstvmod(14106000, 15, .42822, .009); hopmod(14113500, 10, 500, .8, 3);
+    for (int i = 0; i < 6; i++) jtty(14088500, 4, 1 + 10 * i, 3);
+    for (int i = 0; i < 3; i++) rsid(14097500, 6, 143, 5 + 20 * i);
     FILE *o = fopen(getenv("MAKE"), "wb");
     int ok = o && fwrite(iq, 8, (size_t)total, o) == (size_t)total;
     if (o) fclose(o);
@@ -190,16 +227,18 @@ int main(int c, char **v) {
   ck("...and nothing else", n == 14, say(l, n));
 
 modes:;
-  static const char *K[] = { "CW 22 wpm", "PSK31", "PSK63", "PSK125", "RTTY", "FT8", "FT4", "JS8", "JS8 fast", "JS8 turbo", "FT2", "Hell", "MFSK16", "MFSK8", "Olivia 8/250", "Olivia 4/250", "DominoEX11", "DominoEX22", "Olivia 32/1000", "Olivia 16/1000" };
-  static const int KM[] = { FND_CW, FND_PSK31, FND_PSK63, FND_PSK125, FND_RTTY, FND_FT8, FND_FT4, FND_JS8, FND_JS8, FND_JS8, FND_FT2, FND_HELL, FND_MFSK, FND_MFSK, FND_OLIVIA, FND_OLIVIA, FND_DOMINO, FND_DOMINO, FND_OLIVIA, FND_OLIVIA };
-  static const int NEED[] = { -3, -7, -4, -1, -3, -15, -11, -15, -13, -10, -8, 3, -4, -6, -3, -1, -5, -2, 0, -1 };       /* dB: from here on half of them at least */
+  static const char *K[] = { "CW 22 wpm", "PSK31", "PSK63", "PSK125", "RTTY", "FT8", "FT4", "JS8", "JS8 fast", "JS8 turbo", "FT2", "Hell", "MFSK16", "MFSK8", "Olivia 8/250", "Olivia 4/250", "DominoEX11", "DominoEX22", "Olivia 32/1000", "Olivia 16/1000", "Olivia 64/2000",
+    "VARA 2300", "VARA 500", "VARA 2300 control", "VARA 500 control", "RADE V1", "RADE V2", "SSTV Scottie 1", "SSTV Martin 1", "SSTV Robot 36", "SSTV PD120", "JTTY", "WSPR", "RSID" };
+  static const int KM[] = { FND_CW, FND_PSK31, FND_PSK63, FND_PSK125, FND_RTTY, FND_FT8, FND_FT4, FND_JS8, FND_JS8, FND_JS8, FND_FT2, FND_HELL, FND_MFSK, FND_MFSK, FND_OLIVIA, FND_OLIVIA, FND_DOMINO, FND_DOMINO, FND_OLIVIA, FND_OLIVIA, FND_OLIVIA,
+    FND_VARA, FND_VARA, FND_VARA, FND_VARA, FND_RADE, FND_RADE, FND_SSTV, FND_SSTV, FND_SSTV, FND_SSTV, FND_JTTY, FND_WSPR, FND_OTHER };
+  static const int NEED[] = { -3, -7, -4, -1, -3, -15, -11, -15, -13, -10, -8, 3, -4, -6, -3, -1, -5, -2, 0, -1, 3, 0, -3, 5, 0, 0, 0, 6, 6, 6, 6, -8, -20, -8 };       /* dB: from here on half of them at least */
   fs = 48000;
-  for (int k = 0; k < 20; k++) if (only < 0 || only == k) for (int fa = 0; fa < 2; fa++) {
+  for (int k = 0; k < 34; k++) if (only < 0 || only == k) for (int fa = 0; fa < 2; fa++) {
     char s[200] = ""; int ok = 1;
     for (int d = -6; d <= 6; d += 3) {
       char oops[40] = ""; int db = NEED[k] + d, got = 0, wrong = 0, runs = quick ? 1 : 3;
       for (int r = 0; r < runs; r++) {
-        fading = 0; band(32, 1); fading = fa;
+        fading = 0; band(KM[k] == FND_DOMINO ? 64 : 32, 1); fading = fa;       /* DominoEX is looked at twice */
         double at[4];
         for (int i = 0; i < 4; i++) {
           double hz = at[i] = 14064000 + i * 9000 + 2000 * uni();
@@ -207,15 +246,19 @@ modes:;
             case 5: ft8(hz, db, 1.5, 0); ft8(hz, db, 16.5, 0); break; case 6: for (int q = 0; q < 4; q++) ft4(hz, db, 1 + 7.5 * q, .048); break; case 7: ft8(hz, db, 1.5, 1); ft8(hz, db, 16.5, 1); break;
             case 8: for (int q = 0; q < 3; q++) ft8(hz, db, 1 + 10 * q, 2); break; case 9: for (int q = 0; q < 5; q++) ft8(hz, db, 1 + 6 * q, 3); break; case 10: for (int q = 0; q < 8; q++) ft4(hz, db, 1 + 3.75 * q, .024); break; case 11: hellmod(hz, db); break;
             case 12: mfsk(hz, db, 16, .064, 15.625, 0); break; case 13: mfsk(hz, db, 32, .128, 7.8125, 0); break; case 14: mfsk(hz, db, 8, .032, 31.25, 0); break; case 15: mfsk(hz, db, 4, .016, 62.5, 0); break;
+            case 20: mfsk(hz, db, 64, .032, 31.25, 0); break; case 21: ofdmmod(hz, db, 49, 46.875, .128 / 48, 3, 4.5); break; case 22: ofdmmod(hz, db, 11, 46.875, .128 / 48, 3, 4.5); break;
+            case 23: hopmod(hz, db, 2300, .8, 5); break; case 24: hopmod(hz, db, 500, .8, 3); break; case 25: ofdmmod(hz, db, 30, 50, .004, 0, 0); break; case 26: ofdmmod(hz, db, 14, 62.5, .004, 0, 0); break;
+            case 27: sstvmod(hz, db, .42822, .009); break; case 28: sstvmod(hz, db, .446446, .004862); break; case 29: sstvmod(hz, db, .15, .009); break; case 30: sstvmod(hz, db, .50848, .02); break;
+            case 31: jtty(hz, db, 2 + 4 * i, 3); jtty(hz, db, 14 + 4 * i, 2); break; case 32: utc0 = 86400 + 30 + 60 * r; wspr(hz, db); break; case 33: rsid(hz, db, 143, 3 + 6 * i); break;
             case 18: mfsk(hz, db, 32, .032, 31.25, 0); break; case 19: mfsk(hz, db, 16, .016, 62.5, 0); break;
             case 16: mfsk(hz, db, 18, 1 / 10.766, 10.766, 1); break; default: mfsk(hz, db, 18, 1 / 21.533, 21.533, 1); }
         }
         n = run(l, 256, NULL);
-        for (int i = 0; i < 4; i++) got += has(l, n, KM[k], at[i], 12);
-        const char *sort = KM[k] == FND_OLIVIA ? strrchr(K[k], ' ') + 1 : "";
+        for (int i = 0; i < 4; i++) got += has(l, n, KM[k], at[i], KM[k] == FND_VARA ? 500 : KM[k] == FND_RADE || KM[k] == FND_SSTV ? 60 : 12);
+        const char *sort = KM[k] == FND_OLIVIA && k != 20 ? strrchr(K[k], ' ') + 1 : "";
         for (int i = 0; i < n; i++) if (l[i].mode != KM[k] || (*sort && strcmp(sort, l[i].kind))) { wrong++; snprintf(oops, sizeof oops, " %s%s", fnd_name(l[i].mode), l[i].kind); }
       }
-      fading = 0;
+      fading = 0; utc0 = 0;
       sprintf(s + strlen(s), "%s%d dB: %d %%%s", d > -6 ? ", " : "", db, got * 25 / runs, wrong ? oops : "");
       if ((d >= (fa ? 3 : 0) && got * 25 / runs < (fa ? 25 : 50)) || wrong) ok = 0;
     }

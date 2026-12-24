@@ -76,6 +76,13 @@ internal object Finder {
             else -> ""
         }
         if (why.isNotEmpty() || app == null) { Tx.note.value = why to System.currentTimeMillis(); return }
+        if (h.name == "RADE") {
+            val m = if (h.kind == "V1") Modes.RADE1 else Modes.RADE2
+            if (!Radio.running) { Tx.note.value = "Start the radio first" to System.currentTimeMillis(); return }
+            if (st.shown != m) Radio.setMode(m)
+            Radio.tune(FinderText.rade(h.hz).toDouble(), exact = true)
+            return
+        }
         if (app.isEmpty()) {
             if (st.shown != Modes.CWU && st.shown != Modes.CWL) Radio.setMode(Modes.CWU)
             Radio.tune(h.hz.toDouble(), exact = true)
@@ -85,10 +92,13 @@ internal object Finder {
             "ft8" -> { val m = Ft8Mode.valueOf(h.name); Ft8.setMode(m); m.freqs.map { it.second } }
             "js8" -> Js8.FREQS.map { it.hz } + Js8.GHOSTNET.map { it.hz }
             "psk", "rtty", "oli" -> TextKind.entries.first { it.id == app }.bands(Radio.region.value).map { it.second }
+            "jtty" -> JttyText.BANDS.map { it.second }
+            "sstv" -> SstvText.bands(Radio.region.value).map { it.second }
             else -> emptyList()
         }
         if (app != "wspr") {                       // WSPR has one place on each band, and its app goes there
-            val a = FinderText.aim(h, dials)
+            val a = if (app == "sstv") FinderText.sstv(h, dials) else FinderText.aim(h, dials)
+            if (app == "sstv") Sstv.aim(h.kind.endsWith("LSB"), a.dial)
             TextKind.entries.firstOrNull { it.id == app }?.let { k ->
                 val m = Digi.modes.getValue(k)
                 var o = m.opts.value.copy(hz = a.audio)
@@ -153,6 +163,9 @@ internal object Finder {
         "JS8" -> Color(0xFFFF9C5A)
         "PSK31" -> Color(0xFF5AD1FF)
         "RTTY" -> Color(0xFFFF6F91)
+        "RADE" -> Color(0xFF7FA8FF)
+        "SSTV" -> Color(0xFFFF8AE0)
+        "JTTY" -> Color(0xFFFFB3A0)
         "Olivia" -> Color(0xFFC58CFF)
         else -> Color(0xFFF2F27A)
     }

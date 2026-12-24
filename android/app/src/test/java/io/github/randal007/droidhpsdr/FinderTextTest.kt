@@ -14,6 +14,10 @@ fun main() {
     check(FinderText.rtty("45/170r") == Triple(45.45, 170, true) && FinderText.rtty("75/450") == Triple(75.0, 450, false) && FinderText.rtty("") == null, "RTTY's kind")
     check(FinderText.app(h("CW", 1)) == "" && FinderText.app(h("Hell", 1)) == null && FinderText.app(h("PSK63", 1)) == null && FinderText.app(h("Olivia", 1, kind = "8/250")) == "oli" && FinderText.app(h("Olivia", 1, kind = "8/1000")) == null, "which app")
 
+    check(FinderText.app(h("JTTY", 1)) == "jtty" && FinderText.app(h("SSTV", 1, kind = "Scottie 2")) == "sstv" && FinderText.app(h("RADE", 1, kind = "V2")) == "" && FinderText.app(h("VARA", 1, kind = "500")) == null && h("RADE", 1, kind = "V1").label == "RADE V1", "the newer ones")
+    check(FinderText.rade(14_237_535) == 14_236_000L && FinderText.rade(14_237_462) == 14_236_000L && FinderText.rade(14_237_620) == 14_236_100L, "RADE's dial")
+    check(FinderText.sstv(h("SSTV", 14_230_013), listOf(14_230_000)).dial == 14_230_000L && FinderText.sstv(h("SSTV", 14_231_813), listOf(14_230_000)).dial == 14_231_810L, "SSTV's dial")
+
     // where to
     check(FinderText.aim(l[0], listOf(7_074_000, 14_074_000)) == FinderAim(14_074_000, 0), "FT8 in its place")
     check(FinderText.aim(Heard("FT8", "", true, 14_073_950, 14_077_150, 14_073_950), listOf(14_074_000)).dial == 14_074_000L, "...also with stations a little outside")

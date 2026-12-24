@@ -21,7 +21,8 @@ def line(t=60):
 def cmd(*s): app.stdin.write('\n'.join(s)+'\n'); app.stdin.flush()
 def get(): cmd('fget 0 0'); return [(f[0],f[1],int(f[3]),int(f[4]),int(f[5])) for f in (x.split('|') for x in line().split('~')) if len(f)>5]
 WANT=[('FT8','',14074410,12),('JS8','',14078900,12),('PSK31','',14070950,4),('PSK63','',14072400,4),('RTTY','45/170',14084300,8),('RTTY','45/170',14086730,8),('MFSK','16',14090200,20),('Olivia','8/250',14071500,20),
-      ('Hell','',14092800,30),('CW','',14040400,6),('CW','',14041530,6),('CW','',14043000,6),('CW','',14062000,6)]
+      ('Hell','',14092800,30),('CW','',14040400,6),('CW','',14041530,6),('CW','',14043000,6),('CW','',14062000,6),
+      ('RADE','V2',14101500,60),('SSTV','Scottie 1',14106000,15),('VARA','500',14113500,150),('JTTY','',14088500,12),('THOR 11','',14097500,20)]
 def there(l,w,off=0): return any(n==w[0] and (k==w[1]) and abs(hz-w[2])<=w[3]+off for n,k,a,b,hz in l)
 def short(l): return [f'{n}{k}@{(hz-14000000)/1000:.2f}' for n,k,a,b,hz in l]
 def wait(t,want,f=lambda l,w: there(l,w)):
@@ -31,7 +32,7 @@ def wait(t,want,f=lambda l,w: there(l,w)):
         if all(f(l,w) for w in want): return l
         time.sleep(1)
     return l
-near=[w for w in WANT if 14070000<w[2]<14093000]
+near=[w for w in WANT if 14070000<w[2]<14115000]
 try:
     l=line(); ck('radio starts',l.startswith('start 0'),l)
     def meter():

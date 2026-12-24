@@ -9,6 +9,7 @@ internal data class Heard(val name: String, val kind: String, val sure: Boolean,
     val label: String get() = when {
         name == "Olivia" && kind.isNotEmpty() -> "Olivia $kind"
         name == "MFSK" -> "MFSK$kind"
+        name == "RADE" -> "RADE $kind"
         else -> name
     } + if (sure) "" else "?"
 }
@@ -28,13 +29,15 @@ internal object FinderText {
         if (f.size < 6) null else Heard(f[0], f[1], f[2] == "1", f[3].toLongOrNull() ?: return@mapNotNull null, f[4].toLongOrNull() ?: return@mapNotNull null, f[5].toLongOrNull() ?: return@mapNotNull null)
     }
 
-    /** The key of the app in the Apps box that works with it, "" = a mode of the radio (CW), null = none yet. */
+    /** The key of the app in the Apps box that works with it, "" = a mode of the radio (CW, RADE), null = none yet. */
     fun app(h: Heard): String? = when (h.name) {
-        "CW" -> ""
+        "CW", "RADE" -> ""
         "FT8", "FT4", "FT2" -> "ft8"
         "JS8" -> "js8"
         "WSPR" -> "wspr"
         "PSK31" -> "psk"
+        "JTTY" -> "jtty"
+        "SSTV" -> "sstv"
         "RTTY" -> "rtty"
         "Olivia" -> if (h.kind in OLIVIA) "oli" else null
         else -> null
@@ -46,6 +49,15 @@ internal object FinderText {
         val m = Regex("(\\d+)/(\\d+)(r?)").matchEntire(kind) ?: return null
         return Triple(if (m.groupValues[1] == "45") 45.45 else m.groupValues[1].toDouble(), m.groupValues[2].toInt(), m.groupValues[3].isNotEmpty())
     }
+
+    /** RADE's dial, 1500 Hz under its middle: that's measured to 40 Hz or so, and people use whole and half kHz. */
+    fun rade(mid: Long): Long {
+        val d = mid - 1500
+        val round = (d + 250) / 500 * 500
+        return if (abs(d - round) <= 60) round else (d + 25) / 50 * 50
+    }
+    /** SSTV's hz is the dial, from its sync tone. */
+    fun sstv(h: Heard, dials: List<Long>): FinderAim = FinderAim(dials.firstOrNull { abs(it - h.hz) <= 20 } ?: ((h.hz + 5) / 10 * 10), 0)
 
     /** On the upper sideband, 0 to 3000 Hz: a dial the app uses anyway if the signal is well inside, else one of our own. */
     fun aim(h: Heard, dials: List<Long>): FinderAim {

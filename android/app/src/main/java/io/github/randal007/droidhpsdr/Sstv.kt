@@ -113,6 +113,9 @@ internal object Sstv {
     private var byHand = 0
     private var side = 0
     private fun modeAt(hz: Long): Int = if (byHand != 0) byHand else if (SstvText.lower(hz)) Modes.DIGL else Modes.DIGU
+    private var aimed = 0
+    /** Before it opens: the sideband of what the mode finder heard, if it isn't the usual one there. */
+    fun aim(lsb: Boolean, dial: Long) { aimed = if (lsb == SstvText.lower(dial)) 0 else if (lsb) Modes.DIGL else Modes.DIGU }
     fun flip() {
         if (state.tx != 0) { say("Stop sending first"); return }
         byHand = if (Radio.status.value.mode == Modes.DIGL) Modes.DIGU else Modes.DIGL
@@ -146,7 +149,7 @@ internal object Sstv {
         if (open) return
         open = true
         side = 0
-        byHand = 0
+        byHand = aimed; aimed = 0
         begin()
         AppRadio.open(near = 10_000, mode = ::modeAt, own = "sstv") { SstvText.bands(Radio.region.value).map { it.second } }
     }

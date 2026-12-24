@@ -1491,6 +1491,10 @@ private fun AboutSheet() {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "The mode finder is ours; RSID's list of modes is from fldigi by Dave Freese W1HKJ, Stelios Bounanos M0GLD and John Douyere VK2ETA, GPLv3; RSID is by Patrick Lindecker F6CTE.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "JTTY: the coder, the receiver and the contest rules from OpenX6100 by Kris SP2KMO, GPLv3, after the WSJT-X team's description of their mode.",
         color = Dim, fontSize = 10.5.sp,
     )
