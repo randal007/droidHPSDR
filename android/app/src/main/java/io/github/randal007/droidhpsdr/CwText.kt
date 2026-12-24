@@ -37,8 +37,10 @@ internal class CwStore(private val ask: (String) -> Unit) {
     private var run = ""
     private val next = LinkedHashMap<String, Long>()
     private val filed = LinkedHashMap<String, Long>()
-    /** How far it has come, to be kept, and given back at the next start of the app. */
-    fun place() = (filed + next).entries.toList().takeLast(7).joinToString(",") { "${it.key}:${it.value}" }
+    /** The number of the piece [onText] is told of. */
+    var nr = 0L; private set
+    /** How far it has come, to be kept, and given back at the next start of the app. [open]: what isn't in the file yet, run to piece. The run used last is last. */
+    fun place(open: Map<String, Long> = emptyMap()) = ((filed - next.keys) + next).entries.toList().takeLast(7).joinToString(",") { "${it.key}:${minOf(it.value, open[it.key] ?: it.value)}" }
     fun place(t: String) { for (r in t.split(',')) r.split(':').let { if (it.size == 2) filed[it[0]] = it[1].toLongOrNull() ?: 0 } }
     private var caughtUp = false
     private var askedAt = 0L
@@ -121,6 +123,7 @@ internal class CwStore(private val ask: (String) -> Unit) {
         // it comes out of the tail: that says so itself a moment later
         if (st.tail.startsWith(t)) { st.tail = st.tail.drop(t.length); st.tailSure = st.tailSure.drop(t.length) } else { st.tail = ""; st.tailSure = "" }
         CwText.sender(st.lines)?.let { st.call = it }
+        this.nr = nr
         if (nr >= (filed[f[1]] ?: 0)) onText(st, l, from)
     }
     companion object { const val PAUSE = 14_000L; const val MOST = 40 }

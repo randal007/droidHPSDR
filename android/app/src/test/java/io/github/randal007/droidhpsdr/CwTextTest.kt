@@ -57,6 +57,9 @@ fun main() {
     again.place("z:9,b:2"); check(again.place() == "z:9,b:2", "the place isn't lost before anything came: ${again.place()}")
     again.begin(T); for ((i, w) in listOf("CQ ", "DE ", "K1ABC ").withIndex()) again.line(t("b", i, 1, w).split('\t'), T); again.line("n\tb\t3".split('\t'), T)
     check(again.stations.single().size == 12 && file.toString() == "K1ABC ", "only what's new goes into the file: '$file'"); check(again.place() == "z:9,b:3", "how far: ${again.place()}")
+    check(again.place(mapOf("b" to 1L)) == "z:9,b:1", "not past what isn't in the file yet: ${again.place(mapOf("b" to 1L))}")
+    val many = CwStore { }; many.place("s:5,p1:1,p2:1,p3:1,p4:1,p5:1,p6:1"); many.begin(T); many.line("n\tp7\t1".split('\t'), T); many.line("n\ts\t6".split('\t'), T)
+    check(many.place() == "p2:1,p3:1,p4:1,p5:1,p6:1,p7:1,s:6", "the one in use is never the one forgotten: ${many.place()}")
     println("CW reader's words: ${all - bad}/$all")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

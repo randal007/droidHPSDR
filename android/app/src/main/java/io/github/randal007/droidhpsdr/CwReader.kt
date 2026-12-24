@@ -53,7 +53,7 @@ internal object CwReader {
         file = File(ctx.filesDir, "cw.txt")
         opts.value = Opts(p.getInt("size", 1), p.getBoolean("line", false), p.getBoolean("keep", false))
         store.place(p.getString("place", "") ?: "")
-        store.onText = { st, l, from -> if (opts.value.keep) unsaved.getOrPut(st.key) { Part(l.at, l.hz) }.text.append(l.text.substring(from)) }
+        store.onText = { st, l, from -> if (opts.value.keep) unsaved.getOrPut(st.key) { Part(l.at, l.hz, store.nr) }.let { p -> l.text.substring(from).let { p.text.append(it); if (' ' in it) p.word = store.nr } } }
     }
     fun set(o: Opts) {
         if (opts.value.keep != o.keep) write(true)
@@ -112,7 +112,7 @@ internal object CwReader {
         store.stations.firstOrNull { it.main }?.let { lastMain = it.key }
         if (picking > 0) store.stations.firstOrNull { it.picked }?.let { if (shown != it.key) { shown = it.key; some = true }; if (ms - picking > 1200) picking = 0 }
         // the receiver has let go of the one picked (another band, out of the filter): so does the screen. One that was gone when it was tapped stays, to be read
-        if (shown != null && store.now?.sending == false) store.stations.firstOrNull { it.key == shown }.let { if (it?.picked == true) held = true else if (held) { shown = null; held = false; some = true } }
+        if (shown != null && store.now?.sending == false) store.stations.firstOrNull { it.key == shown }.let { if (it?.picked == true) held = true else if (held || it == null) { shown = null; held = false; some = true } }
         if (some || was !== store.now) version.intValue++
         write(false)
     }
@@ -173,11 +173,11 @@ internal object CwReader {
 
     // ---- the file
 
-    private class Part(var at: Long, val hz: Long, val text: StringBuilder = StringBuilder())
+    /** [nr]: the first piece in it; [word]: the one with its last space. */
+    private class Part(var at: Long, val hz: Long, var nr: Long, var word: Long = nr, val text: StringBuilder = StringBuilder())
     private val unsaved = LinkedHashMap<String, Part>()
     private fun write(all: Boolean) {
-        if (all) keepPlace()
-        if (unsaved.isEmpty()) return
+        if (unsaved.isEmpty()) { if (all) keepPlace(); return }
         val out = StringBuilder()
         val i = unsaved.entries.iterator()
         while (i.hasNext()) {
@@ -187,25 +187,28 @@ internal object CwReader {
                 val to = if (p.text.length < 300) -1 else p.text.lastIndexOf(' ')          // a long one in pieces, but whole words
                 if (to <= 0) continue
                 out.append(line(p, st, p.text.substring(0, to)))
-                p.text.delete(0, to + 1); p.at = st.last
+                p.text.delete(0, to + 1); p.at = st.last; p.nr = p.word
                 continue
             }
             if (p.text.isNotBlank()) out.append(line(p, st, p.text.toString()))
             i.remove()
         }
         val f = file ?: return
-        if (out.isNotEmpty()) keepPlace()
-        if (out.isNotEmpty()) disk.execute {
+        val to = place()
+        if (out.isEmpty()) { if (all) keepPlace() } else disk.execute {
             try {
                 if (f.length() > 4_000_000) File(f.path + ".tmp").let { t -> t.writeText(f.readText().takeLast(2_000_000).substringAfter('\n')); t.renameTo(f) }
                 f.appendText(out.toString())
+                keep(to)                                // only once it's in there
             } catch (e: IOException) { main.post { say("The text couldn't be kept: ${e.message}") } }
         }
     }
     private fun line(p: Part, st: CwStation?, t: String) = CwText.fileLine(UTC.format(Instant.ofEpochMilli(p.at).atZone(ZoneOffset.UTC)), p.hz, st?.call ?: "", t)
-    private fun keepPlace() { prefs?.edit()?.putString("place", store.place())?.apply() }
+    private fun place(): String = store.place(unsaved.entries.groupBy({ it.key.substringBeforeLast(':') }, { it.value.nr }).mapValues { it.value.min() })
+    private fun keep(place: String) { prefs?.edit()?.putString("place", place)?.apply() }
+    private fun keepPlace() { val to = place(); disk.execute { keep(to) } }      // after what's still being written
     fun kept(): File? = file?.takeIf { it.exists() }
-    fun forgetKept(done: () -> Unit) { unsaved.clear(); val f = file ?: return; disk.execute { f.delete(); main.post(done) } }
+    fun forgetKept(done: () -> Unit) { unsaved.clear(); val f = file ?: return; keepPlace(); disk.execute { f.delete(); main.post(done) } }
     /** All that a station sent, for sharing. */
     fun text(st: CwStation): String = st.lines.joinToString("") { CwText.fileLine(UTC.format(Instant.ofEpochMilli(it.at).atZone(ZoneOffset.UTC)), it.hz, st.call, it.text.toString()) }
 
