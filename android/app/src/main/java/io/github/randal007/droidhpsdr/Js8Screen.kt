@@ -62,6 +62,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -72,6 +76,9 @@ import kotlin.math.abs
 
 /** What's open over the JS8 screen. */
 internal enum class Js8Box { NONE, FREQ, TX, AUTO, INBOX, APRS, MORE, ASK, SAVED, STATION, SETTINGS, LOG, SORT }
+
+/** The waterfall's own part, clear, under the top bar. */
+private val STRIP = 56.dp
 
 private val Panel = Color(0xFF080D17)
 private val Mine = Color(0xFF0E3B31)
@@ -105,27 +112,35 @@ internal fun Js8Screen(close: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         })
+        // the waterfall runs on behind the lists and buttons (Randal, 2026-12-24, picture J1b: 30 % see-through)
+        val see = view == Js8.View.CHAT && !typing
+        if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
+            Waterfall(o, version, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().padding(top = STRIP).background(Color(0xFF060A12).copy(alpha = 0.7f)))
+        }
+        ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).then(if (typing) Modifier.imePadding() else Modifier)) {
             // the keyboard takes half the screen: only the chat stays above it
             if (!typing) TopBar(freq, now, running, version, close) { box = it }
             when (view) {
-                Js8.View.CHAT -> if (!typing) Waterfall(o, version, Modifier.fillMaxWidth().height(56.dp))
+                Js8.View.CHAT -> if (see) Spacer(Modifier.fillMaxWidth().height(STRIP))
                 Js8.View.MAP -> Js8Map(Modifier.weight(1f).fillMaxWidth(), true)
                 Js8.View.SPLIT -> if (!typing) Js8Map(Modifier.fillMaxWidth().height(124.dp), false)
             }
             if (view != Js8.View.MAP) Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (!typing) {
-                    Chats(Modifier.width(290.dp).fillMaxHeight().background(Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
-                    Box(Modifier.width(1.dp).fillMaxHeight().background(Color(0x12FFFFFF)))
+                    Chats(Modifier.width(336.dp).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF070B14)), version, now, chat) { box = Js8Box.SORT }
+                    Box(Modifier.width(1.dp).fillMaxHeight().background(if (see) Color(0x29FFFFFF) else Color(0x12FFFFFF)))
                 }
-                Column(Modifier.weight(1f).fillMaxHeight().background(Panel)) {
+                Column(Modifier.weight(1f).fillMaxHeight().background(if (see) Color.Transparent else Panel)) {
                     if (chat.isEmpty()) Activity(Modifier.weight(1f), version, o, now, typing) else Talk(Modifier.weight(1f), version, chat, now) { box = it }
                     Offers(version, chat)
-                    Strip(version, chat, o, now)
-                    Compose(chat) { box = it }
+                    Strip(version, chat, o, now, see)
+                    Compose(chat, see) { box = it }
                 }
             } else Strip(version, chat, o, now)
-            if (!typing) BottomRow(view, version) { box = it }
+            if (!typing) BottomRow(view, version, see) { box = it }
+        }
         }
         Js8Boxes(box, version, now) { box = it }
         AppAsk()
@@ -185,7 +200,7 @@ private fun Waterfall(o: Js8.Opts, version: Int, modifier: Modifier) {
         if (!o.marks) emptyList() else b.marks.map { WaterfallMark((it[0] - b.drift) / 1000.0, it[1].toInt(), Js8Text.SPEEDS[Js8Text.speedOf(it[2].toInt())].width,
             MARKS[it[3].toInt().coerceIn(0, 3)]) }
     }
-    AudioWaterfall(AudioWaterfallState.shared, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks,
+    AudioWaterfall(AudioWaterfallState.shared, modifier, txHz = o.hz, width = sp.width, slot = sp.period.toDouble(), shift = b.drift / 1000.0, marks = marks, strip = STRIP,
         onHold = { hz -> b.stations.values.filter { hz - it.hz in -10..Js8Text.SPEEDS[Js8Text.speedOf(it.submode)].width + 10 }.maxByOrNull { it.ms }?.let { Js8.pick(it.call, it.hz) } ?: Js8.say("No station was heard at $hz Hz") },
         onTap = { Js8.set(o.copy(hz = it - sp.width / 2)) })
 }
@@ -202,42 +217,48 @@ private fun Chats(modifier: Modifier, version: Int, now: Long, chat: String, sor
     val list = remember(version, by, Js8.ever, load, o.miles, Js8.me(), Js8.grid()) { Js8Stations.sorted(by) }
     val groups = remember(o.groups) { groupsOf(o) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().height(26.dp).clickable(onClick = sort).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Head("${list.count { it.s.now }.let { if (it == 1) "1 STATION" else "$it STATIONS" }}${if (Js8.ever) " · ALL TIME" else ""}")
-            Spacer(Modifier.weight(1f))
-            Text("${by.label} ▾", color = Acc, fontSize = 11.sp)
+        // everything, and your groups: always in sight
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (g in listOf("") + groups) Text(g.ifEmpty { "Everything" }, color = if (g == chat) Color(0xFF7BEFC4) else Dim, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(9.dp)).background(if (g == chat) Color(0xFF0E3B31) else Color(0x0EFFFFFF)).clickable { Js8.pick(g) }.padding(horizontal = 12.dp, vertical = 7.dp))
+        }
+        Row(Modifier.fillMaxWidth().height(22.dp).clickable(onClick = sort).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${list.count { it.s.now }}${if (Js8.ever) " · ALL TIME" else ""} · ${by.label} ▾", color = Acc, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            @Composable fun H(t: String, w: Dp) = Text(t, color = Dim, fontSize = 9.5.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(w))
+            H("SIGNAL", SIG); H("DISTANCE", DIST); H("HEARS YOU", HEARS); H("AGO", AGO)
         }
         LazyColumn(Modifier.fillMaxSize(), state = atTop(list.firstOrNull()?.s?.call ?: "")) {
-            item(key = "all") { ChatRow("✱", "Everything", "all that's heard here", "", 0, chat.isEmpty(), false) { Js8.pick("") } }
-            items(groups, key = { it }) { g ->
-                val last = Js8.book.rows.values.lastOrNull { it.to == g }
-                ChatRow("@", g, if (g == "@ALLCALL") "everyone on this frequency" else "your group", last?.let { Js8Text.ago(now + Js8.book.clock - it.ms) } ?: "", 0, chat == g, false) { Js8.pick(g) }
-            }
             items(list, key = { "s${it.s.call}" }) { e ->
                 val s = e.s
                 val worked = remember(s.call, logged) { Ft8Log.isWorked(s.call) }
-                val sub = listOf(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "",
-                    if (s.heardMe) "hears you${s.reported?.let { " ${Js8Text.db(it)}" } ?: ""}" else if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS gate" else "").filter { it.isNotEmpty() }.joinToString(" · ")
-                ChatRow("", s.call + if (worked) " ✓" else "", sub, Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call, !s.now, s.heardMe) { Js8.pick(s.call) }
+                StationRow(s, if (worked) " ✓" else "", e.km?.let { (if (e.approx) "≈" else "") + Js8.far(it) } ?: "", Js8Text.ago(now + Js8.book.clock - s.ms), Js8.unread(s.call), chat == s.call)
             }
         }
     }
 }
 
+private val SIG = 38.dp
+private val DIST = 74.dp
+private val HEARS = 56.dp
+private val AGO = 32.dp
+
+/** Green, yellow, orange: how well one is heard. */
+private fun strong(db: Int) = if (db >= -8) Color(0xFF6DF0A0) else if (db >= -15) Color(0xFFFFE07A) else Color(0xFFFFA26B)
+
+/** One station, a line of the table (picture J1): signal and distance big enough to read. */
 @Composable
-private fun ChatRow(badge: String, name: String, sub: String, time: String, unread: Int, on: Boolean, old: Boolean, hears: Boolean = false, tap: () -> Unit) {
-    // one line each: more of them on the screen; signal and distance big enough to read (Randal, 2026-12-24)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xFF0E3B31) else Color.Transparent)
-        .clickable(onClick = tap).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
-            if (badge.isNotEmpty()) Text(badge, color = Color(0xFF7BEFC4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            else Box(Modifier.size(7.dp).clip(CircleShape).background(if (hears) HearsC else Color(0xFF2A3854)))
+private fun StationRow(s: Js8Station, worked: String, far: String, ago: String, unread: Int, on: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 5.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Color(0xD90E3B31) else Color.Transparent)
+        .clickable { Js8.pick(s.call) }.padding(horizontal = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(s.call + worked, color = if (s.now) Txt else Dim, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Js8C).padding(horizontal = 6.dp))
         }
-        Text(name, color = if (old) Dim else Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(sub, color = if (old) Dim else Color(0xFFC3CEE0), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (unread > 0) Text("$unread", color = Color(0xFF04150E), fontSize = 9.5.sp, fontWeight = FontWeight.Bold,
-            modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(Js8C).padding(horizontal = 6.dp))
-        Text(time, color = Dim, fontSize = 11.5.sp, maxLines = 1)
+        Text(if (s.now || s.heardMe || s.snr != 0) Js8Text.db(s.snr) else "", color = if (s.now) strong(s.snr) else Dim, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(SIG))
+        Text(far, color = if (s.now) Txt else Dim, fontSize = 13.5.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(DIST))
+        if (s.heardMe) Text(s.reported?.let { Js8Text.db(it) } ?: "yes", color = HearsC, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(HEARS))
+        else Text(if (s.via.isNotEmpty()) "via ${s.via}" else if (s.gate) "APRS" else "", color = Dim, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.width(HEARS))
+        Text(ago, color = Dim, fontSize = 11.5.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(AGO))
     }
 }
 
@@ -271,15 +292,15 @@ private fun Activity(modifier: Modifier, version: Int, o: Js8.Opts, now: Long, t
                 r.hb || r.low -> Dim to Color.Transparent
                 else -> Txt to Color.Transparent
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 0.5.dp).clip(RoundedCornerShape(7.dp)).background(bg).clickable(enabled = !r.info && (if (r.tx) r.to else r.from).isNotEmpty()) { Js8.pick(if (r.tx) r.to else r.from, if (r.tx) 0 else r.hz) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 0.5.dp).clip(RoundedCornerShape(7.dp)).background(if (bg == Color.Transparent) bg else Color(0x73050911)).background(bg).clickable(enabled = !r.info && (if (r.tx) r.to else r.from).isNotEmpty()) { Js8.pick(if (r.tx) r.to else r.from, if (r.tx) 0 else r.hz) }
                 .padding(horizontal = 8.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(utc(r.ms), color = Color(0xFF5D6880), fontSize = 11.sp, modifier = Modifier.width(34.dp))
+                Text(utc(r.ms), color = Dim, fontSize = 12.sp, modifier = Modifier.width(35.dp))
                 if (!r.info) {
-                    Text(if (r.tx) "TX" else Js8Text.db(r.snr), color = Dim, fontSize = 11.sp, modifier = Modifier.width(24.dp))
-                    Text("${r.hz}", color = Dim, fontSize = 11.sp, modifier = Modifier.width(32.dp))
-                    Text(Js8Text.SPEEDS[Js8Text.speedOf(r.submode)].name.take(1), color = Dim, fontSize = 11.sp, modifier = Modifier.width(9.dp))
+                    Text(if (r.tx) "TX" else Js8Text.db(r.snr), color = if (r.tx) SentC else strong(r.snr), fontSize = 12.sp, modifier = Modifier.width(26.dp))
+                    Text("${r.hz}", color = Dim, fontSize = 12.sp, modifier = Modifier.width(33.dp))
+                    Text(Js8Text.SPEEDS[Js8Text.speedOf(r.submode)].name.take(1), color = Dim, fontSize = 12.sp, modifier = Modifier.width(10.dp))
                 }
-                Text(r.text + tail(r), color = c, fontSize = 13.sp, fontWeight = if (r.info) FontWeight.Normal else FontWeight.Medium, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                Text(r.text + tail(r), color = c, fontSize = 14.sp, fontWeight = if (r.info) FontWeight.Normal else FontWeight.Medium, lineHeight = 17.sp, modifier = Modifier.weight(1f))
             }
         }
     }
@@ -347,13 +368,13 @@ private fun Offers(version: Int, chat: String) {
 
 /** One line of what's going on: sending, a notice, what's typed as it goes out, or what to do. */
 @Composable
-private fun Strip(version: Int, chat: String, o: Js8.Opts, now: Long) {
+private fun Strip(version: Int, chat: String, o: Js8.Opts, now: Long, see: Boolean = false) {
     val s = remember(version) { Js8.book.sending }
     val note by Js8.note.collectAsState()
     val log = Js8.logAsk
     val typed = Js8.draft(chat).text.isNotBlank()
     val p = Js8.preview
-    Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.state == 2) Color(0xFF4A1016) else if (s.state == 1) Color(0xFF241016) else Color(0xFF0B101C)).padding(horizontal = 12.dp),
+    Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.state == 2) Color(0xFF4A1016) else if (s.state == 1) Color(0xFF241016) else if (see) Color.Transparent else Color(0xFF0B101C)).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when {
             s.state != 0 -> {
@@ -394,7 +415,7 @@ private fun Strip(version: Int, chat: String, o: Js8.Opts, now: Long) {
 
 /** The line you type on; its buttons are the usual questions. */
 @Composable
-private fun Compose(chat: String, open: (Js8Box) -> Unit) {
+private fun Compose(chat: String, see: Boolean, open: (Js8Box) -> Unit) {
     val d = Js8.draft(chat)
     val focus = remember { FocusRequester() }
     val away = LocalFocusManager.current
@@ -406,7 +427,7 @@ private fun Compose(chat: String, open: (Js8Box) -> Unit) {
         if (d.text.isNotBlank()) { delay(60_000); Js8.cmd("typing", 0) }  // left there: it's no longer typing
     }
     DisposableEffect(Unit) { onDispose { Js8.cmd("typing", 0) } }          // the map instead: AUTO goes on
-    Row(Modifier.fillMaxWidth().height(48.dp).background(Color(0xFF0A0F1B)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xFF0A0F1B)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (chat.isNotEmpty() && !chat.startsWith("@")) {
             SmallButton("SNR?") { Js8.query(0, chat) }
             SmallButton("My SNR") { Js8.query(1, chat) }
@@ -427,10 +448,10 @@ private fun Compose(chat: String, open: (Js8Box) -> Unit) {
 }
 
 @Composable
-private fun BottomRow(view: Js8.View, version: Int, open: (Js8Box) -> Unit) {
+private fun BottomRow(view: Js8.View, version: Int, see: Boolean, open: (Js8Box) -> Unit) {
     val b = Js8.book
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Btn("CQ", Acc, false, Modifier.width(54.dp)) { Js8.cq() }

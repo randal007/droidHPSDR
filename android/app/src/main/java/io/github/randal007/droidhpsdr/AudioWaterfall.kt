@@ -24,7 +24,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -37,7 +39,7 @@ import kotlin.math.floor
  * and the rest later; WSPR has a narrow one, [narrow]), so another app shows what was heard before it opened. New rows come about 12 a second; the
  * picture slides between them with every frame of the screen, so it moves evenly (Randal, 2026-12-23).
  */
-class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.4, private val narrow: Boolean = false) {
+class AudioWaterfallState(private val keep: Int = 1300, val seconds: Double = 15.4, private val narrow: Boolean = false) {
     /** The audio frequencies at its two sides. */
     val low = if (narrow) 1312.5f else 0f
     val high = if (narrow) 1687.5f else 3000f
@@ -125,7 +127,8 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     }
 
     /** Rows for [seconds] of time. */
-    internal val rows: Int get() = (seconds * perSecond).toInt().coerceIn(20, keep - 60)       // the rest: rows that came in and haven't slid in yet
+    internal val rows: Int get() = (seconds * perSecond).toInt().coerceIn(20, most)
+    internal val most get() = keep - 60       // the rest: rows that came in and haven't slid in yet
     /** The highest row that shows (it may only partly), and the picture's line it's on. */
     internal val top: Long get() = ceil(shown).toLong() - 1
     internal fun lineOf(row: Long) = keep - 1 - (row % keep).toInt()
@@ -155,11 +158,11 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
 class WaterfallMark(val time: Double, val hz: Int, val width: Int, val color: Color)
 
 /** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap or a long press gives the audio
- *  frequency. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
+ *  frequency. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
-    axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(), edges: List<Int> = emptyList(),
+    axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(), edges: List<Int> = emptyList(), strip: Dp = Dp.Unspecified,
     onHold: ((Int) -> Unit)? = null, onTap: ((Int) -> Unit)? = null,
 ) {
     val text = rememberTextMeasurer()
@@ -179,13 +182,16 @@ fun AudioWaterfall(
     Canvas(
         modifier.clipToBounds().then(if (onTap == null) Modifier else Modifier.pointerInput(state) {
             fun hz(p: Offset) = (state.low + p.x / size.width * (state.high - state.low)).toInt().coerceIn(state.low.toInt(), state.high.toInt())
-            detectTapGestures(onLongPress = { hold?.invoke(hz(it)) }) { tap?.invoke(hz(it)) }
+            fun on(p: Offset) = !strip.isSpecified || p.y < strip.toPx()
+            detectTapGestures(onLongPress = { if (on(it)) hold?.invoke(hz(it)) }) { if (on(it)) tap?.invoke(hz(it)) }
         }),
     ) {
         state.version.intValue               // drawn again as it slides
-        val rows = state.rows
         val top = state.top
-        val h = size.height / rows
+        val base = state.rows
+        val h = (if (strip.isSpecified) strip.toPx() else size.height) / base
+        val rows = if (strip.isSpecified) ceil(size.height / h).toInt().coerceAtMost(state.most) else base
+        val rate = base / state.seconds                           // rows in a second
         val part = (state.shown - top).toFloat()                 // how much of the top row has come in, 0..1
         fun y(row: Long) = (top - row + part - 1) * h
         if (top >= 0) {
@@ -208,8 +214,8 @@ fun AudioWaterfall(
         if (marks.isNotEmpty()) state.timeOf(top)?.let { t0 ->
             for (m in marks) {
                 val back = t0 - m.time
-                if (back > state.seconds || back < -1) continue
-                val yy = y(top) + (back * rows / state.seconds).toFloat() * h
+                if (back * rate > rows || back < -1) continue
+                val yy = y(top) + (back * rate).toFloat() * h
                 // |-----| as JS8Call draws them, the signal's width
                 val tall = 9.dp.toPx()
                 val thick = 1.7.dp.toPx()
