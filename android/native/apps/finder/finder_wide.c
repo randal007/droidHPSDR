@@ -244,7 +244,7 @@ static int hopping(const cpx *x, int n, double reach, float share, link_t *link)
   free(c); free(in); free(out); free(con);
   return links;
 }
-const char *fnd_vara(double wide) { return wide < 700 ? "500" : wide < 2520 ? "2300" : "2750"; }
+const char *fnd_vara(double wide) { return wide <= 700 ? "500" : wide < 2520 ? "2300" : "2750"; }
 /* what hopping() finds of x, whose middle is hz; cell: only with their middle in it. How many */
 static int links(finder *f, const cpx *x, int n, double hz, double reach, float share, double cell) {
   link_t l[LINKS];

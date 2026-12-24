@@ -9,7 +9,7 @@
 #include <string.h>
 #include <time.h>
 
-#include "finder.h"
+#include "finder_wide.h"
 
 extern float fnd_best[12];
 static int bad, checks;
@@ -282,6 +282,12 @@ modes:;
   band(60, 1); for (int i = 0; i < 3; i++) hopmod(14071000 + 750 * i, 5, 460, .8, 3 + i); hopmod(14080000 - 900, 5, 460, .8, 4); hopmod(14080000 + 700, 5, 460, .8, 5); hopmod(14095000, 8, 2200, .8, 4);
   n = run(l, 256, NULL); right = 0; for (int i = 0; i < 3; i++) right += has(l, n, FND_VARA, 14071000 + 750 * i, 60); right += has(l, n, FND_VARA, 14079100, 60) + has(l, n, FND_VARA, 14080700, 60) + has(l, n, FND_VARA, 14095000, 200);
   ck("VARA links side by side: each for itself", right == 6 && n == 6, say(l, n));
+  { finder *q = fnd_new(); int ok; char b0[120]; band(3, 1); fnd_iq(q, iq, (int)total, fs, hz0);
+    fnd_found(q, FND_VARA, "", 14080000, 14082000, 0, 1); fnd_found(q, FND_VARA, "", 14080020, 14080480, 0, 1); n = fnd_list(q, l, 9); ok = n == 1 && !strcmp(l[0].kind, "2300");
+    fnd_found(q, FND_VARA, "", 14080770, 14081230, 0, 1); n = fnd_list(q, l, 9); ok = ok && n == 2 && !strcmp(l[0].kind, "500"); fnd_found(q, FND_VARA, "", 14080000, 14082000, 0, 1); n = fnd_list(q, l, 9); ok = ok && n == 2;
+    fnd_found(q, FND_VARA, "", 14090000, 14090600, 0, 1); fnd_found(q, FND_VARA, "", 14089900, 14092000, 0, 1); n = fnd_list(q, l, 9); ok = ok && n == 3 && !strcmp(l[2].kind, "2300");
+    fnd_found(q, FND_VARA, "", 14091950, 14094200, 0, 1); n = fnd_list(q, l, 9); ok = ok && n == 4; fnd_found(q, FND_VARA, "", 14089900, 14092000, 0, 1); n = fnd_list(q, l, 9); ok = ok && n == 4; snprintf(b0, sizeof b0, "%d", n);
+    ck("VARA, wide taken for thin and thin for wide: put right by the next look", ok, b0); fnd_free(q); }
   band(60, 1); for (int i = 0; i < 45; i++) { double hz = 14074200 + 2700 * uni(), db = -12 + 22 * uni(); for (int q = i & 1; q < 4; q += 2) ft8(hz, db, .5 + 15 * q, 0); } for (int i = 0; i < 30; i++) { double hz = 14080200 + 2500 * uni(), db = -8 + 18 * uni(); for (int q = i & 1; q < 8; q += 2) ft4(hz, db, .5 + 7.5 * q, .048); }
   n = run(l, 256, NULL); ck("a crowded FT8 and FT4 segment: that and nothing else", n == 2 && has(l, n, FND_FT8, l[0].hz, 1) && has(l, n, FND_FT4, l[1].hz, 1), say(l, n));
   band(60, 1); pskmod(14070950, 8, 31.25); pskmod(14071060, 8, 31.25); rsid(14070950, 14, 1, 20);

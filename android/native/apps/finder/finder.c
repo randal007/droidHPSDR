@@ -40,6 +40,7 @@ struct finder {
   fnd_sig sig[KEEP];
   int nsig;
   int turn;
+  double thin_lo, thin_hi, thin_at;            /* found_vara()'s: a thin one inside a wide one */
   int said;                                    /* fnd_rsid() is at work: what it finds has said so itself */
 };
 
@@ -160,6 +161,7 @@ static void forget(finder *f, int i) { f->sig[i] = f->sig[--f->nsig]; }
 /* what fills a voice's width, or JTTY's, isn't something narrow besides */
 static void clear(finder *f, double lo, double hi) { for (int i = 0; i < f->nsig; i++) if (narrow(&f->sig[i]) && f->sig[i].hz > lo && f->sig[i].hz < hi) forget(f, i--); }
 
+static int hz_in(const fnd_sig *s, double hz) { return hz > s->lo && hz < s->hi; }
 static void add(finder *f, int mode, const char *kind, double lo, double hi, double hz, float score) {
   if (f->nsig == KEEP) return;
   fnd_sig *s = &f->sig[f->nsig++];
@@ -177,6 +179,40 @@ static void swallow(finder *f, fnd_sig *s, double near) {
     j = -1;
   }
 }
+/* VARA: a control frame doesn't touch both edges of its width every time, and links side by side (VarAC: 500 Hz each, 750 Hz apart) that
+ * are on the air at once look like a wide one when they aren't looked at one by one */
+#define THIN 700
+static void found_vara(finder *f, double lo, double hi, float score) {
+  int thin = hi - lo <= THIN, most = thin ? THIN : 2850, inside = 0, same = -1;
+  for (int i = 0; i < f->nsig; i++) {
+    fnd_sig *s = &f->sig[i];
+    if (s->mode != FND_VARA || s->said || lo > s->hi || hi < s->lo) continue;
+    int slim = s->hi - s->lo <= THIN;
+    if (slim == thin) { if (same < 0 && fmax(hi, s->hi) - fmin(lo, s->lo) <= most) same = i; }
+    else if (!thin) { if (s->hz > lo && s->hz < hi && f->now - s->seen < 60) inside++; }
+    else if (hz_in(s, (lo + hi) / 2)) {
+      /* a part of the wide one, or one of two that it was taken for: then the look finds the other too */
+      if (f->now - f->thin_at < 0.5 && (lo > f->thin_hi || hi < f->thin_lo)) {
+        forget(f, i);
+        add(f, FND_VARA, fnd_vara(f->thin_hi - f->thin_lo), f->thin_lo, f->thin_hi, (f->thin_lo + f->thin_hi) / 2, score);
+        add(f, FND_VARA, fnd_vara(hi - lo), lo, hi, (lo + hi) / 2, score);
+        return;
+      }
+      f->thin_lo = lo; f->thin_hi = hi; f->thin_at = f->now;
+      s->seen = f->now;
+      return;
+    }
+  }
+  if (inside >= 2) return;
+  if (same < 0) add(f, FND_VARA, fnd_vara(hi - lo), lo, hi, (lo + hi) / 2, score);
+  else {
+    fnd_sig *s = &f->sig[same];
+    s->lo = lo = fmin(lo, s->lo); s->hi = hi = fmax(hi, s->hi); s->hz = (lo + hi) / 2; s->score = score; s->seen = f->now;
+    snprintf(s->kind, sizeof s->kind, "%s", fnd_vara(hi - lo));
+  }
+  clear(f, lo, hi);
+  if (!thin) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (s->mode == FND_VARA && !s->said && s->hi - s->lo <= THIN && s->hz > lo && s->hz < hi) forget(f, i--); }
+}
 void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, double hz, float score) {
   int group = grouped(mode);
   /* what a station said of itself holds while anything is heard there, ten minutes at most; only it can say something else */
@@ -184,6 +220,7 @@ void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, doub
     fnd_sig *s = &f->sig[i];
     if (!s->said || hz < s->lo - 30 || hz > s->hi + 30) continue;
     if (!f->said && f->now - s->said < SAID) { s->seen = f->now; return; }
+    if (!f->said && s->mode == mode) { s->said = 0; continue; }          /* still the same, by its sound */
     forget(f, i--);
   }
   if (f->said) {
@@ -192,8 +229,7 @@ void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, doub
     return;
   }
   if (!group && !broad(mode, lo, hi)) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (broad(s->mode, s->lo, s->hi) && !s->once && f->now - s->seen < 30 && hz > s->lo && hz < s->hi) return; }
-  /* links side by side, on the air at once, look like one wide one when they aren't looked at one by one */
-  if (mode == FND_VARA && hi - lo > 700) for (int i = 0; i < f->nsig; i++) { const fnd_sig *s = &f->sig[i]; if (s->mode == mode && s->hi - s->lo <= 700 && f->now - s->seen < 60 && s->hz > lo && s->hz < hi) return; }
+  if (mode == FND_VARA) { found_vara(f, lo, hi, score); return; }
   double near = mode == FND_WSPR ? 200 : group ? 1000 : 25;
   for (int i = 0; i < f->nsig; i++) {
     fnd_sig *s = &f->sig[i];
@@ -212,15 +248,10 @@ void fnd_found(finder *f, int mode, const char *kind, double lo, double hi, doub
       for (int j = 0; j < f->nsig; j++) if (f->sig[j].mode == mode && lo >= f->sig[j].lo && hi <= f->sig[j].hi) f->sig[j].seen = f->now;
       return;
     }
-    if (mode == FND_VARA && fmax(hi, s->hi) - fmin(lo, s->lo) < 2850) {          /* a control frame doesn't touch both its edges every time */
-      lo = fmin(lo, s->lo); hi = fmax(hi, s->hi); hz = (lo + hi) / 2;
-      kind = fnd_vara(hi - lo);
-    }
     s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score;
     if (s->once && f->now - s->first >= 4.5) s->once = 0;
     s->seen = f->now;
     if (broad(mode, lo, hi) && !s->once) clear(f, lo, hi);
-    if (mode == FND_VARA) for (i = 0; i < f->nsig; i++) if (f->sig[i].mode == mode && f->sig[i].hz == hz) { swallow(f, &f->sig[i], 0); break; }
     return;
   }
   if (broad(mode, lo, hi) && !tones(mode)) clear(f, lo, hi);

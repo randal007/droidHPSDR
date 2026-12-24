@@ -16,7 +16,7 @@ heard there). **On recordings of real signals:** VARA in weak ones too, RADE V1 
 carriers and Morse: nothing. Real speech did look like Olivia and DominoEX now and then: those two must be heard twice. Weak spots: Morse in deep fading; Olivia 64/2000 in fading. 384 kHz with 40 signals takes 43 % of one
 core of this PC. All made-up bands and recordings so far: **the real band is next.**
 **Installed: nothing of it yet.** Randal said yes to the install (2026-12-24), then the phone was out of reach; app and server must go together (link 16).
-**Code review:** rounds 1 and 2 of the first part (`259f1a06..ef271457`), round 1 of the new modes, everything important fixed; round 2 of those fixes is next, and `ef271457..09744747` (the first part's last fixes) isn't reviewed.
+**Code review:** rounds 1 and 2 of the first part (`259f1a06..ef271457`), rounds 1 and 2 of the new modes (up to `9b9df0ce`), everything important fixed (REVIEW-TODO.md 29). Not reviewed: `ef271457..09744747` (the first part's last fixes) and the commit after `9b9df0ce`.
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2

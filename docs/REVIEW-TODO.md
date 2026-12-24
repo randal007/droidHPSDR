@@ -195,3 +195,9 @@ over on a band last set at another drive can overload for a second, until the me
 
 `ps_calibration_timer` (deskHPSDR's) then leaves PureSignal stopped until Restart. `droid_ps_poll()` repairs that, but not with OneShot: there
 a resume would replace a held correction. A 100 ms moment, and OneShot isn't used with Auto att. on voice.
+
+## 29. The mode finder: a VARA or SSTV station in a gap between two FT8 or JS8 stations (review, round 2, 2026-12-24)
+
+Stations of FT8, FT4 or JS8 up to 1000 Hz apart are one group, and nothing else is looked for between its lowest and highest one. A
+VARA link standing in such a gap isn't named. Their usual places are kHz apart (VarAC calls on 14.105, JS8 is on 14.078), so it can wait.
+If it bites: skip a wide signal only when the group's stations were heard between its own edges.
