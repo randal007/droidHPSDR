@@ -41,6 +41,8 @@ struct finder {
   int turn;
 };
 
+/* MFSK32 and MFSK64 have the tones and the speed of Olivia 16/500 and 16/1000 */
+int fnd_sure(const fnd_sig *s) { return s->mode != FND_OLIVIA || (strcmp(s->kind, "16/500") && strcmp(s->kind, "16/1000")); }
 const char *fnd_name(int m) {
   static const char *N[FND_MODES] = { "CW", "PSK31", "PSK63", "PSK125", "RTTY", "FT8", "FT4", "FT2", "JS8", "Hell", "WSPR", "MFSK", "Olivia", "DominoEX" };
   return m >= 0 && m < FND_MODES ? N[m] : "";
@@ -150,14 +152,25 @@ static void found(finder *f, int mode, const char *kind, double lo, double hi, d
     fnd_sig *s = &f->sig[i];
     int psk = mode >= FND_PSK31 && mode <= FND_PSK125 && s->mode >= FND_PSK31 && s->mode <= FND_PSK125;
     if ((s->mode != mode && !psk) || lo > s->hi + near || hi < s->lo - near) continue;
-    if (group) { if (lo < s->lo) s->lo = lo; if (hi > s->hi) s->hi = hi; s->hz = s->lo; if (score > s->score) s->score = score; }
-    else { s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score; }
+    /* Olivia: a part of it in a fade looks like half of it */
+    if (mode == FND_OLIVIA && s->mode == mode && hi - lo < 0.7 * (s->hi - s->lo) && f->now - s->seen < 40) return;
+    if (group) {
+      /* a group's edges are where it was heard in the last minute or two, not ever */
+      if (f->now - s->since > 60) { s->lo = s->nlo; s->hi = s->nhi; s->nlo = lo; s->nhi = hi; s->since = f->now; }
+      if (lo < s->nlo) s->nlo = lo;
+      if (hi > s->nhi) s->nhi = hi;
+      if (lo < s->lo) s->lo = lo;
+      if (hi > s->hi) s->hi = hi;
+      s->hz = s->lo; if (score > s->score) s->score = score;
+    } else { s->mode = mode; snprintf(s->kind, sizeof s->kind, "%s", kind); s->lo = lo; s->hi = hi; s->hz = hz; s->score = score; }
     s->seen = f->now;
     if (group) for (int j = 0; j < f->nsig; j++) {       /* it may reach another part of the group now */
       fnd_sig *o = &f->sig[j];
       if (o == s || o->mode != mode || o->lo > s->hi + near || o->hi < s->lo - near) continue;
       if (o->lo < s->lo) s->lo = s->hz = o->lo;
       if (o->hi > s->hi) s->hi = o->hi;
+      if (o->nlo < s->nlo) s->nlo = o->nlo;
+      if (o->nhi > s->nhi) s->nhi = o->nhi;
       *o = f->sig[--f->nsig];
       if (s == &f->sig[f->nsig]) s = o;
       j = -1;
@@ -166,7 +179,7 @@ static void found(finder *f, int mode, const char *kind, double lo, double hi, d
   }
   if (f->nsig == KEEP) return;
   fnd_sig *s = &f->sig[f->nsig++];
-  *s = (fnd_sig){ .mode = mode, .lo = lo, .hi = hi, .hz = group ? lo : hz, .score = score, .seen = f->now };
+  *s = (fnd_sig){ .mode = mode, .lo = lo, .hi = hi, .hz = group ? lo : hz, .score = score, .nlo = lo, .nhi = hi, .since = f->now, .seen = f->now };
   snprintf(s->kind, sizeof s->kind, "%s", kind);
 }
 static int inside(const finder *f, double hz) {  /* in a group: no other mode is looked for there */
@@ -518,11 +531,16 @@ static float family(const cpx *x, int n, int rate, double mid, double wide, int 
     if (wide > SPEED[q] * 75 || wide < SPEED[q] * 2) continue;
     float v = grid(a, n, rate, SPEED[q], &low, &t, &st);
     if (v < 1 || v <= best) continue;
-    int m = FND_OLIVIA; char k[12] = "";
+    int m = FND_OLIVIA; char k[24] = "";
     if (st && t >= 8 && t <= 20 && SPEED[q] < 30) { m = FND_DOMINO; snprintf(k, 12, "%d", (int)SPEED[q]); }
     else if (q == 0) { if (t < 20) continue; m = FND_MFSK; snprintf(k, 12, "8"); }
     else if (q == 2) { if (t < 9 || t > 17) continue; m = FND_MFSK; snprintf(k, 12, "16"); }
-    else if (q >= 4) { int of = t <= 4 ? 4 : t <= 8 ? 8 : t <= 16 ? 16 : t <= 32 ? 32 : 64; snprintf(k, 12, "%d/%d", of, (int)(of * SPEED[q])); }
+    else if (q >= 4) {
+      int of = t <= 4 ? 4 : t <= 8 ? 8 : t <= 16 ? 16 : t <= 32 ? 32 : 64;
+      if (of > 4 && t <= 0.75 * of && wide < 0.8 * of * SPEED[q]) of /= 2;        /* a tone beside it was counted */
+      while (of < 64 && wide > 1.5 * of * SPEED[q]) of *= 2;                /* the outer ones weren't heard */
+      snprintf(k, sizeof k, "%d/%d", of, (int)(of * SPEED[q]));
+    }
     else continue;
     best = v; *mode = m; memcpy(kind, k, 12);
     *lo = mid + low - SPEED[q] / 2; *hi = mid + low + (t - 0.5) * SPEED[q];
@@ -649,7 +667,7 @@ static void broad_look(finder *f, const cpx *y, int n, double hz) {
       double wide = (r - l) * 5.0, mid = ((l + r) / 2.0 - B) * 5;
       if (wide < 560 || mid < -WCELL / 2 || mid >= WCELL / 2 || inside(f, hz + mid)) continue;
       int m = 0; char k[12]; double lo = 0, hi = 0;
-      float v = family(y, n < 10 * WRATE ? n : 10 * WRATE, WRATE, mid, wide, &m, k, &lo, &hi, a);
+      float v = family(n > 10 * WRATE ? y + n - 10 * WRATE : y, n < 10 * WRATE ? n : 10 * WRATE, WRATE, mid, wide, &m, k, &lo, &hi, a);
       if (v >= 1 && m == FND_OLIVIA) found(f, m, k, hz + lo, hz + hi, hz + (lo + hi) / 2, v);
     }
   }

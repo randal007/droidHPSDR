@@ -74,7 +74,7 @@ static void write_down(finder *f) {
   size_t l = 0;
   t[0] = 0;
   for (int i = 0; i < n && l + 100 < sizeof t; i++)
-    l += (size_t)snprintf(t + l, sizeof t - l, "%s\t%s\t1\t%.0f\t%.0f\t%.0f\n", fnd_name(s[i].mode), s[i].kind, s[i].lo, s[i].hi, s[i].hz);
+    l += (size_t)snprintf(t + l, sizeof t - l, "%s\t%s\t%d\t%.0f\t%.0f\t%.0f\n", fnd_name(s[i].mode), s[i].kind, fnd_sure(&s[i]), s[i].lo, s[i].hi, s[i].hz);
   pthread_mutex_lock(&text_lock);
   memcpy(text, t, l + 1);
   pthread_mutex_unlock(&text_lock);

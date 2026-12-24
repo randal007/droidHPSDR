@@ -212,7 +212,8 @@ modes:;
         }
         n = run(l, 256, NULL);
         for (int i = 0; i < 4; i++) got += has(l, n, KM[k], at[i], 12);
-        for (int i = 0; i < n; i++) if (l[i].mode != KM[k]) { wrong++; snprintf(oops, sizeof oops, " %s%s", fnd_name(l[i].mode), l[i].kind); }
+        const char *sort = KM[k] == FND_OLIVIA ? strrchr(K[k], ' ') + 1 : "";
+        for (int i = 0; i < n; i++) if (l[i].mode != KM[k] || (*sort && strcmp(sort, l[i].kind))) { wrong++; snprintf(oops, sizeof oops, " %s%s", fnd_name(l[i].mode), l[i].kind); }
       }
       fading = 0;
       sprintf(s + strlen(s), "%s%d dB: %d %%%s", d > -6 ? ", " : "", db, got * 25 / runs, wrong ? oops : "");

@@ -17,6 +17,7 @@ typedef struct {
   double hz;               /* where to go: the middle; of FT8, FT4, JS8 the group's lowest */
   float score;             /* how sure, over what noise makes: 1 = just enough */
   char kind[12];           /* the sort of it, or "": "8/250" of Olivia, "16" of MFSK */
+  double nlo, nhi, since;  /* a group: the edges since then */
   double seen;             /* seconds of signal so far when it was last heard (fnd_now()) */
 } fnd_sig;
 
@@ -32,3 +33,4 @@ int fnd_work(finder *f);
 int fnd_list(finder *f, fnd_sig *out, int max);       /* what's there, by frequency */
 double fnd_now(const finder *f);
 const char *fnd_name(int mode);
+int fnd_sure(const fnd_sig *s);                        /* 0: something else sounds the same */

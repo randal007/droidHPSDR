@@ -65,26 +65,24 @@ internal class TextMode(val kind: TextKind) {
         val was = opts.value
         if (o == was) return
         opts.value = o
-        prefs?.edit()?.putInt("hz", o.hz)?.putInt("sql", o.sql)?.putString("rate", "${o.rate}")?.putInt("shift", o.shift)?.putBoolean("reverse", o.reverse)?.putBoolean("afc", o.afc)?.putBoolean("usos", o.usos)?.putString("olivia", o.olivia)?.apply()
+        save(mine(o))
         tell(was)
+    }
+    private fun save(o: Opts) {
+        prefs?.edit()?.putInt("hz", o.hz)?.putInt("sql", o.sql)?.putString("rate", "${o.rate}")?.putInt("shift", o.shift)?.putBoolean("reverse", o.reverse)?.putBoolean("afc", o.afc)?.putBoolean("usos", o.usos)?.putString("olivia", o.olivia)?.apply()
     }
     /** Before it opens: where the mode finder heard a signal, and how it's sent. */
     fun aim(o: Opts) { if (Digi.open === this) return set(o); own = opts.value; aimed = o; opts.value = o }
     private var own: Opts? = null                  // the user's, while the finder's are in use
     private var aimed: Opts? = null
-    /** Closed: how a station somebody else chose was sent isn't how the user sends. What they changed themselves stays. */
-    private fun unaim() {
-        val a = aimed ?: return
-        val w = own ?: return
-        own = null; aimed = null
-        var o = opts.value
-        if (o.rate == a.rate) o = o.copy(rate = w.rate)
-        if (o.shift == a.shift) o = o.copy(shift = w.shift)
-        if (o.reverse == a.reverse) o = o.copy(reverse = w.reverse)
-        if (o.olivia == a.olivia) o = o.copy(olivia = w.olivia)
-        opts.value = o
-        prefs?.edit()?.putString("rate", "${o.rate}")?.putInt("shift", o.shift)?.putBoolean("reverse", o.reverse)?.putString("olivia", o.olivia)?.apply()
+    /** How a station somebody else chose was sent isn't how the user sends: theirs again, but for what they changed since. */
+    private fun mine(o: Opts): Opts {
+        val a = aimed ?: return o
+        val w = own ?: return o
+        return o.copy(rate = if (o.rate == a.rate) w.rate else o.rate, shift = if (o.shift == a.shift) w.shift else o.shift,
+            reverse = if (o.reverse == a.reverse) w.reverse else o.reverse, olivia = if (o.olivia == a.olivia) w.olivia else o.olivia)
     }
+    private fun unaim() { opts.value = mine(opts.value); own = null; aimed = null; save(opts.value) }
     /** The core gets what's new; was null: all of it. */
     private fun tell(was: Opts?) {
         val o = opts.value
@@ -107,7 +105,6 @@ internal class TextMode(val kind: TextKind) {
         engine.appOn(kind.id, false)
         state = State()
         unaim()
-        opts.value.let { prefs?.edit()?.putInt("hz", it.hz)?.apply() }
     }
 
     /** A tap on the waterfall: onto the signal there, where the mode can tell (PSK31, RTTY). */

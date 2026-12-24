@@ -12,7 +12,7 @@ digital modes", **off by default**. It searches everything received (receiver.c'
 have are named too (Randal: "like, for example, Hell"); the guide is PSK Reporter's list (2026-12-24: FT8 2.9 M, FT4 88 k, WSPR 87 k, CW 13 k, JS8 12 k, VarAC 3.2 k, FreeDV 408, FST4W 391, FT2 259, RTTY 83, PSK31 81,
 JTTY 54, MSK144 38, Q65 33, packet 27, JT65 25, Opera 20, SSTV 7, Olivia, ROS, Contestia a few). It names FT8, FT4, FT2, JS8 (not its slow speed), PSK31 / 63 / 125, RTTY, CW, Hell, MFSK8 / 16, Olivia (up to 1000 Hz wide)
 and DominoEX (THOR looks the same), and nothing in noise, voice, carriers and other tones. Weak spot: Morse in deep fading. 384 kHz with 40 signals takes about a quarter of one core of this PC. Tested on made-up bands and on
-the virtual phone; **a made-up band proves little: real bands next.** Code review round 1 (`259f1a06..0e7ceeab`) done, everything found fixed; all 28 host tests pass.
+the virtual phone; **a made-up band proves little: real bands next.** Code review rounds 1 and 2 (`259f1a06..ef271457`) done, everything important fixed; round 2's fixes (the commit after it) are not reviewed; all 28 host tests pass.
 **Next:** WSPR, VARA / VarAC, RADE, SSTV, JTTY and the RSID burst (names THOR, Contestia, MT63 ...; from fldigi's list); later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2

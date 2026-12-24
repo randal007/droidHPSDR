@@ -51,9 +51,9 @@ internal object FinderText {
     fun aim(h: Heard, dials: List<Long>): FinderAim {
         val group = h.name in GROUPS
         if (group) {
-            // the usual one if half of the group is in its sound: one station beside it doesn't move everybody
-            fun inside(d: Long) = minOf(h.hi, d + 3000) - maxOf(h.lo, d)
-            dials.maxByOrNull { inside(it) }?.takeIf { inside(it) * 2 >= h.hi - h.lo }?.let { return FinderAim(it, 0) }
+            // the usual one if half of the group is where its app listens, or much of it: one station beside it doesn't move everybody
+            fun inside(d: Long) = minOf(h.hi, d + 3000) - maxOf(h.lo, d + 200)
+            dials.maxByOrNull { inside(it) }?.takeIf { inside(it) * 2 >= h.hi - h.lo || inside(it) >= 1000 }?.let { return FinderAim(it, 0) }
             return FinderAim((h.lo - 200) / 500 * 500, 0)
         }
         val wide = (h.hi - h.lo) / 2

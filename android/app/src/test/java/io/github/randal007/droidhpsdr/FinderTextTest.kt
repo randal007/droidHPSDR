@@ -18,6 +18,8 @@ fun main() {
     check(FinderText.aim(l[0], listOf(7_074_000, 14_074_000)) == FinderAim(14_074_000, 0), "FT8 in its place")
     check(FinderText.aim(Heard("FT8", "", true, 14_073_950, 14_077_150, 14_073_950), listOf(14_074_000)).dial == 14_074_000L, "...also with stations a little outside")
     check(FinderText.aim(Heard("FT8", "", true, 14_076_900, 14_076_950, 14_076_900), listOf(14_074_000)).dial == 14_074_000L, "...and one alone at the top of it")
+    check(FinderText.aim(Heard("FT8", "", true, 7_070_500, 7_077_000, 7_070_500), listOf(7_074_000)).dial == 7_074_000L, "...two groups that became one")
+    check(FinderText.aim(Heard("FT8", "", true, 14_073_980, 14_074_033, 14_073_980), listOf(14_074_000)).dial == 14_073_500L, "one alone where the app doesn't listen: a dial of its own")
     check(FinderText.aim(Heard("FT8", "", true, 14_090_310, 14_092_000, 14_090_310), listOf(14_074_000)).dial == 14_090_000L, "FT8 elsewhere (an expedition)")
     check(FinderText.aim(h("PSK31", 14_070_950), listOf(14_070_000)) == FinderAim(14_070_000, 950), "PSK31 on the usual dial")
     val far = FinderText.aim(h("RTTY", 14_091_230, 110), listOf(14_083_000))
