@@ -202,11 +202,11 @@ set_source_files_properties(apps/sstv/sstv_work.c PROPERTIES COMPILE_DEFINITIONS
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
-  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text;tx_ps_onoff=droid_ps_onoff")
+  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text;tx_ps_onoff=droid_ps_onoff;vfo_id_mode_changed=droid_program_mode")
 set_source_files_properties(${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_DEFINITIONS "ext_mox_update=droid_cat_ext_mox")
 # The same for TCI (tci_app.c).
 set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
-  "ext_mox_update=droid_tci_mox;ext_mox_update_immediate=droid_tci_mox_now;g_idle_add=droid_tci_idle_add;cw_engine_set_terminal=droid_tci_cw_terminal;radio_set_drive=droid_tci_drive;cw_engine_queue_text=droid_tci_cw_text;cw_engine_queue_char=droid_tci_cw_char;rtty_engine_start=droid_tci_rtty_start;rtty_engine_queue_text=droid_tci_rtty_text;lws_create_context=droid_tci_create_context;cat_control=droid_tci_count;rigctl_debug=tci_debug")
+  "ext_mox_update=droid_tci_mox;ext_mox_update_immediate=droid_tci_mox_now;g_idle_add=droid_tci_idle_add;cw_engine_set_terminal=droid_tci_cw_terminal;radio_set_drive=droid_tci_drive;cw_engine_queue_text=droid_tci_cw_text;cw_engine_queue_char=droid_tci_cw_char;rtty_engine_start=droid_tci_rtty_start;rtty_engine_queue_text=droid_tci_rtty_text;lws_create_context=droid_tci_create_context;cat_control=droid_tci_count;rigctl_debug=tci_debug;vfo_id_mode_changed=droid_program_mode")
 set_source_files_properties(${UPSTREAM}/rtty_engine.c PROPERTIES COMPILE_DEFINITIONS
   "radio_set_mox=droid_tci_rtty_mox;radio_set_mox_immediate=droid_tci_rtty_off")
 set_source_files_properties(${UPSTREAM}/transmitter.c PROPERTIES COMPILE_DEFINITIONS

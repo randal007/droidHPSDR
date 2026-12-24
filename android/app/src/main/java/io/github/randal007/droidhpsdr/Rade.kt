@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * android/native/apps/rade/: for deskHPSDR it's USB-D with a filter as wide as the signal. Here: what it says about itself.
  */
 internal object Rade {
-    /** rade_mode.h's droid_rade_state(). filter: 1 the receive filter is narrower than the signal, 2 the transmit filter. */
+    /** rade_mode.h's droid_rade_state(). filter: 1 the receive filter is narrower than the signal. */
     data class State(val version: Int = 0, val sync: Boolean = false, val snr: Int = 0, val off: Int = 0, val mistune: Int = 0, val overs: Int = 0,
                      val mic: Int = -60, val air: Int = 0, val filter: Int = 0, val muted: Boolean = false, val calls: Int = 0, val call: String = "")
 
@@ -46,6 +46,12 @@ internal object Rade {
     /** The last station's callsign and when it was last there (ms), kept for a while after its over. */
     val last = MutableStateFlow("" to 0L)
     var syncSince = 0L
+        private set
+    /** The microphone's peak, held through the pauses between words: a second and a half, then down 20 dB a second. */
+    val mic = MutableStateFlow(-60)
+    private var micAt = 0L
+    private var micPeak = -60
+    var airSince = 0L
         private set
     private var prefs: SharedPreferences? = null
     private var told = ""
@@ -70,6 +76,11 @@ internal object Rade {
         val now = System.currentTimeMillis()
         if (s.sync && !state.value.sync) { syncSince = now; last.value = "" to 0L }
         if (s.calls != state.value.calls && s.call.isNotEmpty() || s.sync && last.value.first.isNotEmpty()) last.value = (s.call.ifEmpty { last.value.first }) to now
+        val fallen = micPeak - ((now - micAt - 1500).coerceAtLeast(0) / 50).toInt()
+        if (s.air != 1) { micPeak = -60; micAt = now; mic.value = -60 }
+        else if (s.mic >= fallen) { micPeak = s.mic; micAt = now; mic.value = s.mic }
+        else mic.value = fallen.coerceAtLeast(-60)
+        if (s.air == 1 && state.value.air != 1) airSince = now
         state.value = s
         if (s.version == 0) { told = ""; return }
         val call = Spots.call.value.trim().uppercase()
@@ -94,9 +105,10 @@ internal fun RadeLine(modifier: Modifier = Modifier) {
     val st by Radio.status.collectAsState()
     val last by Rade.last.collectAsState()
     val my by Spots.call.collectAsState()
+    val level by Rade.mic.collectAsState()
     if (s.version == 0 || st.phase != Phase.RUNNING) return
     val now = System.currentTimeMillis()               // the status, about 30 times a second, brings it along
-    val short = (s.filter and if (s.air != 0) 2 else 1) != 0
+    val short = s.filter != 0
     var fix: (() -> Unit)? = null
     var dot = Dim
     var c = Txt
@@ -104,8 +116,9 @@ internal fun RadeLine(modifier: Modifier = Modifier) {
         s.air == 2 -> { dot = Red; "sending the end of the over…" }
         s.air == 1 -> {
             dot = Red
-            val mic = when { s.mic > -1 -> "too loud: MIC GAIN down"; s.mic < -30 -> "speak up, or MIC GAIN up"; else -> "microphone good" }
-            if (s.mic > -1 || s.mic < -30) c = Amb
+            val low = level < -30 && now - Rade.airSince > 2000       // not before the first word
+            val mic = when { level > -1 -> "too loud: MIC GAIN down"; low -> "speak up, or MIC GAIN up"; else -> "microphone good" }
+            if (level > -1 || low) c = Amb
             (if (s.version == 2) (if (my.isBlank()) "no callsign to send (☰ → Apps, My station)" else "sends ${my.trim().uppercase()} along") + " · " else "") + mic
         }
         s.muted -> { c = Amb; "AF is at 0: nothing can be decoded" }
@@ -123,7 +136,7 @@ internal fun RadeLine(modifier: Modifier = Modifier) {
         Text("RADE V${s.version}", color = RadeC, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
         Text(text, color = c, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-        if (s.air == 1) MicBar(s.mic)
+        if (s.air == 1) MicBar(level)
     }
 }
 

@@ -380,8 +380,9 @@ object Radio {
 
     /** deskHPSDR's mode change: the mode brings back its own filter, AGC and step (vfo.c). */
     fun setMode(m: Int) {
-        val base = if (Modes.isRade(m)) Modes.DIGU else m       // stopped: USB-D; RADE is the running radio's
-        status.value = status.value.copy(mode = base, rade = if (base != m && running) m - 20 else 0)
+        if (Modes.isRade(m) && !running) { Tx.note.value = "Start the radio first: ${Modes.name(m)} needs it running" to System.currentTimeMillis(); return }
+        val base = if (Modes.isRade(m)) Modes.DIGU else m
+        status.value = status.value.copy(mode = base, rade = if (base != m) m - 20 else 0)
         if (running) engine.setMode(m) else applyModeFilter()
         prefs.edit().putInt("mode", base).apply()
     }

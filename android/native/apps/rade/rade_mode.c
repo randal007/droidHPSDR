@@ -38,12 +38,22 @@ static const int FILTER_OF[3] = { 0, 10, 6 };  /* USB-D's "FreeDV/RADEV1" 700..2
 static const int LOW[3] = { 0, 750, 1070 }, HIGH[3] = { 0, 2250, 1930 };   /* where its carriers are */
 
 static int on;                                 /* the loop thread's: RV_* */
-static int on_band[BANDS + XVTRS], in_memory[NUM_OF_MEMORYS];
+#define ENTRIES 8                              /* of a band's own list (deskHPSDR has at most 5) */
+static int on_entry[BANDS + XVTRS][ENTRIES], in_memory[NUM_OF_MEMORYS];
 static int own_filter = -1;                    /* USB-D's, while RADE has its */
 static _Atomic float mic_gain = 1, between = 1;
 static atomic_int muted, sending;              /* sending: 1 = talking, 2 = its last */
 
-static int band_now(void) { int b = vfo[0].band; return b >= 0 && b < BANDS + XVTRS ? b : 0; }
+static int *entry_now(void) {                  /* the band's entry the VFO is on: how it was left */
+  int b = vfo[0].band, e = vfo[0].bandstack;
+  return &on_entry[b >= 0 && b < BANDS + XVTRS ? b : 0][e >= 0 && e < ENTRIES ? e : ENTRIES - 1];
+}
+static void own_filter_back(void) {
+  if (own_filter >= 0 && own_filter < FILTERS) {
+    mode_settings[modeDIGU].filter = own_filter;
+    copy_mode_settings(modeDIGU);              /* LSB-D has the same settings (vfo.c) */
+  }
+}
 
 static void turn_on(int v) {
   if (!on) own_filter = mode_settings[modeDIGU].filter;
@@ -58,10 +68,8 @@ static void turn_off(void) {
   on = 0;
   rv_set(RV_OFF);
   droid_rade_tx_stop();
-  if (own_filter >= 0 && own_filter < FILTERS) {
-    mode_settings[modeDIGU].filter = own_filter;
-    if (vfo[0].mode == modeDIGU) vfo_id_filter_changed(0, own_filter);
-  }
+  own_filter_back();
+  if (own_filter >= 0 && own_filter < FILTERS && (vfo[0].mode == modeDIGU || vfo[0].mode == modeDIGL)) vfo_id_filter_changed(0, own_filter);
   own_filter = -1;
 }
 
@@ -69,11 +77,11 @@ int droid_rade_set_mode(int m) {
   int v = m - MODE_RADE;
   if (v != RV_V1 && v != RV_V2) {
     turn_off();
-    on_band[band_now()] = 0;
+    *entry_now() = 0;
     return 0;
   }
   turn_on(v);
-  on_band[band_now()] = v;
+  *entry_now() = v;
   return 1;
 }
 
@@ -82,16 +90,22 @@ static void follow(int v) {                    /* vfo.c has just brought a band'
   if (v) turn_on(v);
   else turn_off();
 }
-void droid_rade_band(void) { follow(on_band[band_now()]); }
+void droid_rade_band(void) { follow(*entry_now()); }
 void droid_rade_memory(int store, int slot) {
   if (slot < 0 || slot >= NUM_OF_MEMORYS) return;
   if (store) in_memory[slot] = on;
-  else { follow(in_memory[slot]); on_band[band_now()] = on; }
+  else { follow(in_memory[slot]); *entry_now() = on; }
+}
+
+/* CAT and TCI set a mode (rigctl.c's and tci.c's vfo_id_mode_changed): a program that asks for USB-D gets it, not RADE */
+void droid_program_mode(int id, int mode) {
+  if (id == 0 && on) droid_rade_set_mode(mode);
+  vfo_id_mode_changed(id, mode);
 }
 
 void droid_rade_poll(void) {
-  if (on && vfo[0].mode != modeDIGU) turn_off();      /* CAT, TCI, MIDI, the other VFO */
-  if (on) on_band[band_now()] = on;                   /* tuned into another band: it stays */
+  if (on && vfo[0].mode != modeDIGU) { turn_off(); *entry_now() = 0; }   /* MIDI, the other VFO */
+  if (on) *entry_now() = on;                          /* tuned into another band: it stays */
   if (transmitter) {
     double g = transmitter->mic_gain + (transmitter->addgain_enable ? transmitter->addgain_gain : 0);
     atomic_store(&mic_gain, (float)pow(10, 0.05 * g));
@@ -102,24 +116,28 @@ void droid_rade_restore(void) {
   own_filter = -1;
   GetPropI0("droid.rade.own_filter", own_filter);
   for (int i = 0; i < BANDS + XVTRS; i++) {
-    on_band[i] = 0;
-    GetPropI1("droid.rade.band.%d", i, on_band[i]);
-    if (on_band[i] < 0 || on_band[i] > RV_V2) on_band[i] = 0;
+    for (int e = 0; e < ENTRIES; e++) {
+      on_entry[i][e] = 0;
+      GetPropI2("droid.rade.band.%d.%d", i, e, on_entry[i][e]);
+      if (on_entry[i][e] < 0 || on_entry[i][e] > RV_V2) on_entry[i][e] = 0;
+    }
   }
   for (int i = 0; i < NUM_OF_MEMORYS; i++) {
     in_memory[i] = 0;
     GetPropI1("droid.rade.memory.%d", i, in_memory[i]);
     if (in_memory[i] < 0 || in_memory[i] > RV_V2) in_memory[i] = 0;
   }
-  on = vfo[0].mode == modeDIGU ? on_band[band_now()] : 0;
-  if (!on && own_filter >= 0 && own_filter < FILTERS) mode_settings[modeDIGU].filter = own_filter;
+  on = vfo[0].mode == modeDIGU ? *entry_now() : 0;
+  if (!on) own_filter_back();
   if (!on) own_filter = -1;
   rv_set(on);
 }
 void droid_rade_save(void) {
   int f = on ? own_filter : -1;
   SetPropI0("droid.rade.own_filter", f);
-  for (int i = 0; i < BANDS + XVTRS; i++) if (on_band[i]) SetPropI1("droid.rade.band.%d", i, on_band[i]);
+  for (int i = 0; i < BANDS + XVTRS; i++) {
+    for (int e = 0; e < ENTRIES; e++) if (on_entry[i][e]) SetPropI2("droid.rade.band.%d.%d", i, e, on_entry[i][e]);
+  }
   for (int i = 0; i < NUM_OF_MEMORYS; i++) if (in_memory[i]) SetPropI1("droid.rade.memory.%d", i, in_memory[i]);
 }
 
@@ -148,7 +166,12 @@ void droid_rx_exchange(int id, double *in, double *out, int *error) {
 }
 
 /* ---- transmit ---- */
-int droid_rade_on(void) { return on && vfo_get_tx_mode() == modeDIGU; }
+int droid_rade_on(double *low, double *high) {
+  if (!on || vfo_get_tx_mode() != modeDIGU) return 0;
+  *low = filters[modeDIGU][FILTER_OF[on]].low;
+  *high = filters[modeDIGU][FILTER_OF[on]].high;
+  return 1;
+}
 int droid_rade_mic(double *sample) {
   if (!rv_get() || vfo_get_tx_mode() != modeDIGU) return 0;
   if (!radio_is_transmitting() || tune || transmitter->twotone || transmitter->noise) {
@@ -186,7 +209,6 @@ void droid_rade_state(char *out, size_t n) {
   int f = 0;
   const RECEIVER *rx = receiver[0];
   if (rx && (rx->filter_low > LOW[s.version] || rx->filter_high < HIGH[s.version])) f |= 1;
-  if (transmitter && (transmitter->filter_low > LOW[s.version] || transmitter->filter_high < HIGH[s.version])) f |= 2;
   int air = atomic_load(&sending);
   int mic = air && s.mic > 0.001f ? (int)lrintf(20 * log10f(s.mic)) : -60;
   snprintf(out, n, "%d %d %d %d %d %d %d %d %d %d %d %s", s.version, s.sync, (int)lrintf(s.snr), (int)lrintf(s.offset),

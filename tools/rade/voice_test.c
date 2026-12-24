@@ -82,6 +82,11 @@ static void save(const char *p, const char *what, int v, const float *x, int n) 
 
 static int load(const char *f, float *x) { FILE *i = fopen(f, "rb"); if (!i) return 0; int n = (int)fread(x, 4, MAX, i); fclose(i); return n; }
 static void store(const char *f, const float *x, int n) { FILE *o = fopen(f, "wb"); if (o) { fwrite(x, 4, (size_t)n, o); fclose(o); } }
+static double tone(const float *x, int n, double hz) {
+  double re = 0, im = 0;
+  for (int i = 0; i < n; i++) { double w = 0.5 - 0.5 * cos(2 * M_PI * i / n), t = 2 * M_PI * hz * i / 48000; re += w * x[i] * cos(t); im += w * x[i] * sin(t); }
+  return re * re + im * im;
+}
 static int tool(int c, char **a) {
   if (!strcmp(a[1], "make") && c == 6) {
     int all, n = made_up();
@@ -97,7 +102,10 @@ static int tool(int c, char **a) {
     rv_set(atoi(a[2]));
     hear(air, out, n, 0, &snr, &off, &mis, &sy);
     rv_state s; rv_get_state(&s);
-    printf("sync %.1f overs %d call %s snr %.0f off %.0f\n", sy, s.overs, s.call[0] ? s.call : "-", snr, off);
+    double in = 1e-20, by = 1e-20;             /* beside it: 2400..2700 Hz against 1100..1900 Hz */
+    for (int hz = 1100; hz < 1900; hz += 10) in += tone(air + 48000, 96000, hz) / 80;
+    for (int hz = 2400; hz < 2700; hz += 10) by += tone(air + 48000, 96000, hz) / 30;
+    printf("sync %.1f overs %d call %s snr %.0f off %.0f beside %.0f\n", sy, s.overs, s.call[0] ? s.call : "-", snr, off, 10 * log10(by / in));
     return 0;
   }
   if (!strcmp(a[1], "like") && c == 4) {       /* 20 ms at a time */

@@ -201,6 +201,8 @@ static void speech_out_of_it(void) {
   SetTXACFCOMPRun(id, 0);
   SetTXAosctrlRun(id, 0);
   SetTXACompressorRun(id, 0);
+  double low, high;                            /* RADE V1 as it's made is only 12 dB down beside its carriers */
+  if (droid_rade_on(&low, &high)) SetTXABandpassFreqs(id, low, high);
   if (!speech_off) droid_log("speech processing off: an app's or RADE's signal");
   speech_off = 1;
 }
@@ -209,6 +211,7 @@ static void speech_back(void) {
   speech_off = 0;
   tx_set_equalizer(transmitter);
   tx_set_compressor(transmitter);
+  tx_set_bandpass(transmitter);
   droid_log("speech processing back as it is set");
 }
 
@@ -262,7 +265,8 @@ static void rxtx(int state) {
     if (transmitter->puresignal) {
       tx_ps_mox(transmitter, 1);
     }
-    if (app_tx_keyed() || droid_rade_on()) speech_out_of_it();
+    double low, high;
+    if (app_tx_keyed() || droid_rade_on(&low, &high)) speech_out_of_it();
     else speech_back();
     tx_on(transmitter);
     transmitter->displaying = 1;

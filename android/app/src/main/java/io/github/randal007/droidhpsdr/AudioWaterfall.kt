@@ -161,6 +161,8 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
         val shared by lazy { AudioWaterfallState() }
         /** JS8's and FT8's: a hundred seconds of them, behind the whole screen. */
         val long by lazy { AudioWaterfallState(1450) }
+        /** Each picture takes what's its: another app shows what was heard before it opened. */
+        fun push(rows: ByteArray) { shared.push(rows); long.push(rows); wspr.push(rows) }
         /** WSPR's 375 Hz, half a minute of them. */
         val wspr by lazy { AudioWaterfallState(460, 30.0, true) }
     }
@@ -187,7 +189,7 @@ fun AudioWaterfall(
     LaunchedEffect(state) {
         var asked = 0L
         while (true) withFrameNanos { t ->
-            if (t - asked > 50_000_000) { asked = t; engine.awfTake().let { if (it.isNotEmpty()) state.push(it) } }
+            if (t - asked > 50_000_000) { asked = t; engine.awfTake().let { if (it.isNotEmpty()) AudioWaterfallState.push(it) } }
             state.slide(t)
         }
     }

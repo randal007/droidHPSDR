@@ -110,7 +110,8 @@ internal object Channels {
         last = c
         Radio.tune(c.hz.toDouble(), exact = true)
         Radio.setMode(c.mode)
-        if (c.filter in 0..9) Radio.filterPreset(c.filter) else if (c.hi > c.lo) Radio.setFilter(c.lo, c.hi)
+        if (Modes.isRade(c.mode)) { }   // it brings its own filter
+        else if (c.filter in 0..9) Radio.filterPreset(c.filter) else if (c.hi > c.lo) Radio.setFilter(c.lo, c.hi)
         if (c.agc >= 0) Radio.agc(c.agc)
         return ""
     }

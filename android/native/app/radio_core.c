@@ -320,6 +320,7 @@ static void run(const cmd *c) {
     /* the UI picked from the list of the band it showed; vfo.c checks nothing */
     if (c->a < 0 || c->a >= bandstack_get_bandstack(vfo[0].band)->entries) break;
     vfo_bandstack_changed(c->a);
+    droid_rade_band();
     fhist_add(vfo[0].frequency);
     break;
   case CMD_VFO_OP:
