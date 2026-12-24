@@ -28,6 +28,7 @@ static const char FIGS[27] = "-?:$3!&#8\a().,9014'57=2/6+";
 #define LOOK 260                                /* the strength of a tone: this many ms before and after */
 #define LAG 1100                                /* a character waits this long, ms: a slip is seen before it's printed */
 #define TAPS 97
+#define NOT_YET 999.0f
 
 struct sitor_rx {
   float centre;
@@ -199,7 +200,7 @@ static void steer(sitor_rx *s) {
   for (int k = 0; k < 5; k++) {
     int h = s->bh + DH[k], w;
     float sum = k ? -1 : 0;
-    if (DH[k] && DH[k] * (s->off - 10 * (s->bh - NH / 2)) > 6) sum += 1.5f;      /* a strong one reads as well beside its frequency: nearer to where its tones are */
+    if (DH[k] && s->off != NOT_YET && DH[k] * (s->off - 10 * (s->bh - NH / 2)) > 6) sum += 1.5f;      /* a strong one reads as well beside its frequency: nearer to where its tones are */
     if (h < 0 || h >= NH) continue;
     for (int64_t t = s->next + DT[k] - 3 * PAIR; t <= s->next + DT[k] + 6 * PAIR; t += PAIR) if (t >= 0 && t + REP + 7 * BIT <= s->done) sum += weigh(s, h, t, NULL, &w);
     if (!k || sum > most) { most = sum; to = k; }
@@ -277,7 +278,7 @@ static void millisecond(sitor_rx *s) {          /* now has gone up by one */
       s->next = s->from[s->bh][bt];
       if (s->next < s->now - RING + 3000) s->next += PAIR * ((s->now - RING + 3000 - s->next) / PAIR + 1);
       s->locked = 1;
-      s->off = 10.0f * (s->bh - NH / 2);
+      s->off = NOT_YET;
       memset(s->tones, 0, sizeof s->tones);
       s->idle = s->figs = s->odd = s->nheld = 0;
       s->doubt = 1;
@@ -313,7 +314,7 @@ static void millisecond(sitor_rx *s) {          /* now has gone up by one */
     }
     float l = best ? s->tones[best - 1] : 0, u = best < NH - 1 ? s->tones[best + 1] : 0, c = s->tones[best], at = 10.0f * (best - NH / 2);
     if (l > 0 && u > 0 && 2 * c - l - u > 0) at += 5 * (u - l) / (2 * c - l - u);
-    s->off += 0.1f * (at - s->off);
+    s->off = s->off == NOT_YET ? at : s->off + 0.1f * (at - s->off);
     float hi = power(s, s->bh + 17, k), lo = power(s, s->bh, k);
     int n = s->cnt[M(k + LOOK)] - s->cnt[M(k - LOOK > 0 ? k - LOOK : 0)];
     if (n > 60) { float no = s->far, a = (hi + lo) / n - 2 * no; if (a > 0.02f * no) s->db += 0.1f * (10 * log10f(a / no) - 14 - s->db); }
@@ -375,7 +376,7 @@ void sitor_flush(sitor_rx *s) {
 }
 
 sitor_state sitor_now(const sitor_rx *s) {
-  sitor_state r = { s->locked, s->off, s->db, 0 };
+  sitor_state r = { s->locked, s->off == NOT_YET ? 0 : s->off, s->db, 0 };
   for (int i = 0; i < NH; i++) for (int j = 0; j < PAIR; j++) if (s->ev[i][j] > r.lead) r.lead = s->ev[i][j];
   r.lead = s->locked || r.lead > FOUND ? 1 : r.lead / FOUND;
   return r;
