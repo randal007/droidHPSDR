@@ -74,6 +74,14 @@ internal object Ft8Log {
         version.intValue++
         if (++marked >= 25) flush()                      // not the whole file for every one of thousands
     }
+    fun now(q: Qso): Qso? = at(q).let { i -> if (i >= 0) all[i] else all.firstOrNull { key(it) == key(q) } }
+    /** For another logbook, or one that was emptied: what's marked as there waits again (what was corrected still replaces). */
+    fun againQrz(l: List<Qso>) {
+        val which = l.mapTo(HashSet()) { key(it) }
+        for (i in all.indices) if (key(all[i]) in which && Adif.qrz(all[i]) == 'Y') all[i] = Adif.withQrz(all[i], ' ')
+        version.intValue++
+        save()
+    }
     private var marked = 0
     fun flush() { if (marked > 0) { marked = 0; save() } }
 
@@ -102,7 +110,7 @@ internal object Ft8Log {
         save()
     }
 
-    private fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
+    fun key(q: Qso) = "${q.call}|${q.band}|${q.began}"
     /** Deleted by you, or corrected: the server says the last hour's again at every connect, and they'd be back (code review). */
     private fun dropped(): Set<String> = prefs?.getStringSet("logDropped", null) ?: emptySet()
 

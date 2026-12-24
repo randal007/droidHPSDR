@@ -95,6 +95,9 @@ fun main() {
     ck("...on another frequency it hasn't: only the old one", h.hearsMe.toSet(), setOf(1)); h.clear(); ck("...cleared", h.hearsMe.size, 0)
     hear("k|1000|1200|0|0", "k|3000|1210|0|2", "k|4000|1205|0|1", "k|4000|1205|1|0", "k|20000|1200|0|3")
     ck("decode marks: one for each signal, the best it got", h.marks.map { it.toList() }, listOf(listOf(1000L, 1200L, 0L, 2L), listOf(4000L, 1205L, 1L, 0L), listOf(20000L, 1200L, 0L, 3L)))
+    h.marks.clear()
+    hear("k|30000|1200|2|1", "k|31000|1200|2|3", "k|36000|1200|2|0", "k|42000|1200|2|1")
+    ck("...Turbo: each of its frames, 6 s apart", h.marks.map { it[0] to it[3] }, listOf(30000L to 3L, 36000L to 0L, 42000L to 1L))
     println("JS8 text: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }

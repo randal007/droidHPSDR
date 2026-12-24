@@ -43,10 +43,13 @@ fun main() {
     ck("what QRZ says", listOf("RESULT=OK&LOGID=130877825&COUNT=1", "LOGID=1&COUNT=1&RESULT=REPLACE\n", "STATUS=FAIL&RESULT=FAIL&REASON=Unable to add QSO to database: duplicate&EXTENDED=", "RESULT=AUTH", "RESULT=FAIL&REASON=invalid api key ABCD", "RESULT=FAIL&REASON=wrong+station_callsign", "<html>").map { QrzText.got(it)?.first } ==
         listOf(QrzText.Got.DONE, QrzText.Got.DONE, QrzText.Got.THERE, QrzText.Got.KEY, QrzText.Got.KEY, QrzText.Got.REFUSED, null))
     val asked = ArrayList<String>()
-    fun run(l: List<Qso>, vararg a: String): Pair<String, List<QrzText.Got>> { asked.clear(); val g = ArrayList<QrzText.Got>(); val i = a.iterator(); return QrzUpload({ asked.add(it); 200 to (if (i.hasNext()) i.next() else a.last()) }, 0).run("K", l) { _, x, _ -> g.add(x) } to g }
+    fun run(l: List<Qso>, vararg a: String, now: (Qso) -> Qso? = { it }): Pair<String, List<QrzText.Got>> { asked.clear(); val g = ArrayList<QrzText.Got>(); val i = a.iterator(); return QrzUpload({ asked.add(it); 200 to (if (i.hasNext()) i.next() else a.last()) }, 0).run("K", l, now) { _, x, _ -> g.add(x) } to g }
     ck("one after the other", run(listOf(q, Adif.withQrz(b, 'M')), "RESULT=OK", "RESULT=REPLACE") == ("" to listOf(QrzText.Got.DONE, QrzText.Got.DONE)) && "REPLACE" !in asked[0] && "OPTION=REPLACE" in asked[1] && "ADIF=%3CCALL%3A5%3EK1ABC+" in asked[0], asked)
     ck("a key it doesn't take: ends there", run(listOf(q, b), "RESULT=AUTH").let { it.first.startsWith("QRZ: ") && it.second.isEmpty() && asked.size == 1 })
     ck("all refused for the same reason: not all of them are tried", run(List(20) { q }, "RESULT=FAIL&REASON=wrong callsign").let { it.first.isNotEmpty() && it.second.size == 5 })
+    ck("...some were taken: it goes on past a few", run(List(20) { q }, "RESULT=OK", *Array(8) { "RESULT=FAIL&REASON=no" }, "RESULT=OK").let { it.first.isEmpty() && it.second.size == 20 })
+    ck("...deleted meanwhile: not sent; corrected meanwhile: as it is now", run(listOf(q, b), "RESULT=OK", now = { if (it == q) null else it.copy(name = "Bob") }).second == listOf(QrzText.Got.GONE, QrzText.Got.DONE) && asked.size == 1 && "Bob" in asked[0])
+    ck("whatever the network throws: no crash", QrzUpload({ throw SecurityException("x") }, 0).run("K", listOf(q)) { _, _, _ -> }.isNotEmpty())
     ck("an answer that isn't QRZ's: nothing is marked", run(listOf(q, b), "<html>").let { it.first.isNotEmpty() && it.second.isEmpty() })
     println("FT8 log: ${n - bad}/$n")
     if (bad > 0) kotlin.system.exitProcess(1)

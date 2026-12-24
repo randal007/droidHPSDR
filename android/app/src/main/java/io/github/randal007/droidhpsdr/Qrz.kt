@@ -28,7 +28,7 @@ internal object QrzText {
     fun insert(key: String, q: Qso, replace: Boolean) =
         if (replace) form("KEY" to key, "ACTION" to "INSERT", "OPTION" to "REPLACE", "ADIF" to Adif.forQrz(q)) else form("KEY" to key, "ACTION" to "INSERT", "ADIF" to Adif.forQrz(q))
 
-    enum class Got { DONE, THERE, REFUSED, KEY }
+    enum class Got { DONE, THERE, REFUSED, KEY, GONE }
     /** What came back: "RESULT=OK&LOGID=1&COUNT=1", "RESULT=FAIL&REASON=...". Null: nothing QRZ says. */
     fun got(body: String): Pair<Got, String>? {
         val f = body.trim().split('&').mapNotNull { p -> p.indexOf('=').takeIf { it > 0 }?.let { p.substring(0, it).trim().uppercase() to p.substring(it + 1).trim() } }.toMap()
@@ -61,22 +61,26 @@ internal object QrzText {
 /** Sends them one after the other, on the thread that calls [run]. Nothing of Android in here (./gradlew ft8LogTest). */
 internal class QrzUpload(private val post: (String) -> Pair<Int, String>, private val gapMs: Long = 250) {
     @Volatile var stop = false
-    /** each: one is done (its reason if refused). Gives back why it ended early, or "". */
-    fun run(key: String, l: List<Qso>, each: (Qso, QrzText.Got, String) -> Unit): String {
+    /** each: one is done (its reason if refused). now: the contact as it is in the log at this moment, null: deleted or
+     *  changed so far that it's another one. Gives back why it ended early, or "". */
+    fun run(key: String, l: List<Qso>, now: (Qso) -> Qso? = { it }, each: (Qso, QrzText.Got, String) -> Unit): String {
         var last = ""
         var same = 0
-        for ((i, q) in l.withIndex()) {
-            if (stop) return "stopped"
+        var taken = false
+        for ((i, was) in l.withIndex()) {
             if (i > 0) Thread.sleep(gapMs)
-            val (st, body) = try { post(QrzText.insert(key, q, Adif.qrz(q) == 'M')) } catch (_: NoInternet) { return "no internet" } catch (e: IOException) { return "QRZ can't be reached: ${e.message ?: "no answer"}" }
+            if (stop) return "stopped"
+            val q = now(was) ?: run { each(was, QrzText.Got.GONE, ""); null } ?: continue
+            val (st, body) = try { post(QrzText.insert(key, q, Adif.qrz(q) == 'M')) } catch (_: NoInternet) { return "no internet" } catch (e: Exception) { return "QRZ can't be reached: ${e.message ?: "no answer"}" }     // whatever the network throws
             if (st == 429) return "QRZ wants a pause: try again later"
             val (g, why) = QrzText.got(body) ?: return "QRZ gave no proper answer ($st): try again later"
             if (g == QrzText.Got.KEY) return "QRZ: $why"
             each(q, g, why)
-            // every one refused for the same reason (another callsign's logbook): the rest would be too
+            taken = taken || g != QrzText.Got.REFUSED
+            // every one refused for the same reason (another callsign's logbook): the rest would be too. Some were taken: a few more tries
             same = if (g == QrzText.Got.REFUSED && why == last) same + 1 else 0
             last = if (g == QrzText.Got.REFUSED) why else ""
-            if (same >= 4) return "stopped: QRZ refuses them all"
+            if (same >= if (taken) 49 else 4) return "stopped: QRZ refuses one after the other"
         }
         return ""
     }
@@ -94,6 +98,7 @@ internal object Qrz {
     var refused by mutableStateOf<List<Pair<Qso, String>>>(emptyList()); private set
     private var file: File? = null
     private var job: QrzUpload? = null
+    private val no = HashSet<String>()                 // refused since the app started: they go last, so they never keep the others back
     private var turn = 0                               // an answer for a key that was changed meanwhile isn't shown
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val agent = "droidHPSDR/${BuildConfig.VERSION_NAME}"
@@ -106,6 +111,7 @@ internal object Qrz {
     fun use(t: String) {
         val k = if (t.isBlank()) "" else QrzText.key(t) ?: run { say("That isn't a key: 16 letters and digits, like ABCD-1234-ABCD-1234", true); return }
         if (total > 0) stop()
+        if (k != key) no.clear()
         key = k
         turn++
         try { file?.let { if (k.isEmpty()) it.delete() else it.writeText(k) } } catch (e: IOException) { say("The key wasn't kept: ${e.message}", true); return }
@@ -125,7 +131,7 @@ internal object Qrz {
                     null -> "QRZ gave no proper answer ($st)" to true
                     else -> if (g.first == QrzText.Got.DONE) listOf("The key works", QrzText.book(body)).filter { it.isNotEmpty() }.joinToString(" · ") to false else "QRZ: ${g.second}" to true
                 }
-            } catch (_: NoInternet) { "No internet" to true } catch (e: IOException) { "QRZ can't be reached: ${e.message ?: "no answer"}" to true }
+            } catch (_: NoInternet) { "No internet" to true } catch (e: Exception) { "QRZ can't be reached: ${e.message ?: "no answer"}" to true }
             main.post { if (t == turn) say(text, wrong) }
         }
     }
@@ -136,16 +142,20 @@ internal object Qrz {
         val day = LocalDate.now(ZoneOffset.UTC)
         val u = QrzUpload(::post)
         job = u
-        total = l.size; done = 0; refused = emptyList(); turn++
+        total = l.size; done = 0; refused = emptyList()
+        val t = ++turn
         say("", false)
         var new = 0; var there = 0
+        val last = HashSet(no)
         thread {
-            val why = u.run(k, l.sortedBy { it.began }) { q, g, r -> main.post {
+            // today's first
+            val why = u.run(k, l.sortedWith(compareBy<Qso> { Ft8Log.key(it) in last }.thenByDescending { it.began }), ::now) { q, g, r -> main.post {
                 done++
                 when (g) {
                     QrzText.Got.DONE -> { new++; Ft8Log.onQrz(q, day) }
                     QrzText.Got.THERE -> { there++; Ft8Log.onQrz(q, day) }
-                    else -> refused = refused + (q to r)
+                    QrzText.Got.GONE -> {}
+                    else -> { refused = refused + (q to r); no.add(Ft8Log.key(q)) }
                 }
             } }
             main.post {
@@ -153,11 +163,18 @@ internal object Qrz {
                 total = 0
                 job = null
                 val n = listOf("$new sent", if (there > 0) "$there were there already" else "", if (refused.isNotEmpty()) "${refused.size} refused" else "").filter { it.isNotEmpty() }.joinToString(", ")
-                say(if (why.isEmpty()) n else "$why · $n", why.isNotEmpty() && why != "stopped" || refused.isNotEmpty())
+                if (t == turn) say(if (why.isEmpty()) n else "$why · $n", why.isNotEmpty() && why != "stopped" || refused.isNotEmpty())
             }
         }
     }
     fun stop() { job?.stop = true }
+
+    /** The log may have changed since the button was pressed. */
+    private fun now(q: Qso): Qso? {
+        val f = java.util.concurrent.FutureTask { Ft8Log.now(q)?.takeIf(QrzText::waits) }
+        main.post(f)
+        return f.get()
+    }
 
     private fun thread(f: () -> Unit) = Thread(f, "qrz").apply { isDaemon = true }.start()
 

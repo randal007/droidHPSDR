@@ -120,7 +120,7 @@ internal fun LogScreen(map: Boolean, close: () -> Unit) {
                 Search(words) { words = it; note = "" }
                 SmallButton(if (mode.isEmpty() && band == 0) "Filter" else listOf(mode, Adif.bandName(band)).filter { it.isNotEmpty() }.joinToString(" "), on = mode.isNotEmpty() || band > 0) { filter = true }
                 if (map) SmallButton("Map", on = onMap) { onMap = !onMap }
-                val waits = remember(list) { list.count(QrzText::waits) }
+                val waits = remember(list, Qrz.key) { if (Qrz.key.isEmpty()) 0 else list.count(QrzText::waits) }
                 SmallButton(if (Qrz.total > 0) "QRZ ${Qrz.done}/${Qrz.total}" else if (Qrz.key.isNotEmpty() && waits > 0) "QRZ · $waits" else "QRZ", on = Qrz.total > 0) { qrz = true }
                 SmallButton("Add") { new = true }
                 SmallButton("•••") { more = true }
@@ -183,6 +183,12 @@ private fun QrzBox(list: List<Qso>, some: Boolean, close: () -> Unit) = Page("QR
         }
         if (sending) Btn("Stop · ${Qrz.done} of ${Qrz.total}", Red, true, Modifier.fillMaxWidth()) { Qrz.stop() }
         else Btn(if (wait.isEmpty()) "Everything ${if (some) "in this list " else ""}is there" else "Send ${wait.size} contact${if (wait.size == 1) "" else "s"} to QRZ${if (some) " (of this list)" else ""}", LogC, wait.isNotEmpty(), Modifier.fillMaxWidth()) { Qrz.send(wait) }
+    }
+    val there = remember(list) { list.count { Adif.qrz(it) == 'Y' } }
+    var sure by remember { mutableStateOf(false) }
+    if (key.isNotEmpty() && !sending && there > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (sure) "$there wait again; what QRZ still has isn't doubled." else "$there there already. Another logbook, or emptied it?", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(1f))
+        if (sure) { SmallButton("No") { sure = false }; SmallButton("Yes, all again", on = true) { Ft8Log.againQrz(list); sure = false } } else SmallButton("Send all again") { sure = true }
     }
     if (Qrz.note.isNotEmpty()) Text(Qrz.note, color = if (Qrz.bad) Amb else Grn, fontSize = 12.5.sp)
     Qrz.refused.take(8).forEach { (q, why) -> Text("${q.call}  ${Adif.typed(q.began)}: $why", color = Amb, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) }

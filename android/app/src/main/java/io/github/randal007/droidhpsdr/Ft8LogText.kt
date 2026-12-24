@@ -62,7 +62,8 @@ internal object Adif {
     private val QRZ = Regex("<QRZCOM_QSO_UPLOAD_(?:STATUS|DATE):\\d+>[^<]*")
     private val PRIVATE = Regex("<(?:QRZCOM|APP)_[^:>]*:\\d+>[^<]*")
     /** 'Y': it's in the QRZ logbook; 'M': it was, and has been changed here since; ' ': not. */
-    fun qrz(q: Qso): Char = Regex("<QRZCOM_QSO_UPLOAD_STATUS:1>([YM])").find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
+    private val MARK = Regex("<QRZCOM_QSO_UPLOAD_STATUS:1>([YM])")
+    fun qrz(q: Qso): Char = if (q.extra.isEmpty()) ' ' else MARK.find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
     fun withQrz(q: Qso, status: Char, day: java.time.LocalDate? = null): Qso = q.copy(extra = q.extra.replace(QRZ, "") +
         (if (status == ' ') "" else "<QRZCOM_QSO_UPLOAD_STATUS:1>$status ") + (day?.let { "<QRZCOM_QSO_UPLOAD_DATE:8>${DAY.format(it)} " } ?: ""))
     /** One contact as it goes there: without the log's own marks. */
