@@ -172,6 +172,7 @@ complete it, and then we'll test it"; no picture round, the chat is A6):
   the automatic senders off; deskHPSDR's SWR protection ends the message too, if it's on.
 - **The waterfall** is one for all the apps now: 12.5 rows a second, moved along with every screen frame (60 a second on
   the virtual phone, FT8's was in steps).
+- **Other layouts** (Randal, 2026-12-24, since the apps were built without pictures): J1-J6 in `~/Pictures/droidhpsdr-mockups/js8-round1` (`tools/mockups/layouts27.js`, `js8-pictures.sh`); his pick is open.
 - **The log** takes JS8 QSOs too (ADIF MODE MFSK, SUBMODE JS8), with name, comment, POTA / SOTA.
 
 **WSPR, built 2026-12-23** (Randal: "let's start with WSPR as well now"; no picture round, it looks like FT8 and JS8):
