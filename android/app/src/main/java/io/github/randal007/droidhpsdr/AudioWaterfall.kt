@@ -77,15 +77,30 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     }
 
     private val hist = IntArray(256)
-    /** The quietest third is the noise, near the bottom of the colours; 30 dB above it is the top (WSJT-X's looks about so). */
+    /** The quietest third is the noise, near the bottom of the colours; 30 dB above it is the top (WSJT-X's looks about so).
+     *  With a narrow filter (CW) only what it lets through counts, the loudest stretch as wide as it: beside it there's no noise. */
     private fun colour(b: ByteArray, at: Int) {
+        fun v(k: Int) = b[at + k].toInt() and 0xff
+        val hz = Radio.status.value.let { it.filterHigh - it.filterLow }
+        var from = 20
+        var n = bins - 20
+        if (!narrow && hz in 1..1200) {
+            n = (hz * bins / 3000).coerceAtLeast(6)
+            var sum = 0
+            var most = -1
+            for (k in 0 until bins) {
+                sum += v(k)
+                if (k >= n) sum -= v(k - n)
+                if (k >= n - 1 && sum > most) { most = sum; from = k - n + 1 }
+            }
+        }
         hist.fill(0)
-        for (k in 20 until bins) hist[b[at + k].toInt() and 0xff]++
+        for (k in from until from + n) hist[v(k)]++
         var acc = 0
         var floor = 0
-        for (v in 0 until 256) { acc += hist[v]; if (acc >= (bins - 20) / 3) { floor = v; break } }
+        for (l in 0 until 256) { acc += hist[l]; if (acc >= n / 3) { floor = l; break } }
         noise = if (noise.isNaN() || abs(floor - noise) > 24) floor.toFloat() else noise + 0.08f * (floor - noise)
-        for (k in 0 until bins) line[k] = palette(((b[at + k].toInt() and 0xff) - (noise - 6)) / 66)     // 3 dB under the noise, 33 dB
+        for (k in 0 until bins) line[k] = palette((v(k) - (noise - 6)) / 66)     // 3 dB under the noise, 33 dB
     }
 
     fun clear() {
