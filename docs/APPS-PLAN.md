@@ -255,6 +255,17 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 - **Not in it:** 518 and 490 kHz at the same time (it takes a second receiver); Japan's 424 and China's 486 kHz (other letters).
 - **Tests:** `tools/navtex/build.sh` (`quick`; `OX=<OpenX6100's src/navtex>` its receiver beside ours), host test `navtex`, `./gradlew navtexTest`.
 
+**CW reader, built 2026-12-24** (Morse to text, receive only; `CwReader.kt`, `CwReaderScreen.kt`):
+- **Engine:** two open neural networks, DeepCW (e04, MIT) and Modern CW Decoder (SP9EPS, Apache 2.0), run by our own C code and merged: what both read alike is sure (white), the rest a guess (pale, never left out).
+  133 passages off the air: 0.5 % of the letters wrong, guesses included (the sure ones alone: 1.6 %, some are missing then); 117 minutes of other recordings: 1.8 %; made-up stations, 6 in the 3 kHz: 0.1 %. Text comes about 3 s late.
+- **Finds the stations itself**, up to eight in the 3 kHz, and follows drift and the dial. A tone is a station only once it has sent real letters: 30 minutes each of noise, speech, FT8, RTTY, carriers, crashes
+  and mains buzz gave none. Two stations less than about 30 Hz apart are read as one. When it takes more than half a processor core it follows fewer.
+- **Screen:** one station's text, large (four sizes), the others in a list. Auto follows whoever sends; a tap in the list or on the waterfall stays with one. A tap on a callsign opens the log, on a word (QTH, 5NN, <KN>) says
+  what it means. Zero beat puts the dial on the station. Hear 3 kHz widens the receiver until the app is closed; without it nothing on the radio is changed. Text kept in a file: off until switched on.
+- **A line on the main screen** over the spectrum: off until switched on.
+- **Not in it:** sending; two stations' contact joined into one text. Not checked off the air, nor its load on the S26.
+- **Tests:** `tools/cwread/build.sh` (`OX=1` OpenX6100's decoder instead), host test `cw`, `./gradlew cwTest`.
+
 **DSC, built 2026-12-23** (ships' digital selective calls on MF and HF, receive only; `Dsc.kt`, `DscScreen.kt`):
 - **Engine:** the receiver is ours (`apps/dsc/dsc_rx.c`), after ITU-R M.493-16. It finds a call by its known start, tries every shape a call can have and keeps what fits the sound and the error check best; a call is
   "checked" only when nothing else comes near. All of 200 calls right at -6 dB (in 2500 Hz), 96 of 100 at -7, half at -8; all right too with fading (at 10 dB), 70 Hz off tune, a wrong clock or a strong carrier beside it; OpenX6100's gave at most 80 of 100.

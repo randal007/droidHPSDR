@@ -524,6 +524,9 @@ every step, then report. Nothing may live only in this conversation.
   Android in it), `Wefax.kt`, `WefaxScreen.kt`; the stations' list is made by `tools/wefax/stations.py`. It never transmits. Tests: `tools/wefax/build.sh` (`quick`), host test `wefax`, `./gradlew wefaxTest`.
 - **NAVTEX:** native `apps/navtex/` (commands and lines: `navtex_app.h`; `sitor_rx.c` the receiver, ours), Kotlin `NavtexText.kt` (no Android in it: messages, repeats, positions, stations, the search), `NavtexStations.kt` (the
   list), `Navtex.kt`, `NavtexScreen.kt`. It never transmits. Tests: `tools/navtex/build.sh` (`quick`), host test `navtex`, `./gradlew navtexTest`.
+- **CW reader:** native `apps/cwread/` (commands and lines: `cw_app.h`; `cw_find.c` finds the stations, `cw_read.c` reads one, `cw_net.c` runs the two networks from `third_party/deepcw-engine` and
+  `third_party/modern-cw-decoder`), Kotlin `CwText.kt` (no Android in it: the lines, who sends, what a word means), `CwReader.kt`, `CwReaderScreen.kt` (also the line on the main screen). It never transmits and
+  rests while the radio does. Tests: `tools/cwread/build.sh` (`several`, `nothing`), host test `cw`, `./gradlew cwTest`; a band with Morse for the lab: `tools/cwread/cw_make.py`.
 - **DSC:** native `apps/dsc/` (commands and lines: `dsc_app.h`; `dsc_rx.c` the receiver, ours), Kotlin `DscText.kt` (no Android in it: what a call says, channels, the scan, the ship list), `Dsc.kt`, `DscScreen.kt`; `tools/dsc/coast_places.py`
   makes the coast stations' places. It never transmits. Tests: `tools/dsc/build.sh`, host test `dsc`, `./gradlew dscTest`.
 - **FT8, FT4, FT2:** native `apps/ft8/` (`ft8_app.c` receiver, `ft8_tx.c` transmitter and commands, `ft8_qso.c` who says what; `ft8_decode.c`'s table `ft8d_modes` has every mode's times and tones;
