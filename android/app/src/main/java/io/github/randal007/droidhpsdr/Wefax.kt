@@ -357,7 +357,7 @@ internal object Wefax {
         disk.execute { try { dir.mkdirs(); File(dir, "${c.id}.txt").writeText(c.line()) } catch (e: IOException) { Log.e("droidHPSDR", "wefax: $e") } }
         work.execute {                                     // its small picture, as it's seen
             val g = read(c, false) ?: return@execute
-            val (w, h, p) = WefaxText.page(g, c.rows, seenShift(c, false), seenSlant(c, false), c, 8)
+            val (w, h, p) = WefaxText.page(g, c.rows, seenShift(c, false), seenSlant(c, false), c, 4)
             try { small(c.id).outputStream().use { WefaxText.png(w, h, p, it) } } catch (e: IOException) { Log.e("droidHPSDR", "wefax: $e") }
             main.post { thumbs.remove(c.id); thumbed.intValue++ }
         }
@@ -370,8 +370,9 @@ internal object Wefax {
     fun cleanUp(c: WefaxChart) {
         if (cleaning.isEmpty()) { cleaning = c.id; cleaned = 0f }
         work.execute {
-            val now = charts.value.firstOrNull { it.id == c.id } ?: return@execute
-            val g = read(now, true) ?: return@execute
+            val now = charts.value.firstOrNull { it.id == c.id }
+            val g = now?.let { read(it, true) }
+            if (g == null) { main.post { if (cleaning == c.id) cleaning = "" }; return@execute }     // deleted meanwhile
             main.post { cleaning = c.id }
             val p = WefaxText.cut(g, now.rows, now.shift, now.slant).third
             val ok = WefaxNative.clean(p, WefaxText.W, now.rows, 3) && write(clean(c.id), p, p.size)

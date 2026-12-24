@@ -276,6 +276,7 @@ static int state, tone_hz;
 static long tone_from, tone_to, hold;          /* a start tone; until this sample no chart is taken by its lines */
 static int gone_by;                            /* looks without lines, since then */
 static int not_this;                           /* what's on the air was ended by hand: not taken up again before it ends */
+static int not_tone;                           /* the start tone too: 0, or the looks it must be gone for */
 static phase ph;
 static int tracking, good, bad;
 static double track_at, pts[400][2];
@@ -423,8 +424,9 @@ static int find_phasing(double secs, double least) {
 static void track(void) { tracking = 1; good = bad = npts = 0; track_at = ph.at; }
 
 static void listen_(void) {                    /* every quarter second */
-  int t = 0;
-  if (set.start && state != START && (t = start_tone())) {
+  int t = set.start && state != START ? start_tone() : 0;
+  if (not_tone) { not_tone = t ? 8 : not_tone - 1; t = 0; gone_by = 0; }
+  if (t) {
     long from = at - (long)(2.5 * WF_SR);
     if (state == CHART) end('n', from);
     state = START; tone_hz = t; tone_from = from; tone_to = 0; tracking = 0; not_this = 0;
@@ -435,7 +437,7 @@ static void listen_(void) {                    /* every quarter second */
     float v = tone_hz == 675 ? ago(0)->start2 : ago(0)->start, w = tone_hz == 675 ? ago(1)->start2 : ago(1)->start;
     if (v > tone_best) { tone_best = v; tone_off = 400 * ago(0)->mean; }
     if (v < 0.05f && w < 0.05f) { state = PHASE; tone_to = at - 2 * STEP; }
-    else if (at - tone_from > 60L * WF_SR) { state = LISTEN; tone_from = 0; }     /* no start tone, that */
+    else if (at - tone_from > 60L * WF_SR) { state = LISTEN; tone_from = 0; not_tone = 8; }     /* no start tone, that */
     return;
   }
   /* hatching of 8 points on a chart is 450 Hz too, but doesn't fill whole lines: only a weak signal's tone may be a poor one */
@@ -495,7 +497,7 @@ static void listen_(void) {                    /* every quarter second */
 void wf_setup(const wf_set *s) { set = *s; }
 void wf_reset(void) {
   if (pen.c) end('q', at);
-  state = LISTEN; tracking = 0; tone_from = 0; tone_hz = 0; nlooks = 0; born = at; hold = 0; not_this = 0;
+  state = LISTEN; tracking = 0; tone_from = 0; tone_hz = 0; nlooks = 0; born = at; hold = 0; not_this = not_tone = 0;
   memset(ze, 0, sizeof ze);
   if (ear) { memset(ear, 0, sizeof(float) * RING); memset(snd, 0, sizeof(float) * RING); }
 }
@@ -528,8 +530,9 @@ void wf_now(void) {
   if (state == CHART && there) { retune(at - 12L * WF_SR, at, 1); pen.j = (long)pen.pos - 256; }
 }
 void wf_end(int keep, int why) {
-  if (state != CHART) { state = LISTEN; tracking = 0; tone_from = 0; tone_hz = 0; return; }
-  if (keep) end(why, at);
+  if (state == LISTEN) return;
+  if (state != CHART) { state = LISTEN; tracking = 0; tone_from = 0; tone_hz = 0; not_tone = 8; }
+  else if (keep) end(why, at);
   else { wf_chart *c = pen.c; pen.c = NULL; state = LISTEN; out->gone(c); }
   not_this = 1; gone_by = 0; hold = at + 2L * WF_SR;
 }

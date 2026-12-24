@@ -276,6 +276,13 @@ int main(int c, char **v) {
     fresh(); feed(x, half); wf_end(0, 'k');
     snprintf(I, sizeof I, "%d kept, %d forgotten", ngot, gones);
     ck("dropped half way", ngot == 0 && gones == 1, I);
+    for (int i = 0; i < 2; i++) {                 /* in the start tone, in the phasing */
+      long m = (long)((i ? 20 : 6.5) * SR);
+      wf_state b, e;
+      fresh(); feed(x, m); wf_status(&b); wf_end(0, 'k'); feed(x + m, n - m); wf_status(&e); int none = starts; feed(x, n);
+      snprintf(I, sizeof I, "state %d, then %d started; %d kept of the next, how %c", b.state, none, ngot, ngot ? got[0]->how : '-');
+      ck(i ? "not a chart, said in the phasing" : "not a chart, said in the start tone", b.state == 1 + i && !none && e.state == 0 && starts == 1 && ngot == 1 && got[0]->how == 's', I);
+    }
     wf_set q = S; q.join = 0; q.start = 0;
     fresh(); wf_setup(&q); feed(x, half); int early = starts; wf_now(); feed(x + half, n - half);
     snprintf(I, sizeof I, "%d by itself; then %d kept, %d lines, how %c", early, ngot, ngot ? got[0]->rows : 0, ngot ? got[0]->how : '-');
