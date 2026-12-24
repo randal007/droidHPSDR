@@ -6,15 +6,13 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-23, night:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
-he decides). Done: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder** (APPS-PLAN.md). To do: CW reader,
-FT8's FT4 / FT2, then the SWR scan decision. How: docs/BUILDING-AN-APP.md; by an agent or not, whichever suits the job (no rule). LINK_PROTO 13: app and server go
-together. Nothing of this is installed or on the air yet.
-**Installed 2026-12-23, 18:22, app and server together (link 13), at 48dd030d**, all host tests passed: everything but the CW reader and FT4 / FT2. Nothing of it on the air yet.
-*Paused 2026-12-23, evening (tokens):* WeFax, NAVTEX and DSC are in the app but not reviewed (`/code-review`) nor all seen on the virtual phone; the CW reader is at its decoder. Each is in files of its own (`apps/<name>/`, `third_party/openx6100-<name>/`,
-`tools/<name>/`, Kotlin `<Name>*.kt`; look at `git log` and `git status`, some may be uncommitted). Handover notes, if there: `~/.cache/droidhpsdr-lab/handover-<name>.md`. CW reader: use the best
-existing open decoder (AGPL is fine, no training of our own): research and a contest between them first, then report to Randal. Code reviews done: up to JTTY and SSTV round 1; next: round 2 of
-SSTV, JTTY, Log, Channels, Recorder (from `db16cf84`), then the new apps. Then all host tests, and the install (app and server together) with Randal.
+*2026-12-23, late:* **Randal wants every app built, one after the other** ("don't stop until you're done"; SWR scan last: research its safety and report,
+he decides). Built, reviewed twice, seen on the virtual phone: **PSK31, RTTY, Olivia, SSTV, JTTY, WeFax, NAVTEX, DSC, Log, Channels, Recorder, FT4 and FT2 in the
+FT8 app** (APPS-PLAN.md). **In work: the CW reader** (two open networks merged, `apps/cwread/`; its engine is done, the station finder and the screen are being
+written); then its review (from `42039aeb`), all host tests, the install, Randal's decision on the SWR scan. How: docs/BUILDING-AN-APP.md.
+**On the phone and the PC: 48dd030d (2026-12-23, 18:22, link 13).** Newer, not installed: the DSC distress sound, FT4 / FT2, all fixes of the second
+reviews, Remote trying again when the link drops while the radio starts. **LINK_PROTO is 14 now: app and server go together.** Nothing of the new apps has been on the air:
+Randal's radio test of each, at low drive, is next after the install. Code reviews: round 2 done up to `6ff53d1f` and of the NAVTEX, DSC and WeFax fixes; round 2's own fixes (`6ff53d1f`, `e5d66df0`) are not reviewed.
 
 *2026-12-23, evening:* **"Auto att. on voice" is improved** (Randal: "Let's review puresignal and our auto att on voice"; its own file now,
 `app/ps_voice_att.c`, which says how it decides). Found in the server's log of 12-19: Two Tone at drive 4-8, then voice at 22-24 is 5-7 dB
