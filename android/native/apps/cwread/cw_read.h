@@ -31,6 +31,7 @@ float cwr_hz(const cw_reader *r);
 float cwr_wpm(const cw_reader *r);             /* 0: not known */
 long cwr_last(const cw_reader *r);             /* the sample its last sure letter was at; -1: none yet */
 long cwr_guess(const cw_reader *r);            /* the same, sure or not */
+long cwr_read_to(const cw_reader *r);          /* ...or a sure one that only one network had */
 #ifdef __cplusplus
 }
 #endif

@@ -62,7 +62,7 @@ struct cw_reader {
   /* the text */
   long lo[2];
   double t_lo, kept, op, near1, near2;
-  double last, guess;
+  double last, guess, wrote;    /* ...the last sure letter that only one of them had, a <KN> */
   cw_letter it[MAX_IT], out[MAX_IT];
   int nit, nout;
   char ended;                   /* the last sign settled */
@@ -142,7 +142,7 @@ cw_reader *cwr_new(const cw_ear *e, float hz, long from) {
   for (int i = 0; i < TN; i++) r->th[i] = (float)(0.5 - 0.5 * cos(2 * M_PI * i / (TN - 1)));
   r->piece_end = 6400;
   r->ended = ' ';
-  r->kept = r->op = r->near1 = r->near2 = r->last = r->guess = r->heard = -1e9;
+  r->kept = r->op = r->near1 = r->near2 = r->last = r->guess = r->wrote = r->heard = -1e9;
   return r;
 }
 void cwr_free(cw_reader *r) { if (r) { free(r->ms); kiss_fft_free(r->fft); free(r); } }
@@ -518,6 +518,12 @@ static void write_to(writer *w, int h0, int h1, double t, int sure) {
   int says;
   guess g = between(p + w->i0, h0 > w->i0 ? h0 - w->i0 : 0, q + w->i1, h1 > w->i1 ? h1 - w->i1 : 0, &says);
   for (int i = 0; i < g.n; i++) put(r, g.s[i], sure == 1 || (sure == 2 && says) || (g.s[i] == 1 && sure));
+  if (g.n > (g.n && g.s[0] == 1) && (sure == 1 || (sure == 2 && says))) {
+    double at = -1e9;
+    for (int i = w->i0; i < h0; i++) if (p[i][0] + p[i][1] < 0.5f && (i == w->i0 || p[i - 1][0] + p[i - 1][1] >= 0.5f)) at = (i + r->lo[0]) * NROW;
+    for (int i = w->i1; i < h1; i++) if (q[i][0] + q[i][1] < 0.5f && (i == w->i1 || q[i - 1][0] + q[i - 1][1] >= 0.5f) && (i + r->lo[1]) * MROW + MOFF > at + 0.2) at = (i + r->lo[1]) * MROW + MOFF;
+    if (at > r->wrote) r->wrote = at;
+  }
   if (h0 > w->i0) w->i0 = h0;
   if (h1 > w->i1) w->i1 = h1;
   w->t = t;
@@ -679,4 +685,5 @@ float cwr_wpm(const cw_reader *r) {
   return n < 4 || t <= 0 ? 0 : (float)(1.2 * u / t);
 }
 long cwr_last(const cw_reader *r) { return r->last < 0 ? -1 : r->t0 + (long)(r->last * CWE_RATE); }
+long cwr_read_to(const cw_reader *r) { double t = fmax(r->wrote, fmax(r->last, r->guess)); return t < 0 ? -1 : r->t0 + (long)(t * CWE_RATE); }
 long cwr_guess(const cw_reader *r) { return r->guess < 0 ? -1 : r->t0 + (long)(r->guess * CWE_RATE); }

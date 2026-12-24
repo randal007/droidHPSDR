@@ -69,7 +69,7 @@ static float idle(const cw_find *f, const stn *s) {
   long l = cwr_last(s->r);
   return (float)(f->e->n - (l < s->born ? s->born : l)) / CWE_RATE;
 }
-static long read_to(const stn *s) { long a = cwr_last(s->r), b = cwr_guess(s->r); a = (a > b ? a : b) + S(0.3); return a > s->from ? a : s->from; }
+static long read_to(const stn *s) { long a = cwr_read_to(s->r) + S(0.3); return a > s->from ? a : s->from; }
 static void drop(cw_find *f, stn *s) {
   if (s->id && (s->heard || s->old)) {
     f->was[f->wasat].id = s->id;
