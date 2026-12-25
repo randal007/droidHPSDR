@@ -8,8 +8,9 @@
  * 3D view: the newest rows (depth_rows) as a receding perspective trapezoid,
  * painted back to front. Each row is a "curtain" from its ridge down to the
  * floor plus a ridge line (a screen-space ribbon, so it can be thicker than
- * GL's 1 px lines). The four styles are the round-2 mock-ups:
- *   0  X6100 look 3: dark curtains, ridge lines coloured by strength
+ * GL's 1 px lines). The styles (Themes.kt has their names and the same colours) began as the round-2 mock-ups:
+ *   0, 4, 5  lines (Night Signal, Midnight Gold, Sunset; in the shape of the X6100's look 3): ridge lines coloured by
+ *      strength, a tint of the same colour in the curtains
  *   1  AetherSDR 3DSS: curtains coloured by strength, thin white ridge lines
  *   2  lit terrain: coloured curtains shaded by slope, glowing strong ridges
  *   3  wire: dark curtains, bright ridge lines
@@ -45,12 +46,14 @@
 
 #define TEXW 8192          /* = DROID_ROW_MAX */
 #define NR 1024            /* rows of history (~34 s at 30 rows/s) */
-#define WF_THEMES 6        /* waterfall colour themes, see the palettes */
+#define WF_THEMES 8        /* waterfall colour themes, see the palettes */
+#define STYLES 6           /* 3D looks */
+#define LINES(s) ((s) == 0 || (s) > 3)
 
 /* 2D background picture: a texture the app uploads (SpectrumView.kt), its size for the cover crop */
 static GLuint bg_tex;
 static int bg_w, bg_h;
-static GLuint height_tex, meta_tex, peak_tex, pal_wf[WF_THEMES], pal_surf[4], pal_line, vao;
+static GLuint height_tex, meta_tex, peak_tex, pal_wf[WF_THEMES], pal_surf[STYLES], pal_line[STYLES], vao;
 static GLuint prog_wf, prog_3d, prog_2d, prog_tx;
 /* the newest TX spectrum row */
 static GLuint tx_tex;
@@ -96,7 +99,15 @@ static double now_s(void) {
 static const char *PAL_X6100[] = { "#071a6e", "#0d2f9e", "#1747c8", "#1fa84a", "#cfd52a", "#f2862a", "#ff2d24", 0 };
 static const char *PAL_X6100LINE[] = { "#0b3a1c", "#178a34", "#2fc04a", "#c9da2c", "#f39030", "#ff3a2a", "#ffd0c0", 0 };
 static const char *PAL_AETHER[] = { "#071040", "#0e2cb8", "#1658f0", "#16c0ea", "#3ae060", "#f6e232", "#ff3a22", 0 };
-/* waterfall themes: 0 X6100, 1 AetherSDR, 2 deskHPSDR classic, 3 ember, 4 ice, 5 grey */
+/* waterfall themes: 0 Night Signal, 1 AetherSDR, 2 deskHPSDR classic, 3 ember, 4 ice, 5 grey, 6 Midnight Gold, 7 Sunset */
+static const char *PAL_NIGHT[] = { "#06080b", "#161c23", "#2b3a47", "#1fb0d0", "#f4e04a", "#ff8a1f", "#ff2e2e", 0 };
+static const char *PAL_NIGHTLINE[] = { "#2a3641", "#4a6072", "#2cc0e0", "#f6e65c", "#ff9a38", "#ff4a3a", "#ffd0c0", 0 };
+static const char *PAL_GOLD[] = { "#05070f", "#0b1730", "#1b3a5e", "#5f6f78", "#d39a2e", "#ffcf5a", "#fff6d8", 0 };
+static const char *PAL_GOLDLINE[] = { "#1a2c48", "#3f6288", "#8d9490", "#e0a63a", "#ffd067", "#fff0c0", "#ffffff", 0 };
+static const char *PAL_SUNSET[] = { "#04040f", "#16104a", "#4b1a8a", "#a3259a", "#ef4f6e", "#ff9a4a", "#ffe9a0", 0 };
+static const char *PAL_SUNSETLINE[] = { "#2a2070", "#6a35b0", "#bd3fb0", "#f55f80", "#ffa658", "#ffe08a", "#fff8dc", 0 };
+/* how much of the colour the curtains have, by style (the line looks only) */
+static const float FILL[STYLES] = { 0.25f, 0, 0, 0, 0.40f, 0.45f };
 static const char *PAL_AETHER_WF[] = { "#010308", "#04112e", "#0a3a8c", "#0f86d0", "#2fe0e6", "#7cf59a", "#f6f27a", 0 };
 static const char *PAL_DESK[] = { "#000818", "#00208a", "#0058e0", "#00c8e0", "#30e040", "#f0f020", "#ff3010", 0 };
 static const char *PAL_EMBER[] = { "#020104", "#1c0636", "#560c5e", "#a3204c", "#e5532a", "#ffa828", "#fff3b8", 0 };
@@ -349,15 +360,16 @@ static const char *T3_FS =
   "precision highp int;\n"
   "uniform sampler2D uSurf, uLine;\n"
   "uniform int uPass, uStyle;\n"
-  "uniform float uDepth;\n"
+  "uniform float uDepth, uFill;\n"
   "in float vS, vC, vEdge, vShade, vRib;\n"
   "out vec4 o;\n"
   "const vec3 BG = vec3(0.012, 0.024, 0.055);\n"
   "void main() {\n"
   "  float fade = 1.0 - uDepth;\n"
   "  if (uPass == 0) {\n"
-  "    if (uStyle == 0 || uStyle == 3) { o = vec4(mix(BG, vec3(0.03, 0.06, 0.12), vEdge * 0.0) , 1.0); return; }\n"
   "    vec3 c = texture(uSurf, vec2(vC, 0.5)).rgb;\n"
+  "    if (uStyle == 0) { o = vec4(mix(BG, c, uFill * smoothstep(0.0, 0.25, vC) * (1.0 - 0.75 * vEdge) * (1.0 - 0.6 * uDepth)), 1.0); return; }\n"
+  "    if (uStyle == 3) { o = vec4(BG, 1.0); return; }\n"
   "    if (uStyle == 1) c *= mix(1.0, 0.6, vEdge);\n"
   "    else c *= 0.45 + 1.1 * vShade + 0.15 * fade;\n"
   "    c = mix(c, BG, clamp(uDepth * (uStyle == 1 ? 0.35 : 0.5), 0.0, 1.0));\n"
@@ -578,11 +590,17 @@ void droid_gl_init(void) {
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   peak_w = 0;
 
-  const char **wf[WF_THEMES] = { PAL_X6100, PAL_AETHER_WF, PAL_DESK, PAL_EMBER, PAL_ICE, PAL_GREY };
+  const char **wf[WF_THEMES] = { PAL_NIGHT, PAL_AETHER_WF, PAL_DESK, PAL_EMBER, PAL_ICE, PAL_GREY, PAL_GOLD, PAL_SUNSET };
   for (int i = 0; i < WF_THEMES; i++) pal_wf[i] = make_palette(wf[i]);
-  pal_line = make_palette(PAL_X6100LINE);
-  pal_surf[0] = pal_surf[2] = pal_surf[3] = pal_wf[0];
+  pal_surf[0] = pal_wf[0];
   pal_surf[1] = make_palette(PAL_AETHER);
+  pal_surf[2] = pal_surf[3] = make_palette(PAL_X6100);
+  pal_surf[4] = pal_wf[6];
+  pal_surf[5] = pal_wf[7];
+  pal_line[0] = make_palette(PAL_NIGHTLINE);
+  pal_line[1] = pal_line[2] = pal_line[3] = make_palette(PAL_X6100LINE);
+  pal_line[4] = make_palette(PAL_GOLDLINE);
+  pal_line[5] = make_palette(PAL_SUNSETLINE);
 
   prog_wf = link(WF_VS, WF_FS);
   prog_3d = link(T3_VS, T3_FS);
@@ -749,10 +767,10 @@ void droid_gl_draw(const droid_view *v) {
   }
 
   /* ---- 3D ---- */
-  const int style = v->style < 0 || v->style > 3 ? 0 : v->style;
+  const int style = v->style < 0 || v->style >= STYLES ? 0 : v->style;
   int depth = v->depth_rows < 10 ? 10 : v->depth_rows > NR - 4 ? NR - 4 : v->depth_rows;
-  /* X6100 look 3 recedes gently, as in the picked mock-up; the terrain styles use AetherSDR's depth */
-  const float back_w = style == 0 ? 0.8f : 0.6f, span = 1.0f / back_w;
+  /* the line looks recede gently, as in the picked mock-up; the terrain styles use AetherSDR's depth */
+  const float back_w = LINES(style) ? 0.8f : 0.6f, span = 1.0f / back_w;
   int cols = (int)(vw * 0.5f * span);
   if (cols > 2400) cols = 2400;
   glUseProgram(prog_3d);
@@ -761,15 +779,16 @@ void droid_gl_draw(const droid_view *v) {
   glBindTexture(GL_TEXTURE_2D, pal_surf[style]);
   glUniform1i(U(prog_3d, "uSurf"), 2);
   glActiveTexture(GL_TEXTURE3);
-  glBindTexture(GL_TEXTURE_2D, pal_line);
+  glBindTexture(GL_TEXTURE_2D, pal_line[style]);
   glUniform1i(U(prog_3d, "uLine"), 3);
   glUniform1i(U(prog_3d, "uCols"), cols);
-  glUniform1i(U(prog_3d, "uStyle"), style);
+  glUniform1i(U(prog_3d, "uStyle"), LINES(style) ? 0 : style);
+  glUniform1f(U(prog_3d, "uFill"), FILL[style]);
   glUniform1f(U(prog_3d, "uBackW"), back_w);
   glUniform1f(U(prog_3d, "uSpan"), span);
-  glUniform1f(U(prog_3d, "uDepthSpan"), style == 0 ? 0.70f : 0.58f);
-  glUniform1f(U(prog_3d, "uRidge"), style == 0 ? 0.62f : 0.46f);
-  glUniform1f(U(prog_3d, "uZc"), style == 0 ? 1.0f : 0.6f);
+  glUniform1f(U(prog_3d, "uDepthSpan"), LINES(style) ? 0.70f : 0.58f);
+  glUniform1f(U(prog_3d, "uRidge"), LINES(style) ? 0.62f : 0.46f);
+  glUniform1f(U(prog_3d, "uZc"), LINES(style) ? 1.0f : 0.6f);
   glUniform1f(U(prog_3d, "uFloor"), v->floor_db);
   glUniform1f(U(prog_3d, "uRange"), v->range_db);
   glUniform1f(U(prog_3d, "uCRange"), v->range_db * 0.9f);

@@ -469,7 +469,7 @@ const char *droid_wisdom_status(void);
 typedef struct {
   double view_lo, view_hi;   /* Hz at the left and right screen edges */
   double split;              /* 0..1: where the 3D (or 2D) view ends and the waterfall starts */
-  int style;                 /* 0 X6100 look 3, 1 AetherSDR curtains, 2 lit terrain, 3 wire */
+  int style;                 /* 0 Night Signal, 1 AetherSDR curtains, 2 lit terrain, 3 wire, 4 Midnight Gold, 5 Sunset */
   float floor_db, range_db;  /* 3D: dBm at the floor and the dB to a full ridge */
   float wf_lo, wf_hi;        /* waterfall colour range, dBm */
   int flat;                  /* 1: 2D spectrum instead of the 3D view */

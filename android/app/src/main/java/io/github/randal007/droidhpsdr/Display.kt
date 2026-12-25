@@ -187,11 +187,20 @@ private fun LookTab() {
     val theme by Radio.wfTheme.collectAsState()
     val depth by Radio.depthRows.collectAsState()
     val split by Radio.split.collectAsState()
-    Label("3D look")
-    GridButtons(SpectrumView.STYLES, if (flat) null else SpectrumView.STYLES[style], 4) { Radio.setStyle(it); Radio.setFlat(false) }
+    var open by remember { mutableStateOf(0) }       // which list: 1 the 3D look's, 2 the waterfall's
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Label("3D look")
+            LookField(if (flat) null else Themes.STYLES[style], "2D spectrum", open == 1, Modifier.fillMaxWidth()) { open = if (open == 1) 0 else 1 }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Label("Waterfall colours (the apps' too)")
+            LookField(Themes.WATERFALL[theme], "", open == 2, Modifier.fillMaxWidth()) { open = if (open == 2) 0 else 2 }
+        }
+    }
+    if (open == 1) LookList(Themes.STYLES, Themes.STYLES_ORDER, if (flat) null else style) { Radio.setStyle(it); Radio.setFlat(false); open = 0 }
+    if (open == 2) LookList(Themes.WATERFALL, Themes.WATERFALL_ORDER, theme) { Radio.setWfTheme(it); open = 0 }
     GridButtons(listOf("2D spectrum"), if (flat) "2D spectrum" else null, 1) { Radio.setFlat(true) }
-    Label("Waterfall colours")
-    GridButtons(SpectrumView.WF_THEMES, SpectrumView.WF_THEMES[theme], 6) { Radio.setWfTheme(it) }
     BackgroundPicker()
     Label("3D history (rows)")
     val depths = listOf(40, 80, 120, 160)

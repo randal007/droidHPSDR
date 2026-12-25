@@ -182,7 +182,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 // tap: 2D/3D; hold: the display settings
                 RoundButton(if (flat) "2D" else "3D", onLongClick = { sheet = Sheet.DISPLAY }) {
                     Radio.setFlat(!flat)
-                    flash = (if (!flat) "2D spectrum" else "3D: ${SpectrumView.STYLES[Radio.style.value]}") +
+                    flash = (if (!flat) "2D spectrum" else "3D: ${Themes.STYLES[Radio.style.value].name}") +
                         " · hold for 3D looks and settings" to System.currentTimeMillis()
                 }
                 RoundButton("☰") { sheet = Sheet.MENU; fromMenu = false }

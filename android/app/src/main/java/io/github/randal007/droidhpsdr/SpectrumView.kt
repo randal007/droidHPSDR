@@ -127,13 +127,10 @@ class SpectrumView(ctx: Context) : GLSurfaceView(ctx) {
         // automatic 3D levels, relative to the noise floor (like deskHPSDR's "Related to Noisefloor");
         // the 2D ones are in Disp.panLevels
         const val RANGE_3D = 52f
-        fun floor3d(style: Int, nf: Double) = nf + if (style == 0) 1.5 else -2.5
+        fun floor3d(style: Int, nf: Double) = nf + if (Themes.lines(style)) 1.5 else -2.5
 
         /** Height of a ridge on the front 3D row, as a fraction of the 3D view (gl_render.c's formula). */
         fun ridge3d(style: Int, s: Double): Double =
-            if (style == 0) s * 0.62 else Math.pow(s, 0.6) * 0.46
-
-        val WF_THEMES = listOf("X6100", "AetherSDR", "deskHPSDR", "Ember", "Ice", "Grey")
-        val STYLES = listOf("X6100 look 3", "AetherSDR", "Lit terrain", "Neon wire")
+            if (Themes.lines(style)) s * 0.62 else Math.pow(s, 0.6) * 0.46
     }
 }

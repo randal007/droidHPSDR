@@ -53,8 +53,11 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     private val times = DoubleArray(keep)
     private var count = 0L                 // rows ever pushed
     private val line = IntArray(bins)
+    private val levels = ByteArray(keep * bins)            // each row's place in the colours, for when others are picked (Display, Look)
+    private var theme = Radio.wfTheme.value
+    private var table = Themes.table(theme)
     // every row twice, [keep] apart: whatever part shows is one piece of the picture. The newest is the highest up
-    internal val bitmap: Bitmap = Bitmap.createBitmap(bins, 2 * keep, Bitmap.Config.ARGB_8888).apply { eraseColor(DARK) }
+    internal val bitmap: Bitmap = Bitmap.createBitmap(bins, 2 * keep, Bitmap.Config.ARGB_8888).apply { eraseColor(table[0]) }
     private var noise = Float.NaN          // the noise's level, followed slowly: the colours don't jump
     internal var shown = 0.0               // how far the picture has slid, in rows
         private set
@@ -67,6 +70,7 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     fun push(packed: ByteArray) {
         val per = 8 + bins
         val bb = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
+        if (theme != Radio.wfTheme.value) recolour()
         var o = 0
         while (o + per <= packed.size) {
             val t = abs(bb.getDouble(o))
@@ -77,18 +81,33 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
             }
             val i = (count % keep).toInt()
             times[i] = t
-            colour(packed, o + 8)
-            bitmap.setPixels(line, 0, bins, 0, keep - 1 - i, bins, 1)
-            bitmap.setPixels(line, 0, bins, 0, 2 * keep - 1 - i, bins, 1)
+            colour(packed, o + 8, i * bins)
+            paint(i)
             count++
             o += per
         }
     }
 
+    /** Row [i] of [levels] into the picture. */
+    private fun paint(i: Int) {
+        for (k in 0 until bins) line[k] = table[levels[i * bins + k].toInt() and 0xff]
+        bitmap.setPixels(line, 0, bins, 0, keep - 1 - i, bins, 1)
+        bitmap.setPixels(line, 0, bins, 0, 2 * keep - 1 - i, bins, 1)
+    }
+
+    /** Other waterfall colours were picked: the old rows get them too. */
+    private fun recolour() {
+        theme = Radio.wfTheme.value
+        table = Themes.table(theme)
+        bitmap.eraseColor(table[0])
+        for (i in 0 until minOf(count, keep.toLong()).toInt()) paint(i)
+        version.intValue++
+    }
+
     private val hist = IntArray(256)
     /** The quietest third is the noise, near the bottom of the colours; 30 dB above it is the top (WSJT-X's looks about so).
      *  With a narrow filter (CW) only what it lets through counts, the loudest stretch as wide as it: beside it there's no noise. */
-    private fun colour(b: ByteArray, at: Int) {
+    private fun colour(b: ByteArray, at: Int, to: Int) {
         fun v(k: Int) = b[at + k].toInt() and 0xff
         val hz = Radio.status.value.let { it.filterHigh - it.filterLow }
         var from = 20
@@ -109,14 +128,14 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
         var floor = 0
         for (l in 0 until 256) { acc += hist[l]; if (acc >= n / 3) { floor = l; break } }
         noise = if (noise.isNaN() || abs(floor - noise) > 24) floor.toFloat() else noise + 0.08f * (floor - noise)
-        for (k in 0 until bins) line[k] = palette((v(k) - (noise - 6)) / 66)     // 3 dB under the noise, 33 dB
+        for (k in 0 until bins) levels[to + k] = ((v(k) - (noise - 6)) / 66 * 255).toInt().coerceIn(0, 255).toByte()     // 3 dB under the noise, 33 dB
     }
 
     fun clear() {
         count = 0
         shown = 0.0
         noise = Float.NaN
-        bitmap.eraseColor(DARK)
+        bitmap.eraseColor(table[0])
         version.intValue++
     }
 
@@ -151,18 +170,6 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     }
 
     companion object {
-        private const val DARK = 0xFF04103E.toInt()
-        // the X6100's waterfall colours (the mock-ups' FT8 waterfall)
-        private val PAL = intArrayOf(0x04103E, 0x071A6E, 0x0D2F9E, 0x1747C8, 0x1FA84A, 0xCFD52A, 0xF2862A, 0xFF2D24)
-        private val TABLE = IntArray(512) { n ->
-            val v = (n / 512f).coerceIn(0f, 0.999f) * (PAL.size - 1)
-            val i = v.toInt()
-            val f = v - i
-            fun ch(s: Int) = (((PAL[i] shr s) and 0xff) + (((PAL[i + 1] shr s) and 0xff) - ((PAL[i] shr s) and 0xff)) * f).toInt()
-            (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
-        }
-        private fun palette(v: Float) = TABLE[(v * 512).toInt().coerceIn(0, 511)]
-
         /** The one all the apps show. */
         val shared by lazy { AudioWaterfallState() }
         /** JS8's and FT8's: a hundred seconds of them, behind the whole screen. */

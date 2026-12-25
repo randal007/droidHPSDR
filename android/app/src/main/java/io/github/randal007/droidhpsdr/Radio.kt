@@ -175,7 +175,7 @@ object Radio {
 
     // display (deskHPSDR's Display menu, the phone's way)
     val flat = MutableStateFlow(false)           // 2D spectrum instead of 3D
-    val wfTheme = MutableStateFlow(0)            // waterfall colours, see WF_THEMES
+    val wfTheme = MutableStateFlow(0)            // waterfall colours, see Themes.kt
     val depthRows = MutableStateFlow(80)         // 3D history depth
     // peak labels: deskHPSDR's Display menu settings and defaults, except
     // "as S-meter values", which Randal wants on by default
@@ -264,7 +264,7 @@ object Radio {
         // Screen → Save zoom level: off starts at the default span
         span.value = if (Disp.saveZoom.value) prefs.getFloat("span", 48_000f).toDouble() else 48_000.0
         askedSpan = span.value
-        style.value = prefs.getInt("style", 0)
+        style.value = prefs.getInt("style", 0).coerceIn(Themes.STYLES.indices)
         volumeDb.value = prefs.getFloat("volume", -12f).toDouble()
         lnaDb.value = prefs.getFloat("lna", 20f).toDouble()
         step.value = prefs.getInt("step", 10)
@@ -272,7 +272,7 @@ object Radio {
         rowDelayMs.value = prefs.getInt("rowTrim", 0)   // "rowDelay" (a fixed 90 ms) is no longer read: the age is computed
         phoneAudio.value = prefs.getBoolean("phoneAudio", false)
         flat.value = prefs.getBoolean("flat", false)
-        wfTheme.value = prefs.getInt("wfTheme", 0)
+        wfTheme.value = prefs.getInt("wfTheme", 0).coerceIn(Themes.WATERFALL.indices)
         depthRows.value = prefs.getInt("depthRows", 80)
         peakLabels.value = prefs.getInt("peakLabels3", 3)
         labelsPassband.value = prefs.getBoolean("labelsPassband", false)
@@ -479,7 +479,7 @@ object Radio {
     }
 
     fun setStyle(s: Int) {
-        style.value = ((s % 4) + 4) % 4
+        style.value = s.mod(Themes.STYLES.size)
         prefs.edit().putInt("style", style.value).apply()
     }
 
