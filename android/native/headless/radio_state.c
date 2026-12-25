@@ -114,7 +114,7 @@ int radio_ptt = 0;
 RECEIVER *receiver[8];
 int receivers;
 int region = REGION_VFO;
-int rx_gain_calibration = 0;
+int rx_gain_calibration = 14;            // the HL2, as start_radio() (radio.c) sets it: with 0 the S-meter read 14 dB low
 int save_zoom_state = 0;
 TRANSMITTER *transmitter;
 _Atomic int tune = 0;

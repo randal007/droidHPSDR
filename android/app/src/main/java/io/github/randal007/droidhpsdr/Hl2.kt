@@ -55,7 +55,7 @@ internal object Hl2 {
     val board = MutableStateFlow(0)           // filter board: 0 N2ADR (LPF RX + TX + HPF), 1 N2ADR (LPF TX only), 2 none
     val hpf = MutableStateFlow(true)          // "+RX: N2ADR HPF 3MHz" (TX only mode)
     val ppm = MutableStateFlow(0.0)           // Freq. Calibration (ppm factor)
-    val adcCal = MutableStateFlow(0)          // ADC Gain Calibration (dB)
+    val adcCal = MutableStateFlow(ADC_CAL)    // ADC Gain Calibration (dB)
     val forceIob = MutableStateFlow(false)    // HL2 Force IO Board
     val splitOff = MutableStateFlow(false)    // Disable Split on Band Change
     val region60 = MutableStateFlow(0)        // 60 m channel markers: 0 None (VFO), 1 UK, 2 US, 3 WRC-15, 4 CA
@@ -70,6 +70,7 @@ internal object Hl2 {
     private const val F_HPF = 2
     private const val F_PPM = 3
     private const val F_ADC = 4
+    private const val ADC_CAL = 14   // deskHPSDR's for the HL2 (radio.c); 0 until 2026-12-25: the S-meter read 14 dB low
     private const val F_FORCE = 5
     private const val F_SPLIT_OFF = 6
     private const val F_REGION60 = 7
@@ -86,7 +87,7 @@ internal object Hl2 {
         board.value = prefs.getInt("hl2.board", if (prefs.getBoolean("hl2.txOnly", false)) 1 else 0)
         hpf.value = prefs.getBoolean("hl2.hpf", true)
         ppm.value = prefs.getFloat("hl2.ppm", 0f).toDouble()
-        adcCal.value = prefs.getInt("hl2.adcCal", 0)
+        adcCal.value = prefs.getInt("hl2.adcCal", ADC_CAL)
         forceIob.value = prefs.getBoolean("hl2.forceIob", false)
         splitOff.value = prefs.getBoolean("hl2.splitOff", false)
         region60.value = prefs.getInt("hl2.region60", 0)

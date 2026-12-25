@@ -6,6 +6,9 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-25:* **the S-meter read 14 dB (a bit over 2 S units) too low, since the start; fixed, not installed.** Randal noticed it ("abnormally low"). `rx_gain_calibration` was 0; deskHPSDR sets 14 for the HL2 in start_radio(), which we
+don't run (another stand-in that hid real behaviour). Changes every dBm the app shows, CAT and TCI too, and AGC Automatic's gain by 14 dB. Until the install: SDR Device → ADC GAIN = +14 (in Remote the server keeps it). App and server both need the new version.
+*2026-12-25, found while filming the new demo video, fixed, not installed:* "Clear the text" in PSK31, RTTY and Olivia crashed the app at the next letter; NAVTEX crashed while every station known on a frequency had its turn.
 *2026-12-24, new, Randal's idea:* **read a whole CW band at once: possible, waits on his pick of B1 to B6** (`~/Pictures/droidhpsdr-mockups/cw-band-round1`, sent to him; Claude's pick: B1 callsigns on the main waterfall, B2 a
 lane per station as its own page). A prototype on the PC (our own `cw_find.c` / `cw_read.c` many times side by side; `~/.cache/droidhpsdr-cw/band`, README there, not in the repository): 100 made-up stations in 192 kHz: all found, 88 % of
 their own callsigns right after 90 s, 1.3 % of the letters wrong, 57 % of one PC core. The phone (estimate only): about 40 to 60 stations in Direct, everything in Remote; the link's number goes up. Voice costs it a lot of processor, so it
