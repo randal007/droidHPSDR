@@ -119,7 +119,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS, LOG, LOGBOOK }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -234,6 +234,8 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
                 Sheet.APPS -> AppsBox(dismiss, done)   // ☰ → Apps (A1 + A2/AP4)
+                Sheet.LOG -> Entry(null, dismiss, saved = { flash = "$it is in the log" to System.currentTimeMillis() })   // the LOG chip
+                Sheet.LOGBOOK -> LogScreen(map = true, dismiss)
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
             }
@@ -1086,7 +1088,7 @@ private fun SheetHost(
                 Sheet.DSP -> DspSheet(st)
                 Sheet.RX -> RxSheet(st)
                 Sheet.METER -> MeterSheet()
-                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW, Sheet.APPS -> {}
+                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW, Sheet.APPS, Sheet.LOG, Sheet.LOGBOOK -> {}
                 Sheet.DISPLAY -> DisplaySheet()
                 Sheet.SCREEN -> ScreenSheet()
                 Sheet.ANT -> AntSheet()

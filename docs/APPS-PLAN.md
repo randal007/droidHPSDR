@@ -283,7 +283,7 @@ not a fourth keyboard mode: there's no stream of text to follow but one line per
 - **Tests:** `tools/dsc/build.sh`, host test `dsc`, `./gradlew dscTest`. Not checked off the air.
 
 **Log, Channels and Recorder, built 2026-12-23:**
-- **Log** (`LogScreen.kt`, `Ft8Log.kt`): the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
+- **Log** (`LogScreen.kt`, `Ft8Log.kt`): (also the LOG chip in the main screen's bottom row: tap = a new contact, hold = the log) the log every app writes, as its own card: search, correct, add by hand, bring in and give out ADIF (fields we don't
   know are kept), the map. The same screen opens from inside the apps, without the map.
   **QRZ.com** (Randal, 2026-12-24; `Qrz.kt`): Log → QRZ: the logbook's API key (kept in `noBackupFilesDir`, never logged), "Check it" (ACTION=STATUS), and one button that sends what isn't there yet, one contact in a request. The mark is ADIF's own `QRZCOM_QSO_UPLOAD_STATUS` in the log: Y there, M corrected since (goes again with OPTION=REPLACE). CB isn't sent. QRZ's own page of the API refuses programs: the requests are as Wavelog sends them; the answers' other words (REASON, STATUS's fields) are from memory and not checked against the real service. Tests: ft8LogTest. Never test against the real one with Randal's key.
 - **Channels** (`Channels.kt`): OpenX6100's list, as long as you like: name, frequency, mode, and here the filter and AGC too. A tap tunes and closes; the

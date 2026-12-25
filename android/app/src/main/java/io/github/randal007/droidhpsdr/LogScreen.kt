@@ -216,7 +216,7 @@ internal fun Search(value: String, set: (String) -> Unit) {
 
 /** One contact: changed, deleted, or (q == null) written by hand with what the radio is on now, or with what [begin] has. */
 @Composable
-internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null) {
+internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null, saved: (String) -> Unit = {}) {
     val now = remember { System.currentTimeMillis() / 1000 }
     val on = Radio.status.collectAsState().value.shown
     val was = remember { q ?: begin ?: Qso("", "", "59", "59", now, now, if (Radio.running) Radio.freq.value else 0, 0,
@@ -245,6 +245,7 @@ internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null) {
         val began = if (at == Adif.typed(was.began)) was.began else t
         Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0 && !(same && q != null)) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
             sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim()))
+        saved(call)
         close()
     }
     Page(if (q == null) "A contact" else "Contact", close, 760, buttons = {

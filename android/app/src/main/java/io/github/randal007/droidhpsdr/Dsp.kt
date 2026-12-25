@@ -543,7 +543,7 @@ internal val ALL_CHIPS = listOf(
     "BINAURAL" to "BINAURAL", "CWPEAK" to "CW PEAK", "BAND" to "BAND", "MODE" to "MODE", "AF" to "AF", "LNA" to "LNA",
     "PHONE" to "PHONE", "FILTER" to "FILTER", "AGC" to "AGC", "STEP" to "STEP", "SPAN" to "SPAN", "RIT" to "RIT",
     "CTUN" to "CTUN", "LOCK" to "LOCK", "AB" to "A⇄B", "LEVELS" to "LEVELS", "TX" to "TX",
-    "PROC" to "PROC", "VOX" to "VOX", "MON" to "MON", "PS" to "PS", "CW" to "CW", "SPOTS" to "SPOTS",
+    "PROC" to "PROC", "VOX" to "VOX", "MON" to "MON", "PS" to "PS", "CW" to "CW", "SPOTS" to "SPOTS", "LOG" to "LOG",
 )
 
 /** One chip of the bottom row. Toggles: tap = on/off, hold = their settings. */
@@ -580,6 +580,8 @@ internal fun ChipFor(id: String, st: Status, open: (Sheet) -> Unit, modifier: Mo
             val n = androidx.compose.runtime.remember(spots, BandPlan.band(freq)?.name) { Spots.here(spots, freq).size }
             Chip("SPOTS", "$n", n > 0, modifier, { open(Sheet.SPOTS) }) { open(Sheet.SPOTLIST) }
         }
+        // Randal, 2026-12-24: to log SSB. Tap: a new contact with what the radio is on; hold: the whole log
+        "LOG" -> Chip("LOG", "+ QSO", modifier = modifier, onLongClick = { open(Sheet.LOGBOOK) }) { open(Sheet.LOG) }
         "BAND" -> Chip("BAND", BandPlan.band(freq)?.name ?: "GEN", modifier = modifier) { open(Sheet.BAND) }
         "LEVELS" -> {   // the levels panel (pick A): spectrum and waterfall high / low, in view
             val pa by Disp.panAuto.collectAsState()
