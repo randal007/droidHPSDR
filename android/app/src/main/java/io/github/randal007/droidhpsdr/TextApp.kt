@@ -119,7 +119,7 @@ internal class TextMode(val kind: TextKind) {
     fun send(t: String) = cmd("send", t.replace("\\", "\\\\").replace("\n", "\\n"))
 
     // ---- the text
-    fun clear() { lines.clear(); version.intValue++ }
+    fun clear() { endLine(); lines.clear(); version.intValue++ }      // the line that grows ends too: the next letter starts a new one
     private var open: StringBuilder? = null        // the last line, while it grows
     private var openSent = false
     private fun add(t: String, sent: Boolean) {
