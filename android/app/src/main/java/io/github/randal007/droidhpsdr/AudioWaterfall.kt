@@ -56,6 +56,8 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     private val levels = ByteArray(keep * bins)            // each row's place in the colours, for when others are picked (Display, Look)
     private var theme = Radio.wfTheme.value
     private var table = Themes.table(theme)
+    /** The colour of nothing heard. */
+    internal val floor get() = table[0]
     // every row twice, [keep] apart: whatever part shows is one piece of the picture. The newest is the highest up
     internal val bitmap: Bitmap = Bitmap.createBitmap(bins, 2 * keep, Bitmap.Config.ARGB_8888).apply { eraseColor(table[0]) }
     private var noise = Float.NaN          // the noise's level, followed slowly: the colours don't jump
@@ -70,7 +72,6 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     fun push(packed: ByteArray) {
         val per = 8 + bins
         val bb = ByteBuffer.wrap(packed).order(ByteOrder.LITTLE_ENDIAN)
-        if (theme != Radio.wfTheme.value) recolour()
         var o = 0
         while (o + per <= packed.size) {
             val t = abs(bb.getDouble(o))
@@ -142,6 +143,7 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     /** One frame of the screen: slides on at the speed the rows come, a little behind the newest, so there's always one to
      *  slide to. (Transmitting: the rows are your own signal, app_tx.c.) */
     internal fun slide(nanos: Long) {
+        if (theme != Radio.wfTheme.value) recolour()      // here, not when rows come: the radio may be stopped
         val dt = ((nanos - last) / 1e9).coerceIn(0.0, 0.1)
         last = nanos
         val behind = count - shown
@@ -225,7 +227,7 @@ fun AudioWaterfall(
             src.set(0, l, 512, l + rows + 1)
             dst.set(0f, y(top), size.width, y(top) + (rows + 1) * h)
             drawIntoCanvas { it.nativeCanvas.drawBitmap(state.bitmap, src, dst, paint) }
-        } else drawRect(Color(0xFF04103E))
+        } else drawRect(Color(state.floor))
         fun wide(hz: Int) = hz / (state.high - state.low) * size.width
         fun x(hz: Int) = (hz - state.low) / (state.high - state.low) * size.width
         for (e in edges) drawLine(Color(0x55FFFFFF), Offset(x(e), 0f), Offset(x(e), size.height), 2f)

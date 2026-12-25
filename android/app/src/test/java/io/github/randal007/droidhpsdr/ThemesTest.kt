@@ -15,6 +15,8 @@ fun main() {
     ck("waterfall: as many here as there", wf.size == Themes.WATERFALL.size && "#define WF_THEMES ${wf.size} " in c)
     wf.zip(Themes.WATERFALL).forEach { (n, l) -> ck("waterfall: ${l.name} is $n", pal(n) == l.stops.toList()) }
     ck("3D: as many here as there", "#define STYLES ${Themes.STYLES.size} " in c)
+    for ((i, n) in listOf(1 to "PAL_AETHER", 2 to "PAL_X6100", 3 to "PAL_X6100LINE")) ck("3D: ${Themes.STYLES[i].name} is $n", pal(n) == Themes.STYLES[i].stops.toList())
+    for ((i, w) in listOf(0 to 0, 4 to 6, 5 to 7)) ck("3D: ${Themes.STYLES[i].name} is its waterfall's", Themes.STYLES[i] === Themes.WATERFALL[w] && "pal_surf[$i] = pal_wf[$w];" in c)
     ck("every one is in the lists once", Themes.WATERFALL_ORDER.sorted() == Themes.WATERFALL.indices.toList() && Themes.STYLES_ORDER.sorted() == Themes.STYLES.indices.toList())
     val t = Themes.table(0)
     ck("a table goes from the first colour to the last", t[0] == 0xFF06080B.toInt() && t[255] == 0xFFFF2E2E.toInt() && Themes.table(99).size == 256)
