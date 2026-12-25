@@ -202,7 +202,7 @@ private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" t
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
 internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
-    val sent = remember { Finder.takeGo()?.let { VIEWS[it] } }      // opened by a tap on the mode finder's lane: closing it goes back to the spectrum
+    val sent = remember { Finder.takeGo()?.let { VIEWS[it] } }      // opened by a tap on one of the mode finder's names: closing it goes back to the spectrum
     var view by remember { mutableStateOf(sent ?: AppsView.GRID) }
     val back = { if (sent != null) done() else view = AppsView.GRID }
     var note by remember { mutableStateOf("") }

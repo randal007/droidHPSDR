@@ -7,7 +7,7 @@ next, what's waiting on whom. Session history lives in git and in
 ## Now (in short)
 
 *2026-12-24, new, Randal's idea:* **the mode finder: built, link 16 (app and server go together).** His words: "detect digital mode or type of mode" in the background while looking around the spectrum, tap = go to that
-mode, lined up. **His pick: M3** (a lane of its own under the frequencies, a colour for each mode, grey for a mode we can't open, pale with a "?" for a guess; `tools/mockups/mode-finder.py`). Switch: ☰ → Spots → "Find
+mode, lined up. **His pick: M3** (names under the frequencies; since 17:50 bubbles on the waterfall right under the band bar, he didn't want the black strip; a colour for each mode, grey for a mode we can't open, pale with a "?" for a guess; `tools/mockups/mode-finder.py`). Switch: ☰ → Spots → "Find
 digital modes", **off by default**. It searches everything received (receiver.c's `tci_rx_iq_block`; in Remote on the server). What matters is the mode's name; the callsign only when it comes for free. Modes the app doesn't
 have are named too (Randal: "like, for example, Hell"); the guide is PSK Reporter's list (2026-12-24: FT8 2.9 M, FT4 88 k, WSPR 87 k, CW 13 k, JS8 12 k, VarAC 3.2 k, FreeDV 408, FST4W 391, FT2 259, RTTY 83, PSK31 81,
 JTTY 54, MSK144 38, Q65 33, packet 27, JT65 25, Opera 20, SSTV 7, Olivia, ROS, Contestia a few). It names FT8, FT4, FT2, JS8 (not its slow speed), WSPR, PSK31 / 63 / 125, RTTY, CW, JTTY, SSTV, RADE V1 and V2,

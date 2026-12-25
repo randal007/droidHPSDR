@@ -511,7 +511,8 @@ private fun SpotsMain(open: (SpotView) -> Unit) {
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val finder by Finder.on.collectAsState()
-            SwitchRow("Find digital modes", if (finder) "named under the frequencies; tap one to go there" else "names what's on the spectrum, by listening", finder) { Finder.setOn(it) }
+            val found by Finder.list.collectAsState()
+            SwitchRow("Find digital modes", if (!finder) "names what's on the spectrum, by listening" else if (found.isEmpty()) "listening: nothing named yet" else "named under the frequencies; tap one to go there", finder) { Finder.setOn(it) }
             SwitchRow("DX cluster", stateText(cluster, Spots.clusterState.collectAsState().value, "stations other hams report"), cluster) {
                 Spots.setCluster(it)
                 if (it && Spots.call.value.isEmpty()) open(SpotView.SETUP)

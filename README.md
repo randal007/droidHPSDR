@@ -23,7 +23,7 @@ Transmit (milestone 7) is being built step by step and checked on the air at low
 
 RADE V1 and V2, FreeDV's digital voice, are modes like any other: pick one and the filter goes to its width; who is heard, the SNR and the tuning error are on the main screen. Tested both ways on the simulator, not on the air yet.
 
-A mode finder (☰ → Spots → Find digital modes, off at first) names the digital modes in everything the radio receives, in a lane under the frequencies: FT8, FT4, FT2, JS8, WSPR, PSK, RTTY, CW, JTTY, SSTV, RADE, VARA, Olivia, MFSK, DominoEX, Hellschreiber, and whatever sends an RSID. A tap goes there and opens the app for it. Tested on recordings and made-up bands, not on a live band yet.
+A mode finder (☰ → Spots → Find digital modes, off at first) names the digital modes in everything the radio receives, in bubbles on the waterfall, right under the frequencies: FT8, FT4, FT2, JS8, WSPR, PSK, RTTY, CW, JTTY, SSTV, RADE, VARA, Olivia, MFSK, DominoEX, Hellschreiber, and whatever sends an RSID. A tap goes there and opens the app for it. Tested on recordings and made-up bands, not on a live band yet.
 
 Built and tested against deskHPSDR's radio simulator, but not yet on a radio: CAT and TCI servers (so a logger or a digital-mode program on the phone or the network can run the radio), MIDI controllers over Bluetooth or USB, the open collector outputs, and transverter bands. **MIDI and transverters have never been tried with real hardware; testers are welcome.** Spots: DX cluster and Reverse Beacon Network calls on the spectrum, tap one to tune. Status and plan: [docs/ROADMAP.md](docs/ROADMAP.md).
 

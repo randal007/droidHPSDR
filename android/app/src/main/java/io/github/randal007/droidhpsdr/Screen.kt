@@ -136,7 +136,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
         val dismiss = { sheet = if (fromMenu && sheet != Sheet.MENU) Sheet.MENU else null; fromMenu = false }
         val done = { sheet = null; fromMenu = false }
         BackHandler(enabled = sheet != null) { dismiss() }
-        val goApp by Finder.go.collectAsState()                    // a tap on the mode finder's lane
+        val goApp by Finder.go.collectAsState()                    // a tap on one of the mode finder's names
         LaunchedEffect(goApp) { if (goApp != null) { sheet = Sheet.APPS; fromMenu = false } }
         var flash by remember { mutableStateOf("" to 0L) }
         var spotList by remember { mutableStateOf(false) }   // the band's spots over the waterfall (U9)
@@ -589,9 +589,8 @@ private fun SpectrumOverlay(modifier: Modifier) {
 
         // band bar: red outside the bands, the plan's segments inside
         val under = splitY + (if (showAxis) axisH / 2 else 0f)
-        val lane = if (finder) Finder.LANE.dp.toPx() else 0f
-        if (showBandBar) bandBar(region, lo, lo + span, under, lane, ::x, measurer)
-        if (finder) with(Finder) { drawLane(spotMeasurer, heard, lo, span, under + if (showBandBar) 4.dp.toPx() else 0f) } else Finder.noLane()
+        if (finder) with(Finder) { drawTags(spotMeasurer, heard, lo, span, under + if (showBandBar) 4.dp.toPx() else 0f) } else Finder.noTags()
+        if (showBandBar) bandBar(region, lo, lo + span, under, ::x, measurer)       // after the mode finder's names: its own keep clear of them
 
         // peak labels (deskHPSDR's "Peak Labels on Panadapter"), over the 2D trace or the front 3D ridge
         val nf = Radio.displayFloor
@@ -646,7 +645,7 @@ internal fun levelToY(splitY: Float, nf: Double, dbm: Double, flat: Boolean, sty
 }
 
 private fun DrawScope.bandBar(
-    region: Int, lo: Double, hi: Double, y: Float, lane: Float, x: (Double) -> Float,       // lane: the mode finder's, between the bar and its names
+    region: Int, lo: Double, hi: Double, y: Float, x: (Double) -> Float,
     measurer: androidx.compose.ui.text.TextMeasurer,
 ) {
     val barH = 4.dp.toPx()
@@ -663,8 +662,9 @@ private fun DrawScope.bandBar(
         val e = x(s.hiHz.toDouble()).coerceAtMost(size.width)
         drawRect(s.kind.color, Offset(a + 0.5f, y), Size(e - a - 1f, barH))
         if (e - a > 44.dp.toPx()) {
-            drawText(measurer.measure(s.kind.label.uppercase(), ls.copy(color = s.kind.color)),
-                topLeft = Offset(a + 5.dp.toPx(), y + barH + lane + 2.dp.toPx()))
+            val t = measurer.measure(s.kind.label.uppercase(), ls.copy(color = s.kind.color))
+            val top = y + barH + 2.dp.toPx()
+            Finder.beside(a + 5.dp.toPx(), e, top + t.size.height / 2f, t.size.width.toFloat(), 4.dp.toPx())?.let { drawText(t, topLeft = Offset(it, top)) }
         }
     }
 }

@@ -20,8 +20,9 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * The mode finder (Randal, 2026-12-24; look M3): the radio core names the digital modes in everything it receives (apps/finder), on the
- * phone in Direct, on the server in Remote; here they stand in a lane of their own under the frequencies. A tap goes there: the mode's
+ * The mode finder (Randal, 2026-12-24): the radio core names the digital modes in everything it receives (apps/finder), on the
+ * phone in Direct, on the server in Remote; here they float on the waterfall, right under the band bar (his look M3, without its black
+ * strip: that hid the waterfall). A tap goes there: the mode's
  * app opens on it, or the radio goes to CW. A mode without an app is grey and only named. Nothing is sent anywhere.
  */
 internal object Finder {
@@ -29,7 +30,7 @@ internal object Finder {
     val list = MutableStateFlow<List<Heard>>(emptyList())
     /** An app to open (the Apps box's key): Screen shows it, AppsBox takes it. */
     val go = MutableStateFlow<String?>(null)
-    /** The app is on the screen: in the background nobody sees the lane, and it costs power. */
+    /** The app is on the screen: in the background nobody sees the names, and it costs power. */
     @Volatile var seen = true
 
     private var prefs: SharedPreferences? = null
@@ -112,7 +113,7 @@ internal object Finder {
     }
     fun takeGo(): String? = go.value.also { go.value = null }
 
-    // ---- the lane
+    // ---- the names on the waterfall
     private val hits = ArrayList<Pair<Rect, List<Heard>>>()        // where the labels were drawn last (the screen's thread)
     private var hzpx = 1.0
     private var left = 0.0
@@ -123,21 +124,21 @@ internal object Finder {
         return l.minByOrNull { abs((it.lo + it.hi) / 2 - (left + p.x * hzpx)) }
     }
     private fun far(r: Rect, p: Offset) = hypot(maxOf(r.left - p.x, 0f, p.x - r.right), maxOf(r.top - p.y, 0f, p.y - r.bottom))
-    fun noLane() = hits.clear()
+    fun noTags() = hits.clear()
+    /** Where a text of this width can stand between [a] and [end] without lying under a name; null: nowhere. */
+    fun beside(a: Float, end: Float, y: Float, w: Float, gap: Float): Float? {
+        var x = a
+        for ((r, _) in hits) if (r.top < y && r.bottom > y && r.left < x + w + gap && r.right + gap > x) x = r.right + gap      // they're sorted
+        return x.takeIf { x == a || x + w <= end }
+    }
 
     private val LABEL = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
 
-    fun DrawScope.drawLane(m: TextMeasurer, all: List<Heard>, lo: Double, span: Double, y: Float) {
+    fun DrawScope.drawTags(m: TextMeasurer, all: List<Heard>, lo: Double, span: Double, y: Float) {
         hits.clear()
-        val h = LANE.dp.toPx()
-        drawRect(Color(0xEB060A14), Offset(0f, y), Size(size.width, h))
+        val h = 24.dp.toPx()
         hzpx = span / size.width; left = lo
         fun x(f: Long) = ((f - lo) / hzpx).toFloat()
-        if (all.isEmpty()) {
-            val t = m.measure("Listening for digital modes…", TextStyle(color = Dim, fontSize = 10.5.sp))
-            drawText(t, topLeft = Offset(10.dp.toPx(), y + (h - t.size.height) / 2))
-            return
-        }
         val pad = 7.dp.toPx()
         for (s in all) {                           // each signal's own place, whether its label fits or not
             val a = x(s.lo); val b = maxOf(x(s.hi), a + 2.dp.toPx())
@@ -146,13 +147,14 @@ internal object Finder {
         for (t in FinderText.place(all, size.width, 3.dp.toPx(), ::x) { m.measure(it, LABEL, maxLines = 1).size.width + 2 * pad }) {
             val s = t.of[0]
             val r = Rect(t.x0, y + 1.5.dp.toPx(), t.x1, y + h - 4.dp.toPx())
+            val rim = 1.dp.toPx()                  // dark around it, and behind a pale one: readable on a bright waterfall
+            drawRoundRect(Color(0xCC060A14), Offset(r.left - rim, r.top - rim), Size(r.width + 2 * rim, r.height + 2 * rim), CornerRadius(5.dp.toPx()))
             drawRoundRect(if (s.sure) color(s) else color(s).copy(alpha = 0.38f), r.topLeft, r.size, CornerRadius(4.dp.toPx()))
             val l = m.measure(t.text, LABEL, maxLines = 1)
             drawText(l, if (s.sure) Color(0xFF081020) else Color(0xFFEAF1FA), Offset(r.center.x - l.size.width / 2f, r.center.y - l.size.height / 2f))
             hits += r to t.of
         }
     }
-    const val LANE = 24
 
     /** A colour for each mode that can be opened, grey for the others. */
     fun color(h: Heard): Color = if (FinderText.app(h) == null) Color(0xFF9FB0C8) else when (h.name) {
