@@ -8,7 +8,9 @@ next, what's waiting on whom. Session history lives in git and in
 
 *2026-12-25, after the release, not installed yet:* **FT8 late start** (Randal: "let's just copy how they did 75%"): a tapped station is called at once up to 11.25 s into the slot (FT4 5 s, FT2 0.7 s as before), its first over only, also in the
 middle of another over; CQ and automatic answers keep 3 s. Measured with WSJT-X's decoder: a first call begun at 7 s is read, at 9 s seldom, at 11 s never (ft8_tx.c's header). Host tests ft8 39/39, ft8qso 9/9, `--qso` 80/80. Radio test open.
-**Next: FT8 settings page and full auto** (Randal: Call CQ, hunt, or both, as WSJT-Z; "not too complicated"). Waits on his pick of FA1 to FA6 (`~/Pictures/droidhpsdr-mockups/ft8-settings2`, `tools/mockups/layouts28.js`).
+**FT8 settings page and full auto, built 2026-12-25** (Randal: "a settings menu ... full auto on for CQ and, or just hunting for other stations", as WSJT-Z; picked FA1): Call CQ, Hunt, Both; Wait for it; the button "Auto" became
+"Full auto" and "follow the answers" moved into the page. It runs on the phone (`Ft8Auto.kt` decides, no Android in it; `Ft8Full.kt` does it and has the page), the core got `keep` and the calls until it gives up. Tried on the virtual phone in Remote with
+stations that answer (tools/ft8/robot.c). WSJT-Z's band changes left out on purpose. **Open: a radio test, Direct on the phone; the server needs the new version too** (an older one ends full auto by its watchdog and never gives a station up).
 
 *2026-12-25:* **the first public release, 1.0-alpha1** (Randal: "the first alpha release of this program"), tag `v1.0-alpha1`: the signed app, the Linux server's package, the manual (docs/MANUAL.md), the guide (docs/GUIDE.md), a README for
 visitors, CHANGELOG.md, the web page (branch `gh-pages`). How it's made: CLAUDE.md "Making a release". On the virtual phone the release app starts fresh, shows the demo band, connects to a server and opens all 15 apps; the server's package was

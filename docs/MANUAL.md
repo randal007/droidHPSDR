@@ -660,7 +660,7 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 
 **Calling late:** when you call a station, it goes out at once if the time slot is yours, even up to 11 seconds into it (FT4: 5 seconds). The part that is late is left out. Up to about 7 seconds the other station can usually still read you; later than that is a gamble. **CQ** waits for a whole slot.
 
-**To answer a station:** tap its line. With **Auto** on, the app does the rest of the contact by itself, and logs it at the end.
+**To answer a station:** tap its line, then **Call**. The app does the rest of the contact by itself, and logs it at the end.
 
 **To call CQ:** tap **CQ**.
 
@@ -669,13 +669,31 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 | **Enable TX** | Allows the next message to go out |
 | **CQ** | Calls CQ |
 | **Halt** | Stops at once |
-| **Auto** | Picks the next message by itself |
+| **Full auto** | Opens the settings, where you start it. While it runs, the button says **Auto off** and ends it |
 | **Log** | Logs the contact now |
 | **CQ only** | Shows only CQs |
 
 **The transmit box:** tap the line above the buttons. There you choose the next message yourself, or type free text (13 characters). You also set your frequency here (**Clear spot** finds a free one), the kind of CQ (DX, POTA, a continent), and the **Drive**.
 
-**It doesn't go on forever.** After six tries without an answer it stops. The **Watchdog** switches transmit off after 6 minutes without an answer. You can set it to 3, 6, 10 or 20.
+**Wait for it:** the station you tapped is busy with someone else? Tap **Wait for it**. The app calls it as soon as it calls CQ or has finished. After half an hour it stops waiting.
+
+**Full auto** (**Settings** at the top right, or the **Full auto** button) makes contacts by itself:
+
+| Choice | What it does |
+|---|---|
+| **Call CQ** | Calls CQ on a clear spot and works whoever answers |
+| **Hunt** | Answers stations that call CQ |
+| **Both** | Hunts, and calls CQ when there is nobody left to answer |
+
+A tap on one of them starts it. **It transmits by itself: stay at the radio while it runs.** In many countries you have to. It stops after an hour (you can choose 30 minutes to 4 hours, or a number of contacts), with **Halt**, **Enable TX** or **Auto off**, when you use PTT or TUNE, when you change the frequency, and when you close FT8. It never changes the band.
+
+Under **Who to call** you say who comes first (a new country, the strongest, the farthest), how weak a station may be, whether to skip stations in your log, which continents, how many calls before it gives up, and which stations it never calls. It leaves alone CQs that aren't meant for you: CQ DX from your own continent, CQ EU when you aren't in Europe, and contests.
+
+Under **My calls**: which half of the minute your CQ uses (**Quieter half** picks the one with fewer signals), and whether the app finds a clear spot by itself.
+
+Under **List**: only CQs, hide stations you've worked on this band, and the country and distance on each line. Amber is a country that isn't in your log yet.
+
+**It doesn't go on forever.** Without full auto, after six tries without an answer it stops. The **Watchdog** switches transmit off after 6 minutes without an answer. You can set it to 3, 6, 10 or 20.
 
 ![The FT8 map](manual/ft8-map.jpg)
 *The map. The lines are contacts heard on the band.*
@@ -1048,7 +1066,7 @@ This app stands on other people's work.
 - **deskHPSDR** by Heiko Amft DL1BZ: the radio itself. It comes from **piHPSDR** by John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF.
 - **WDSP** by Warren Pratt NR0V: all the signal processing, and PureSignal.
 - **OpenX6100**, where most of the apps come from: Hany El Imam, Kris SP2KMO, Oleg Belousov R1CBU and Randal Warren VE7NHW.
-- **FT8 and FT4:** Joe Taylor K1JT and the WSJT-X team, Steffen Lav OZ1LAV (qmx-panadapter), and ft8_lib by Kārlis Goba YL3JG. **FT2** is a mode by Martino Merola IU8LMC.
+- **FT8 and FT4:** Joe Taylor K1JT and the WSJT-X team, Steffen Lav OZ1LAV (qmx-panadapter), and ft8_lib by Kārlis Goba YL3JG. **FT2** is a mode by Martino Merola IU8LMC. The idea of full auto comes from **WSJT-Z** by Tom Rudziński SQ9FVE and its contributors.
 - **JS8:** its core is the JS8Call-improved team's, from their Android port by punk-kaos. The team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call.
 - **RADE:** David Rowe VK5DGR, Jean-Marc Valin and the FreeDV project.
 - **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ.

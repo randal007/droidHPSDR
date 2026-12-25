@@ -43,6 +43,7 @@ typedef struct {
   int autoseq;             /* follow the answers; else the picked message is repeated */
   char cq_mod[5];          /* CQ DX, CQ POTA, CQ 290; "" none */
   int rrr;                 /* RRR instead of RR73 */
+  int max_calls;           /* a station called this often without an answer is given up; 0 = only the watchdog ends it */
   int cq_seq;              /* CQ goes out in: 0 = :00/:30, 1 = :15/:45 (FT8; FT4, FT2: every other slot from :00, or the ones between) */
   double period;           /* s, a slot; 0 = FT8's 15 */
   /* now */

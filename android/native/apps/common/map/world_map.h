@@ -30,6 +30,8 @@ bool loaded();
 bool place(const std::string &call, const std::string &grid, Place &out);
 /** Your continent: your callsign's, else the country nearest your grid; "" unknown. */
 std::string continent(const std::string &call, const std::string &grid);
+/** The country a callsign is of, as the country file (and an award) counts them; "" unknown. */
+std::string country(const std::string &call);
 
 /** The view that shows home and the points (lat, lon pairs) with a margin, never closer in than 40 x 18 degrees. */
 View fit(double lat, double lon, const std::vector<double> &pts, int w, int h);

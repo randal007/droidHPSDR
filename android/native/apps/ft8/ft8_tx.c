@@ -194,6 +194,7 @@ void droid_ft8_cmd(const char *cmd) {
     if (q.step == QS_CQ) q.tx_seq = q.cq_seq;
     snprintf(q.cq_mod, sizeof q.cq_mod, "%.4s", f[7]);
     q.rrr = atoi(f[8]);
+    q.max_calls = atoi(f[9]);
   } else if (!strcmp(f[0], "mode")) {
     for (int m = 0; m < FT8D_MODES; m++)
       if (!strcmp(f[1], ft8d_modes[m].name) && m != droid_ft8_mode()) {
@@ -219,6 +220,8 @@ void droid_ft8_cmd(const char *cmd) {
   } else if (!strcmp(f[0], "on")) {
     q.armed = q.step != QS_NONE;
     if (q.armed) { q.closing = 0; asked(); }
+  } else if (!strcmp(f[0], "keep")) {          /* full auto runs, within the time the operator gave it (Ft8Full.kt): no watchdog meanwhile */
+    if (q.armed) touched = wall();
   } else if (!strcmp(f[0], "off")) {
     q.armed = 0;
   } else if (!strcmp(f[0], "halt")) {

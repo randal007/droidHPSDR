@@ -30,6 +30,7 @@ int main(int argc, char **argv) {
   check(droidmap::place("DL2ABC", "RR73", p) && !p.approx, "RR73 is a real grid here: the message reader keeps it out");
   check(!droidmap::place("", "", p), "nothing to go by");
   check(droidmap::continent("", "CN89") == "NA", "continent by grid");
+  check(droidmap::country("K1ABC") == "United States" && droidmap::country("W5ABC") == "United States" && droidmap::country("JA1XYZ/P") == "Japan" && droidmap::country("KH6ABC") == "Hawaii" && droidmap::country("") == "", "the country, not the call area");
   auto q = droidmap::path(49.5, -123, 35.5, 139, 48);
   check(q.size() == 98 && std::fabs(q[96] - (139 - 360)) < 1e-6, "Vancouver to Tokyo runs west past 180");
   check(std::fabs(droidmap::distanceKm(49.5, -123, 35.5, 139) - 7550) < 100, "distance");

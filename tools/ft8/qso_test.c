@@ -70,6 +70,11 @@ int main(void) {
   ftq w = q; ck(!e && w.armed, "...the 6th: nothing more goes out, but their answer to it still counts", nx()); rx(18, 3, "VE7XYZ K1ABC RR73"); is("K1ABC VE7XYZ 73", "...if it comes: 73");
   q = w; is("-", "...else nothing"); e = ftq_idle(&q);
   ck((e & QE_STOP) && q.stop == QSTOP_NO_ANSWER && !q.armed && !q.logged, "...given up a slot later, not logged", nx());
+  /* full auto: a station is given up after so many calls */
+  start("VE7XYZ", 1); q.max_calls = 3; ftq_call(&q, 0, 900, 3, "CQ K1ABC FN42", 10); sent(1); sent(3); ck(q.armed && !q.closing, "full auto, 2 calls of 3: goes on", nx());
+  sent(5); is("-", "...the 3rd: no more calls"); w = q; rx(6, 3, "VE7XYZ K1ABC +02"); is("K1ABC VE7XYZ R+03", "...an answer to it still counts"); q = w; e = ftq_idle(&q);
+  ck((e & QE_STOP) && q.stop == QSTOP_NO_ANSWER && !q.armed, "...none: given up a slot later", nx()); q.max_calls = 0; ftq_call(&q, 0, 900, 3, "CQ K1ABC FN42", 10); for (int i = 0; i < 9; i++) sent(1 + 2 * i);
+  ck(q.armed && !q.closing, "...without a limit it goes on", nx());
   /* you call CQ */
   start("VE7XYZ", 1); q.cq_seq = 1; ftq_cq(&q, 0); is("CQ VE7XYZ CN89", "CQ"); ck(q.tx_seq == 1, "...in the half you chose", "");
   strcpy(q.cq_mod, "DX"); is("CQ DX VE7XYZ CN89", "CQ DX"); q.cq_mod[0] = 0;

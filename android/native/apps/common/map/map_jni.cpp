@@ -47,6 +47,10 @@ JNIEXPORT jstring JNICALL FN(continent)(JNIEnv *env, jobject, jstring call, jstr
   return env->NewStringUTF(droidmap::continent(str(env, call), str(env, grid)).c_str());
 }
 
+JNIEXPORT jstring JNICALL FN(country)(JNIEnv *env, jobject, jstring call) {
+  return env->NewStringUTF(droidmap::country(str(env, call)).c_str());
+}
+
 /* pts: lat, lon pairs; gives lon, merc, px */
 JNIEXPORT jdoubleArray JNICALL FN(fit)(JNIEnv *env, jobject, jdouble lat, jdouble lon, jdoubleArray pts, jint w, jint h) {
   std::vector<double> p((size_t)env->GetArrayLength(pts));

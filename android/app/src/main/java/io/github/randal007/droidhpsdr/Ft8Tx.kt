@@ -79,13 +79,13 @@ internal object Ft8Tx {
     private fun cmd(vararg p: Any) = cmd(p.toList())
     /** One part, one field: a tab in a text can't shift the others. */
     private fun cmd(p: List<Any>) = engine.ft8Cmd(p.joinToString("\t") { "$it".replace('\t', ' ') })
-    private fun me() = Spots.call.value.trim().uppercase()
+    fun me() = Spots.call.value.trim().uppercase()
     private var sent: List<Any> = emptyList()
 
     /** The settings and your station, to the engine: at every start, and when one changes. */
     fun send(always: Boolean = true) {
         val o = opts.value
-        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0)
+        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0, Ft8Full.giveUp())
         if (!always && v == sent) return
         sent = v
         cmd(v)
@@ -99,24 +99,34 @@ internal object Ft8Tx {
         val f = engine.ft8TxState().split('\t')
         fun n(i: Int) = f.getOrNull(i)?.toIntOrNull() ?: 0
         if (f.size >= 15) state.value = State(n(0) == 1, n(1) == 1, n(2), f[3], f[4], f[5], f[6], f[7], f[8], n(9) == 1, n(10), n(11), n(12), n(13), n(14) == 1)
+        Ft8Full.poll(state.value, System.currentTimeMillis())
     }
 
     /** Another frequency: who was picked or called isn't there. (Armed, the core stops by itself and says so.) */
     fun moved() {
         picked.value = null
         AppTx.ask = null
+        Ft8Full.stop("Full auto is off: the frequency or the mode changed")
         if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
     }
 
-    fun closed() { picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
+    fun closed() { Ft8Full.stop(); picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }
 
     private fun ready(go: () -> Unit) = AppTx.ready(::say, go = go)
 
-    fun cq() = ready { picked.value = null; cmd("cq") }
-    fun halt() { AppTx.ask = null; cmd("halt") }
-    fun clear() { picked.value = null; cmd("clear") }
+    fun cq() = ready { picked.value = null; Ft8Full.beforeCq(); cmd("cq") }
+    fun halt() { AppTx.ask = null; cmd("halt"); Ft8Full.stop("Stopped") }
+    fun clear() { picked.value = null; Ft8Full.dropped(state.value.dx); cmd("clear") }
+    // full auto's (Ft8Full.kt)
+    fun off() = cmd("off")
+    fun keep() = cmd("keep")
+    fun drop() = cmd("clear")
+    fun cqNow() = cmd("cq")
+    fun callNow(c: Cand) { Ft8.setRx(c.hz); cmd("call", "%06d".format(c.slot), c.hz, c.snr, c.text) }
+    /** You say in which half CQ goes out. */
+    fun half(seq: Int) { Ft8Full.set(Ft8Full.more.value.copy(quietHalf = false)); set(opts.value.copy(seq = seq)) }
     fun pick(step: Int) = cmd("pick", step)
     fun text(t: String) { if (t.isNotBlank()) cmd("text", t.trim()) }
 
@@ -124,6 +134,7 @@ internal object Ft8Tx {
     fun enable() {
         val s = state.value
         when {
+            Ft8Full.mode.value != AutoMode.OFF -> Ft8Full.stop("Full auto is off")
             s.armed -> cmd("off")
             picked.value != null -> call()
             s.step == NONE -> say("Tap a station to answer, or CQ")
@@ -142,17 +153,19 @@ internal object Ft8Tx {
         val m = picked.value ?: return
         ready {
             Ft8.setRx(m.hz)
-            if (!opts.value.hold) set(opts.value.copy(hz = m.hz))
+            if (Ft8Full.more.value.clear) set(opts.value.copy(hz = clearNear(opts.value.hz)))
+            else if (!opts.value.hold) set(opts.value.copy(hz = m.hz))
+            Ft8Full.wait.value = ""
             cmd("call", "%06d".format(m.slot), m.hz, m.snr, m.text)
             picked.value = null
         }
     }
 
-    fun clearSpot() {
+    fun clearNear(hz: Int): Int {
         val last = Ft8.msgs.map { it.slot }.distinct().takeLast(4).toSet()
-        val hz = ft8Clear(Ft8.msgs.filter { it.slot in last }.map { it.hz }, opts.value.hz, Ft8.mode.value.width)
-        set(opts.value.copy(hz = hz, hold = true))
+        return ft8Clear(Ft8.msgs.filter { it.slot in last }.map { it.hz }, hz, Ft8.mode.value.width)
     }
+    fun clearSpot() = set(opts.value.copy(hz = clearNear(opts.value.hz), hold = true))
 
     /** Why it stopped by itself, or didn't start: app_tx.h; the rest: AppTx.why. "" = nothing to say. */
     fun why(w: Int): String = when (w) {
@@ -174,6 +187,8 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
     val p by Ft8Tx.picked.collectAsState()
     val note by Ft8Tx.note.collectAsState()
     val m by Ft8.mode.collectAsState()
+    val wait by Ft8Full.wait.collectAsState()
+    val full by Ft8Full.mode.collectAsState()
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.sending) Color(0xFF4A1016) else if (s.armed) Color(0xFF241016) else if (see) Color.Transparent else Color(0xFF0B101C))
         .clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -189,7 +204,12 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
             pick != null -> {
                 Text(neat(pick.text), color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Mini("Call ${Ft8Text.parse(pick.text)?.from ?: ""}", Red) { Ft8Tx.call() }
+                Ft8Text.parse(pick.text)?.from?.let { c -> Mini("Wait for it", Amb) { Ft8Full.waitFor(c) } }
                 Mini("✕", Dim) { Ft8Tx.picked.value = null }
+            }
+            wait.isNotEmpty() && !s.armed -> {
+                Text("waiting for $wait: called as soon as it's free", color = Amb, fontSize = 12.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Mini("✕", Dim) { Ft8Full.wait.value = "" }
             }
             now - note.second < 6000 -> Text(note.first, color = Amb, fontSize = 11.5.sp, maxLines = 1, modifier = Modifier.weight(1f))
             else -> {
@@ -199,10 +219,11 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
                     s.armed && s.next.isEmpty() -> "waiting for ${s.dx.ifEmpty { "an answer" }}"
                     s.armed -> "next: ${neat(s.next)}"
                     s.next.isNotEmpty() -> "ready: ${neat(s.next)}"
+                    full != AutoMode.OFF -> "full auto: listening for someone to call"
                     else -> "tap a station to answer it, or CQ"
                 }, color = if (s.armed) Color(0xFFFFB4B4) else Txt, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (why.isNotEmpty()) Text(why, color = if (s.why == 20) Grn else Amb, fontSize = 11.5.sp, maxLines = 1)
-                if (s.armed) Text("%d:%02d".format(s.left / 60, s.left % 60), color = Dim, fontSize = 11.sp)
+                if (s.armed && full == AutoMode.OFF) Text("%d:%02d".format(s.left / 60, s.left % 60), color = Dim, fontSize = 11.sp)
             }
         }
         Text("▴", color = Dim, fontSize = 11.sp)
@@ -285,8 +306,8 @@ internal fun Ft8TxBox(close: () -> Unit) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        SmallButton(m.first, on = o.seq == 0) { Ft8Tx.set(o.copy(seq = 0)) }
-                        SmallButton(m.second, on = o.seq == 1) { Ft8Tx.set(o.copy(seq = 1)) }
+                        SmallButton(m.first, on = o.seq == 0) { Ft8Tx.half(0) }
+                        SmallButton(m.second, on = o.seq == 1) { Ft8Tx.half(1) }
                         SmallButton(if (o.rrr) "RRR" else "RR73") { Ft8Tx.set(o.copy(rrr = !o.rrr)) }
                         SmallButton("Watchdog ${o.watchdog} min") { val l = listOf(3, 6, 10, 20); Ft8Tx.set(o.copy(watchdog = l[(l.indexOf(o.watchdog) + 1) % l.size])) }
                     }

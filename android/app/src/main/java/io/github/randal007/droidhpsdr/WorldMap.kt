@@ -53,6 +53,7 @@ internal object MapNative {
     external fun load(cty: ByteArray): Boolean
     external fun place(call: String, grid: String): String
     external fun continent(call: String, grid: String): String
+    external fun country(call: String): String
     external fun fit(lat: Double, lon: Double, pts: DoubleArray, w: Int, h: Int): DoubleArray
     external fun world(lon: Double, w: Int, h: Int): DoubleArray
     external fun path(lat1: Double, lon1: Double, lat2: Double, lon2: Double, n: Int): DoubleArray
@@ -90,6 +91,15 @@ object MapData {
     }
 
     fun continent(call: String, grid: String): String = if (state == Load.READY) MapNative.continent(call, grid) else ""
+
+    /** The country of a callsign, as the country file counts them (Hawaii is one); "" unknown. */
+    fun country(call: String): String {
+        if (state != Load.READY) return ""
+        if (countries.size > 4000) countries.clear()
+        return countries.getOrPut(call) { MapNative.country(call).let { SHORT[it] ?: it } }
+    }
+    private val countries = HashMap<String, String>()
+    private val SHORT = mapOf("United States" to "USA", "Fed. Rep. of Germany" to "Germany", "European Russia" to "Russia (EU)", "Asiatic Russia" to "Russia (AS)")
 
     /** The great circle from a to b, PATH + 1 points: longitude, merc, longitude, ...; longitudes run on past 180. */
     const val PATH = 48

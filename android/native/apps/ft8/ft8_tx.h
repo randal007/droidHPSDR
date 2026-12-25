@@ -11,9 +11,11 @@
 
 /* The operator's commands (any thread), the parts between tabs:
  *   opts <my call> <my grid, 4> <auto 0|1> <watchdog, min> <tx Hz> <CQ in: 0 = :00/:30, 1 = :15/:45> <CQ what> <RRR 0|1>
+ *        [<calls without an answer until a station is given up; 0 = until the watchdog>]
  *   mode <FT8|FT4|FT2>: another one ends the QSO and what's going out
  *   cq | call <slot hhmmss> <Hz> <dB> <the message tapped> | pick <1..6> | text <free text> | on | off (this over is
- *   finished) | halt (now) | clear (nobody, nothing) */
+ *   finished) | halt (now) | clear (nobody, nothing) |
+ *   keep (full auto on the phone is running: the watchdog starts afresh; it stops the transmitter if this doesn't come) */
 void droid_ft8_cmd(const char *cmd);
 
 /* What it does, one line, tabs between: armed, sending, step (QS_*), DX, DX grid, report given, report got, the next

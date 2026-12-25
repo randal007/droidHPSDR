@@ -324,6 +324,9 @@ int ftq_sent(ftq *q, int64_t now) {
     int e = q->dx.have_rcvd ? log_it(q, now) : 0;
     return e | over(q, QSTOP_DONE);
   }
+  case QS_CALL:
+    if (q->autoseq && q->max_calls && q->tries >= q->max_calls) { q->closing = 1; q->closing_why = QSTOP_NO_ANSWER; }   /* the last one may still be answered */
+    return 0;
   default: return 0;
   }
 }

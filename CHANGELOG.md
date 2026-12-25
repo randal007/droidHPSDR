@@ -2,6 +2,9 @@
 
 ## Not released yet
 
+- FT8, FT4, FT2: a settings page, and **full auto**, after WSJT-Z: calls CQ, hunts stations that call CQ, or both, for the time you give it. New countries, the strongest or the farthest first; skips who's in your log; limits for signal, continent and calls; a list of stations never to call *(not on the air yet)*
+- "Wait for it": calls a busy station as soon as it's free. CQ in the quieter half of the minute, a clear spot by itself
+- The FT8 list shows each station's country and distance; amber is a country that isn't in your log
 - FT8, FT4: a station you tap is called at once, also when the time slot has already begun (FT8 up to 11 s into it, FT4 5 s). A tap on another station while you send changes over at once. CQ and automatic answers still wait for a whole slot *(not on the air yet)*
 
 ## 1.0-alpha1

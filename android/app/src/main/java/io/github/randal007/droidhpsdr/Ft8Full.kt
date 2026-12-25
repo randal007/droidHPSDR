@@ -1,0 +1,295 @@
+// droidHPSDR - GPL v3 or later.
+package io.github.randal007.droidhpsdr
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/**
+ * FT8's full auto at work (Ft8Auto.kt decides) and the settings page, picture FA1 (Randal, 2026-12-25). It runs on the phone,
+ * where the log and the country file are; the core sends (on the phone, or the server). It never runs by itself: only from the
+ * page, and it ends with the time you gave it, with Halt or Enable TX, when you use PTT, tune away or close FT8. If the phone
+ * goes quiet, the core's watchdog ends it. Main thread.
+ */
+internal object Ft8Full {
+    /** quietHalf: CQ in the quieter half; clear: finds a clear spot by itself; hideWorked, where: the list. */
+    data class More(val quietHalf: Boolean = false, val clear: Boolean = false, val hideWorked: Boolean = false, val where: Boolean = true)
+
+    val rules = MutableStateFlow(AutoRules())
+    val more = MutableStateFlow(More())
+    /** OFF: not running. */
+    val mode = MutableStateFlow(AutoMode.OFF)
+    /** The one station to call as soon as it's free, "" = none. */
+    val wait = MutableStateFlow("")
+    private var run: Ft8Auto? = null
+    private var waitUntil = 0L
+    private var kept = 0L
+    private var prefs: SharedPreferences? = null
+
+    fun init(ctx: Context) {
+        val p = ctx.getSharedPreferences("ft8", Context.MODE_PRIVATE)
+        prefs = p
+        fun set(k: String) = (p.getString(k, "") ?: "").split(' ').filter { it.isNotEmpty() }.toSet()
+        rules.value = AutoRules(CallFirst.entries.getOrElse(p.getInt("autoFirst", 0)) { CallFirst.NEW }, p.getInt("autoSnr", -16), WorkedRule.entries.getOrElse(p.getInt("autoWorked", 0)) { WorkedRule.BAND },
+            set("autoCont"), set("autoNever"), p.getInt("autoGiveUp", 4), p.getInt("autoMinutes", 60), p.getInt("autoQsos", 0), p.getInt("autoCqAfter", 2))
+        more.value = More(p.getBoolean("quietHalf", false), p.getBoolean("clearSpot", false), p.getBoolean("hideWorked", false), p.getBoolean("where", true))
+    }
+
+    fun set(r: AutoRules) {
+        rules.value = r
+        prefs?.edit()?.putInt("autoFirst", r.first.ordinal)?.putInt("autoSnr", r.minSnr)?.putInt("autoWorked", r.worked.ordinal)?.putString("autoCont", r.continents.joinToString(" "))
+            ?.putString("autoNever", r.never.joinToString(" "))?.putInt("autoGiveUp", r.giveUp)?.putInt("autoMinutes", r.minutes)?.putInt("autoQsos", r.qsos)?.putInt("autoCqAfter", r.cqAfter)?.apply()
+    }
+    fun set(m: More) {
+        more.value = m
+        prefs?.edit()?.putBoolean("quietHalf", m.quietHalf)?.putBoolean("clearSpot", m.clear)?.putBoolean("hideWorked", m.hideWorked)?.putBoolean("where", m.where)?.apply()
+    }
+
+    /** What the core gives up a station after: only when it was called without you. */
+    fun giveUp() = if (mode.value != AutoMode.OFF) rules.value.giveUp else 0
+
+    // ---- start and end
+
+    /** Only from your tap. Another kind while it runs: the time goes on. */
+    fun start(m: AutoMode) {
+        if (m == AutoMode.OFF) { stop("Full auto is off"); return }
+        if (m == mode.value) return
+        AppTx.ready(Ft8Tx::say) {
+            Ft8Tx.picked.value = null
+            if (!Ft8Tx.opts.value.auto) Ft8Tx.set(Ft8Tx.opts.value.copy(auto = true))
+            val now = System.currentTimeMillis()
+            run = Ft8Auto(m, run?.takeIf { mode.value != AutoMode.OFF }?.began ?: now, Ft8Tx.state.value.stops)
+            mode.value = m
+            Ft8Tx.send()
+            Ft8Tx.say("Full auto: ${m.label}, for ${span(rules.value.minutes)}")
+        }
+    }
+
+    /** The end of it, and of waiting for one. What's on the air is finished; Halt cuts it. */
+    fun stop(why: String = "") {
+        wait.value = ""
+        if (mode.value == AutoMode.OFF) { run = null; return }
+        mode.value = AutoMode.OFF
+        run = null
+        Ft8Tx.off()
+        Ft8Tx.send()
+        if (why.isNotEmpty()) Ft8Tx.say(why)
+    }
+
+    /** Call it as soon as it calls CQ or has finished with the other one. */
+    fun waitFor(call: String) = AppTx.ready(Ft8Tx::say) {
+        Ft8Tx.picked.value = null
+        wait.value = call
+        waitUntil = System.currentTimeMillis() + Ft8Auto.LEAVE
+        if (run == null) run = Ft8Auto(AutoMode.OFF, System.currentTimeMillis(), Ft8Tx.state.value.stops)
+    }
+
+    fun logged(call: String) { run?.logged(call, System.currentTimeMillis()) }
+    fun dropped(call: String) { run?.leaveAlone(call, System.currentTimeMillis()) }
+
+    fun left(now: Long): Int = run?.let { ((it.endsAt(rules.value) - now) / 60_000L).toInt().coerceAtLeast(0) } ?: 0
+    fun done() = run?.qsos ?: 0
+
+    // ---- at work: with every poll of the screen (5 times a second)
+
+    fun poll(s: Ft8Tx.State, now: Long) {
+        val a = run ?: return
+        if (wait.value.isNotEmpty() && now > waitUntil) { Ft8Tx.say("${wait.value} wasn't free for half an hour: not waiting any more"); wait.value = "" }
+        if (mode.value == AutoMode.OFF && wait.value.isEmpty()) { run = null; return }
+        if (mode.value != AutoMode.OFF && !Ft8Tx.opts.value.auto) { stop("Full auto is off: the answers are yours now"); return }
+        val m = Ft8.mode.value
+        val slotMs = (m.period * 1000).toLong()
+        val me = Ft8Tx.me()
+        val fresh = Ft8.msgs.asReversed().asSequence().take(200).takeWhile { now - slotStart(it.slot, now, m.period) < 3 * slotMs }
+            .filter { Ft8Auto.inTime(slotStart(it.slot, now, m.period), slotMs, now) }.mapNotNull { cand(it, me) }.toList()
+        val core = Ft8Auto.Core(s.armed, s.step, s.dx, s.hold, s.stops, s.why)
+        when (val act = a.next(now, slotMs, core, rules.value, wait.value, fresh, MapData.continent(me, Station.grid.value))) {
+            Ft8Auto.Act.None -> {}
+            is Ft8Auto.Act.Call -> {
+                if (act.c.call == wait.value) wait.value = ""
+                clearSpot(act.c.hz)
+                Ft8Tx.callNow(act.c)
+            }
+            Ft8Auto.Act.Cq -> { beforeCq(auto = true); Ft8Tx.cqNow() }
+            Ft8Auto.Act.Clear -> Ft8Tx.drop()
+            is Ft8Auto.Act.End -> stop(if (act.why != 0) "Full auto is off. ${Ft8Tx.why(act.why)}" else if (rules.value.qsos in 1..a.qsos) "Full auto is off: ${a.qsos} QSOs" else "Full auto is off: ${span(rules.value.minutes)} are over")
+        }
+        // the operator gave it a time, so the watchdog waits; past that time it's the watchdog's again
+        if (mode.value != AutoMode.OFF && s.armed && !a.over(now, rules.value) && now - kept > 10_000) { kept = now; Ft8Tx.keep() }
+    }
+
+    private fun cand(m: Ft8.Msg, me: String): Cand? {
+        val t = Ft8Text.parse(m.text) ?: return null
+        if (m.sent || t.from == me) return null
+        val band = Ft8.bandNow()
+        val home = MapData.place(me, Station.grid.value)
+        val at = MapData.place(t.from, t.grid)
+        return Cand(t.from, m.hz, m.snr, m.slot, m.text, Ft8Pick.word(m.text), Ft8Pick.done(m.text), me.isNotEmpty() && t.to == me,
+            if (home != null && at != null) MapData.distance(home, at).first else null, MapData.continent(t.from, t.grid), isNew(t.from), Ft8Log.isWorked(t.from, band), Ft8Log.isWorked(t.from))
+    }
+
+    // ---- countries worked, from the log
+
+    private val worked = HashSet<String>()
+    private var workedOf = -1
+
+    /** A country that's not in your log yet. */
+    fun isNew(call: String): Boolean {
+        if (MapData.state != MapData.Load.READY) return false
+        val v = Ft8Log.version.intValue
+        if (v != workedOf) { workedOf = v; worked.clear(); Ft8Log.list().mapTo(HashSet()) { it.call }.forEach { worked.add(MapData.country(it)) } }
+        return MapData.country(call).let { it.isNotEmpty() && it !in worked }
+    }
+
+    /** For the list: "7 560 km"; "" when it isn't known. */
+    fun far(call: String, grid: String): String {
+        val home = MapData.place(Ft8Tx.me(), Station.grid.value) ?: return ""
+        return MapData.place(call, grid)?.let { km(MapData.distance(home, it).first) } ?: ""
+    }
+
+    // ---- your frequency and your half
+
+    /** Finds a clear spot when that's on; near: the station called. The one it's on is kept while it's clear. */
+    private fun clearSpot(near: Int?, always: Boolean = false) {
+        val o = Ft8Tx.opts.value
+        if (more.value.clear || always && !o.hold) Ft8Tx.set(o.copy(hz = Ft8Tx.clearNear(o.hz)))
+        else if (near != null && !o.hold) Ft8Tx.set(o.copy(hz = near))
+    }
+
+    /** Before a CQ, yours or full auto's: a clear spot, the quieter half, where they're switched on. Full auto's never stays on the
+     *  frequency of the station it called last (Hold TX: it's where you want it). */
+    fun beforeCq(auto: Boolean = false) {
+        clearSpot(null, always = auto)
+        if (!more.value.quietHalf) return
+        val p = Ft8.mode.value.period
+        val now = System.currentTimeMillis()
+        val heard = Ft8.msgs.asReversed().asSequence().take(500).takeWhile { now - slotStart(it.slot, now, p) < 9 * p * 1000 }.groupBy { it.slot }
+            .map { (slot, l) -> Math.floorMod(Math.round(slotStart(slot, now, p) / 1000.0 / p), 2L).toInt() to l.size }
+        Ft8Pick.quieter(heard)?.let { Ft8Tx.set(Ft8Tx.opts.value.copy(seq = it)) }
+    }
+}
+
+internal fun span(min: Int) = if (min < 60) "$min min" else "${min / 60} h"
+
+// ---------------------------------------------------------------- the page
+
+private val TABS = listOf("Full auto", "Who to call", "My calls", "List", "Safety")
+
+@Composable
+private fun Row_(label: String, sub: String = "", right: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(11.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 12.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(label, color = Txt, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+            if (sub.isNotEmpty()) Text(sub, color = Dim, fontSize = 11.sp, lineHeight = 13.sp)
+        }
+        right()
+    }
+}
+
+@Composable
+private fun Step(t: String, by: (Int) -> Unit) {
+    SmallButton("−") { by(-1) }
+    Text(t, color = Txt, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.width(72.dp))
+    SmallButton("+") { by(1) }
+}
+
+@Composable
+private fun <T> Pick(l: List<Pair<T, String>>, on: T, set: (T) -> Unit) = l.forEach { (v, t) -> SmallButton(t, on = v == on) { set(v) } }
+
+@Composable
+internal fun Ft8Settings(close: () -> Unit) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val r by Ft8Full.rules.collectAsState()
+    val x by Ft8Full.more.collectAsState()
+    val o by Ft8Tx.opts.collectAsState()
+    val run by Ft8Full.mode.collectAsState()
+    val m by Ft8.mode.collectAsState()
+    val sub = if (run == AutoMode.OFF) "" else "full auto: ${run.label}, ${Ft8Full.left(System.currentTimeMillis())} min left, ${Ft8Full.done()} QSOs"
+    Page("${m.name} settings", close, 736, sub = sub, subC = Amb) {
+        Seg(TABS, tab) { tab = it }
+        when (tab) {
+            0 -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AutoMode.entries.forEach { a ->
+                        val on = a == run
+                        val c = if (a == AutoMode.OFF) Acc else Red
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) c.copy(alpha = 0.28f) else Color(0xFF0F1624))
+                            .border(1.dp, if (on) c else Line, RoundedCornerShape(12.dp)).clickable { Ft8Full.start(a) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Text(a.label, color = if (on) Color.White else Txt, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(a.sub, color = Dim, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Text("A tap starts it: it transmits by itself. Stay at the radio while it runs.", color = Amb, fontSize = 11.5.sp)
+                Row_("Stop after", "then nothing goes out until you start it again") { Pick(listOf(30, 60, 120, 240).map { it to span(it) }, r.minutes) { Ft8Full.set(r.copy(minutes = it)) } }
+                Row_("Or after") { Pick(listOf(0 to "No limit", 5 to "5 QSOs", 10 to "10", 25 to "25"), r.qsos) { Ft8Full.set(r.copy(qsos = it)) } }
+                Row_("Both: CQ when there's nobody to answer for") { Step("${r.cqAfter} slots") { Ft8Full.set(r.copy(cqAfter = (r.cqAfter + it).coerceIn(1, 20))) } }
+            }
+            1 -> {
+                Row_("Call first", if (r.first == CallFirst.NEW) "a new country, then who isn't in your log, then the strongest" else "") { Pick(CallFirst.entries.map { it to it.label }, r.first) { Ft8Full.set(r.copy(first = it)) } }
+                Row_("Not weaker than") { Step("${r.minSnr} dB".replace('-', '−')) { Ft8Full.set(r.copy(minSnr = (r.minSnr + it).coerceIn(-26, 10))) } }
+                Row_("Worked before") { Pick(WorkedRule.entries.map { it to it.label }, r.worked) { Ft8Full.set(r.copy(worked = it)) } }
+                Row_("Only from") {
+                    SmallButton("All", on = r.continents.isEmpty()) { Ft8Full.set(r.copy(continents = emptySet())) }
+                    Ft8Pick.CONTINENTS.dropLast(1).forEach { c -> SmallButton(c, on = c in r.continents) { Ft8Full.set(r.copy(continents = if (c in r.continents) r.continents - c else r.continents + c)) } }
+                }
+                Row_("Give up after", "then it leaves that station alone for 30 min") { Step("${r.giveUp} calls") { Ft8Full.set(r.copy(giveUp = (r.giveUp + it).coerceIn(1, 10))); Ft8Tx.send(always = false) } }
+                SpotField("Never call", r.never.joinToString(" "), caps = true, clean = { t -> t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == '/' || it == ' ' } }) { t ->
+                    Ft8Full.set(r.copy(never = t.split(' ').filter { it.isNotEmpty() }.toSet())) }
+                Text("It answers a CQ for a continent only when you're in it, CQ DX only from another one, and never a contest's.", color = Dim, fontSize = 11.5.sp)
+            }
+            2 -> {
+                SwitchRow("Follow the answers", "after your tap the contact goes on by itself; off: you pick every message", o.auto) { Ft8Tx.set(o.copy(auto = it)) }
+                Row_("CQ goes out in", "the two halves of the minute: a station you answer decides it for you") {
+                    SmallButton("Quieter half", on = x.quietHalf) { Ft8Full.set(x.copy(quietHalf = !x.quietHalf)) }
+                    SmallButton("Even ${m.first}", on = !x.quietHalf && o.seq == 0) { Ft8Tx.half(0) }
+                    SmallButton("Odd ${m.second}", on = !x.quietHalf && o.seq == 1) { Ft8Tx.half(1) }
+                }
+                Row_("My frequency", "${o.hz} Hz now") {
+                    SmallButton("Finds a clear spot", on = x.clear) { Ft8Full.set(x.copy(clear = !x.clear)) }
+                    SmallButton("Stays (Hold TX)", on = !x.clear && o.hold) { Ft8Full.set(x.copy(clear = false)); Ft8Tx.set(o.copy(hold = x.clear || !o.hold)) }
+                }
+                Row_("CQ") { Pick(listOf("" to "CQ", "DX" to "DX", "NA" to "NA", "EU" to "EU", "AS" to "AS", "SA" to "SA", "OC" to "OC", "POTA" to "POTA"), o.cq) { Ft8Tx.set(o.copy(cq = it)) } }
+                Row_("Confirm with") { Pick(listOf(false to "RR73", true to "RRR"), o.rrr) { Ft8Tx.set(o.copy(rrr = it)) } }
+            }
+            3 -> {
+                SwitchRow("CQ only", "calls to you always show at the right", Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(it) }
+                SwitchRow("Hide who's worked on this band", "", x.hideWorked) { Ft8Full.set(x.copy(hideWorked = it)) }
+                SwitchRow("Country and distance", "amber: a country that isn't in your log", x.where) { Ft8Full.set(x.copy(where = it)) }
+            }
+            else -> {
+                Row_("Watchdog", "without full auto: transmit goes off after this long without an answer") { Pick(listOf(3, 6, 10, 20).map { it to "$it min" }, o.watchdog) { Ft8Tx.set(o.copy(watchdog = it)) } }
+                Text("What stops full auto: its time or its number of QSOs, Halt, Enable TX, the Full auto button, PTT or TUNE, another frequency or mode, high SWR (with SWR protection on), and closing ${m.name}.", color = Txt, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("It doesn't change the band. It can't hear who else is on your frequency while you send, so look at the waterfall now and then. In many countries you have to be at the radio while it runs.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
+            }
+        }
+    }
+}

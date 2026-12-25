@@ -67,11 +67,7 @@ internal class BandLog {
 
     /** The band for most of the slot (hhmmss, its start; period: s), heard within the last hours; the oldest known for older; null = none known. */
     fun of(slot: Int, now: Long, period: Double = 15.0): Int? {
-        val day = 86_400_000L
-        val sec = slot / 10000 * 3600 + slot / 100 % 100 * 60 + slot % 100
-        val start = (kotlin.math.ceil(sec / period - 1e-6) * period * 1000).toLong()      // FT4's 7.5 is written 7
-        val ago = Math.floorMod(now - start, day).let { if (it > day - 60_000) it - day else it }     // clocks a little apart
-        val mid = now - ago + (period * 433).toLong()
+        val mid = slotStart(slot, now, period) + (period * 433).toLong()
         return (log.lastOrNull { it.first <= mid } ?: log.firstOrNull())?.second
     }
 }

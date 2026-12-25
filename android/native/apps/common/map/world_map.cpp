@@ -60,6 +60,12 @@ std::string continent(const std::string &call, const std::string &grid) {
   return "";
 }
 
+std::string country(const std::string &call) {
+  if (ready && !call.empty())
+    if (auto pl = countries.find(call)) return pl->country;
+  return "";
+}
+
 static View from(const geo::View &v) { return {v.lon_c, v.merc_c, v.px_deg}; }
 
 View fit(double lat, double lon, const std::vector<double> &pts, int w, int h) {
