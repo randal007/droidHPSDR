@@ -14,6 +14,8 @@ enum { TAP_FT8, TAP_JS8, TAP_WSPR, TAP_FRAME /* apps.c: the app that is open */,
 void app_tap(int app, app_sound_fn fn);
 /* the AF slider is at its bottom (-39.5 dB and under): the receiver gives silence, nothing to decode */
 int app_tap_muted(void);
+/* an app listens: its waterfall is wanted */
+int app_tap_on(void);
 
 /* receiver.c's TCI hand-off, renamed to these in receiver.c only (CMakeLists.txt): TCI still gets every block */
 int droid_rx_tap_on(void);

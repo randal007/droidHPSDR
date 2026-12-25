@@ -77,9 +77,6 @@ import kotlin.math.abs
 /** What's open over the JS8 screen. */
 internal enum class Js8Box { NONE, FREQ, TX, AUTO, INBOX, APRS, MORE, ASK, SAVED, STATION, SETTINGS, LOG, SORT }
 
-/** The waterfall's own part, clear, under the top bar. */
-private val STRIP = 56.dp
-
 private val Panel = Color(0xFF080D17)
 private val Mine = Color(0xFF0E3B31)
 private val Theirs = Color(0xFF1B202B)
@@ -246,7 +243,7 @@ private val HEARS = 56.dp
 private val AGO = 42.dp
 
 /** Green, yellow, orange: how well one is heard. */
-private fun strong(db: Int) = if (db >= -8) Color(0xFF6DF0A0) else if (db >= -15) Color(0xFFFFE07A) else Color(0xFFFFA26B)
+internal fun strong(db: Int) = if (db >= -8) Color(0xFF6DF0A0) else if (db >= -15) Color(0xFFFFE07A) else Color(0xFFFFA26B)
 
 /** One station, a line of the table (picture J1): signal and distance big enough to read. */
 @Composable

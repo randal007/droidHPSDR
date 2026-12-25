@@ -201,3 +201,11 @@ a resume would replace a held correction. A 100 ms moment, and OneShot isn't use
 Stations of FT8, FT4 or JS8 up to 1000 Hz apart are one group, and nothing else is looked for between its lowest and highest one. A
 VARA link standing in such a gap isn't named. Their usual places are kHz apart (VarAC calls on 14.105, JS8 is on 14.078), so it can wait.
 If it bites: skip a wide signal only when the group's stations were heard between its own edges.
+
+## 30. Tuning with the radio's centre held still (review, round 1, 2026-12-24)
+
+- **To listen for on the radio:** when the centre jumps (rare: the screen ran out of received spectrum; pinching out; another band),
+  WDSP's shift changes at once but the radio's samples follow up to 45 ms later: a short blip of another frequency is possible. If it
+  is heard: change the shift that much later, or mute for it (radio_core.c `hold_centre`).
+- CAT's `ZZCN;` (is CTUN on?) answers 1 while the centre is held, though the user has it off; setting it works.
+- MIDI's notch knob (actions.c MNF) starts from the radio's centre, not the dial, when the notch has no place yet.

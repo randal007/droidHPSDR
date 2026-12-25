@@ -204,7 +204,7 @@ set_source_files_properties(apps/sstv/sstv_work.c PROPERTIES COMPILE_DEFINITIONS
 # CAT's way to the transmitter and the network goes through cat.c (who may connect, "CAT may transmit"):
 # these names are replaced in these two files only.
 set_source_files_properties(${UPSTREAM}/rigctl.c PROPERTIES COMPILE_DEFINITIONS
-  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text;tx_ps_onoff=droid_ps_onoff;vfo_id_mode_changed=droid_program_mode;vfo_band_changed=droid_program_band")
+  "radio_mox_update=droid_cat_mox;radio_tune_update=droid_cat_tune;tx_set_twotone=droid_cat_twotone;set_drive=droid_cat_drive;ext_mox_update=droid_cat_ext_mox;vox_enabled=droid_cat_vox;schedule_action=droid_cat_action;bind=droid_cat_bind;accept=droid_cat_accept;close=droid_cat_close;g_idle_add=droid_cat_idle_add;cw_engine_queue_text=droid_cat_queue_text;tx_ps_onoff=droid_ps_onoff;vfo_id_mode_changed=droid_program_mode;vfo_band_changed=droid_program_band;vfo_step=droid_program_step;vfo_id_step=droid_program_id_step;vfo_move=droid_program_move;vfo_id_move=droid_program_id_move;vfo_a_swap_b=droid_program_swap;vfo_a_to_b=droid_program_a_to_b;vfo_b_to_a=droid_program_b_to_a;vfo_ctun_update=droid_program_ctun")
 set_source_files_properties(${UPSTREAM}/cw_engine.c PROPERTIES COMPILE_DEFINITIONS "ext_mox_update=droid_cat_ext_mox")
 # The same for TCI (tci_app.c).
 set_source_files_properties(${UPSTREAM}/tci.c PROPERTIES COMPILE_DEFINITIONS
@@ -218,7 +218,7 @@ set_source_files_properties(${UPSTREAM}/midi3.c PROPERTIES COMPILE_DEFINITIONS "
 set_source_files_properties(${UPSTREAM}/midi2.c ${UPSTREAM}/midi3.c ${UPSTREAM}/actions.c PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 # PureSignal only over USB Ethernet (puresignal.c): MIDI's and CAT's PS switch goes through droid_ps_onoff.
 set_source_files_properties(${UPSTREAM}/actions.c PROPERTIES COMPILE_DEFINITIONS
-  "tx_ps_onoff=droid_ps_onoff;vfo_band_changed=droid_program_band;vfo_bandstack_changed=droid_program_bandstack;store_memory_slot=droid_program_store;recall_memory_slot=droid_program_recall")
+  "tx_ps_onoff=droid_ps_onoff;vfo_band_changed=droid_program_band;vfo_bandstack_changed=droid_program_bandstack;store_memory_slot=droid_program_store;recall_memory_slot=droid_program_recall;vfo_step=droid_program_step;vfo_id_step=droid_program_id_step;vfo_move=droid_program_move;vfo_id_move=droid_program_id_move;vfo_a_swap_b=droid_program_swap;vfo_a_to_b=droid_program_a_to_b;vfo_b_to_a=droid_program_b_to_a;vfo_ctun_update=droid_action_ctun")
 set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTREAM}/tci.c ${UPSTREAM}/tci_audio.c ${UPSTREAM}/rtty_engine.c
   PROPERTIES COMPILE_OPTIONS "-Wno-everything")
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)

@@ -74,6 +74,29 @@ try:
     g=a.get(); ck('tuned by CAT: the centre stays too',g['f']==str(F+39*200) and len(los)==1 and g['ctun']=='0',(g,los)); k.close()
     k=socket.create_connection(('127.0.0.1',19090),3); k.sendall(b'ZZBS040;'); time.sleep(.7); g=a.get(); k.sendall(b'ZZBS020;'); time.sleep(.7); h=a.get()
     ck('another band by CAT and back',7000000<=int(g['f'])<=7300000 and h['f']==str(F+39*200) and h['ctun']=='0',(g,h)); k.close()
+    k=socket.create_connection(('127.0.0.1',19090),3)
+    def cat(s,t=.25): k.sendall(s.encode()); time.sleep(t)
+    def ask(s):
+        k.settimeout(.2)
+        try:
+            while k.recv(999): pass
+        except OSError: pass
+        k.settimeout(2); k.sendall(s.encode()); return k.recv(99).decode()
+    # steps and moves of a knob or a program: the same with the centre held as without, and none lost at the edge of what's received
+    a.cmd('stepi 50000 0'); go(F); time.sleep(.2); x=[]
+    for i in range(6): cat('UP;',.15); x.append(int(a.get()['f']))
+    ck('steps of 50 kHz by CAT: every one',x==[F+50000*(i+1) for i in range(6)],x)
+    go(F); time.sleep(1.5); x=[]
+    for i in range(3): cat('ZZAU03;',.3); x.append(int(a.get()['f'])-F)
+    ck('ZZAU: the same way every time',x[0]!=0 and x[1]==2*x[0] and x[2]==3*x[0],x)
+    go(F+1000); go(F+3000); cat('ZZCN1;'); g=a.get(); cat('ZZCN0;'); h=a.get(); ck('CTUN on and off by CAT while tuning',g['ctun']=='1' and h['ctun']=='0' and h['f']==h['lo']==str(F+3000),(g,h)); k.close()
+    # the manual notch, set with the dial away from the centre, and then tuned a little: it stays on the carrier
+    def meter(): 
+        time.sleep(1); m=[]
+        for _ in range(10): a.cmd('rget 0 0'); m.append(float(a.line().split('dbm=')[1].split()[0])); time.sleep(.05)
+        return sorted(m)[5]
+    a.cmd('mode 1 0','stepi 10 0'); go(F-12000); go(F-9000); g=go(F-1500); u=meter(); a.cmd(f'dspset 5 {F}','dspset 6 200','dspset 4 1'); n1=meter(); go(F-1200); n2=meter(); a.cmd('dspset 4 0'); u2=meter()
+    ck('the manual notch away from the centre: on the carrier, and it stays there',g['lo']!=g['f'] and n1<u-20 and n2<u-20 and u2>u-3,(g,u,n1,n2,u2))
     a.end()
 finally:
     sim.kill()

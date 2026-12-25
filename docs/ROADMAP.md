@@ -21,6 +21,9 @@ core of this PC. All made-up bands and recordings so far: **the real band is nex
 **The smear while scrolling, once more** (Randal: "think really hard"): it was the radio's centre moving inside the samples of a row, not the row's label. Now the centre stays still while tuning (CLAUDE.md, "While tuning the
 radio's centre stays still"). Measured on a carrier while scrolling a screen a second, 384 kHz: worst row 5.4 kHz wide before, 188 Hz now, as at rest. With the whole received band on the screen the leading edge fills a moment late: there is nothing
 beyond it. **To check on the radio:** scrolling in SSB and CW (sound too), step buttons, pinching, a CAT or MIDI knob.
+Review round 1 of it: everything important fixed (knob and CAT steps, CTUN by CAT and MIDI, memories, the manual notch, which now stays on its carrier while tuning), the rest in REVIEW-TODO.md 30.
+**Digital apps, the same evening (Randal):** FT8, FT4 and FT2 lists in JS8's letters (14.5, half bold, the signal coloured by strength); the clear waterfall strip 80 dp in JS8 and FT8 (AudioWaterfall.kt STRIP); **your own signal runs down the
+waterfall while transmitting**, in every app that sends (app_tx.c `show()`: the very samples that go out, drawn 40 dB over the noise heard before).
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2

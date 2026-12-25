@@ -34,6 +34,9 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 
+/** The waterfall itself, over the lists of JS8, FT8, FT4 and FT2 (it was 56 and 60; Randal, 2026-12-24: "a little bigger"). */
+internal val STRIP = 80.dp
+
 /** What lies over the waterfall in JS8, FT8, FT4 and FT2: 45 % see-through (Randal, 2026-12-24: first J1b's 30 %, then "one more", J1c). */
 internal val OverWaterfall = Color(0xFF060A12).copy(alpha = 0.55f)
 
@@ -118,7 +121,7 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     }
 
     /** One frame of the screen: slides on at the speed the rows come, a little behind the newest, so there's always one to
-     *  slide to; when no more come (transmitting) it stops. */
+     *  slide to. (Transmitting: the rows are your own signal, app_tx.c.) */
     internal fun slide(nanos: Long) {
         val dt = ((nanos - last) / 1e9).coerceIn(0.0, 0.1)
         last = nanos

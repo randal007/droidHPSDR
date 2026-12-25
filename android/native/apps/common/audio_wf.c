@@ -20,6 +20,9 @@
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static float buf[ZLEN];
+static int sending;           /* the rows are our own signal's */
+static double loudest;        /* its strongest bin so far, dB */
+static double quiet = 60;     /* the receiver's noise, as a level: the quietest third, smoothed */
 static int have;              /* samples in buf */
 static double buf_t0;         /* time of buf[0] */
 static int zoom;              /* the narrow rows */
@@ -49,7 +52,7 @@ void awf_zoom(int v) {
 
 void awf_reset(void) {
   pthread_mutex_lock(&lock);
-  have = 0;
+  if (!sending) have = 0;
   pthread_mutex_unlock(&lock);
 }
 
@@ -59,19 +62,29 @@ static void one_row(void) {
   for (int i = 0; i < l; i++) x[i] = buf[i] * way[zoom].win[i];
   kiss_fftr(way[zoom].cfg, x, spec);
   uint8_t *r = rows[made % AWF_KEEP];
+  double dbs[AWF_BINS], most = -200;
   for (int b = 0; b < AWF_BINS; b++) {
     double p = (double)spec[first + b].r * spec[first + b].r + (double)spec[first + b].i * spec[first + b].i;
-    double db = 10 * log10(p / (way[zoom].wsum * l) + 1e-30);   /* a full-scale sine's bin about 0 dB */
-    double v = (db + 120) * 2;
+    dbs[b] = 10 * log10(p / (way[zoom].wsum * l) + 1e-30);   /* a full-scale sine's bin about 0 dB */
+    if (dbs[b] > most) most = dbs[b];
+  }
+  if (sending && most > loudest) loudest = most;
+  for (int b = 0; b < AWF_BINS; b++) {
+    double v = sending ? fmax(quiet, quiet + 80 + (dbs[b] - loudest) * 2) : (dbs[b] + 120) * 2;
     r[b] = v < 0 ? 0 : v > 255 ? 255 : (uint8_t)v;
+  }
+  if (!sending) {
+    int hist[256] = { 0 }, acc = 0, q = 0;
+    for (int b = 20; b < AWF_BINS; b++) hist[r[b]]++;
+    while (q < 255 && (acc += hist[q]) < (AWF_BINS - 20) / 3) q++;
+    quiet += fabs(q - quiet) > 24 ? q - quiet : 0.1 * (q - quiet);
   }
   double t = buf_t0 + l / 2.0 / AWF_RATE;   /* the middle of what it looked at */
   row_t[made % AWF_KEEP] = zoom ? -t : t;
   made++;
 }
 
-void awf_push(const float *x, int n, double t0) {
-  pthread_mutex_lock(&lock);
+static void push(const float *x, int n, double t0) {   /* locked */
   setup();
   if (way[zoom].cfg) {
     int l = len();
@@ -86,6 +99,24 @@ void awf_push(const float *x, int n, double t0) {
       }
     }
   }
+}
+
+void awf_push(const float *x, int n, double t0) {
+  pthread_mutex_lock(&lock);
+  if (!sending) push(x, n, t0);
+  pthread_mutex_unlock(&lock);
+}
+
+void awf_tx(const float *x, int n, double t0) {
+  pthread_mutex_lock(&lock);
+  if (!sending) { sending = 1; have = 0; loudest = -30; }
+  push(x, n, t0);
+  pthread_mutex_unlock(&lock);
+}
+
+void awf_tx_end(void) {
+  pthread_mutex_lock(&lock);
+  if (sending) { sending = 0; have = 0; }
   pthread_mutex_unlock(&lock);
 }
 

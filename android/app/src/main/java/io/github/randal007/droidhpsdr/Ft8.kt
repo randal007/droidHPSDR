@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Shadow
@@ -345,7 +346,7 @@ internal fun Tag(t: String, c: Color, modifier: Modifier = Modifier) {
         modifier = modifier.clip(RoundedCornerShape(6.dp)).background(c.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 3.dp))
 }
 
-private val STRIP = 60.dp                      // the waterfall itself, over the lists
+private val DB = 34.dp
 
 /** One decode: dB, DT, Hz (optional), the message coloured by what it is to you. */
 @Composable
@@ -353,17 +354,17 @@ private fun MsgRow(m: Ft8.Msg, me: String, cols: Boolean, picked: Boolean = fals
     val k = Ft8.kind(m.text, me)
     val (c, bg) = if (m.sent) SentC to Color(0x24FFB341) else when (k) { Ft8.Kind.CQ -> if (worked) Dim to Color(0x0DFFFFFF) else CqC to CqBg; Ft8.Kind.ME -> MeC to MeBg; else -> Txt to Color.Transparent }
     Row(
-        Modifier.fillMaxWidth().height(25.dp).clip(RoundedCornerShape(7.dp)).background(if (picked) Acc.copy(alpha = 0.25f) else bg)
+        Modifier.fillMaxWidth().height(29.dp).clip(RoundedCornerShape(7.dp)).background(if (picked) Acc.copy(alpha = 0.25f) else bg)
             .clickable(enabled = !m.sent) { Ft8Tx.tap(m) }.padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Text(if (m.sent) "TX" else if (m.snr > 0) "+${m.snr}" else "${m.snr}".replace('-', '−'), color = Dim, fontSize = 12.sp,
-            textAlign = TextAlign.End, modifier = Modifier.width(26.dp))
+        Text(if (m.sent) "TX" else if (m.snr > 0) "+${m.snr}" else "${m.snr}".replace('-', '−'), color = if (m.sent) SentC else strong(m.snr), fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(DB))       // JS8's letters (Randal, 2026-12-24)
         if (cols) {
-            Text("%.1f".format(m.dt), color = Dim, fontSize = 11.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(26.dp))
-            Text("${m.hz}", color = Dim, fontSize = 11.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
+            Text("%.1f".format(m.dt), color = Dim, fontSize = 12.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(28.dp))
+            Text("${m.hz}", color = Dim, fontSize = 12.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.End, modifier = Modifier.width(36.dp))
         }
-        Text(neat(m.text), color = c, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+        Text(neat(m.text), color = c, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
         if (worked) Text("worked", color = Dim, fontSize = 9.5.sp)
         if (m.ap) Text("a", color = Dim, fontSize = 10.sp)
@@ -397,7 +398,7 @@ private fun BandActivity(modifier: Modifier, me: String) {
     val groups = Ft8.msgs.toList().asReversed().groupBy { it.slot }   // newest slot first, in arrival order
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp)) {
         Row(Modifier.padding(horizontal = 9.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            listOf("dB" to 26, "DT" to 26, "Hz" to 36).forEach { (t, w) ->
+            listOf("dB" to 34, "DT" to 28, "Hz" to 36).forEach { (t, w) ->
                 Text(t.uppercase(), color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, textAlign = TextAlign.End, modifier = Modifier.width(w.dp))
             }
             Text("BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)

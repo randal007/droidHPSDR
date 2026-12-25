@@ -240,9 +240,9 @@ void droid_dsp_apply(int field, double v) {
   case F_NNR_FLOOR: rx->nnr_mask_floor = clampd(v, -50.0, -10.0); noise_apply(rx); break;
   case F_ANF: rx->anf = v != 0; update_anf(rx); break;
   /* the manual notch: noise_menu.c mnf_cb / mnf_fbw_cb, rx_panadapter.c's right-click */
-  case F_MNF: rx->mnf = v != 0; rx_set_notch(rx); g_idle_add(ext_vfo_update, NULL); break;
-  case F_MNF_FREQ: rx->mnf_cfreq = v > 1.0 ? v : 0.0; rx_set_notch(rx); break;
-  case F_MNF_WIDTH: rx->mnf_fbw = clampd(v, 10.0, 15000.0); rx_set_notch(rx); break;
+  case F_MNF: rx->mnf = v != 0; rx_set_notch(rx); rx_frequency_changed(rx); droid_notch_follow(); g_idle_add(ext_vfo_update, NULL); break;
+  case F_MNF_FREQ: rx->mnf_cfreq = v > 1.0 ? v : 0.0; rx_set_notch(rx); rx_frequency_changed(rx); droid_notch_follow(); break;
+  case F_MNF_WIDTH: rx->mnf_fbw = clampd(v, 10.0, 15000.0); rx_set_notch(rx); rx_frequency_changed(rx); droid_notch_follow(); break;
   /* squelch: sliders.c's squelch slider and enable button, 0..100 */
   case F_SQL_ON: rx->squelch_enable = v != 0; rx_set_squelch(rx); break;
   case F_SQL: rx->squelch = clampd(v, 0.0, 100.0); rx_set_squelch(rx); break;

@@ -117,6 +117,7 @@ void droid_rx_tap(struct _receiver *r, const float *samples, unsigned frames) {
   awf_push(out, n, t0);     /* the screen's waterfall (shared, audio_wf.h) */
 }
 
+int app_tap_on(void) { return atomic_load(&listening); }
 int app_tap_muted(void) { return atomic_load(&muted); }
 
 void app_tap(int app, app_sound_fn fn) {

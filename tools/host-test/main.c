@@ -14,6 +14,7 @@
 #include "wspr_demod.h"
 #include "apps.h"
 #include "app_tap.h"
+#include "audio_wf.h"
 #include "rade_mode.h"
 #include "finder_app.h"
 #include "radio.h"
@@ -164,7 +165,14 @@ int main(int c, char **v) {
              n[NC_R_HAVE], n[NC_R_GAP], n[NC_R_LOST], n[NC_R_DROP], n[NC_R_STALL]); fflush(stdout); }
     else if (!strcmp(k, "vfoop")) droid_vfo_op(f);
     else if (!strcmp(k, "ctun")) droid_ctun(f);
+    /* the apps' waterfall since the last call: rows, the newest one's age, its strongest bin (Hz, and dB over its quiet third) */
+    else if (!strcmp(k, "awfget")) { static uint64_t last; static uint8_t r[AWF_KEEP][AWF_BINS]; static double t[AWF_KEEP]; int n = awf_rows(last, r[0], t, AWF_KEEP, &last); printf("@@ awf %d", n);
+      if (n) { int m = 20, h[256] = {0}, a = 0, q = 0; for (int b = 20; b < AWF_BINS; b++) { if (r[n - 1][b] > r[n - 1][m]) m = b; h[r[n - 1][b]]++; } while ((a += h[q]) < 164) q++;
+        printf(" %.2f %.0f %.1f", wall() - fabs(t[n - 1]), m * AWF_HZ, (r[n - 1][m] - q) / 2.0); }
+      printf("\n"); fflush(stdout); }
     else if (!strcmp(k, "zoom")) droid_set_zoom(f);
+    else if (!strcmp(k, "dspset")) droid_dsp_set(f, x);
+    else if (!strcmp(k, "stepi")) droid_step(f);
     /* the waterfall while tuning: "rowsee 0 hz" (scroll_test.py) */
     else if (!strcmp(k, "rowsee")) { static uint64_t seq; row_hz = x; printf("@@ rows "); droid_rows_pull(&seq, row_see, NULL); printf("\n"); fflush(stdout); }
     else if (!strcmp(k, "vget")) { droid_status st; droid_get_status(&st); printf("@@ f=%lld ctun=%d band=%d lo=%lld fb=%lld\n", st.freq, st.ctun, st.band, vfo[0].frequency, st.freq_b); fflush(stdout); }

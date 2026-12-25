@@ -257,7 +257,7 @@ int droid_freq_moved(int64_t age_us, int64_t span_us) {
  * out of data, a little ahead of the way tuned, and not again before a clean row could be made; display_bridge.c shows no row with
  * a jump in it. Everything else (band stacks, memories, the settings file, the status) sees an ordinary VFO: hold_settle(),
  * hold_saved(). All of it on the loop's thread, like the display timer. */
-static int hold;                 /* CTUN is on because of this */
+static atomic_int hold;          /* CTUN is on because of this (the status is read from other threads) */
 static long long hold_lo;        /* and the centre is here, as far as we know */
 static long long hold_dial;      /* the last frequency seen */
 static double hold_speed;        /* and how fast it goes, Hz a second; 0: a single step */
@@ -282,11 +282,13 @@ static void hold_centre(long long lo) {
   atomic_thread_fence(memory_order_seq_cst);
   if (vfo[0].ctun) vfo[0].frequency = lo;
   atomic_thread_fence(memory_order_seq_cst);
+  if (lo != dial) hold = 1;
   vfo[0].ctun = lo != dial;
-  hold = vfo[0].ctun;
+  if (lo == dial) hold = 0;
   hold_lo = lo;
   hold_at = now_us();
   rx_frequency_changed(receiver[0]);
+  droid_notch_follow();
   fhist_add(vfo[0].frequency);
   tci_vfo_changed(VFO_A);        /* a program that takes the I and Q must know their middle */
 }
@@ -295,6 +297,16 @@ static void hold_centre(long long lo) {
 static void hold_settle(void) {
   if (holding()) hold_centre(vfo[0].ctun_frequency);
   hold = 0;
+}
+void droid_hold_settle(void) { if (!atomic_load(&droid_playback_on)) hold_settle(); }
+
+/* The manual notch: receiver.c gives WDSP the radio's centre and forgets the receiver's place beside it. After rx_set_notch(), and
+ * whenever one of the two moved: it stays on its frequency (upstream's stays in the sound while tuning; ours is drawn where it is). */
+void droid_notch_follow(void) {
+  const RECEIVER *rx = receiver[0];
+  if (rx == NULL || !rx->mnf) return;
+  RXANBPSetTuneFrequency(rx->id, (double)vfo[0].frequency);
+  RXANBPSetShiftFrequency(rx->id, (double)(vfo[0].offset - droid_cw_shift() + rx_get_digi_monitor_offset(0)));
 }
 
 /* A band stack entry or VFO B that got a copy of the held VFO (CAT's band change, A>B or A<>B; vfo.c's save): as an ordinary one. */
@@ -310,9 +322,8 @@ static void hold_saved(int band, int stack) {
 static void hold_start(void) {
   if (vfo[0].ctun || atomic_load(&droid_playback_on)) return;
   vfo[0].ctun_frequency = vfo[0].frequency;
-  atomic_thread_fence(memory_order_seq_cst);
-  vfo[0].ctun = 1;
   hold = 1;
+  vfo[0].ctun = 1;
   hold_lo = hold_dial = vfo[0].frequency;
   hold_speed = 0;
 }
@@ -349,6 +360,7 @@ static void hold_poll(void) {
   hold_stack = vfo[0].bandstack;
   long long step = dial - hold_dial, off = dial - hold_lo, room = hold_room();
   if (step) {
+    droid_notch_follow();
     double dt = (double)(t - hold_tuned) * 1e-6, v = (double)step / fmax(dt, 0.004);
     hold_speed = dt > 0.25 ? 0 : hold_speed * v > 0 ? hold_speed + 0.3 * (v - hold_speed) : v;
     hold_tuned = t;
@@ -370,6 +382,38 @@ static void hold_poll(void) {
     hold = 0;
   }
 }
+
+/* CAT's and MIDI's ways to the VFO that differ with CTUN on, or copy it (the renames are in CMakeLists.txt): with ours underneath, as
+ * with none. vfo.c's steps would stop at the edge of what's received, and its moves go the other way round. */
+static int ours(int id) { return id == VFO_A && holding() && sat_mode == SAT_NONE; }
+void droid_program_id_step(int id, int steps) {
+  long long st = vfo[id].step > 0 ? vfo[id].step : 1, f = dial_now();
+  if (!ours(id)) { if (sat_mode != SAT_NONE) droid_hold_settle(); vfo_id_step(id, steps); return; }
+  if (locked) return;
+  vfo_set_frequency(VFO_A, (f + st / 2) / st * st + steps * st);      /* vfo.c's ROUND */
+  hold_poll();
+}
+void droid_program_step(int steps) { droid_program_id_step(active_receiver->id, steps); }
+void droid_program_id_move(int id, long long hz, int round) {
+  if (!ours(id)) { if (sat_mode != SAT_NONE) droid_hold_settle(); vfo_id_move(id, hz, round); return; }
+  if (locked) return;
+  long long st = vfo[id].step > 0 ? vfo[id].step : 1, f = dial_now() - hz;
+  if (round && vfo[id].mode != modeCWL && vfo[id].mode != modeCWU) f = (f + st / 2) / st * st;
+  vfo_set_frequency(VFO_A, f);
+  hold_poll();
+}
+void droid_program_move(long long hz, int round) { droid_program_id_move(active_receiver->id, hz, round); }
+void droid_program_ctun(int id, int state) {
+  if (id == VFO_A) droid_hold_settle();
+  vfo_ctun_update(id, state);
+}
+void droid_action_ctun(int id, int state) {   /* MIDI's button: the other way from what it saw, and that was ours */
+  if (id == VFO_A && holding()) state = 1;
+  droid_program_ctun(id, state);
+}
+void droid_program_swap(void) { droid_hold_settle(); vfo_a_swap_b(); }
+void droid_program_a_to_b(void) { droid_hold_settle(); vfo_a_to_b(); }
+void droid_program_b_to_a(void) { droid_hold_settle(); vfo_b_to_a(); }
 
 /* ---- deskHPSDR's props file: radio.c's save and restore order ---- */
 

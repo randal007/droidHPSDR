@@ -500,7 +500,7 @@ int ext_set_iq_samplerate(void *data) {
 }
 
 void update_anf(void) { droid_dsp_update_anf(); }          /* noise_menu.c */
-void update_notch(void) { rx_set_notch(active_receiver); }
+void update_notch(void) { rx_set_notch(active_receiver); rx_frequency_changed(active_receiver); droid_notch_follow(); }
 
 /* Spots from a TCI program (its log, its cluster window): queued here, taken a few times a second by
  * Spots.kt, which keeps all spots. Full: the oldest goes. */

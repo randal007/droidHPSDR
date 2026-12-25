@@ -107,18 +107,22 @@ void droid_program_mode(int id, int mode) {
 
 /* CAT and MIDI go to a band, an entry of its list, a memory (rigctl.c's and actions.c's calls): RADE as it was left there */
 void droid_program_band(int id, int b) {
+  if (id == 0) droid_hold_settle();
   vfo_band_changed(id, b);
   if (id == 0) droid_rade_band();
 }
 void droid_program_bandstack(int b) {
+  droid_hold_settle();
   vfo_bandstack_changed(b);
   droid_rade_band();
 }
 void droid_program_store(int slot) {
+  droid_hold_settle();
   store_memory_slot(slot);
   droid_rade_memory(1, slot);
 }
 void droid_program_recall(int slot) {
+  droid_hold_settle();
   recall_memory_slot(slot);
   droid_rade_memory(0, slot);
 }

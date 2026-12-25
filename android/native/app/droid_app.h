@@ -449,6 +449,8 @@ int droid_freq_moved(int64_t age_us, int64_t span_us);
 int64_t droid_row_span_us(void);
 /* VFO A's CTUN is on only to keep the radio's centre still while tuning (radio_core.c, "hold"): for the user it's off. */
 int droid_holding(void);
+void droid_hold_settle(void);    /* an ordinary VFO again, before something saves, copies or replaces it */
+void droid_notch_follow(void);   /* after receiver.c's rx_set_notch() */
 /* CW: deskHPSDR shows the spectrum and filter edges shifted by the sidetone
  * pitch, so a CW signal you hear at the pitch sits on the VFO line
  * (rx_panadapter.c, receiver.c rx_set_filter). +pitch in CWU, -pitch in CWL. */

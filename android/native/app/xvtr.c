@@ -152,7 +152,7 @@ int droid_xvtr_reachable(long long f) {
 
 static int vfo_ok(int v) {
   if (vfo[v].band >= BANDS && band_get_band(vfo[v].band)->title[0] == 0) return 0;   /* a memory of a transverter that was removed */
-  long long f = vfo[v].frequency, lo = band_get_band(vfo[v].band)->frequencyLO + band_get_band(vfo[v].band)->errorLO;
+  long long f = vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency, lo = band_get_band(vfo[v].band)->frequencyLO + band_get_band(vfo[v].band)->errorLO;
   return vfo[v].lo == lo && droid_band_tunes(vfo[v].band, f);
 }
 

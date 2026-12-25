@@ -47,6 +47,7 @@ try:
     cmd('ac 0 0 psk hz|1225|snap'); w(3); get('psk'); ck('...tapped 25 Hz off, it lands on it',abs(int(R['s'][1])-1200)<4,R['s'])
     # --- send
     new(); cmd('fcap 1 0 '+C,'ac 0 0 psk hz|1000','ac 0 0 psk send|K1ABC de VE7XYZ ok'); w(1.5); a=on(); get('psk'); ck('a text goes out',a=='1' and R['s'][0]=='2',(a,R['s'])); cmd('ac 0 0 psk send| + more')
+    cmd('awfget 0 0'); line(); w(1); cmd('awfget 0 0'); f=line().split(); ck('...and shows in the waterfall while it goes out, as a strong station would',int(f[1])>=8 and float(f[2])<.6 and abs(float(f[3])-1000)<40 and 25<float(f[4])<45,f)
     ck('...another joins it, and it ends by itself',until(lambda: get('psk')['e']==['20'],30) and on()=='0',R['e']); cmd('fcap 0 0 x'); c=line(); t=read('psk',1000); ck('...on the air: both, whole','K1ABC de VE7XYZ ok + more' in t,(c,t)); ck('...and said so as it went',R['o']=='K1ABC de VE7XYZ ok + more',R['o'])
     ck('...our own signal isn\'t taken for a station',  'VE7XYZ' not in R['r'],R['r'])
     new(); cmd('ac 0 0 psk send|one two three four five six seven eight nine ten eleven twelve'); w(3); a=on(); cmd('ac 0 0 psk stop'); w(1.6); ck('Stop: ends within the character',a+on()=='10' and len(get('psk')['o'])<20 and R['e']==['20'],(R['o'],R['e']))
