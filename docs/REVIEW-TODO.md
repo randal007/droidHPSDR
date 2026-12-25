@@ -210,3 +210,6 @@ If it bites: skip a wide signal only when the group's stations were heard betwee
 - CAT's `ZZCN;` (is CTUN on?) answers 1 while the centre is held, though the user has it off; setting it works.
 - AmpView in Remote on a slow link (about 1 Mbit/s): each picture holds up the status lines for its 0.4 s, and the main screen's
   "server" line counts that as hold-ups. The dots stay whole; if it bothers: a smaller frame when the last one took long.
+- Host test `ps`, "the main screen's line says "no data" during it, then shows the dropout": fails about 3 times in 10, with the
+  version of before (123999b3) as with this one (ten runs each, 2026-12-24). It checks 2 s after the simulator was frozen, and the
+  simulator is sometimes not sending again by then (suspected, not proven). Not a sign of a new fault by itself.
