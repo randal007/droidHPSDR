@@ -37,7 +37,7 @@ input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;bac
 </style></head><body>
 <div class="wrap">
  <div class="left">
-  <h1>DroidHPSDR server</h1><span class="dim" style="margin-top:-8px">only this computer can open this page</span>
+  <h1>DroidHPSDR server</h1><span class="dim" style="margin-top:-8px"><span id="ver"></span><a href="https://github.com/randal007/droidHPSDR" target="_blank" rel="noreferrer" style="color:inherit">source code</a> · only this computer can open this page</span>
   <div class="card" id="state" style="padding:16px 18px"><div class="dim">RADIO</div><div style="font-size:28px;font-weight:700" id="radio">…</div><div class="dim" id="freq"></div></div>
   <button class="stop" id="stop" title="Back to receive now, and Transmit enabled off (the phone switches it on again)">STOP TRANSMIT</button>
   <div class="box"><span class="dot off" id="pdot"></span><span id="phone">No phone connected</span><small class="dim" style="display:block;margin-top:3px;margin-left:18px" id="phone2"></small></div>
@@ -93,6 +93,7 @@ function show(s){
   $('phone').textContent=p?p.name+' · '+(p.tailscale?'Tailscale':'home'):'No phone connected';
   $('phone2').textContent=p?[p.rtt_ms>=0?p.rtt_ms+' ms':'',(p.kbps>=1000?(p.kbps/1000).toFixed(2)+' Mbit/s':p.kbps+' kbit/s'),'since '+p.since].filter(Boolean).join(' · '):'';
   const h=s.hl2, good=s.running&&h.have&&!h.stall&&!h.lost;
+  $('ver').textContent=s.version+' · ';
   $('hdot').className='dot'+(!s.running?' off':good?'':h.stall?' r':' y');
   $('hl2').textContent='Hermes Lite 2'+(h.iob?' · IO board':'');
   $('hl22').textContent=[h.ip,!s.running?'not in use':h.stall?'no data':h.lost?h.lost+' packets lost':'link good'].filter(Boolean).join(' · ');
@@ -101,14 +102,14 @@ function show(s){
   if(!dragging.drive){$('drivesl').value=s.max_drive;fill('drivesl');$('drive').textContent=s.max_drive+' %'}
   if(!dragging.limit){$('limitsl').value=nearest(s.tx_time_limit);fill('limitsl');$('limit').textContent=secs(s.tx_time_limit)}
   $('auto').className='sw'+(s.autostart>0?' on':''); $('auto').style.opacity=s.autostart<0?.4:1;
-  $('autonote').textContent=s.autostart<0?'not installed: run server/install.sh':'when you log in';
+  $('autonote').textContent=s.autostart<0?'not installed: run install.sh':'when you log in';
   $('awake').className='sw'+(s.stay_awake?' on':'');
   $('awakenote').textContent='while a phone is connected'+(s.awake_held?' · holding now':'');
   $('spk').textContent=!s.phone?'On (no phone)':s.speaker_muted?'Silent':'On';
   $('key').textContent=s.key.replace(/(.{4})(?=.)/g,'$1 ');
   $('home').textContent=s.home||'none'; $('away').textContent=s.away||'not connected'; $('port').textContent=s.port;
   const addr=s.key+s.home+s.away;
-  if(addr!==lastAddr){lastAddr=addr;$('qr').innerHTML=`<img alt="pairing code" src="/qr.svg?t=${T}&v=${Date.now()}">`}
+  if(addr!==lastAddr){lastAddr=addr;$('qr').innerHTML=`<img alt="pairing code" onerror="this.outerHTML='<small style=color:#333;font-size:11px>To see the code here, install the program <b>qrencode</b>, then open this page again</small>'" src="/qr.svg?t=${T}&v=${Date.now()}">`}
 }
 const LIMITS=[30,60,90,120,180,300,600,900];   // the longest transmission's steps (seconds)
 const secs=v=>v%60?v+' s':v/60+' min', nearest=v=>LIMITS.reduce((b,x,i)=>Math.abs(x-v)<Math.abs(LIMITS[b]-v)?i:b,0);

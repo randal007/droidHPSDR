@@ -235,7 +235,7 @@ tools/mockups/    the UI pictures (HTML/canvas; shoot.sh renders at 3120x1440)
 tools/iq_convert.py, push-demo-iq.sh   the demo's IQ recording (convert, put on the phone)
 tools/host-test/  the native side on this PC: build.sh, run.sh, the tests
 server/           droidhpsdr-server, the remote server (main.c, build.sh)
-docs/             ROADMAP.md (status), RADIO-TEST.md (the test before M7),
+docs/             MANUAL.md, GUIDE.md (for users; update them with the app), ROADMAP.md (status), RADIO-TEST.md (the test before M7),
                   FEATURES.md, PORTING-NOTES.md, HARDWARE.md,
                   M4-M7-INVENTORY.md, APPS-PLAN.md (the Apps box), BUILDING-AN-APP.md, REMOTE-PLAN.md
                   (remote operation), M1-PLAN.md (history)
@@ -338,6 +338,14 @@ Toolchain (installed 2026-11-24, user space): JDK 21 via mise
 AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
 `platforms;android-37.2` (Compose 1.13 needs compileSdk 37.1+),
 `build-tools;37.0.0`, `cmake;4.1.2`, NDK 27.3.
+
+**Making a release** (first one: 1.0-alpha1, 2026-12-25):
+1. The version: `android/app/build.gradle.kts` (versionName, versionCode one higher), `server/main.c` SERVER_VERSION, CHANGELOG.md, README.md, the PDFs' names.
+2. Commit first: both builds carry the commit, "+" means uncommitted changes.
+3. `android/build-release.sh` (signed; the key is on Randal's PC only, never in the repository, never printed: **every later version needs the same key**), `server/package.sh` (in a container, Ubuntu 22.04's libraries; `JOBS=4`),
+   `tools/manual/make-pdf.sh`. Everything lands in `build-android/release/`, with checksums.
+4. Try that APK on the virtual phone (uninstall there first): a fresh start, the demo band, a server, every app, About → Licences, no crash. The release build can't be opened with `run-as`: use the lab's root.
+5. Tag, push, `gh release create --prerelease`. The web page is the branch `gh-pages`. `master` is what visitors see: fast-forward it to `m3-app` with every release.
 
 **Traps (each cost time once):**
 - **Android 17 local network permission.** Without `ACCESS_LOCAL_NETWORK`

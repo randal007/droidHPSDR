@@ -6,6 +6,12 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-25:* **the first public release, 1.0-alpha1** (Randal: "the first alpha release of this program"), tag `v1.0-alpha1`: the signed app, the Linux server's package, the manual (docs/MANUAL.md), the guide (docs/GUIDE.md), a README for
+visitors, CHANGELOG.md, the web page (branch `gh-pages`). How it's made: CLAUDE.md "Making a release". On the virtual phone the release app starts fresh, shows the demo band, connects to a server and opens all 15 apps; the server's package was
+installed on Ubuntu 22.04, Debian 13 and Fedora 43. **Not done: the release app on a real phone** (Randal's has the test build, with another signature: the release can't go over it without losing its settings).
+Not reviewed: everything after aa9c1968. **For Randal to decide:** leaving the app lets go of PTT only; TUNE, Two Tone, VOX and FT8's Auto go on until stopped or timed out (read in the code): is that what he wants? Google's code scanner isn't free
+software: keep it? **Found while writing the manual, not fixed:** labels cut off ("Contest-free (Region 1)", "Split off on band change", the text beside "Transmit enabled"); a band's list shows the old mode right after going to USB; the AF slider says
+"HL2+ speaker" also when the sound is on the phone; the server's settings page is blank while the first start plans the FFTs (up to 10 minutes); no way to type the pairing key instead of scanning it; `./gradlew check` fails on 19 old lint errors.
 *2026-12-25:* **the S-meter read 14 dB (a bit over 2 S units) too low, since the first version; fixed, installed 09:44 (app and server).** On the radio: 14.3608 MHz -113 dBm before, -100 after. Randal noticed it ("abnormally low"). `rx_gain_calibration` was 0; deskHPSDR sets 14 for the HL2 in start_radio(), which we
 don't run (another stand-in that hid real behaviour). Changes every dBm the app shows, CAT and TCI too, and AGC Automatic's gain by 14 dB.
 *2026-12-25, found while filming the new demo video, fixed, installed 09:44:* "Clear the text" in PSK31, RTTY and Olivia crashed the app at the next letter; NAVTEX crashed while every station known on a frequency had its turn.

@@ -22,6 +22,7 @@ void web_tick(void);
 void web_event(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /* ---- what the page asks of server/main.c ---- */
+const char *server_version(void);           /* main.c: "1.0-alpha1 (commit)" */
 int web_server_port(void);                  /* where phones connect */
 void server_radio_ip(char *out, size_t n);  /* the HL2's address: server.conf's, or the one found; "" none yet */
 int server_setting(const char *key, int value, char *err, size_t n);

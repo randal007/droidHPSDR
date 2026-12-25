@@ -4,9 +4,11 @@
 #   ~/.config/systemd/user/droidhpsdr-server.service   (started by the icon; "Start by itself" on the page enables it)
 #   ~/.local/share/applications/droidhpsdr-server.desktop, the icon
 # Run again after each build to update the program (the service is restarted if it runs; a phone connected is let go).
+# The download (server/package.sh) has this same script with the program beside it: then that one is installed, nothing built.
 # --remove: take all of it away again (server.conf, the key and the radio's settings stay).
 set -e -o pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
+[ "$(id -u)" != 0 ] || { echo "Run this as yourself, without sudo: the server is installed for one user." >&2; exit 1; }
 bin=$HOME/.local/bin
 units=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
@@ -19,15 +21,25 @@ if [ "$1" = --remove ]; then
   echo "removed (settings and key kept in ~/.config/droidhpsdr-server and ~/.local/share/droidhpsdr-server)"
   exit 0
 fi
-built=${OUT:-$PWD/build-android/host-test}/droidhpsdr-server
-[ -x "$built" ] || server/build.sh
+if [ -f droidhpsdr-server ]; then   # the download
+  built=$PWD/droidhpsdr-server
+  if ! why=$("$built" --version 2>&1); then
+    echo "The server doesn't run on this computer, so nothing was installed. It said:" >&2
+    echo "$why" >&2
+    echo "It needs a 64-bit Intel or AMD computer and a Linux from 2022 or newer, with systemd." >&2
+    exit 1
+  fi
+else
+  built=${OUT:-$PWD/../build-android/host-test}/droidhpsdr-server
+  [ -x "$built" ] || ./build.sh
+fi
 mkdir -p "$bin" "$units" "$apps" "$icons"
 install -m 755 "$built" "$bin/droidhpsdr-server.new" && mv -f "$bin/droidhpsdr-server.new" "$bin/droidhpsdr-server"
-install -m 755 server/droidhpsdr-server-open "$bin/droidhpsdr-server-open"
-install -m 644 server/icon.svg "$icons/droidhpsdr-server.svg"
+install -m 755 droidhpsdr-server-open "$bin/droidhpsdr-server-open"
+install -m 644 icon.svg "$icons/droidhpsdr-server.svg"
 cat > "$units/droidhpsdr-server.service" <<UNIT
 [Unit]
-Description=DroidHPSDR server (the HL2 from the phone, docs/REMOTE-PLAN.md)
+Description=DroidHPSDR server (the HL2 from the phone)
 After=network-online.target
 
 [Service]
@@ -55,3 +67,5 @@ if systemctl --user -q is-active droidhpsdr-server.service 2>/dev/null; then
   systemctl --user restart droidhpsdr-server.service && echo "restarted the running server"
 fi
 echo "installed: open \"DroidHPSDR server\" from the app launcher (it starts the server); \"Start by itself\" is on its page"
+command -v qrencode >/dev/null || echo "One thing is missing: the program \"qrencode\", which draws the QR code the phone scans.
+Install it with your package manager, for example:  sudo apt install qrencode   (Fedora: sudo dnf install qrencode, Arch: sudo pacman -S qrencode)"

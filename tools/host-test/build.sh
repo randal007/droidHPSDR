@@ -2,7 +2,8 @@
 # The app's native side compiled for this PC (no phone, no screen): every object file the host tests and the
 # server (server/) link, in $OUT/o, plus WDSP ($OUT/libwdsp.a) and deskHPSDR's radio simulator ($OUT/hpsdrsim).
 # Needs gcc, fftw, and rnnoise + libspecbleach built for this PC
-# (WLIBS, default: the desktop deskHPSDR's wdsp-libs folder) and libwebsockets (LWS, the same deskHPSDR's).
+# (WLIBS, default: the desktop deskHPSDR's wdsp-libs folder) and libwebsockets (LWS, the same deskHPSDR's; LWS_NEEDS:
+# the libraries that one was built to use, empty for one without TLS as in server/package.sh).
 # The renames for rigctl.c / cw_engine.c are read from android/native/CMakeLists.txt.
 # Writes $OUT/flags.sh: the compile flags (CF) and the libraries to link (LIBS), for the caller to source.
 set -e -o pipefail
@@ -63,5 +64,5 @@ cxx() {
 export -f cxx
 { find $JC/src -name '*.cpp'; ls $JX/*.cpp | grep -v -e /js8_tx.cpp -e /testsignal.cpp; ls android/native/apps/js8/*.cpp; echo third_party/freedv-text/pipeline/{rade_text,ldpc_decode,ldpc_encode}.cpp | tr ' ' '\n'; } | xargs -P"$(nproc)" -I{} bash -c 'cxx {}'
 { printf 'CF=%q\n' "$CF"
-  printf 'LIBS=(%q %q %q %q %q -lssl -lcrypto -lcap -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=SetAnalyzer -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -Wl,--wrap=fftwf_plan_dft_1d -Wl,--wrap=fftwf_plan_dft_r2c_1d -Wl,--wrap=fftwf_plan_r2r_1d -Wl,--wrap=fftwf_destroy_plan -Wl,--wrap=fftwf_export_wisdom_to_string -Wl,--wrap=fftwf_import_wisdom_from_string -Wl,--wrap=fftwf_forget_wisdom -lfftw3 -lfftw3f -lstdc++ -lm -pthread)\n' \
+  printf 'LIBS=(%q %q %q %q %q '"${LWS_NEEDS--lssl -lcrypto -lcap}"' -Wl,--wrap=old_protocol_audio_samples -Wl,--wrap=SetAnalyzer -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk -Wl,--wrap=fftwf_plan_dft_1d -Wl,--wrap=fftwf_plan_dft_r2c_1d -Wl,--wrap=fftwf_plan_r2r_1d -Wl,--wrap=fftwf_destroy_plan -Wl,--wrap=fftwf_export_wisdom_to_string -Wl,--wrap=fftwf_import_wisdom_from_string -Wl,--wrap=fftwf_forget_wisdom -lfftw3 -lfftw3f -lstdc++ -lm -pthread)\n' \
     "$OUT/libwdsp.a" "$WLIBS/lib/librnnoise.a" "$WLIBS/lib/libspecbleach.a" "$LWS/lib/libwebsockets.a" "$PWD/build-android/pc-rade/rade.o"; } > "$OUT/flags.sh"

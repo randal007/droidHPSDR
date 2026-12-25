@@ -1,0 +1,44 @@
+DroidHPSDR server @VERSION@: whose work is inside
+=================================================
+
+The program as a whole: GNU General Public License, version 3 or later (COPYING).
+Its source code, with the script that makes this download (server/package.sh):
+      https://github.com/randal007/droidHPSDR     this download was built from commit @COMMIT@
+
+The licence texts named below are in the folder "licenses".
+
+The radio
+  deskHPSDR            Heiko Amft DL1BZ and others. GPL-3.0-or-later. https://git.bzsax.de/dl1bz/deskhpsdr
+  piHPSDR              John Melton G0ORX/N6LYT, Christoph van Wüllen DL1YCF and others. GPL-3.0-or-later (deskHPSDR comes from it)
+  WDSP 2.20            Warren Pratt NR0V. GPL-2.0-or-later (GPL-2.txt)
+
+Digital modes
+  FT8, FT4, FT2        WSJT-X's decoder (Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and others),
+                       put into C by the qmx-panadapter project. GPL-3.0. https://github.com/SteffenLav/qmx-panadapter
+  ft8_lib              Karlis Goba. MIT (ft8_lib.txt)
+  KISS FFT             Mark Borgerding. BSD-3-Clause (the text is in rnnoise.txt, which has KISS FFT inside too)
+  JS8                  js8core from JS8Call-improved's Android port, after JS8Call by Jordan Sherer KN4CRD. GPL-3.0.
+                       https://github.com/JS8Call-improved/Android-port
+  OpenX6100            JS8 engine (Randal Warren), JTTY, PSK31, RTTY, Olivia, WSPR (Kris SP2KMO), SSTV, WeFax and their
+                       networks (Hany El Imam 1KO125). LGPL-2.1-or-later (LGPL-2.1.txt) and GPL-3.0-or-later.
+                       https://github.com/OpenX6100/x6100_gui
+  WSPR messages        WSJT-X 2.7.0 (Joe Taylor K1JT, Steven Franke K9AN). GPL-3.0-or-later
+  RADE                 freedv/rade_c, the FreeDV project. BSD-2-Clause (rade.txt). https://github.com/freedv/rade_c @RADE@
+  RADE's callsign      freedv-backend, Mooneer Salem. BSD-2-Clause (freedv-text.txt)
+  CW networks          DeepCW by e04, MIT (deepcw-engine.txt). https://github.com/e04/deepcw-engine
+                       Modern CW Decoder by SP9EPS, Apache-2.0 (modern-cw-decoder.txt). https://github.com/SP9EPS/modern-cw-decoder
+  RSID codes           from fldigi: Dave Freese W1HKJ, Stelios Bounanos M0GLD and others. GPL-3.0-or-later
+
+Libraries built in
+  FFTW @FFTW@          Matteo Frigo, Massachusetts Institute of Technology. GPL-2.0-or-later (fftw.txt, GPL-2.txt). https://www.fftw.org
+  Opus @OPUS@           Xiph.Org, Skype and others. BSD-3-Clause (opus.txt). https://opus-codec.org
+  rnnoise              Jean-Marc Valin, Mozilla, Xiph.Org and others. BSD-3-Clause (rnnoise.txt).
+                       https://git.bzsax.de/dl1bz/rnnoise @RNNOISE@
+  libspecbleach        Luciano Dato and others. LGPL-2.1 (libspecbleach.txt).
+                       https://git.bzsax.de/dl1bz/libspecbleach @SPECBLEACH@
+  libwebsockets        Andy Green. MIT (libwebsockets.txt). https://libwebsockets.org @LWS@
+  OpenSSL 3.0          the OpenSSL Project Authors, Ubuntu 22.04's. Apache-2.0 (openssl.txt; the whole licence is in modern-cw-decoder.txt). https://openssl-library.org
+  zlib                 Jean-loup Gailly, Mark Adler, Ubuntu 22.04's. zlib licence (zlib.txt). https://zlib.net
+  Eigen 3.4            MPL-2.0 (eigen-MPL-2.0.txt), parts BSD. https://eigen.tuxfamily.org
+  CRC++                Daniel Bahr. BSD-3-Clause (crcpp.txt)
+  libstdc++, libgcc    Free Software Foundation, Ubuntu 22.04's. GPL-3.0-or-later with the GCC Runtime Library Exception (libstdc++.txt)

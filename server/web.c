@@ -194,7 +194,9 @@ static void state_json(buf *o) {
   droid_get_status(&s);
   double tx[TX_COUNT];
   droid_tx_get(tx);
-  add(o, "{\"radio\":%d,\"radio_text\":", rs);
+  add(o, "{\"version\":");
+  add_str(o, server_version());
+  add(o, ",\"radio\":%d,\"radio_text\":", rs);
   add_str(o, rtext);
   add(o, ",\"running\":%d,\"freq\":%lld,\"mode\":", s.running, (long long)s.freq);
   add_str(o, s.mode >= 0 && s.mode < MODES ? mode_string[s.mode] : "");

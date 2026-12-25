@@ -20,7 +20,7 @@
  * cable) it lets go without sending the radio a stop (p1_wrap.c) and doesn't
  * take it back by itself: "start" does.
  *
- *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key]
+ *   droidhpsdr-server [--start] [--config FILE] [--show-key] [--new-key] [--version] [--help]
  *
  * The settings page (section 8, web.c): http://127.0.0.1:<port + 1>/ on this computer only; and an icon in the
  * desktop's tray while the server runs (tray.c), whose click opens it.
@@ -29,6 +29,7 @@
  * --show-key: print the pairing key the phone needs (and, with the qrencode program, a
  * QR code holding it and this computer's addresses, to scan with the phone), and quit. --new-key: make a
  * new one (the phone paired with the old one can't connect any more), print it, quit.
+ * --version: print the version and the commit it was built from, and quit.
  * The key lives in ~/.local/share/droidhpsdr-server/pairing.key (made at the first start).
  * Commands, one per line on standard input: start, stop, status,
  * freq <Hz>, mode <LSB|USB|CWL|CWU|AM|FMN|DIGU|DIGL|...>, quit.
@@ -92,6 +93,14 @@
 #include "logcap.h"
 #include "computer.h"
 #include "tray.h"
+
+/* the release (server/package.sh names the download after it), and the commit from server/build.sh ("+": changed since) */
+#define SERVER_VERSION "1.0-alpha1"
+#ifndef SERVER_COMMIT
+#define SERVER_COMMIT "unknown"
+#endif
+const char *server_version(void) { return SERVER_VERSION " (" SERVER_COMMIT ")"; }
+
 extern DISCOVERED *radio;   /* src/radio.h: the radio found */
 
 extern atomic_int droid_p1_hold_stop;   /* p1_wrap.c */
@@ -661,9 +670,16 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--show-key")) show_key = 1;
     else if (!strcmp(argv[i], "--new-key")) new_key = 1;
     else if (!strcmp(argv[i], "--config") && i + 1 < argc) { snprintf(config, sizeof config, "%s", argv[++i]); config_given = 1; }
+    else if (!strcmp(argv[i], "--version")) { printf("droidhpsdr-server %s\n", server_version()); return 0; }
     else {
-      fprintf(stderr, "usage: %s [--start] [--config FILE] [--show-key] [--new-key]\n", argv[0]);
-      return 2;
+      int help = !strcmp(argv[i], "--help") || !strcmp(argv[i], "-h");
+      fprintf(help ? stdout : stderr, "usage: %s [--start] [--config FILE] [--show-key] [--new-key] [--version] [--help]\n", argv[0]);
+      if (help) printf("  --start        run the radio right away (otherwise when the phone connects)\n"
+                       "  --config FILE  the settings file (default ~/.config/droidhpsdr-server/server.conf)\n"
+                       "  --show-key     print the pairing key and code (a QR code with the qrencode program), and quit\n"
+                       "  --new-key      make a new pairing key (the paired phone must be paired again), and quit\n"
+                       "  --version      print the version, and quit\n");
+      return help ? 0 : 2;
     }
   }
   setvbuf(stdout, NULL, _IOLBF, 0);
