@@ -1498,17 +1498,18 @@ private fun AboutSheet(licences: () -> Unit) {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
-        "FT8, FT4: the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team, in C: FT8 by the " +
-            "qmx-panadapter project, FT4 ours. GPLv3. Messages: ft8_lib by Kārlis Goba YL3JG, MIT; kiss_fft by Mark Borgerding, BSD. FT2: a mode by Martino Merola IU8LMC.",
+        "FT8, FT4: the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team, in C: FT8 by " +
+            "Steffen Lav OZ1LAV (qmx-panadapter), FT4 ours. GPLv3. Messages: ft8_lib by Kārlis Goba YL3JG, MIT; kiss_fft by Mark Borgerding, BSD. FT2: a mode by Martino Merola IU8LMC.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
-        "JS8: the modem from JS8Call-improved (js8core), after JS8Call by Jordan Sherer KN4CRD, itself from WSJT-X by Joe Taylor K1JT and " +
-            "the WSJT team; the app's engine from OpenX6100 by Randal Warren VE7NHW. GPLv3.",
+        "JS8: its core, the modem and the messages, is the JS8Call-improved team's, from their Android port (JS8Android, by punk-kaos). The team: Chris Olson AC9KH, " +
+            "Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call, " +
+            "itself from WSJT-X by Joe Taylor K1JT and the WSJT team. The app around the core from OpenX6100 by Randal Warren VE7NHW. GPLv3.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
-        "WSPR: the coder and decoder from OpenX6100 by Kris SP2KMO, with parts of WSJT-X's wsprd by Steven Franke K9AN and Joe Taylor K1JT. GPLv3.",
+        "WSPR: the coder and decoder from OpenX6100 by Kris SP2KMO, with parts of WSJT-X's wsprd by Steven Franke K9AN and Joe Taylor K1JT, and Andy Talbot G4JNT's description of WSPR. GPLv3.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
@@ -1532,7 +1533,7 @@ private fun AboutSheet(licences: () -> Unit) {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
-        "SSTV: the decoder, the noise cleaners and the pictures' words from OpenX6100 by Hany El Imam. LGPL 2.1.",
+        "SSTV: the decoder, the noise cleaners and the pictures' words from OpenX6100 by Hany El Imam, LGPL 2.1; how it finds the lines after QSSTV by Johan Maes ON4QZ.",
         color = Dim, fontSize = 10.5.sp,
     )
     Text(

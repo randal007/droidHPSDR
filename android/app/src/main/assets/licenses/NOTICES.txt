@@ -9,11 +9,13 @@ WDSP 2.20: Copyright (C) Warren Pratt NR0V. GPL 2 or later.
 
 DIGITAL MODES
 
-FT8, FT4, FT2: the decoders of WSJT-X, (C) Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and others, FT8 put into C by the qmx-panadapter project. GPL 3. https://github.com/SteffenLav/qmx-panadapter
+FT8, FT4, FT2: the decoders of WSJT-X, (C) Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and others, FT8 put into C by Steffen Lav OZ1LAV and the qmx-panadapter project. FT2 is a mode by Martino Merola IU8LMC. GPL 3. https://github.com/SteffenLav/qmx-panadapter
 ft8_lib: Copyright (c) 2018 Kārlis Goba. MIT.
 KISS FFT: Copyright (c) 2003-2010 Mark Borgerding. BSD 3-Clause.
-JS8: js8core from JS8Call-improved's Android port, after JS8Call by Jordan Sherer KN4CRD. GPL 3. https://github.com/JS8Call-improved/Android-port
+JS8: the core (js8core: the modem, the messages, the engine that runs them) is the JS8Call-improved team's, from their Android port, JS8Android, by punk-kaos and others. https://github.com/JS8Call-improved/Android-port The JS8Call team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD. https://github.com/JS8Call-improved/JS8Call-improved JS8 and JS8Call: (C) 2018 Jordan Sherer KN4CRD, from WSJT-X, (C) Joe Taylor K1JT and the WSJT Development Group. GPL 3.
 From OpenX6100, https://github.com/OpenX6100/x6100_gui: the JS8 engine, the map code, the band plan (Copyright (c) 2026 Randal Warren VE7NHW); JTTY, PSK31, RTTY, Olivia, WSPR (Copyright (c) 2026 Kris SP2KMO); SSTV, WeFax, their networks, and what a DSC call says (Copyright (c) 2026 Hany El Imam 1KO125). LGPL 2.1 or later; JTTY, Olivia, WSPR and parts of JS8 GPL 3 or later.
+SSTV: how the lines are found is adapted from QSSTV by Johan Maes ON4QZ. GPL 3.
+PSK31 is by Peter Martinez G3PLX, Olivia by Pawel Jalocha SP9VRC, JTTY by the WSJT-X team; WSPR's coder was written from Andy Talbot G4JNT's description.
 WSPR messages: WSJT-X 2.7.0's wsprd, Joe Taylor K1JT, Steven Franke K9AN. GPL 3 or later.
 RADE: freedv/rade_c, the FreeDV project, with Opus inside. BSD 2-Clause. https://github.com/freedv/rade_c
 The callsign in RADE V2: freedv-backend, Mooneer Salem. BSD 2-Clause. https://github.com/freedv/freedv-backend

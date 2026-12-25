@@ -137,8 +137,9 @@ droidHPSDR stands on other people's work:
 - **[piHPSDR](https://github.com/dl1ycf/pihpsdr)** by John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF, which deskHPSDR comes from
 - **WDSP** by Warren Pratt NR0V: all the signal processing
 - **[OpenX6100](https://github.com/OpenX6100/x6100_gui)**, where most of the apps come from: Hany El Imam 1KO125 (SSTV, WeFax, NAVTEX, DSC), Kris SP2KMO (PSK31, RTTY, Olivia, JTTY, WSPR), Oleg Belousov R1CBU, and Randal Warren VE7NHW (JS8, the map)
-- **FT8 and FT4:** the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team; the FT8 one in C from [qmx-panadapter](https://github.com/SteffenLav/qmx-panadapter); [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba YL3JG. FT2 is a mode by Martino Merola IU8LMC
-- **JS8:** the modem from [JS8Call-improved](https://github.com/JS8Call-improved/Android-port), after JS8Call by Jordan Sherer KN4CRD
+- **FT8 and FT4:** the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team; the FT8 one in C from [qmx-panadapter](https://github.com/SteffenLav/qmx-panadapter) by Steffen Lav OZ1LAV; [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba YL3JG. FT2 is a mode by Martino Merola IU8LMC
+- **JS8:** its core, the modem and the messages, is the [JS8Call-improved](https://github.com/JS8Call-improved/JS8Call-improved) team's, taken from their [Android port](https://github.com/JS8Call-improved/Android-port) by punk-kaos. The team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call
+- **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ
 - **RADE:** David Rowe VK5DGR and Jean-Marc Valin; the C version and the callsign from [FreeDV](https://github.com/freedv) by Peter B Marks and Mooneer Salem
 - **CW reader:** the networks of [DeepCW](https://github.com/e04/deepcw-engine) by e04 and [Modern CW Decoder](https://github.com/SP9EPS/modern-cw-decoder) by SP9EPS
 - **RSID's list of modes** from fldigi by Dave Freese W1HKJ and others

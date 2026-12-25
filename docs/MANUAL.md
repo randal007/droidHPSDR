@@ -1046,10 +1046,10 @@ This app stands on other people's work.
 - **deskHPSDR** by Heiko Amft DL1BZ: the radio itself. It comes from **piHPSDR** by John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF.
 - **WDSP** by Warren Pratt NR0V: all the signal processing, and PureSignal.
 - **OpenX6100**, where most of the apps come from: Hany El Imam, Kris SP2KMO, Oleg Belousov R1CBU and Randal Warren VE7NHW.
-- **FT8 and FT4:** Joe Taylor K1JT and the WSJT-X team, the qmx-panadapter project, and ft8_lib by Kārlis Goba YL3JG. **FT2** is a mode by Martino Merola IU8LMC.
-- **JS8:** Jordan Sherer KN4CRD, and the JS8Call-improved project.
+- **FT8 and FT4:** Joe Taylor K1JT and the WSJT-X team, Steffen Lav OZ1LAV (qmx-panadapter), and ft8_lib by Kārlis Goba YL3JG. **FT2** is a mode by Martino Merola IU8LMC.
+- **JS8:** its core is the JS8Call-improved team's, from their Android port by punk-kaos. The team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call.
 - **RADE:** David Rowe VK5DGR, Jean-Marc Valin and the FreeDV project.
-- **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX.
+- **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ.
 - **CW reader:** the networks of DeepCW by e04 and of Modern CW Decoder by SP9EPS.
 - **Maps, lists and data:** NASA, Natural Earth, AD1C's country file, the World NAVTEX Database, the ship lists named in the app, PSK Reporter, WSPRnet and wspr.live.
 

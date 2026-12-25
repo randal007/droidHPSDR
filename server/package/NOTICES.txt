@@ -14,14 +14,19 @@ The radio
 
 Digital modes
   FT8, FT4, FT2        WSJT-X's decoder (Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and others),
-                       put into C by the qmx-panadapter project. GPL-3.0. https://github.com/SteffenLav/qmx-panadapter
+                       put into C by Steffen Lav OZ1LAV (qmx-panadapter). FT2 is a mode by Martino Merola IU8LMC. GPL-3.0. https://github.com/SteffenLav/qmx-panadapter
   ft8_lib              Karlis Goba. MIT (ft8_lib.txt)
   KISS FFT             Mark Borgerding. BSD-3-Clause (the text is in rnnoise.txt, which has KISS FFT inside too)
-  JS8                  js8core from JS8Call-improved's Android port, after JS8Call by Jordan Sherer KN4CRD. GPL-3.0.
-                       https://github.com/JS8Call-improved/Android-port
+  JS8                  the core (js8core: the modem, the messages, the engine) is the JS8Call-improved team's, from their Android
+                       port, JS8Android, by punk-kaos and others. GPL-3.0. https://github.com/JS8Call-improved/Android-port
+                       The JS8Call team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI,
+                       Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call (from WSJT-X by Joe Taylor K1JT and others)
   OpenX6100            JS8 engine (Randal Warren), JTTY, PSK31, RTTY, Olivia, WSPR (Kris SP2KMO), SSTV, WeFax and their
                        networks (Hany El Imam 1KO125). LGPL-2.1-or-later (LGPL-2.1.txt) and GPL-3.0-or-later.
                        https://github.com/OpenX6100/x6100_gui
+  SSTV's lines         found after QSSTV by Johan Maes ON4QZ. GPL-3.0
+  The modes            PSK31 by Peter Martinez G3PLX, Olivia by Pawel Jalocha SP9VRC, JTTY by the WSJT-X team, WSPR after
+                       Andy Talbot G4JNT's description
   WSPR messages        WSJT-X 2.7.0 (Joe Taylor K1JT, Steven Franke K9AN). GPL-3.0-or-later
   RADE                 freedv/rade_c, the FreeDV project. BSD-2-Clause (rade.txt). https://github.com/freedv/rade_c @RADE@
   RADE's callsign      freedv-backend, Mooneer Salem. BSD-2-Clause (freedv-text.txt)
