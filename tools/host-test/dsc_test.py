@@ -55,6 +55,7 @@ try:
     ck('...and read on the channels they are on, not beside them',until(lambda: {f[2] for f in of('call')}>={str(HZ+1000),str(HZ+1500)},31) and {f[2] for f in of('call')}=={str(HZ+1000),str(HZ+1500)},of('call'))   # the radio's middle stays while tuning, and with it the simulator's stations
     L.clear(); cmd('freq 0 7070000'); ck('off the channels: none read',until(lambda: st()[4]=='',4),st()); L.clear(); ck('...and no calls',not until(lambda: of('call'),20),of('call')); cmd(f'freq 0 {HZ}')
     cmd('app 0 0 dsc'); w(.4); cmd('app 1 0 dsc',f'ac 0 0 dsc chan|{HZ+1000}'); L.clear(); ck('closed and opened, told the channel again: it reads',until(lambda: of('call'),40) and of('call')[0][2]==str(HZ+1000),(st(),of('call')))
+    ck('...only that one: the other is in the sound too, but nobody asked',not until(lambda: any(f[2]!=str(HZ+1000) for f in of('call')),26),of('call'))
     cmd('ac 0 0 dsc chan','ac 0 0 dsc','ac 0 0 dsc chan|x,,-4','ac 0 0 dsc chan|'+','.join(str(HZ+300+i) for i in range(400)),'ac 0 0 dsc what|1'); w(2); L.clear(); ck('nonsense: still there',until(lambda: of('s'),4) and len(st()[4].split(','))<=8,st())
     ck('never on the air',on()=='0')
 finally:

@@ -449,6 +449,7 @@ int droid_freq_moved(int64_t age_us, int64_t span_us);
 int64_t droid_row_span_us(void);
 /* VFO A's CTUN is on only to keep the radio's centre still while tuning (radio_core.c, "hold"): for the user it's off. */
 int droid_holding(void);
+void droid_program_step(int steps);   /* vfo.c's vfo_step() for programs, whether the centre is held or not */
 void droid_hold_settle(void);    /* an ordinary VFO again, before something saves, copies or replaces it */
 void droid_notch_follow(void);   /* after receiver.c's rx_set_notch() */
 /* CW: deskHPSDR shows the spectrum and filter edges shifted by the sidetone

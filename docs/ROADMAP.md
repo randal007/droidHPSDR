@@ -24,6 +24,8 @@ beyond it. **To check on the radio:** scrolling in SSB and CW (sound too), step 
 Review round 1 of it: everything important fixed (knob and CAT steps, CTUN by CAT and MIDI, memories, the manual notch, which now stays on its carrier while tuning), the rest in REVIEW-TODO.md 30.
 **Digital apps, the same evening (Randal):** FT8, FT4 and FT2 lists in JS8's letters (14.5, half bold, the signal coloured by strength); the clear waterfall strip 80 dp in JS8 and FT8 (AudioWaterfall.kt STRIP); **your own signal runs down the
 waterfall while transmitting**, in every app that sends (app_tx.c `show()`: the very samples that go out, drawn 40 dB over the noise heard before).
+"CQ only" beside Log keeps only the CQs in Band activity (what's sent to you stays in Your frequency). Review round 2 (of 627c8156) is fixed: the notch follows RIT, mode and a program's first step, the Andromeda knob's
+big steps, the order of CTUN and its frequency for the TX thread. Not reviewed: those fixes and "CQ only" (a third round is Randal's call). **Not installed yet**; app and server go together (link 16).
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2

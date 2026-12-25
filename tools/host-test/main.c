@@ -170,6 +170,7 @@ int main(int c, char **v) {
       if (n) { int m = 20, h[256] = {0}, a = 0, q = 0; for (int b = 20; b < AWF_BINS; b++) { if (r[n - 1][b] > r[n - 1][m]) m = b; h[r[n - 1][b]]++; } while ((a += h[q]) < 164) q++;
         printf(" %.2f %.0f %.1f", wall() - fabs(t[n - 1]), m * AWF_HZ, (r[n - 1][m] - q) / 2.0); }
       printf("\n"); fflush(stdout); }
+    else if (!strcmp(k, "ritset")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "zoom")) droid_set_zoom(f);
     else if (!strcmp(k, "dspset")) droid_dsp_set(f, x);
     else if (!strcmp(k, "stepi")) droid_step(f);

@@ -301,7 +301,7 @@ static void hold_settle(void) {
 void droid_hold_settle(void) { if (!atomic_load(&droid_playback_on)) hold_settle(); }
 
 /* The manual notch: receiver.c gives WDSP the radio's centre and forgets the receiver's place beside it. After rx_set_notch(), and
- * whenever one of the two moved: it stays on its frequency (upstream's stays in the sound while tuning; ours is drawn where it is). */
+ * every round of the loop: it stays on its frequency (upstream's stays in the sound while tuning; ours is drawn where it is). */
 void droid_notch_follow(void) {
   const RECEIVER *rx = receiver[0];
   if (rx == NULL || !rx->mnf) return;
@@ -323,6 +323,7 @@ static void hold_start(void) {
   if (vfo[0].ctun || atomic_load(&droid_playback_on)) return;
   vfo[0].ctun_frequency = vfo[0].frequency;
   hold = 1;
+  atomic_thread_fence(memory_order_seq_cst);   /* old_protocol.c's thread: never CTUN on with an old ctun_frequency */
   vfo[0].ctun = 1;
   hold_lo = hold_dial = vfo[0].frequency;
   hold_speed = 0;
@@ -360,7 +361,6 @@ static void hold_poll(void) {
   hold_stack = vfo[0].bandstack;
   long long step = dial - hold_dial, off = dial - hold_lo, room = hold_room();
   if (step) {
-    droid_notch_follow();
     double dt = (double)(t - hold_tuned) * 1e-6, v = (double)step / fmax(dt, 0.004);
     hold_speed = dt > 0.25 ? 0 : hold_speed * v > 0 ? hold_speed + 0.3 * (v - hold_speed) : v;
     hold_tuned = t;
@@ -730,6 +730,7 @@ static void *loop(void *arg) {
     droid_midi_poll();            /* the MIDI controllers */
     droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
     hold_poll();
+    droid_notch_follow();         /* whatever moved it: the dial, RIT, a mode's pitch (WDSP does nothing when it's the same) */
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_rade_poll();
     app_tx_poll();                /* the apps' overs (FT8, JS8, WSPR) */

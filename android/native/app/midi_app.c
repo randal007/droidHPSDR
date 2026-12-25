@@ -410,6 +410,7 @@ void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
   if (!is_supported(action) || active_receiver == NULL || atomic_load(&droid_playback_on)) return;
   int press = mode == PRESSED, release = mode == RELEASED, turn = mode == ABSOLUTE || mode == RELATIVE;
   if ((is_tx(action) || action == PS) && (!can_transmit || transmitter == NULL)) return;
+  if (action == MNF || action == MNF_CENTER) droid_hold_settle();   /* actions.c puts a new notch by the radio's centre */
   switch (action) {
   case PTT:
     if (press && may_start(H_PTT)) {

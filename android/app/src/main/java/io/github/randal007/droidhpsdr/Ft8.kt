@@ -86,6 +86,8 @@ object Ft8 {
     /** List (G1), Map (G2) or Split (G7). */
     enum class View(val label: String) { LIST("List"), MAP("Map"), SPLIT("Split") }
     val view = MutableStateFlow(View.LIST)
+    /** Band activity shows only the CQs (Randal, 2026-12-24). What's sent to you is in "Your frequency" as ever. */
+    val cqOnly = MutableStateFlow(false)
     @Volatile var isOpen = false
         private set
     private var prefs: SharedPreferences? = null
@@ -100,6 +102,12 @@ object Ft8 {
         rxHz.value = prefs?.getInt("rxHz", 1500) ?: 1500
         mode.value = Ft8Mode.entries.firstOrNull { it.name == prefs?.getString("mode", null) } ?: Ft8Mode.FT8
         view.value = View.entries.firstOrNull { it.name == prefs?.getString("view", null) } ?: View.LIST
+        cqOnly.value = prefs?.getBoolean("cqOnly", false) ?: false
+    }
+
+    fun setCqOnly(on: Boolean) {
+        cqOnly.value = on
+        prefs?.edit()?.putBoolean("cqOnly", on)?.apply()
     }
 
     fun setView(v: View) {
@@ -395,16 +403,17 @@ private fun BandActivity(modifier: Modifier, me: String) {
     val pick by Ft8Tx.picked.collectAsState()
     val band = Ft8.bandFreq(Radio.freq.collectAsState().value)?.first ?: 0
     val logged by Ft8Log.version
-    val groups = Ft8.msgs.toList().asReversed().groupBy { it.slot }   // newest slot first, in arrival order
+    val cq by Ft8.cqOnly.collectAsState()
+    val groups = Ft8.msgs.toList().asReversed().filter { !cq || Ft8.kind(it.text, me) == Ft8.Kind.CQ }.groupBy { it.slot }   // newest slot first, in arrival order
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp)) {
         Row(Modifier.padding(horizontal = 9.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             listOf("dB" to 34, "DT" to 28, "Hz" to 36).forEach { (t, w) ->
                 Text(t.uppercase(), color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, textAlign = TextAlign.End, modifier = Modifier.width(w.dp))
             }
-            Text("BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
+            Text(if (cq) "BAND ACTIVITY · CQ ONLY" else "BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
         }
         if (groups.isEmpty()) {
-            Text("Decodes show here at the end of each ${"%.2f".format(java.util.Locale.US, Ft8.mode.collectAsState().value.period).trimEnd('0').trimEnd('.')} s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+            Text(if (cq && Ft8.msgs.isNotEmpty()) "No CQs heard yet. Tap \"CQ only\" to see everything." else "Decodes show here at the end of each ${"%.2f".format(java.util.Locale.US, Ft8.mode.collectAsState().value.period).trimEnd('0').trimEnd('.')} s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
         }
         LazyColumn(Modifier.fillMaxSize(), state = atTop(groups)) {
             groups.forEach { (slot, list) ->
@@ -452,6 +461,7 @@ private fun BottomRow(view: Ft8.View, see: Boolean, log: () -> Unit, band: () ->
         Btn("Halt", Amb, tx.sending, Modifier.width(66.dp)) { Ft8Tx.halt() }
         Btn(if (o.auto) "Auto ✓" else "Auto", Grn, o.auto, Modifier.width(76.dp)) { Ft8Tx.set(o.copy(auto = !o.auto)) }
         SmallButton("Log", onClick = log)
+        if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
         Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Ft8.View.entries.forEach { v ->

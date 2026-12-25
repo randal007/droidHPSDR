@@ -345,7 +345,7 @@ void droid_cat_action(enum ACTION action, enum ACTION_MODE mode, int val) {
   switch (action) {
   case RIT_CLEAR: vfo_rit_value(active_receiver->id, 0); break;
   case XIT_CLEAR: vfo_xit_value(0); break;
-  case VFO: if (mode == RELATIVE) vfo_step(val); break;
+  case VFO: if (mode == RELATIVE) droid_program_step(val); break;
   default: break;
   }
 }

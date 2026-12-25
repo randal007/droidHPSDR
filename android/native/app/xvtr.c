@@ -210,7 +210,7 @@ static void check_vfos(void) {
       have_good[v] = 1;
       continue;
     }
-    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to where it was", 'A' + v, vfo[v].frequency / 1e6);
+    droid_log("VFO %c at %.6f MHz: the radio can't tune that, back to where it was", 'A' + v, (vfo[v].ctun ? vfo[v].ctun_frequency : vfo[v].frequency) / 1e6);
     int mode = vfo[v].mode, tx = radio_is_transmitting() && v == vfo_get_tx_vfo();
     if (have_good[v]) {
       vfo[v] = good[v];

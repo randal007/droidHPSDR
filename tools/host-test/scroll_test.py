@@ -97,6 +97,9 @@ try:
         return sorted(m)[5]
     a.cmd('mode 1 0','stepi 10 0'); go(F-12000); go(F-9000); g=go(F-1500); u=meter(); a.cmd(f'dspset 5 {F}','dspset 6 200','dspset 4 1'); n1=meter(); go(F-1200); n2=meter(); a.cmd('dspset 4 0'); u2=meter()
     ck('the manual notch away from the centre: on the carrier, and it stays there',g['lo']!=g['f'] and n1<u-20 and n2<u-20 and u2>u-3,(g,u,n1,n2,u2))
+    a.cmd('mode 1 0'); go(F-1500); time.sleep(1.5); go(F-700000); go(F-1500); time.sleep(1.5); a.cmd('dspset 4 1'); n1=meter()
+    k=socket.create_connection(('127.0.0.1',19090),3); k.sendall(b'FA%011d;'%(F-1100)); n2=meter(); k.close(); ck('...after a program\'s first step too',n1<u-20 and n2<u-20,(n1,n2))
+    a.cmd('dspset 4 0','mode 4 0'); go(F); c=meter(); a.cmd('dspset 4 1'); n1=meter(); a.cmd('ritset 1 40'); n2=meter(); a.cmd('ritset 0 0'); ck('...and in CW, with RIT',n1<c-15 and n2<c-15,(c,n1,n2))
     a.end()
 finally:
     sim.kill()
