@@ -56,12 +56,12 @@ internal object Ft8Log {
         sort()
         return new.size
     }
-    /** old, edited; or old == null: one written by hand. */
-    fun set(old: Qso?, q: Qso) {
+    /** old, edited; or old == null: one written by hand. done: when it's on the disk, "" or why it isn't. */
+    fun set(old: Qso?, q: Qso, done: (String) -> Unit = {}) {
         val i = if (old == null) -1 else at(old)
         if (i >= 0) all[i] = Adif.edited(all[i], q) else all.add(q)
         if (old != null && key(old) != key(q)) drop(old)
-        sort()
+        sort(done)
     }
     /** Where it is, also when it got QRZ's mark while its box was open. */
     private fun at(q: Qso) = all.indexOf(q).let { i -> if (i >= 0) i else all.indexOfFirst { key(it) == key(q) && Adif.forQrz(it) == Adif.forQrz(q) } }
@@ -87,11 +87,11 @@ internal object Ft8Log {
     private var marked = 0
     fun flush() { if (marked > 0) { marked = 0; save() } }
 
-    private fun sort() {
+    private fun sort(done: (String) -> Unit = {}) {
         all.sortBy { it.began }
         count()
         version.intValue++
-        save()
+        save(done)
     }
     private fun count() { worked.clear(); all.forEach { worked.getOrPut(it.call) { HashSet() }.add(it.band) } }
 
@@ -138,10 +138,10 @@ internal object Ft8Log {
 
     private val disk = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "log-file").apply { isDaemon = true } }
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private fun save() {
-        val f = file ?: run { if (error.isEmpty()) error = "The log isn't being saved"; return }
+    private fun save(done: (String) -> Unit = {}) {
+        val f = file ?: run { if (error.isEmpty()) error = "The log isn't being saved"; done(error); return }
         val l = all.toList()                             // thousands of them take a while: not on the screen's time
-        disk.execute { val e = write(f, text(l)); main.post { error = e } }
+        disk.execute { val e = write(f, text(l)); main.post { error = e; done(e) } }
     }
     /** Whole and safely: the old file stays until the new one is on the disk. "" or what went wrong. */
     private fun write(f: AtomicFile, t: String): String {

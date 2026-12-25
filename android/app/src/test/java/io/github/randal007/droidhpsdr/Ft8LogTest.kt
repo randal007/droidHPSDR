@@ -58,6 +58,8 @@ fun main() {
     ck("worked before", Adif.before(listOf(old), "K1ABC", t1) == "worked before: 20 m SSB, 12 Mar 2026 · John", Adif.before(listOf(old), "K1ABC", t1))
     ck("...the last time, portable too, today, the name from any", Adif.before(listOf(old, newer), "K1ABC", t1 + 60) == "worked 2 times, last: 40 m SSB, today 02:48 UTC · John", Adif.before(listOf(old, newer), "K1ABC", t1 + 60))
     ck("...never, or not a call yet", listOf("K1AB", "K1", "", "/", "K1ABCD").all { Adif.before(listOf(old, newer), it, t1).isEmpty() })
+    fun had(log: String, typed: String) = Adif.before(listOf(old.copy(call = log)), typed, t1).isNotEmpty()
+    ck("...a prefix isn't the call", !had("KH6/K2B", "KH6/W1A") && had("W1A", "KH6/W1A") && had("VP2E/K1AB", "K1AB") && !had("VP2E/K1AB", "VP2E/K2CD") && had("k1abc", "K1ABC") && had("K1ABC/VE7", "K1ABC/MM"))
     ck("...not on a band", Adif.before(listOf(old.copy(band = 0, hz = 0, name = "")), "W7/K1ABC", t1) == "worked before: SSB, 12 Mar 2026")
     println("FT8 log: ${n - bad}/$n")
     if (bad > 0) kotlin.system.exitProcess(1)

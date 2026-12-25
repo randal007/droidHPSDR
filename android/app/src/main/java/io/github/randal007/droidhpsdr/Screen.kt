@@ -235,7 +235,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
                 Sheet.APPS -> AppsBox(dismiss, done)   // ☰ → Apps (A1 + A2/AP4)
-                Sheet.LOG -> Entry(null, dismiss, saved = { flash = Ft8Log.error.ifEmpty { "$it is in the log" } to System.currentTimeMillis() })   // the LOG chip
+                Sheet.LOG -> Entry(null, dismiss, saved = { flash = it to System.currentTimeMillis() })   // the LOG chip
                 Sheet.LOGBOOK -> LogScreen(map = true, dismiss)
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }

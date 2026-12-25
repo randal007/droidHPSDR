@@ -213,3 +213,9 @@ If it bites: skip a wide signal only when the group's stations were heard betwee
 - Host test `ps`, "the main screen's line says "no data" during it, then shows the dropout": fails about 3 times in 10, with the
   version of before (123999b3) as with this one (ten runs each, 2026-12-24). It checks 2 s after the simulator was frozen, and the
   simulator is sometimes not sending again by then (suspected, not proven). Not a sign of a new fault by itself.
+
+## 31. The LOG chip and the contact box (review, round 2, 2026-12-24)
+
+- A log that can't be written while an app is open: the warning is drawn under the app's screen and gone after 8 s (Log itself shows it).
+- Back (the edge swipe) still closes the contact box with what was typed; a tap beside it no longer does.
+- AmpView in Remote: a dot whose x is nearly 0 (below 1/65534 of the largest) lands in the corner; it is at the graph's bottom edge anyway.

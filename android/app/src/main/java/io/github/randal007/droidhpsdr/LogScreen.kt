@@ -244,12 +244,11 @@ internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null, saved: (Strin
         // the minute isn't changed: the seconds stay, and with them what makes it that contact
         val began = if (at == Adif.typed(was.began)) was.began else t
         Ft8Log.set(q, was.copy(call = call, began = began, ended = if (q == null) began else maxOf(began, was.ended + began - was.began), hz = hz, band = if (hz > 0 && !(same && q != null)) Adif.band(hz) else was.band, mode = mode, sub = if (mode == was.mode) was.sub else "",
-            sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim()))
-        saved(call)
+            sent = sent.trim(), rcvd = got.trim(), name = name.trim(), qth = qth.trim(), grid = grid, comment = comment.trim(), myPota = pota.trim(), mySota = sota.trim())) { e -> saved(e.ifEmpty { "$call is in the log" }) }
         close()
     }
     // something typed: a tap beside the box doesn't throw it away (code review)
-    val asWas = listOf(call, mode, sent, got, name, qth, grid, comment, pota, sota) == listOf(was.call, was.mode, was.sent, was.rcvd, was.name, was.qth, was.grid, was.comment, was.myPota, was.mySota) && at == Adif.typed(was.began) && (same || mhz.isEmpty())
+    val asWas = listOf(call, mode, sent, got, name, qth, grid, comment, pota, sota) == listOf(was.call, was.mode, was.sent, was.rcvd, was.name, was.qth, was.grid, was.comment, was.myPota, was.mySota) && at == Adif.typed(was.began) && (same || (was.hz <= 0 && mhz.isEmpty()))
     // as the call is typed (Randal, 2026-12-24); in the title's line, which the keyboard leaves in view
     val had = if (q != null) "" else remember(call, Ft8Log.version.intValue) { Adif.before(Ft8Log.list(), call, now) }
     Page(if (q == null) "A contact" else "Contact", close, 760, had, LogC, outside = asWas, buttons = {
