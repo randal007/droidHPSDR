@@ -57,14 +57,14 @@ private fun day(ms: Long) = if (ms <= 0) "–" else DAY.format(Instant.ofEpochMi
 
 /** The box JS8's and WSPR's pages are in: a title, buttons at its right, Close. */
 @Composable
-internal fun Page(title: String, close: () -> Unit, width: Int = 700, sub: String = "", buttons: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
+internal fun Page(title: String, close: () -> Unit, width: Int = 700, sub: String = "", subC: Color = Dim, outside: Boolean = true, buttons: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = close)
     HideKeyboard()
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = close).imePadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable { if (outside) close() }.imePadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(6.dp).widthIn(max = width.dp).fillMaxWidth().glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(title, color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(sub, color = Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(sub, color = subC, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 buttons()
                 SmallButton("Close", onClick = close)
             }

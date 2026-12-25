@@ -220,7 +220,7 @@ internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null, saved: (Strin
     val now = remember { System.currentTimeMillis() / 1000 }
     val on = Radio.status.collectAsState().value.shown
     val was = remember { q ?: begin ?: Qso("", "", "59", "59", now, now, if (Radio.running) Radio.freq.value else 0, 0,
-        when (on) { Modes.CWL, Modes.CWU -> "CW"; Modes.AM -> "AM"; Modes.FM -> "FM"; Modes.RADE1, Modes.RADE2 -> "FREEDV"; else -> "SSB" }, Spots.call.value.trim().uppercase(), Station.grid.value).let { if (it.mode == "CW") it.copy(sent = "599", rcvd = "599") else it } }
+        when (on) { Modes.CWL, Modes.CWU -> "CW"; Modes.AM, Modes.SAM -> "AM"; Modes.FM -> "FM"; Modes.RADE1, Modes.RADE2 -> "FREEDV"; else -> "SSB" }, Spots.call.value.trim().uppercase(), Station.grid.value).let { if (it.mode == "CW") it.copy(sent = "599", rcvd = "599") else it } }
     var call by remember { mutableStateOf(was.call) }
     var at by remember { mutableStateOf(Adif.typed(was.began)) }
     var mhz by remember { mutableStateOf(if (was.hz > 0) "%.4f".format(Locale.US, was.hz / 1e6) else "") }
@@ -248,7 +248,11 @@ internal fun Entry(q: Qso?, close: () -> Unit, begin: Qso? = null, saved: (Strin
         saved(call)
         close()
     }
-    Page(if (q == null) "A contact" else "Contact", close, 760, buttons = {
+    // something typed: a tap beside the box doesn't throw it away (code review)
+    val asWas = listOf(call, mode, sent, got, name, qth, grid, comment, pota, sota) == listOf(was.call, was.mode, was.sent, was.rcvd, was.name, was.qth, was.grid, was.comment, was.myPota, was.mySota) && at == Adif.typed(was.began) && (same || mhz.isEmpty())
+    // as the call is typed (Randal, 2026-12-24); in the title's line, which the keyboard leaves in view
+    val had = if (q != null) "" else remember(call, Ft8Log.version.intValue) { Adif.before(Ft8Log.list(), call, now) }
+    Page(if (q == null) "A contact" else "Contact", close, 760, had, LogC, outside = asWas, buttons = {
         if (q != null) {
             if (sure) { SmallButton("Keep") { sure = false }; SmallButton("Really delete") { Ft8Log.remove(q); close() } } else SmallButton("Delete") { sure = true }
         }

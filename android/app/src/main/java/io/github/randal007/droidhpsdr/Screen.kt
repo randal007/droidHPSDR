@@ -139,6 +139,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
         val goApp by Finder.go.collectAsState()                    // a tap on one of the mode finder's names
         LaunchedEffect(goApp) { if (goApp != null) { sheet = Sheet.APPS; fromMenu = false } }
         var flash by remember { mutableStateOf("" to 0L) }
+        LaunchedEffect(Ft8Log.error) { if (Ft8Log.error.isNotEmpty()) flash = Ft8Log.error to System.currentTimeMillis() }   // it's written a moment later (code review)
         var spotList by remember { mutableStateOf(false) }   // the band's spots over the waterfall (U9)
         BackHandler(enabled = spotList && sheet == null) { spotList = false }
 
@@ -175,7 +176,6 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 pillRect?.let { if (stepArrows) StepTabs(it) }   // O14 (StepButtons.kt)
                 InfoGaps(status, meterRect, pillRect, buttonsRect, openLink = { sheet = Sheet.PS }) { sheet = Sheet.DISCOVERY }
             }
-            Flash(flash, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp))
 
             Row(Modifier.align(Alignment.TopEnd).padding(12.dp).onGloballyPositioned { buttonsRect = it.boundsInParent() },
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -200,6 +200,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
             if (sheet != Sheet.APPS) if (status.rade != 0) RadeLine(Modifier.align(Alignment.BottomCenter).padding(bottom = if (showChips || pttShown) 62.dp else 10.dp))
             else CwLine(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(start = 10.dp, end = 10.dp, bottom = if (showChips || pttShown) 62.dp else 10.dp))
             if (spotList) SpotList(Modifier.align(Alignment.TopEnd).padding(top = 76.dp, end = 10.dp)) { spotList = false }
+            Flash(flash, Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 12.dp))   // over the list of spots
             val splitAt by Radio.split.collectAsState()
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 // under the frequency scale, but always clear of the chips
@@ -234,7 +235,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
                 Sheet.APPS -> AppsBox(dismiss, done)   // ☰ → Apps (A1 + A2/AP4)
-                Sheet.LOG -> Entry(null, dismiss, saved = { flash = "$it is in the log" to System.currentTimeMillis() })   // the LOG chip
+                Sheet.LOG -> Entry(null, dismiss, saved = { flash = Ft8Log.error.ifEmpty { "$it is in the log" } to System.currentTimeMillis() })   // the LOG chip
                 Sheet.LOGBOOK -> LogScreen(map = true, dismiss)
                 null -> {}
                 else -> SheetHost(sheet!!, status, onStart, onStop, dismiss, done) { sheet = it }
@@ -961,14 +962,15 @@ private fun SegmentTag(freq: Long, modifier: Modifier) {
 @Composable
 private fun Flash(flash: Pair<String, Long>, modifier: Modifier) {
     var visible by remember { mutableStateOf(false) }
+    val bad = flash.first == Ft8Log.error                    // a contact that isn't kept: longer, amber
     LaunchedEffect(flash) {
         if (flash.first.isEmpty()) return@LaunchedEffect
         visible = true
-        delay(1800)
+        delay(if (bad) 8000 else 1800)
         visible = false
     }
     AnimatedVisibility(visible, modifier, enter = fadeIn(), exit = fadeOut(tween(400))) {
-        Text(flash.first, color = Txt, fontSize = 12.sp, modifier = Modifier.glass(10).padding(horizontal = 10.dp, vertical = 5.dp))
+        Text(flash.first, color = if (bad) Amb else Txt, fontSize = 12.sp, modifier = Modifier.glass(10).padding(horizontal = 10.dp, vertical = 5.dp))
     }
 }
 

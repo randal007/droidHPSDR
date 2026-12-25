@@ -52,6 +52,13 @@ fun main() {
     ck("...deleted meanwhile: not sent; corrected meanwhile: as it is now", run(listOf(q, b), "RESULT=OK", now = { if (it == q) null else it.copy(name = "Bob") }).second == listOf(QrzText.Got.GONE, QrzText.Got.DONE) && asked.size == 1 && "Bob" in asked[0])
     ck("whatever the network throws: no crash", QrzUpload({ throw SecurityException("x") }, 0).run("K", listOf(q)) { _, _, _ -> }.isNotEmpty())
     ck("an answer that isn't QRZ's: nothing is marked", run(listOf(q, b), "<html>").let { it.first.isNotEmpty() && it.second == listOf(QrzText.Got.UNSURE) })
+    // the box a contact is written in: heard of before?
+    val t0 = Adif.typed("2026-03-12 18:05")!!; val t1 = Adif.typed("2026-12-24 02:48")!!
+    val old = Qso("K1ABC", "", "59", "59", t0, t0, 14_250_000, 20, "SSB", name = "John"); val newer = old.copy(call = "K1ABC/P", began = t1, hz = 7_171_000, band = 40, name = "")
+    ck("worked before", Adif.before(listOf(old), "K1ABC", t1) == "worked before: 20 m SSB, 12 Mar 2026 · John", Adif.before(listOf(old), "K1ABC", t1))
+    ck("...the last time, portable too, today, the name from any", Adif.before(listOf(old, newer), "K1ABC", t1 + 60) == "worked 2 times, last: 40 m SSB, today 02:48 UTC · John", Adif.before(listOf(old, newer), "K1ABC", t1 + 60))
+    ck("...never, or not a call yet", listOf("K1AB", "K1", "", "/", "K1ABCD").all { Adif.before(listOf(old, newer), it, t1).isEmpty() })
+    ck("...not on a band", Adif.before(listOf(old.copy(band = 0, hz = 0, name = "")), "W7/K1ABC", t1) == "worked before: SSB, 12 Mar 2026")
     println("FT8 log: ${n - bad}/$n")
     if (bad > 0) kotlin.system.exitProcess(1)
 }

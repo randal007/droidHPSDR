@@ -66,6 +66,20 @@ internal object Adif {
     fun qrz(q: Qso): Char = if (q.extra.isEmpty()) ' ' else MARK.find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
     fun withQrz(q: Qso, status: Char, day: java.time.LocalDate? = null): Qso = q.copy(extra = q.extra.replace(QRZ, "") +
         (if (status == ' ') "" else "<QRZCOM_QSO_UPLOAD_STATUS:1>$status ") + (day?.let { "<QRZCOM_QSO_UPLOAD_DATE:8>${DAY.format(it)} " } ?: ""))
+    /** VE7XYZ/P, W7/VE7XYZ: VE7XYZ. */
+    private fun base(c: String) = c.split('/').maxByOrNull { it.length } ?: c
+    private val SAID = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
+    /** For the box a contact is written in: "worked before: 20 m SSB, 12 Mar 2026 · John", the last time of [l]; "" = never. */
+    fun before(l: List<Qso>, call: String, now: Long): String {
+        if (call.length < 3) return ""
+        val had = l.filter { base(it.call) == base(call) }.sortedByDescending { it.began }
+        val q = had.firstOrNull() ?: return ""
+        fun day(t: Long) = Instant.ofEpochSecond(t).atZone(ZoneOffset.UTC).toLocalDate()
+        val at = if (day(q.began) == day(now)) "today " + DateTimeFormatter.ofPattern("HH:mm", Locale.US).format(Instant.ofEpochSecond(q.began).atZone(ZoneOffset.UTC)) + " UTC" else SAID.format(day(q.began))
+        return (if (had.size == 1) "worked before: " else "worked ${had.size} times, last: ") + listOf(bandName(q.band), q.mode).filter { it.isNotEmpty() }.joinToString(" ") + ", $at" +
+            (had.firstOrNull { it.name.isNotEmpty() }?.let { " · ${it.name}" } ?: "")
+    }
+
     /** One contact as it goes there: without the log's own marks. */
     fun forQrz(q: Qso) = line(q.copy(extra = q.extra.replace(PRIVATE, ""))).trim()
     /** [new] in the place of [old]: what QRZ has isn't what's here any more, if anything it gets was changed. */

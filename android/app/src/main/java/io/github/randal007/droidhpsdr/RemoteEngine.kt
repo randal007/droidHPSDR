@@ -650,14 +650,14 @@ class RemoteEngine private constructor(
     @Volatile private var psdNext = 0L
     private val psdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     override fun psDisp(out: FloatArray): Int {
-        if (nowMs() >= psdNext && psdBusy.compareAndSet(false, true)) {
+        val slow = if ((tx?.getOrNull(Tx.ON_AIR) ?: 0.0) != 0.0) 0 else 750   // in receive nothing in it changes: once a second
+        if (nowMs() >= psdNext + slow && psdBusy.compareAndSet(false, true)) {
             Thread({
                 val asked = nowMs()
-                val every = if ((tx?.getOrNull(Tx.ON_AIR) ?: 0.0) != 0.0) 250 else 1000   // in receive nothing in it changes
                 // the answer, or the link gone: the server answers every call in order, and a waited-for answer is never
                 // pruned from done (code review), so waiting can't strand one
                 try { psd = PsD.unpack(answer(send("psDisp"), 60_000)) }
-                finally { psdNext = maxOf(asked + every, nowMs() + 2 * (nowMs() - asked)); psdBusy.set(false) }
+                finally { psdNext = maxOf(asked + 250, nowMs() + 2 * (nowMs() - asked)); psdBusy.set(false) }
             }, "psDisp").start()
         }
         val d = psd ?: return 0

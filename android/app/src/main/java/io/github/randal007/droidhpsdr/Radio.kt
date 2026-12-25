@@ -335,7 +335,7 @@ object Radio {
         // the LOG chip (a new contact), once, after BAND and SPOTS: in view without scrolling the row
         if (!prefs.getBoolean("chipsLogAdded", false)) {
             if ("LOG" !in chips.value) {
-                val at = maxOf(chips.value.indexOf("BAND"), chips.value.indexOf("SPOTS")) + 1
+                val at = (chips.value.indexOf("BAND") + 1).let { if (chips.value.getOrNull(it) == "SPOTS") it + 1 else it }
                 setChips(chips.value.take(at) + "LOG" + chips.value.drop(at))
             }
             prefs.edit().putBoolean("chipsLogAdded", true).apply()
