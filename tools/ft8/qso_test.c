@@ -75,6 +75,8 @@ int main(void) {
   sent(5); is("-", "...the 3rd: no more calls"); w = q; rx(6, 3, "VE7XYZ K1ABC +02"); is("K1ABC VE7XYZ R+03", "...an answer to it still counts"); q = w; e = ftq_idle(&q);
   ck((e & QE_STOP) && q.stop == QSTOP_NO_ANSWER && !q.armed, "...none: given up a slot later", nx()); q.max_calls = 0; ftq_call(&q, 0, 900, 3, "CQ K1ABC FN42", 10); for (int i = 0; i < 9; i++) sent(1 + 2 * i);
   ck(q.armed && !q.closing, "...without a limit it goes on", nx());
+  start("VE7XYZ", 1); strcpy(q.never, "W9XYZ K1ABC"); ftq_cq(&q, 0); sent(0); rx(1, 3, "VE7XYZ PJ4/K1ABC"); is("CQ VE7XYZ CN89", "a station never to call answers the CQ: not worked");
+  rx(1, -9, "VE7XYZ K1AB FN42"); is("K1AB VE7XYZ -09", "...another one is"); q.never[0] = 0;
   /* you call CQ */
   start("VE7XYZ", 1); q.cq_seq = 1; ftq_cq(&q, 0); is("CQ VE7XYZ CN89", "CQ"); ck(q.tx_seq == 1, "...in the half you chose", "");
   strcpy(q.cq_mod, "DX"); is("CQ DX VE7XYZ CN89", "CQ DX"); q.cq_mod[0] = 0;

@@ -85,10 +85,11 @@ internal object Ft8Tx {
     /** The settings and your station, to the engine: at every start, and when one changes. */
     fun send(always: Boolean = true) {
         val o = opts.value
-        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0, Ft8Full.giveUp())
+        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0, Ft8Full.giveUp())      // a new "never" list: Ft8Full.set sends it
         if (!always && v == sent) return
         sent = v
         cmd(v)
+        cmd("never", Ft8Full.never())
     }
 
     /** Which mode it is, decoder and transmitter: at every start, and when you change it. */
@@ -106,8 +107,10 @@ internal object Ft8Tx {
     fun moved() {
         picked.value = null
         AppTx.ask = null
+        val full = Ft8Full.mode.value != AutoMode.OFF
         Ft8Full.stop("Full auto is off: the frequency or the mode changed")
-        if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
+        if (full) cmd("clear")                       // the core may not have seen the new frequency yet: nobody of the old one stays
+        else if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
     }
 
     fun closed() { Ft8Full.stop(); picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
@@ -219,7 +222,7 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
                     s.armed && s.next.isEmpty() -> "waiting for ${s.dx.ifEmpty { "an answer" }}"
                     s.armed -> "next: ${neat(s.next)}"
                     s.next.isNotEmpty() -> "ready: ${neat(s.next)}"
-                    full != AutoMode.OFF -> "full auto: listening for someone to call"
+                    full != AutoMode.OFF -> "full auto: listening for someone to call" + Ft8Full.rules.value.continents.let { if (it.isEmpty()) "" else " · only from " + it.joinToString(", ") }
                     else -> "tap a station to answer it, or CQ"
                 }, color = if (s.armed) Color(0xFFFFB4B4) else Txt, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (why.isNotEmpty()) Text(why, color = if (s.why == 20) Grn else Amb, fontSize = 11.5.sp, maxLines = 1)

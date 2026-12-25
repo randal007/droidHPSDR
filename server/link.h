@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 /* Changes whenever the messages change; the phone and the server must agree (RemoteEngine.kt PROTO). */
-#define LINK_PROTO 17
+#define LINK_PROTO 18
 
 /* the mic the connected phone picked: 1 its own (by the network, the default), 0 the HL2+ jack (link 8) */
 int link_phone_mic(void);

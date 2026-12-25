@@ -51,6 +51,11 @@ internal object Ft8Full {
     private var run: Ft8Auto? = null
     private var waitUntil = 0L
     private var kept = 0L
+    private var dial = 0L                             // where it was started
+    private var slots = ""                            // the decoder's count of slots
+    private var fresh = 0L                            // the slot just decoded, all of it: when it began
+    private var next = 0L
+    private val received = ArrayDeque<Long>()         // the last ones received (not those sent in), also with nothing in them
     private var prefs: SharedPreferences? = null
 
     fun init(ctx: Context) {
@@ -63,7 +68,9 @@ internal object Ft8Full {
     }
 
     fun set(r: AutoRules) {
+        val never = r.never != rules.value.never
         rules.value = r
+        if (never && Ft8.isOpen) Ft8Tx.send()
         prefs?.edit()?.putInt("autoFirst", r.first.ordinal)?.putInt("autoSnr", r.minSnr)?.putInt("autoWorked", r.worked.ordinal)?.putString("autoCont", r.continents.joinToString(" "))
             ?.putString("autoNever", r.never.joinToString(" "))?.putInt("autoGiveUp", r.giveUp)?.putInt("autoMinutes", r.minutes)?.putInt("autoQsos", r.qsos)?.putInt("autoCqAfter", r.cqAfter)?.apply()
     }
@@ -73,7 +80,8 @@ internal object Ft8Full {
     }
 
     /** What the core gives up a station after: only when it was called without you. */
-    fun giveUp() = if (mode.value != AutoMode.OFF) rules.value.giveUp else 0
+    fun giveUp() = if (run != null) rules.value.giveUp else 0
+    fun never() = if (mode.value != AutoMode.OFF) rules.value.never.joinToString(" ").take(199).let { if (rules.value.never.joinToString(" ").length > 199) it.substringBeforeLast(' ') else it } else ""
 
     // ---- start and end
 
@@ -85,7 +93,8 @@ internal object Ft8Full {
             Ft8Tx.picked.value = null
             if (!Ft8Tx.opts.value.auto) Ft8Tx.set(Ft8Tx.opts.value.copy(auto = true))
             val now = System.currentTimeMillis()
-            run = Ft8Auto(m, run?.takeIf { mode.value != AutoMode.OFF }?.began ?: now, Ft8Tx.state.value.stops)
+            val a = run?.takeIf { mode.value != AutoMode.OFF }
+            if (a != null) a.mode = m else { run = Ft8Auto(m, now, Ft8Tx.state.value.stops); dial = Radio.freq.value }
             mode.value = m
             Ft8Tx.send()
             Ft8Tx.say("Full auto: ${m.label}, for ${span(rules.value.minutes)}")
@@ -94,8 +103,9 @@ internal object Ft8Full {
 
     /** The end of it, and of waiting for one. What's on the air is finished; Halt cuts it. */
     fun stop(why: String = "") {
+        val waited = wait.value.isNotEmpty()
         wait.value = ""
-        if (mode.value == AutoMode.OFF) { run = null; return }
+        if (mode.value == AutoMode.OFF) { run = null; if (waited && why.isNotEmpty()) Ft8Tx.say("Not waiting any more"); return }
         mode.value = AutoMode.OFF
         run = null
         Ft8Tx.off()
@@ -108,7 +118,7 @@ internal object Ft8Full {
         Ft8Tx.picked.value = null
         wait.value = call
         waitUntil = System.currentTimeMillis() + Ft8Auto.LEAVE
-        if (run == null) run = Ft8Auto(AutoMode.OFF, System.currentTimeMillis(), Ft8Tx.state.value.stops)
+        if (run == null) { run = Ft8Auto(AutoMode.OFF, System.currentTimeMillis(), Ft8Tx.state.value.stops); dial = Radio.freq.value }
     }
 
     fun logged(call: String) { run?.logged(call, System.currentTimeMillis()) }
@@ -119,18 +129,32 @@ internal object Ft8Full {
 
     // ---- at work: with every poll of the screen (5 times a second)
 
+    /** The decoder's count of slots, with every poll. What it gave of the last one may come a poll later. */
+    fun decoded(count: String, now: Long) {
+        fresh = next
+        if (count == slots) return
+        if (slots.isNotEmpty()) {
+            next = Ft8Auto.decoded(now, (Ft8.mode.value.period * 1000).toLong())
+            received.addLast(next)
+            while (received.size > 8) received.removeFirst()
+        }
+        slots = count
+    }
+
     fun poll(s: Ft8Tx.State, now: Long) {
         val a = run ?: return
+        // the core sees it only when something's to go out
+        if (kotlin.math.abs(Radio.freq.value - dial) > 20) { stop("Full auto is off: the frequency changed"); return }
         if (wait.value.isNotEmpty() && now > waitUntil) { Ft8Tx.say("${wait.value} wasn't free for half an hour: not waiting any more"); wait.value = "" }
         if (mode.value == AutoMode.OFF && wait.value.isEmpty()) { run = null; return }
         if (mode.value != AutoMode.OFF && !Ft8Tx.opts.value.auto) { stop("Full auto is off: the answers are yours now"); return }
         val m = Ft8.mode.value
         val slotMs = (m.period * 1000).toLong()
         val me = Ft8Tx.me()
-        val fresh = Ft8.msgs.asReversed().asSequence().take(200).takeWhile { now - slotStart(it.slot, now, m.period) < 3 * slotMs }
-            .filter { Ft8Auto.inTime(slotStart(it.slot, now, m.period), slotMs, now) }.mapNotNull { cand(it, me) }.toList()
+        val heard = if (!Ft8Auto.inTime(fresh, slotMs, now)) emptyList() else
+            Ft8.msgs.asReversed().take(200).filter { kotlin.math.abs(slotStart(it.slot, now, m.period) - fresh) < 100 }.mapNotNull { cand(it, me) }
         val core = Ft8Auto.Core(s.armed, s.step, s.dx, s.hold, s.stops, s.why)
-        when (val act = a.next(now, slotMs, core, rules.value, wait.value, fresh, MapData.continent(me, Station.grid.value))) {
+        when (val act = a.next(now, slotMs, core, rules.value, wait.value, heard, MapData.continent(me, Station.grid.value))) {
             Ft8Auto.Act.None -> {}
             is Ft8Auto.Act.Call -> {
                 if (act.c.call == wait.value) wait.value = ""
@@ -190,8 +214,8 @@ internal object Ft8Full {
         if (!more.value.quietHalf) return
         val p = Ft8.mode.value.period
         val now = System.currentTimeMillis()
-        val heard = Ft8.msgs.asReversed().asSequence().take(500).takeWhile { now - slotStart(it.slot, now, p) < 9 * p * 1000 }.groupBy { it.slot }
-            .map { (slot, l) -> Math.floorMod(Math.round(slotStart(slot, now, p) / 1000.0 / p), 2L).toInt() to l.size }
+        val lately = received.filter { now - it < 9 * p * 1000 }
+        val heard = lately.map { t -> Math.floorMod(Math.round(t / 1000.0 / p), 2L).toInt() to Ft8.msgs.count { kotlin.math.abs(slotStart(it.slot, now, p) - t) < 100 } }
         Ft8Pick.quieter(heard)?.let { Ft8Tx.set(Ft8Tx.opts.value.copy(seq = it)) }
     }
 }

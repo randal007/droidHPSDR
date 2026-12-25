@@ -2,6 +2,8 @@
 
 ## Not released yet
 
+The app and the server have to be updated together (connection version 18).
+
 - FT8, FT4, FT2: a settings page, and **full auto**, after WSJT-Z: calls CQ, hunts stations that call CQ, or both, for the time you give it. New countries, the strongest or the farthest first; skips who's in your log; limits for signal, continent and calls; a list of stations never to call *(not on the air yet)*
 - "Wait for it": calls a busy station as soon as it's free. CQ in the quieter half of the minute, a clear spot by itself
 - The FT8 list shows each station's country and distance; amber is a country that isn't in your log

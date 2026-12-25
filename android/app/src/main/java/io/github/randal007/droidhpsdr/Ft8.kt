@@ -218,6 +218,7 @@ object Ft8 {
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()
+        Ft8Full.decoded(status.value.split(',').getOrElse(1) { "" }, now)
         Ft8Tx.poll()
         Ft8Heard.sync(isOpen, band, Spots.call.value, mode.value.name)
     }

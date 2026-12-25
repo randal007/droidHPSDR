@@ -69,7 +69,9 @@ object Ft8Pick {
 }
 
 /** Full auto, from its start to its end; also what waits for one station with full auto off. Times: ms. */
-class Ft8Auto(val mode: AutoMode, val began: Long, private val stops0: Int) {
+class Ft8Auto(mode: AutoMode, val began: Long, stops0: Int) {
+    /** Changed while it runs: the time, the QSOs and who is left alone stay. */
+    var mode = mode
     /** The core's state (Ft8Tx.State), what of it counts here. step: ft8_qso.h QS_*. */
     data class Core(val armed: Boolean, val step: Int, val dx: String, val hold: Boolean, val stops: Int, val why: Int)
 
@@ -139,7 +141,10 @@ class Ft8Auto(val mode: AutoMode, val began: Long, private val stops0: Int) {
         const val QUIET = 1500L
         const val DONE = 20; const val NO_ANSWER = 21 // app_tx.h FTS_*
 
-        /** Is it the time to answer who was heard in the slot that began at start? From half a second before it ends to a good way into the next. */
+        /** Is it the time to answer who was heard in the slot that began at start (once all of it is decoded)? From half a second before it ends to a good way into the next. */
+        /** The slot whose decoding ended at t: when it began. That's from half a second before its end to a while into the next. */
+        fun decoded(t: Long, slotMs: Long) = Math.floorDiv(t - slotMs + 600, slotMs) * slotMs
+
         fun inTime(start: Long, slotMs: Long, t: Long) = t - start in slotMs - 500..slotMs + slotMs * 2 / 5
     }
 }

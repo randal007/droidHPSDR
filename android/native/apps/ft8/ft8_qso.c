@@ -214,6 +214,23 @@ static int over(ftq *q, int why) {   /* this QSO is over: back to CQ, or stop */
   return QE_STOP;
 }
 
+/* one of the calls full auto leaves alone (PJ4/K1ABC is K1ABC too) */
+static int is_never(const ftq *q, const char *call) {
+  char a[16], b[208];
+  char *sa;
+  if (!q->never[0]) return 0;
+  snprintf(b, sizeof b, " %s ", q->never);
+  snprintf(a, sizeof a, "%s", call);
+  char w[20];
+  snprintf(w, sizeof w, " %s ", call);
+  if (strstr(b, w)) return 1;
+  for (char *p = strtok_r(a, "/", &sa); p; p = strtok_r(NULL, "/", &sa)) {
+    snprintf(w, sizeof w, " %s ", p);
+    if (strstr(b, w)) return 1;
+  }
+  return 0;
+}
+
 int ftq_rx(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t now) {
   ftq_msg m;
   if (!q->my[0] || !ftq_parse(text, q->my, &m) || !strcmp(m.from, q->my)) return 0;
@@ -241,7 +258,7 @@ int ftq_rx(ftq *q, int64_t slot, int hz, int snr, const char *text, int64_t now)
     go(q, step);
     return QE_PROGRESS | (step == QS_73 ? log_it(q, now) : 0);
   }
-  if (!q->autoseq || !q->run || !q->armed) return 0;
+  if (!q->autoseq || !q->run || !q->armed || is_never(q, m.from)) return 0;
   /* someone answers the CQ. Several in one slot: the strongest, until its answer has gone on the air */
   int better = q->step != QS_CQ && q->pick_slot == slot && !q->committed && snr > q->pick_snr;
   if (q->step != QS_CQ && !better) return 0;

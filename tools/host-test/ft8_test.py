@@ -91,6 +91,8 @@ try:
     cmd('tci 3 1'); go(); cmd('tcimox 1 0'); w(.4); cmd('tcimox 0 0'); w(.4); a=tx(); s=st(); ck('a TCI program asks for TX and RX meanwhile: the over goes on',a['onair']+s['sending']+s['armed']=='111',f'{a} {s}'); till(13.7); cmd('fc 0 0 halt'); w(.3)
     n0=open(S+'/app-ft8.log').read().count('no program is left'); cmd('tcimox 1 0'); w(.6); n1=open(S+'/app-ft8.log').read().count('no program is left')   # no client here: it lets go again by itself
     ck('...and gets it when nothing is going out',(n0,n1)==(0,1),(n0,n1)); cmd('tci 3 0')
+    cmd('fc 0 0 halt'); w(.8); cmd('fc 0 0 clear'); cmd('fc 0 0 opts|VE7XYZ|CN89|1|6|1500|0||0|4'); w(.3); n=int(st()['stops']); cmd('ptt 0 1'); w(.4); cmd('ptt 0 0'); w(.8); s=st(); ck('PTT while full auto only listens: it is told, once',int(s['stops'])==n+1 and s['why']=='29',s)
+    cmd('ptt 0 1'); w(.4); cmd('ptt 0 0'); w(.8); s=st(); ck('...and without full auto PTT is nothing to FT8',int(s['stops'])==n+1,s); opts()
     go(); cmd('txen 0 0'); w(.6); a=tx(); s=st(); ck('Transmit enabled off: receive, FT8 stops and says why',a['onair']+s['armed']+s['sending']+s['why']=='0001',f'{a} {s}')
     opts(s=1-seq()); cmd('fc 0 0 cq'); nxt(.4); a=tx(); s=st(); ck('...and starts nothing with it off',a['onair']+s['armed']+s['why']=='001',f'{a} {s}'); cmd('txen 0 1')
     go(); cmd('freq 0 7074000'); w(.6); a=tx(); s=st(); ck('another band meanwhile: receive, nothing goes on there',a['onair']+s['armed']+s['next']=='00' and s['why']=='27',f'{a} {s}'); cmd('freq 0 14074000')

@@ -220,6 +220,8 @@ void droid_ft8_cmd(const char *cmd) {
   } else if (!strcmp(f[0], "on")) {
     q.armed = q.step != QS_NONE;
     if (q.armed) { q.closing = 0; asked(); }
+  } else if (!strcmp(f[0], "never")) {
+    snprintf(q.never, sizeof q.never, "%s", f[1]);
   } else if (!strcmp(f[0], "keep")) {          /* full auto runs, within the time the operator gave it (Ft8Full.kt): no watchdog meanwhile */
     if (q.armed) touched = wall();
   } else if (!strcmp(f[0], "off")) {
@@ -279,7 +281,9 @@ static void unkey(void) {                      /* the over has ended, or is cut 
 
 void droid_ft8_tx_end(int why) {
   pthread_mutex_lock(&lock);
-  if (q.armed || atomic_load(&keyed) == K_ON) stopped(why);
+  /* full auto between two contacts: nothing is armed, but it's over just the same (once: a PTT held comes here every round) */
+  if (q.armed || atomic_load(&keyed) == K_ON || q.max_calls) stopped(why);
+  q.max_calls = 0;
   pthread_mutex_unlock(&lock);
   if (atomic_load(&keyed) == K_ON) atomic_store(&keyed, K_TAIL);
 }

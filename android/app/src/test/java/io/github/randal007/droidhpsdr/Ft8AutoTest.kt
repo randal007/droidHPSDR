@@ -63,9 +63,16 @@ fun main() {
         ck("off: does nothing", go(0, off, k), "None"); ck("wait: busy", go(0, off, listOf(c("W9XYZ KH6ABC -05")), "KH6ABC"), "None")
         ck("wait: done with them", go(30000, off, listOf(c("W9XYZ KH6ABC RR73", -22)), "KH6ABC"), "KH6ABC"); ck("off has no end", over(99_999_999, r), false)
     }
+    Ft8Auto(AutoMode.HUNT, 0, 0).run {
+        logged("A", 0); go(15000, off, k); go(200000, off.copy(stops = 1, why = 21)); mode = AutoMode.BOTH
+        ck("another kind: the QSOs stay, who was given up too", qsos to go(215000, off.copy(stops = 1, why = 21), k), 1 to "None"); ck("...and it calls CQ now", go(231000, off.copy(stops = 1, why = 21)), "Cq")
+        ck("PTT while it only listens", go(260000, off.copy(stops = 2, why = 29)), "end 29")
+    }
+    ck("a quiet half", Ft8Pick.quieter(listOf(0 to 6, 1 to 0, 0 to 6)), 1)
     // the times
     val noon = 1_797_854_400_000L
     ck("FT4's second slot", slotStart(120007, noon + 9000, 7.5) - noon, 7500L); ck("over midnight", slotStart(235945, noon + 43_200_000 + 6000, 15.0) - noon, 43_185_000L)
+    ck("which slot is decoded, FT8", listOf(14_700L, 15_900L, 20_000L).map { Ft8Auto.decoded(noon + it, 15000) - noon }, listOf(0L, 0L, 0L)); ck("...FT2", listOf(3_500L, 5_000L).map { Ft8Auto.decoded(noon + it, 3750) - noon }, listOf(0L, 0L))
     ck("in time", listOf(14_400L, 14_500L, 21_000L, 21_100L).map { Ft8Auto.inTime(noon, 15000, noon + it) }, listOf(false, true, true, false))
     println(if (bad == 0) "FT8 full auto: all $n passed" else "FT8 full auto: $bad of $n failed")
     if (bad > 0) kotlin.system.exitProcess(1)
