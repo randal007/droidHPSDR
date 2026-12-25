@@ -329,7 +329,7 @@ internal object Dsc {
     fun bring(uri: Uri) {
         val ctx = app ?: return
         disk.execute {
-            val m = try { DscText.names((ctx.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readNBytes(12_000_000) }.let { b -> b.toString(Charsets.UTF_8).let { t -> if ('\uFFFD' in t) b.toString(Charsets.ISO_8859_1) else t } }) } catch (e: Exception) { Log.e("droidHPSDR", "dsc names: $e"); null }        // whatever the place it's in throws
+            val m = try { DscText.names((ctx.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readUpTo(12_000_000) }.let { b -> b.toString(Charsets.UTF_8).let { t -> if ('\uFFFD' in t) b.toString(Charsets.ISO_8859_1) else t } }) } catch (e: Exception) { Log.e("droidHPSDR", "dsc names: $e"); null }        // whatever the place it's in throws
             main.post { if (m.isNullOrEmpty()) say("No names in that file: a line is number;name") else { saveNames(mine + m); say("${m.size} names read") } }
         }
     }

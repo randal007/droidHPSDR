@@ -17,6 +17,8 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_EXTENSIONS ON)   # upstream uses GNU C (e.g. `linux` macro in WDSP headers)
 
 get_filename_component(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
+# No folders of the PC that built it in a release (__FILE__, assert)
+add_compile_options("$<$<NOT:$<CONFIG:Debug>>:-ffile-prefix-map=${REPO}/=>" "$<$<NOT:$<CONFIG:Debug>>:-ffile-prefix-map=${CMAKE_ANDROID_NDK}/=ndk/>")
 set(DEPS ${REPO}/build-android/${ANDROID_ABI})
 set(UPSTREAM ${REPO}/src)
 set(FT8Q ${REPO}/third_party/ft8-qmx)   # the FT8 decoder, kept as it came

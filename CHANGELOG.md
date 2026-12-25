@@ -1,0 +1,63 @@
+# Changelog
+
+## 1.0-alpha1
+
+The first public release, for testers. Built on deskHPSDR (as of 18 December 2026) and WDSP 2.20.
+
+Marked *(not on the air yet)*: built, tested on a PC or a simulated radio, still to be tried on a real one.
+
+### Screen and tuning
+
+- 3D or 2D spectrum over a waterfall, drawn by the phone's graphics chip. Six 3D looks, eight waterfall colours, pictures behind the 2D spectrum
+- Tuning by touch: drag, flick, pinch to zoom, tap a signal, drag the filter's edges, type a frequency. Step arrows for small moves
+- S-meter, peak labels, a band plan bar for the three IARU regions
+- Two VFOs, band stacks, memories, RIT, XIT, split
+- A bottom row of buttons you can arrange yourself
+
+### Receive
+
+- LSB, USB, CW, AM, SAM, FM, digital
+- deskHPSDR's noise reduction (NR, NR2, NR3, NR4, NNR), noise blankers, automatic notch, notches you place on the spectrum, squelch, AGC, equalizer, audio peak filter for CW
+- Sound on the HL2+ speaker, the phone or Bluetooth headphones, also with the screen off
+
+### Transmit
+
+- SSB voice from the phone's microphone or a Bluetooth headset, TUNE, TX meter, time limit
+- Microphone jack of the HL2+ *(not on the air yet)*
+- Speech processor, CFC, TX equalizer, VOX, noise gate, monitor *(not on the air yet)*
+- PureSignal with AmpView and automatic attenuation
+- CW with a paddle on the HL2+. It keys the radio; most of its settings are still to be checked
+- Transmit is off until you switch it on, and out of band it refuses
+
+### Digital voice
+
+- RADE V1 and V2 (FreeDV) as modes *(not on the air yet)*
+
+### Apps
+
+- FT8, FT4, FT2 with an automatic sequence, a list, and a world map. FT8 receive compared with WSJT-X on a live band; the rest *(not on the air yet)*
+- JS8 with chat, inbox, heartbeats, APRS and the map *(not on the air yet)*
+- PSK31, RTTY, Olivia, JTTY, WSPR, SSTV *(not on the air yet)*
+- WeFax, NAVTEX, DSC and a CW reader, receive only
+- Log with map, ADIF in and out, upload to QRZ.com
+- Channels, a recorder, and a card for a web page of your own
+- A mode finder that names digital signals on the waterfall
+
+### Radio and station
+
+- HL2+ companion board, HL2 IO board, N2ADR filter board
+- DX cluster and Reverse Beacon Network calls on the spectrum
+- CAT, TCI, open collector outputs *(tested on a simulated radio)*
+- MIDI controllers and transverters *(never tried with a real one, testers wanted)*
+
+### Remote
+
+- A server for a Linux PC beside the radio: controls, waterfall, sound and voice transmit, over home WiFi or Tailscale
+- Pairing by scanning a code
+- A settings page on the PC, with receive only, highest drive and a time limit
+- Goes back to receive within a second when the phone is gone
+- PureSignal in Remote, when the radio is wired to the PC
+
+### Not in it
+
+- A second receiver, portrait screen, voice keyer, CW from the phone in Remote, Protocol 2 radios

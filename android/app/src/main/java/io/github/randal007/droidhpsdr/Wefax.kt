@@ -152,7 +152,7 @@ internal object Wefax {
         val f = File(dir, MINE)
         try {
             if (uri == null) f.delete() else {
-                val b = (app.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readNBytes(4_000_000) }
+                val b = (app.contentResolver.openInputStream(uri) ?: throw IOException("no file")).use { i -> i.readUpTo(4_000_000) }
                 val l = WefaxText.stations(b.toString(Charsets.UTF_8))
                 if (l.isEmpty()) { main.post { say("No stations in that file") }; return@execute }
                 dir.mkdirs()

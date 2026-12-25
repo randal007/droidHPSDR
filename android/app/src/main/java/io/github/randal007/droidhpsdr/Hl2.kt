@@ -209,7 +209,7 @@ internal fun SdrDeviceSheet(st: Status, openSetup: () -> Unit) {
             Label("HL2+ AUDIO CODEC")
             Seg(listOf("HL2+ (AK4951)", "None"), if (codec) 0 else 1, h = 30) { Hl2.setCodec(it == 0) }
             val delayMs by Radio.rowDelayMs.collectAsState()
-            Setting("Tuning delay trim (test): 0 = automatic", delayMs.toDouble(), -100f..200f, 5.0,
+            Setting("Tuning delay trim: 0 = automatic", delayMs.toDouble(), -100f..200f, 5.0,
                 { if (it == 0.0) "auto" else "%+.0f ms".format(it) }) { Radio.setRowDelay(it.toInt()) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -239,7 +239,7 @@ private fun IoStatus(st: Status, io: IoInfo, force: Boolean) {
     val live = st.phase == Phase.RUNNING
     val (dot, text, sub) = when {
         !live -> Triple(Dim, "Start the radio to detect it", "")
-        io.pico -> Triple(Grn, "Pico found", "IO board controller (your XPA125B firmware)")
+        io.pico -> Triple(Grn, "Pico found", "IO board controller")
         io.iob && force -> Triple(Amb, "Forced on", "detection skipped")
         io.iob -> Triple(Grn, "N2ADR IO board found", "")
         else -> Triple(Red, "No IO board found", "try Force IO board")
@@ -368,7 +368,7 @@ internal fun AntSheet() {
         Text("Start the radio first: the antennas are deskHPSDR's band settings.", color = Dim, fontSize = 12.sp)
         return
     }
-    Text("Your IO board switches receive to its separate RX input on the bands set to \"RX in\". TX antenna comes with M7.",
+    Text("Your IO board switches receive to its separate RX input on the bands set to \"RX in\".",
         color = Dim, fontSize = 11.sp)
     val hf = remember(live) { Radio.bands().filter { it.index in 2..13 || it.index >= Radio.XVTR0 } }
     var ants by remember(live) { mutableStateOf(hf.associate { it.index to engine.bandRxAnt(it.index) }) }

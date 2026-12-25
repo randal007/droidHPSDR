@@ -726,7 +726,7 @@ internal fun TxSheet() {
     val v by Tx.v.collectAsState()
     val enabled by Tx.enabled.collectAsState()
     SheetTitle("TX")
-    Text("deskHPSDR's TX menu · step 1 (voice, drive, TUNE)", color = Dim, fontSize = 11.sp)
+    Text("deskHPSDR's TX menu", color = Dim, fontSize = 11.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label("TRANSMIT")

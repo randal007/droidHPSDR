@@ -20,10 +20,13 @@ body:
     id: setup
     attributes:
       label: Setup
-      description: "Filled in by the app: app version, phone, Android, Direct or Remote, link."
+      description: "Version (☰ → About), phone, Android version, Direct (cable or WiFi) or Remote, and which boards the HL2 has."
+      placeholder: "1.0-alpha1, Galaxy S26 Ultra, Android 17, Direct by cable, HL2+ and N2ADR filter board"
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
       label: Log (the end of it)
-      description: Filled in by the app. Please also attach the full log file it saved (tap the paperclip, or drop the file here).
+      description: "If you have one. The app writes it for you: ☰ → Report bug / idea. This is public, so look for anything private first."
       render: text

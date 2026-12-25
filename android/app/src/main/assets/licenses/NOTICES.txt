@@ -1,0 +1,43 @@
+The app as a whole: GNU General Public License, version 3 or later (GPL 3). It comes without any warranty.
+Its source code, with the scripts that build it: https://github.com/randal007/droidHPSDR
+
+THE RADIO
+
+deskHPSDR: Heiko Amft DL1BZ and others. GPL 3 or later. https://git.bzsax.de/dl1bz/deskhpsdr
+piHPSDR, which deskHPSDR comes from: John Melton G0ORX/N6LYT, Christoph van Wüllen DL1YCF and others. GPL 3 or later.
+WDSP 2.20: Copyright (C) Warren Pratt NR0V. GPL 2 or later.
+
+DIGITAL MODES
+
+FT8, FT4, FT2: the decoders of WSJT-X, (C) Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and others, FT8 put into C by the qmx-panadapter project. GPL 3. https://github.com/SteffenLav/qmx-panadapter
+ft8_lib: Copyright (c) 2018 Kārlis Goba. MIT.
+KISS FFT: Copyright (c) 2003-2010 Mark Borgerding. BSD 3-Clause.
+JS8: js8core from JS8Call-improved's Android port, after JS8Call by Jordan Sherer KN4CRD. GPL 3. https://github.com/JS8Call-improved/Android-port
+From OpenX6100, https://github.com/OpenX6100/x6100_gui: the JS8 engine, the map code, the band plan (Copyright (c) 2026 Randal Warren VE7NHW); JTTY, PSK31, RTTY, Olivia, WSPR (Copyright (c) 2026 Kris SP2KMO); SSTV, WeFax, their networks, and what a DSC call says (Copyright (c) 2026 Hany El Imam 1KO125). LGPL 2.1 or later; JTTY, Olivia, WSPR and parts of JS8 GPL 3 or later.
+WSPR messages: WSJT-X 2.7.0's wsprd, Joe Taylor K1JT, Steven Franke K9AN. GPL 3 or later.
+RADE: freedv/rade_c, the FreeDV project, with Opus inside. BSD 2-Clause. https://github.com/freedv/rade_c
+The callsign in RADE V2: freedv-backend, Mooneer Salem. BSD 2-Clause. https://github.com/freedv/freedv-backend
+CW networks: DeepCW, Copyright (c) 2026 e04, MIT, https://github.com/e04/deepcw-engine; Modern CW Decoder by SP9EPS, Apache License 2.0, https://github.com/SP9EPS/modern-cw-decoder
+RSID codes, from fldigi: Copyright (C) 2008-2012 Dave Freese W1HKJ, 2009-2012 Stelios Bounanos M0GLD, 2012 John Douyere VK2ETA. GPL 3 or later.
+
+LIBRARIES
+
+FFTW 3.3.11: Copyright (c) 2003, 2007-14 Matteo Frigo; Copyright (c) 2003, 2007-14 Massachusetts Institute of Technology. GPL 2 or later. https://www.fftw.org
+Opus 1.6.1: Xiph.Org, Skype and others. BSD 3-Clause. https://opus-codec.org
+RNNoise: Jean-Marc Valin, Mozilla, Xiph.Org and others; Heiko Amft's copy. BSD 3-Clause. https://git.bzsax.de/dl1bz/rnnoise
+libspecbleach: Copyright 2022 Luciano Dato and others; Heiko Amft's copy. LGPL 2.1 or later. https://git.bzsax.de/dl1bz/libspecbleach
+libwebsockets: Copyright (C) 2010 - 2020 Andy Green. MIT, its SHA-1 BSD 3-Clause. https://libwebsockets.org
+Eigen 3.4: MPL 2.0, parts BSD 3-Clause. https://eigen.tuxfamily.org
+CRC++: Copyright (c) 2022-2025 Daniel Bahr. BSD 3-Clause. https://github.com/d-bahr/CRCpp
+AndroidX, Jetpack Compose, Kotlin and its coroutines: the Android Open Source Project, Google, JetBrains. Apache License 2.0.
+LLVM's libc++: Apache License 2.0 with LLVM exceptions.
+Google's code scanner and the Play services parts it needs: Google's, not free software. ML Kit Terms of Service, https://developers.google.com/ml-kit/terms
+
+DATA AND PICTURES
+
+The country file: Copyright (c) 1994- Jim Reisert AD1C. MIT. https://www.country-files.com
+The map: NASA's Earth Observatory and Natural Earth, public domain.
+Names of ships and coast stations: https://github.com/TheMurusTeam/dsc_db, Hany El Imam 1KO125, GPL 3 or later. From FCC ULS and NOAA Marine Cadastre AIS; Wikidata (CC0); "Historical AIS data taken from the Danish AIS system under the Danish Emergency Management Agency."; "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY"; the ITU's coast station list from SDRangel, Copyright (C) 2024 Jon Beniston M7RCE, GPL 3.
+Where coast stations are: GeoNames, https://www.geonames.org, CC BY 4.0, and by hand.
+Background pictures: NASA. Cosmic Cliffs: NASA, ESA, CSA, STScI, CC BY 4.0, resized. NASA does not endorse this app.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

@@ -6,6 +6,13 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The release key: ~/.config/droidhpsdr-release/release.jks, its password in the file "pass" beside it, or from the environment
+// (DROIDHPSDR_KEYSTORE, DROIDHPSDR_KEYSTORE_PASSWORD, DROIDHPSDR_KEY_ALIAS). Never in the repository. Without it a release build
+// is signed with the debug key, so anyone can build one.
+fun env(name: String): String? = providers.environmentVariable(name).orNull?.takeIf { it.isNotEmpty() }
+val releaseKeyDir = File(System.getProperty("user.home"), ".config/droidhpsdr-release")
+val releaseKey = env("DROIDHPSDR_KEYSTORE")?.let { File(it) } ?: File(releaseKeyDir, "release.jks").takeIf { it.isFile }
+
 android {
     namespace = "io.github.randal007.droidhpsdr"
     compileSdk {
@@ -17,8 +24,8 @@ android {
         applicationId = "io.github.randal007.droidhpsdr"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.3.0-m3"
+        versionCode = 2
+        versionName = "1.0-alpha1"
         // the commit, for bug reports (Report.kt)
         val git = providers.exec { commandLine("git", "rev-parse", "--short=8", "HEAD"); isIgnoreExitValue = true }
             .standardOutput.asText.get().trim().ifEmpty { "?" }
@@ -37,10 +44,23 @@ android {
             version = "4.1.2"
         }
     }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            val pass = env("DROIDHPSDR_KEYSTORE_PASSWORD") ?: File(releaseKeyDir, "pass").takeIf { it.isFile }?.readText()?.trim()
+            storeFile = releaseKey
+            storePassword = pass
+            keyAlias = env("DROIDHPSDR_KEY_ALIAS") ?: "droidhpsdr"
+            keyPassword = pass
+            enableV2Signing = true
+            enableV3Signing = true   // allows a new key later
+        }
+    }
+    dependenciesInfo { includeInApk = false }   // a list of libraries only Google can read
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            isDebuggable = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

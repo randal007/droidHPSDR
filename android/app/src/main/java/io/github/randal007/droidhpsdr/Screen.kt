@@ -119,7 +119,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS, LOG, LOGBOOK }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, LICENCES, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS, LOG, LOGBOOK }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -1085,7 +1085,8 @@ private fun SheetHost(
                 Sheet.SDR -> SdrDeviceSheet(st) { open(Sheet.HL2SETUP) }
                 Sheet.HL2SETUP -> Hl2SetupSheet(st, onStart, onStop)
                 Sheet.DISCOVERY -> DiscoverySheet(st, onStart, onStop, close)
-                Sheet.ABOUT -> AboutSheet()
+                Sheet.ABOUT -> AboutSheet { open(Sheet.LICENCES) }
+                Sheet.LICENCES -> LicencesSheet { open(Sheet.ABOUT) }
                 Sheet.REPORT -> ReportSheet(close)
                 Sheet.DSP -> DspSheet(st)
                 Sheet.RX -> RxSheet(st)
@@ -1389,8 +1390,7 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                         MenuButton("About", Modifier.weight(1f)) { open(Sheet.ABOUT) }
                         MenuButton("Report bug / idea", Modifier.weight(1.4f), color = Amb) { open(Sheet.REPORT) }
                     }
-                    Text("Transmit: M7 step 1 (voice, drive, TUNE)", color = Dim, fontSize = 10.sp,
-                        modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1412,7 +1412,7 @@ private fun MenuButton(label: String, modifier: Modifier, later: String? = null,
     }
 }
 
-private val WIDE_SHEETS = setOf(Sheet.DISCOVERY, Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS, Sheet.REPORT)
+private val WIDE_SHEETS = setOf(Sheet.DISCOVERY, Sheet.DISPLAY, Sheet.SCREEN, Sheet.SDR, Sheet.HL2SETUP, Sheet.ANT, Sheet.TX, Sheet.PA, Sheet.CAT, Sheet.TCI, Sheet.MIDI, Sheet.OC, Sheet.XVTR, Sheet.SPOTS, Sheet.REPORT, Sheet.LICENCES)
 
 /** deskHPSDR's Discovery: where the radio is, start/stop, and the demo band. */
 @Composable
@@ -1448,9 +1448,25 @@ private fun DiscoverySheet(st: Status, onStart: () -> Unit, onStop: () -> Unit, 
     }
 }
 
+/** Whose work is inside and under what terms: the texts in assets/licenses. */
+@Composable
+private fun LicencesSheet(back: () -> Unit) {
+    val ctx = LocalContext.current
+    val texts = listOf("Whose work" to "NOTICES", "GPL 3" to "GPL-3", "GPL 2" to "GPL-2", "LGPL 2.1" to "LGPL-2.1", "Apache 2.0" to "Apache-2.0",
+        "MPL 2.0" to "MPL-2.0", "MIT and BSD" to "MIT-BSD")
+    var shown by remember { mutableStateOf(texts[0]) }
+    val text = remember(shown) { runCatching { ctx.assets.open("licenses/${shown.second}.txt").use { it.readBytes().decodeToString() } }.getOrDefault("?") }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        SheetTitle("Licences")
+        SmallButton("Back") { back() }
+    }
+    GridButtons(texts.map { it.first }, shown.first, 4) { shown = texts[it] }
+    Text(text, color = Dim, fontSize = 11.sp)
+}
+
 /** deskHPSDR's About. */
 @Composable
-private fun AboutSheet() {
+private fun AboutSheet(licences: () -> Unit) {
     val ctx = LocalContext.current
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
     SheetTitle("About DroidHPSDR")
@@ -1461,7 +1477,20 @@ private fun AboutSheet() {
             "DSP: WDSP by Warren Pratt NR0V. GPLv3.",
         color = Dim, fontSize = 12.sp,
     )
-    Text("github.com/randal007/droidHPSDR", color = Acc, fontSize = 12.sp)
+    Text(
+        "Free software under the GNU General Public License, version 3 or later, without any warranty. The source code:",
+        color = Dim, fontSize = 12.sp,
+    )
+    Text("github.com/randal007/droidHPSDR", color = Acc, fontSize = 12.sp,
+        modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Report.REPO))) } })
+    SmallButton("Licences") { licences() }
+    Text(
+        "Libraries: FFTW by Matteo Frigo and Steven G. Johnson (MIT), GPL 2 or later; RNNoise by Jean-Marc Valin (NR3), BSD 3-Clause; libspecbleach by " +
+            "Luciano Dato (NR4), LGPL 2.1; both as changed by Heiko Amft DL1BZ. libwebsockets by Andy Green, MIT; Opus by Xiph.Org, BSD 3-Clause; Eigen, MPL 2.0; " +
+            "CRC++ by Daniel Bahr, BSD 3-Clause; Jetpack Compose, AndroidX and Kotlin by Google and JetBrains, Apache License 2.0; Google's code scanner, ML Kit Terms of Service.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text("The band plan: OpenX6100's by Randal Warren VE7NHW, LGPL 2.1, after the IARU's.", color = Dim, fontSize = 10.5.sp)
     Text(
         "The apps' map: the Earth by day and by night from NASA's Earth Observatory (Blue Marble, Black Marble); relief, land " +
             "and borders from Natural Earth (public domain); countries from AD1C's cty.dat (country-files.com, MIT); map code " +

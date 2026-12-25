@@ -1,0 +1,38 @@
+/* The printed look of docs/GUIDE.md and docs/MANUAL.md (make-pdf.sh). */
+@page { size: A4; margin: 15mm 17mm 16mm;
+  @bottom-left { content: "droidHPSDR 1.0-alpha1"; font: 8.5pt Roboto, "DejaVu Sans", sans-serif; color: #7a8494; }
+  @bottom-right { content: counter(page); font: 8.5pt Roboto, "DejaVu Sans", sans-serif; color: #7a8494; } }
+@page :first { @bottom-left { content: "" } @bottom-right { content: "" } }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10.5pt/1.5 Roboto, "Noto Sans", "DejaVu Sans", sans-serif; color: #1c2430; margin: 0; }
+h1 { font-size: 27pt; line-height: 1.15; margin: 0 0 1mm; color: #0b1d33; }
+h1 + p { color: #5c6878; margin: 0 0 6mm; }
+h2 { font-size: 17pt; line-height: 1.2; margin: 7mm 0 3mm; padding-bottom: 1.5mm; border-bottom: 1.5pt solid #d39a2e; color: #0b1d33; }
+h3 { font-size: 12.5pt; margin: 6mm 0 1.5mm; color: #17608a; }
+h2, h3 { break-after: avoid; }
+p { margin: 0 0 2.6mm; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; }
+li { margin-bottom: 1mm; break-inside: avoid; }
+a { color: #17608a; text-decoration: none; }
+figure { margin: 3mm 0 4.5mm; break-inside: avoid; }
+figure img { width: 100%; display: block; border-radius: 2.5mm; }
+.guide figure img { width: 92%; }
+.manual figure img { width: 88%; }
+figcaption { font-size: 9pt; color: #5c6878; margin-top: 1.5mm; }
+p:has(+ figure) { break-after: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4.5mm; font-size: 9.6pt; line-height: 1.4; }
+th { text-align: left; background: #0b1d33; color: #fff; padding: 1.6mm 2.4mm; }
+td { padding: 1.5mm 2.4mm; border-bottom: .5pt solid #d5dbe4; vertical-align: top; }
+tr { break-inside: avoid; }
+table:not(:has(tbody tr:nth-child(9))) { break-inside: avoid; }   /* short ones stay whole */
+p:has(+ table), h2 + p:has(+ h3) { break-after: avoid; }
+thead { display: table-header-group; }
+tr:nth-child(even) td { background: #f5f7fa; }
+blockquote { margin: 3mm 0 4mm; padding: 2.5mm 4mm; background: #fff4dd; border-left: 2.5pt solid #d39a2e; break-inside: avoid; }
+blockquote p { margin: 0; }
+code { font: 9.2pt "Roboto Mono", "JetBrainsMono Nerd Font", "DejaVu Sans Mono", monospace; background: #eef1f6; padding: .2mm 1mm; border-radius: 1mm; }
+pre { background: #eef1f6; padding: 2.5mm 3.5mm; border-radius: 1.5mm; white-space: pre-wrap; break-inside: avoid; }
+pre code { padding: 0; background: none; }
+/* the manual's contents: two columns on the first page, and the first chapter on a new one */
+.manual #contents + ol { columns: 2; column-gap: 8mm; padding-left: 7mm; }
+.manual #contents { margin-top: 5mm; }

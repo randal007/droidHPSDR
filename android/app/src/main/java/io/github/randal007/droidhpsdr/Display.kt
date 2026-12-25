@@ -325,7 +325,7 @@ private fun InfoTab() {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Toggle("Radio and address", radio, Modifier.weight(1f), enabled = show) { Disp.set(Disp.infoRadio, it) }
-        Toggle("Solar data", false, Modifier.weight(1f), enabled = false, sub = "M8") {}
+        Toggle("Solar data", false, Modifier.weight(1f), enabled = false, sub = "not built yet") {}
     }
 }
 

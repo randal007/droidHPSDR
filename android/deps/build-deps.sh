@@ -43,6 +43,7 @@ AR="$TC/bin/llvm-ar"
 RANLIB="$TC/bin/llvm-ranlib"
 STRIP="$TC/bin/llvm-strip"
 JOBS="$(nproc)"
+MAP="-ffile-prefix-map=$REPO/="   # no folders of this PC in the libraries (__FILE__)
 
 [[ -x "$CC" ]] || { echo "NDK compiler not found: $CC" >&2; exit 1; }
 mkdir -p "$SRC" "$OUT"
@@ -68,7 +69,7 @@ build_fftw() {
     mkdir -p "$SRC/fftw-build-$prec"
     (
       cd "$SRC/fftw-build-$prec"
-      CC="$CC" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" CFLAGS="-O3 -fPIC" \
+      CC="$CC" AR="$AR" RANLIB="$RANLIB" STRIP="$STRIP" CFLAGS="-O3 -fPIC $MAP" \
         "$SRC/fftw-$FFTW_VERSION/configure" --host=$TRIPLE \
         --disable-shared --enable-static --disable-fortran --with-pic \
         "${extra[@]}" --prefix="$OUT/fftw-$prec" >configure.log
@@ -164,7 +165,7 @@ build_opus() {
   [[ -d "$SRC/opus-$OPUS_VERSION" ]] || tar -xzf "$tarball" -C "$SRC"
   log "opus $OPUS_VERSION"
   rm -rf "$SRC/opus-build" "$OUT/opus"
-  cmake -S "$SRC/opus-$OPUS_VERSION" -B "$SRC/opus-build" -G Ninja \
+  cmake -S "$SRC/opus-$OPUS_VERSION" -B "$SRC/opus-build" -G Ninja -DCMAKE_C_FLAGS="$MAP" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBUILD_SHARED_LIBS=OFF \
     -DOPUS_BUILD_TESTING=OFF -DOPUS_BUILD_PROGRAMS=OFF -DCMAKE_INSTALL_PREFIX="$OUT/opus" >"$SRC/opus-cmake.log"
@@ -187,7 +188,7 @@ build_wdsp() {
   [[ -n "$sources" ]] || { echo "could not read SOURCES from $WDSP_DIR/Makefile" >&2; exit 1; }
   # Same flags as wdsp-2.20/Makefile, minus -mcpu=native (that is the build host).
   export CC OBJ="$obj" WDSP_DIR
-  export WDSP_CFLAGS="-O2 -std=gnu11 -fPIC -fno-strict-aliasing -pthread -D_GNU_SOURCE \
+  export WDSP_CFLAGS="$MAP -O2 -std=gnu11 -fPIC -fno-strict-aliasing -pthread -D_GNU_SOURCE \
 -Wno-parentheses -Wcast-align -I$WDSP_DIR -I$OUT/wdsp-libs/include \
 -I$OUT/fftw-double/include"
   # shellcheck disable=SC2016

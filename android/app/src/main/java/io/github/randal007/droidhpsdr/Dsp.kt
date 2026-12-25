@@ -303,7 +303,7 @@ private fun SettingsPage(which: String, d: DoubleArray, mode: Int, back: () -> U
                             Setting("Whitening", d[Dsp.NR4_WHITENING], 0f..100f, 1.0, { "%.0f %%".format(it) }) { Radio.setDsp(Dsp.NR4_WHITENING, it) }
                         }
                         "NNR" -> {
-                            Label("Model (built into WDSP 2.11)")
+                            Label("Model (built into WDSP)")
                             Seg(listOf("Standard", "Premium"), i(d, Dsp.NNR_MODEL), h = 30) { Radio.setDsp(Dsp.NNR_MODEL, it.toDouble()) }
                         }
                     }

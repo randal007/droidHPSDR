@@ -83,7 +83,7 @@ internal fun AnalogMeter(dbm: Double, modifier: Modifier, onHold: () -> Unit) {
     }
 }
 
-/** deskHPSDR's Meter menu: meter type and the S-meter reading (TX ALC comes with M7). */
+/** deskHPSDR's Meter menu: meter type and the S-meter reading. */
 @Composable
 internal fun MeterSheet() {
     val d by Radio.dsp.collectAsState()
@@ -95,7 +95,7 @@ internal fun MeterSheet() {
     Seg(listOf("Peak", "Average"), if (d[Dsp.SMETER_PEAK] != 0.0) 0 else 1) {
         Radio.setDsp(Dsp.SMETER_PEAK, if (it == 0) 1.0 else 0.0)
     }
-    Text("Hold the meter to open this. TX ALC reading comes with transmit (M7).", color = Dim, fontSize = 10.5.sp)
+    Text("Hold the meter to open this.", color = Dim, fontSize = 10.5.sp)
 }
 
 /** The rest of deskHPSDR's AGC menu, under the AGC modes. */
