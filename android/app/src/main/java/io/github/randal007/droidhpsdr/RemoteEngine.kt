@@ -643,8 +643,8 @@ class RemoteEngine private constructor(
         }
     }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)
-    /** AmpView (PureSignal in Remote): the server's frame, all its dots (link 17; link.c ps_disp_text() says how it's
-     *  packed: about 49 KB), fetched off the screen's thread while AmpView asks. Four a second, but one at a time and
+    /** AmpView (PureSignal in Remote): the server's frame, all its dots (link 17; server/ps_frame.c says how it's
+     *  packed: about 49 KB), fetched off the screen's thread while AmpView asks. Four a second on the air, but one at a time and
      *  never more than a third of the time under way: on a slow link they get rarer and the rest of it stays quick. */
     @Volatile private var psd: FloatArray? = null
     @Volatile private var psdNext = 0L
@@ -653,10 +653,11 @@ class RemoteEngine private constructor(
         if (nowMs() >= psdNext && psdBusy.compareAndSet(false, true)) {
             Thread({
                 val asked = nowMs()
+                val every = if ((tx?.getOrNull(Tx.ON_AIR) ?: 0.0) != 0.0) 250 else 1000   // in receive nothing in it changes
                 // the answer, or the link gone: the server answers every call in order, and a waited-for answer is never
                 // pruned from done (code review), so waiting can't strand one
                 try { psd = PsD.unpack(answer(send("psDisp"), 60_000)) }
-                finally { psdNext = maxOf(asked + 250, nowMs() + 2 * (nowMs() - asked)); psdBusy.set(false) }
+                finally { psdNext = maxOf(asked + every, nowMs() + 2 * (nowMs() - asked)); psdBusy.set(false) }
             }, "psDisp").start()
         }
         val d = psd ?: return 0

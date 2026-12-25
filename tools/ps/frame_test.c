@@ -11,6 +11,7 @@ static char res[64 * 1024];   /* as link.c's */
 static void fill(int ns, int cp) {   /* the same sums as PsFrameTest.kt's */
   memset(d, 0, sizeof d); d[0] = ns; d[1] = cp; d[2] = -12.5f;
   for (int i = 0; i < ns; i++) { float x = (float)i / ns; d[PSD_X + i] = x; d[PSD_YM + i] = 1.5f - x; d[PSD_YC + i] = x - .5f; d[PSD_YS + i] = -x; }
+  if (ns > 3) d[PSD_YM + 3] = 90000;   /* a sample with hardly any feedback */
   for (int i = 0; i < cp; i++) { float x = (float)i / cp; d[PSD_XM_COR + i] = x; d[PSD_YM_COR + i] = 1 + x; d[PSD_XA_COR + i] = x; d[PSD_YA_COR + i] = 170 * x - 90; }
 }
 int main(int c, char **v) {

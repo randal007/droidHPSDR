@@ -85,6 +85,9 @@ internal object PsD {
                 k += 2
             }
         }
+        // these two came times their x, as they're drawn
+        for (i in 0 until ns) o[YM + i] = if (o[X + i] != 0f) o[YM + i] / o[X + i] else 0f
+        for (i in 0 until cp) o[YM_COR + i] = if (o[XM_COR + i] != 0f) o[YM_COR + i] / o[XM_COR + i] else 0f
         return o
     }
 }

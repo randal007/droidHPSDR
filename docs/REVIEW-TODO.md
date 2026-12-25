@@ -208,3 +208,5 @@ If it bites: skip a wide signal only when the group's stations were heard betwee
   WDSP's shift changes at once but the radio's samples follow up to 45 ms later: a short blip of another frequency is possible. If it
   is heard: change the shift that much later, or mute for it (radio_core.c `hold_centre`).
 - CAT's `ZZCN;` (is CTUN on?) answers 1 while the centre is held, though the user has it off; setting it works.
+- AmpView in Remote on a slow link (about 1 Mbit/s): each picture holds up the status lines for its 0.4 s, and the main screen's
+  "server" line counts that as hold-ups. The dots stay whole; if it bothers: a smaller frame when the last one took long.

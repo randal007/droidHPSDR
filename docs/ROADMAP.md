@@ -156,7 +156,7 @@ now, waiting for his checks.
     after that. Tip: start 20 m near -9 dB or run Two Tone first. The server allows PS when discovery found the HL2 on
     a wired interface (sysfs: Ethernet type, not WiFi/tun/TAP; REVIEW-TODO 25 for what it doesn't look into) and
     says so in its log ("PureSignal: allowed/locked"); its "net" LINK_OK tells the phone's drawer; AmpView comes by
-    psDisp about once a second (256 points). Randal's HL2: USB Ethernet adapter on the PC = wired. Radio test, as
+    psDisp about once a second (256 points; whole since 2026-12-24, link 17). Randal's HL2: USB Ethernet adapter on the PC = wired. Radio test, as
     M7 step 4. Review rounds 1-2 done; round 3 skipped (Randal asked; radio test first, then nothing to fix).
   - **In Remote every setting tied to the server shows the server's value; what can't work there is greyed.** No
     "copy my settings to the server" button. **Found not coupled yet:** the CAT and TCI sheets (they show and save the
