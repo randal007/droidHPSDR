@@ -15,7 +15,7 @@ VARA (any of its control frames, 500 or 2300 Hz; 2750 reads as 2300), Hell, MFSK
 heard there). **On recordings of real signals:** VARA in weak ones too, RADE V1 and V2, and on the 20 m phone band of the demo recording a true SSTV station (Scottie 2) and nothing else in 150 s; two made-up hours of noise,
 carriers and Morse: nothing. Real speech did look like Olivia and DominoEX now and then: those two must be heard twice. Weak spots: Morse in deep fading; Olivia 64/2000 in fading. 384 kHz with 40 signals takes 43 % of one
 core of this PC. All made-up bands and recordings so far: **the real band is next.**
-**Installed: nothing of it yet.** Randal said yes to the install (2026-12-24), then the phone was out of reach; app and server must go together (link 16).
+**Installed 2026-12-24 17:35** (app + server 123999b3, link 16): starts, connects over Remote, receives, no crash. **Next:** Randal's look on a live band.
 **Code review:** rounds 1 and 2 of the first part (`259f1a06..ef271457`), rounds 1 and 2 of the new modes (up to `9b9df0ce`), everything important fixed (REVIEW-TODO.md 29). Not reviewed: `ef271457..09744747` (the first part's last fixes) and the commit after `9b9df0ce`.
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
