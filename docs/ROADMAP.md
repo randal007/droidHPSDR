@@ -15,7 +15,7 @@ VARA (any of its control frames, 500 or 2300 Hz; 2750 reads as 2300), Hell, MFSK
 heard there). **On recordings of real signals:** VARA in weak ones too, RADE V1 and V2, and on the 20 m phone band of the demo recording a true SSTV station (Scottie 2) and nothing else in 150 s; two made-up hours of noise,
 carriers and Morse: nothing. Real speech did look like Olivia and DominoEX now and then: those two must be heard twice. Weak spots: Morse in deep fading; Olivia 64/2000 in fading. 384 kHz with 40 signals takes 43 % of one
 core of this PC. All made-up bands and recordings so far: **the real band is next.**
-**Installed 2026-12-24 17:35** (app + server 123999b3, link 16): starts, connects over Remote, receives, no crash. **Next:** Randal's look on a live band.
+**Installed 2026-12-24 19:37** (app + server a9d18799, **link 17**; before it 123999b3 at 17:35): starts, connects over Remote, receives, no crash. The next review starts after ed4995d7 (its fixes, 271b0c75, aren't reviewed). **Next:** scrolling in SSB and CW (any click? REVIEW-TODO.md 30), FT8 with your own signal in the waterfall, AmpView in Remote; and Randal's look on a live band.
 **Code review:** rounds 1 and 2 of the first part (`259f1a06..ef271457`), rounds 1 and 2 of the new modes (up to `9b9df0ce`), everything important fixed (REVIEW-TODO.md 29). Not reviewed: `ef271457..09744747` (the first part's last fixes) and the commit after `9b9df0ce`.
 **Then, his first look (2026-12-24 evening):** the black strip gone, names as bubbles on the waterfall; in a crowd they go into rows (4 at most), the top one first, like the spots.
 **The smear while scrolling, once more** (Randal: "think really hard"): it was the radio's centre moving inside the samples of a row, not the row's label. Now the centre stays still while tuning (CLAUDE.md, "While tuning the
@@ -26,7 +26,7 @@ Review round 1 of it: everything important fixed (knob and CAT steps, CTUN by CA
 waterfall while transmitting**, in every app that sends (app_tx.c `show()`: the very samples that go out, drawn 40 dB over the noise heard before).
 "CQ only" beside Log keeps only the CQs in Band activity (what's sent to you stays in Your frequency). Review round 2 (of 627c8156) is fixed: the notch follows RIT, mode and a program's first step, the Andromeda knob's
 big steps, the order of CTUN and its frequency for the TX thread. **AmpView in Remote is whole** (Randal: fewer dots than in Direct): all 4096 samples and 512 correction points instead of 256 each, up to 4 a second instead of 1, rarer by itself on a slow link (server/ps_frame.c, link 17).
-One review over these, round 2's fixes and "CQ only" (Randal agreed), then **install app and server together** (link 17); to see on the radio: AmpView in Remote with PureSignal on.
+One review over these, round 2's fixes and "CQ only" (Randal agreed): fixed, all installed 19:37; to see on the radio: AmpView in Remote with PureSignal on.
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2
