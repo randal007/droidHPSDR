@@ -118,6 +118,9 @@ class SpotFeedTest {
         assertEquals(SpotTune(7_150_000, Modes.LSB), m(7_150_000, "loud", SegKind.PHONE))
         assertEquals(SpotTune(7_150_000, Modes.LSB), m(7_150_000, "loud", SegKind.ALL))
         assertEquals(SpotTune(52_020_000, Modes.FM), m(52_020_000, "", SegKind.FM))
+        assertEquals(SpotTune(7_074_000, Modes.DIGU), m(7_075_500, "", SegKind.ALL))
+        assertEquals(SpotTune(7_077_000, Modes.LSB), m(7_077_000, "", SegKind.ALL))
+        assertEquals(SpotTune(7_075_500, Modes.LSB), m(7_075_500, "SSB", SegKind.ALL))
         // the band bar's words (IARU's plans): FT8 on 40 m is in "All modes", and no section overlaps the next
         for ((hz, want) in listOf(7_030_000L to "CW", 7_045_000L to "Digital", 7_074_000L to "All modes", 7_200_000L to "All modes", 14_074_000L to "Digital", 14_200_000L to "All modes", 29_600_000L to "FM", 50_110_000L to "SSB", 50_313_000L to "Digital"))
             assertEquals(want, BandPlan.segmentAt(2, hz)?.kind?.label)

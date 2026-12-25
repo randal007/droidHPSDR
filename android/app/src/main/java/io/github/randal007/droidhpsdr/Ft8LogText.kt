@@ -66,9 +66,11 @@ internal object Adif {
     fun qrz(q: Qso): Char = if (q.extra.isEmpty()) ' ' else MARK.find(q.extra)?.groupValues?.get(1)?.get(0) ?: ' '
     fun withQrz(q: Qso, status: Char, day: java.time.LocalDate? = null): Qso = q.copy(extra = q.extra.replace(QRZ, "") +
         (if (status == ' ') "" else "<QRZCOM_QSO_UPLOAD_STATUS:1>$status ") + (day?.let { "<QRZCOM_QSO_UPLOAD_DATE:8>${DAY.format(it)} " } ?: ""))
-    /** VE7XYZ/P, W7/VE7XYZ, KH6/W1A: the callsign, the last part that is one (a digit and letters at its end). */
+    /** VE7XYZ/P, W7/VE7XYZ, KH6/W1A, K1ABC/9A, VP2E/K1AB: the callsign, the part that ends in a digit and letters; of two (VP2E), the one with
+     *  more letters there. */
     private val CALL = Regex("[A-Z0-9]*[0-9][A-Z]+")
-    private fun base(c: String) = c.uppercase().split('/').let { p -> p.lastOrNull { CALL.matches(it) } ?: p.maxByOrNull { it.length } ?: c }
+    private fun base(c: String) = c.uppercase().split('/').let { p ->
+        p.filter { it.length > 2 && CALL.matches(it) }.reversed().maxByOrNull { x -> x.takeLastWhile { it.isLetter() }.length } ?: p.maxByOrNull { it.length } ?: c }
     private val SAID = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
     /** For the box a contact is written in: "worked before: 20 m SSB, 12 Mar 2026 · John", the last time of [l]; "" = never. */
     fun before(l: List<Qso>, call: String, now: Long): String {

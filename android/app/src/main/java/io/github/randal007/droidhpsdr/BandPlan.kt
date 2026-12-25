@@ -2,7 +2,8 @@
 //
 // The amateur band plans for the band bar, ported from the X6100 band bar
 // (OpenX6100 src/band_plan.c, Copyright (c) 2026 Randal Warren VE7NHW,
-// LGPL-2.1-or-later): the same simplified IARU tables and colours.
+// LGPL-2.1-or-later): its simplified IARU tables and colours, changed here
+// 2026-12-24 ("All modes", "FM", Region 2's edges).
 package io.github.randal007.droidhpsdr
 
 import androidx.compose.ui.graphics.Color
@@ -46,18 +47,19 @@ object BandPlan {
         s(500000, 501000, C), s(501000, 503000, P), s(503000, 504000, D), s(504000, 520000, P),
     )
 
-    /** Simplified from the IARU Region 2 band plan (September 2020). 29.510 to 29.520 is its guard band: nothing there. */
+    /** Simplified from the IARU Region 2 band plan (September 2020). 29.510 to 29.520 is its guard band: nothing there.
+     *  Simplified: 50.125 to 50.300 is "CW, SSB, digital" there, All modes here. */
     private val region2 = t(
-        s(18000, 18100, D), s(18100, 18400, C), s(18400, 18500, D), s(18500, 20000, A),
+        s(18000, 18100, D), s(18100, 18400, C), s(18400, 18430, D), s(18430, 18500, P), s(18500, 20000, A),
         s(35000, 35700, C), s(35700, 36000, D), s(36000, 40000, A),
         s(53515, 53540, C), s(53540, 53660, A), s(53660, 53665, D),
         s(70000, 70400, C), s(70400, 70500, D), s(70500, 73000, A),
         s(101000, 101300, C), s(101300, 101500, D),
-        s(140000, 140700, C), s(140700, 141120, D), s(141120, 143500, A),
+        s(140000, 140700, C), s(140700, 141010, D), s(141010, 143500, A),
         s(180680, 180950, C), s(180950, 181110, D), s(181110, 181680, A),
         s(210000, 210700, C), s(210700, 211500, D), s(211500, 214500, A),
         s(248900, 249150, C), s(249150, 249310, D), s(249310, 249900, A),
-        s(280000, 280700, C), s(280700, 282250, D), s(282250, 295100, A), s(295200, 297000, F),
+        s(280000, 280700, C), s(280700, 281900, D), s(281900, 282250, C), s(282250, 295100, A), s(295200, 297000, F),
         s(500000, 501000, C), s(501000, 501250, P), s(501250, 503000, A), s(503000, 504000, D), s(504000, 510000, A),
         s(510000, 511100, P), s(511100, 521000, F), s(521000, 540000, A),
     )

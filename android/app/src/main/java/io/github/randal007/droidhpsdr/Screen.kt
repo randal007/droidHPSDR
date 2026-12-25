@@ -667,7 +667,7 @@ private fun DrawScope.bandBar(
         if (e - a > 44.dp.toPx()) {
             val t = measurer.measure(s.kind.label.uppercase(), ls.copy(color = s.kind.color))
             val top = y + barH + 2.dp.toPx()
-            Finder.beside(a + 5.dp.toPx(), e, top + t.size.height / 2f, t.size.width.toFloat(), 4.dp.toPx())?.let { drawText(t, topLeft = Offset(it, top)) }
+            if (t.size.width + 7.dp.toPx() <= e - a) Finder.beside(a + 5.dp.toPx(), e, top + t.size.height / 2f, t.size.width.toFloat(), 4.dp.toPx())?.let { drawText(t, topLeft = Offset(it, top)) }
         }
     }
 }

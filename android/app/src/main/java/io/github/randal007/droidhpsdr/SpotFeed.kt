@@ -283,6 +283,7 @@ internal object SpotMode {
             "AM" in w && AM.any { s.hz in it } -> SpotTune(s.hz, if (modeNow == Modes.SAM) Modes.SAM else Modes.AM)
             kind == SegKind.CW -> SpotTune(s.hz, cw)
             kind == SegKind.DIGITAL -> dial(s.hz, FT8, FT4)
+            kind == SegKind.ALL && (FT8 + FT4).any { s.hz - it in 0 until 3000 } -> dial(s.hz, FT8, FT4)   // 7.074 and 5.357 are in "All modes"
             kind == SegKind.PHONE || kind == SegKind.ALL -> SpotTune(s.hz, ssb)
             kind == SegKind.FM -> SpotTune(s.hz, Modes.FM)
             kind == SegKind.CHANNEL -> SpotTune(s.hz, Modes.USB)
