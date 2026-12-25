@@ -194,7 +194,7 @@ private fun whose(min: Int, hz: Long): String {
     if (l.isEmpty()) return if (hz < 100_000) "" else if (a == 0) "Your grid is missing: Apps → My station. With it the timetable shows your own area" else "No station of NAVAREA ${NavtexText.ROMAN[a]} is known on ${NavtexText.khz(ch)} kHz"
     fun name(s: NavStation) = "${if (s.letter != ' ') "${s.letter} " else ""}${s.name}"
     val on = l.filter { it.wait(min) == 0 }
-    val next = l.filter { it.wait(min) > 0 }.minBy { it.wait(min) }.takeIf { on.size < l.size } ?: return "On now: ${on.joinToString(", ") { name(it) }}"
+    val next = l.filter { it.wait(min) > 0 }.minByOrNull { it.wait(min) }.takeIf { on.size < l.size } ?: return "On now: ${on.joinToString(", ") { name(it) }}"
     return (if (on.isEmpty()) "Nobody's turn now in NAVAREA ${NavtexText.ROMAN.getOrElse(a) { "" }}" else "On now: ${on.joinToString(", ") { "${name(it)} until ${NavtexText.hhmm((it.next(min) ?: 0) + it.turn)}" }}") + "  ·  next: ${name(next)} ${NavtexText.hhmm(next.next(min) ?: 0)}, in ${next.wait(min).let { if (it < 60) "$it min" else "${it / 60} h ${it % 60}" }}"
 }
 
