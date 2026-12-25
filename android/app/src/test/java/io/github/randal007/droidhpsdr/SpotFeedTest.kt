@@ -116,6 +116,12 @@ class SpotFeedTest {
         assertEquals(SpotTune(14_020_000, Modes.CWL), m(14_020_000, "", SegKind.CW, Modes.CWL))
         assertEquals(SpotTune(14_200_000, Modes.USB), m(14_200_000, "", SegKind.PHONE))
         assertEquals(SpotTune(7_150_000, Modes.LSB), m(7_150_000, "loud", SegKind.PHONE))
+        assertEquals(SpotTune(7_150_000, Modes.LSB), m(7_150_000, "loud", SegKind.ALL))
+        assertEquals(SpotTune(52_020_000, Modes.FM), m(52_020_000, "", SegKind.FM))
+        // the band bar's words (IARU's plans): FT8 on 40 m is in "All modes", and no section overlaps the next
+        for ((hz, want) in listOf(7_030_000L to "CW", 7_045_000L to "Digital", 7_074_000L to "All modes", 7_200_000L to "All modes", 14_074_000L to "Digital", 14_200_000L to "All modes", 29_600_000L to "FM", 50_110_000L to "SSB", 50_313_000L to "Digital"))
+            assertEquals(want, BandPlan.segmentAt(2, hz)?.kind?.label)
+        for (r in 1..3) { val l = BandPlan.segments(r, 0, 60_000_000).sortedBy { it.loHz }; assertEquals(true, l.zipWithNext().all { (a, b) -> a.hiHz <= b.loHz } && l.all { it.loHz < it.hiHz }) }
         assertEquals(SpotTune(5_357_000, Modes.USB), m(5_357_000, "", SegKind.PHONE))
         assertEquals(SpotTune(5_357_000, Modes.USB), m(5_357_000, "", SegKind.CHANNEL))
         assertEquals(SpotTune(7_030_000, Modes.LSB), m(7_030_000, "SSB here", SegKind.CW))
