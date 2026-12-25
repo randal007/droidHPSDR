@@ -30,6 +30,10 @@ try:
     cmd('txen 0 1','freq 0 14074000','mode 7 0','tx 4 50','fc 0 0 opts|VE7XYZ|CN89|1|6|1500|0||0',f'fc 0 0 mode|{MODE}','ft8 1 0')
     got=until(lambda s: any(x[5]=='CQ K1ABC FN42' for x in lines),60); m=next((x for x in lines if x[5]=='CQ K1ABC FN42'),None)
     ck('the band is decoded: K1ABC calls CQ',m,[x[5] for x in lines][:12])
+    P2={'FT8':15,'FT4':7.5,'FT2':3.75}[MODE]; seen=set()     # the phone's full auto goes by it: known soon after the slot, before the next one's decode
+    for _ in range(40):
+        cmd('ftstat 0 0'); f=Q.get(timeout=60).split(','); now=time.time(); seen.add((int(f[7])%int(P2*1000),round((now-int(f[7])/1000)/P2-.5) if now-int(f[7])/1000>P2*.7 else 'early')); time.sleep(.2)
+    ck('which slot was decoded, by its start',all(a==0 for a,_ in seen) and 'early' not in [b for _,b in seen],seen)
     if m:
         ck('...where it is',abs(float(m[4])-1200)<8 and abs(float(m[3]))<.3,m)
         cmd(f'fc 0 0 call|{m[1]}|1200|{m[2]}|{m[5]}')

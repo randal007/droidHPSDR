@@ -36,5 +36,5 @@ int droid_ft8_qsos(double secs, char *buf, int size);
 /* the number before the first decode of the last secs seconds (a new remote connection starts there: code review) */
 uint64_t droid_ft8_recent(double secs);
 
-/* "on,slots,last_count,last_ms,level_db,muted,FT8|FT4|FT2": the screen's status line */
+/* "on,slots,last_count,last_ms,level_db,muted,FT8|FT4|FT2,the last slot decoded (when it began, ms UTC)": the screen's status line */
 void droid_ft8_status(char *buf, int size);

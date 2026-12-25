@@ -15,6 +15,7 @@
  *   mode <FT8|FT4|FT2>: another one ends the QSO and what's going out
  *   cq | call <slot hhmmss> <Hz> <dB> <the message tapped> | pick <1..6> | text <free text> | on | off (this over is
  *   finished) | halt (now) | clear (nobody, nothing) |
+ *   full <1 = full auto runs or waits for a station: PTT, TUNE and the radio's end count as a stop while nothing is armed too> |
  *   never <calls full auto doesn't answer, spaces between; nothing = all are answered> |
  *   keep (full auto on the phone is running: the watchdog starts afresh; it stops the transmitter if this doesn't come) */
 void droid_ft8_cmd(const char *cmd);

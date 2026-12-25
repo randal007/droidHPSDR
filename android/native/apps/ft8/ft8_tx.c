@@ -49,6 +49,7 @@ static long long dial;                         /* the frequency it was armed on;
 static int stop_why, stops;
 static char now_text[40];                      /* the message going out */
 static int64_t over_slot, done_slot;
+static int full;                               /* the phone's full auto runs, or waits for a station */
 static int picked;                             /* the operator chose this station just now: its first over may start late */
 static long long over_dial;                    /* where the last over went out: for the log */
 static int over_hz;
@@ -168,7 +169,7 @@ static void asked(void) {                      /* the operator wants to transmit
 }
 
 void droid_ft8_cmd(const char *cmd) {
-  char b[256], *f[10] = { 0 };
+  char b[1100], *f[10] = { 0 };
   int n = 0;
   snprintf(b, sizeof b, "%s", cmd);
   for (char *p = b; n < 10; n++) {
@@ -220,6 +221,8 @@ void droid_ft8_cmd(const char *cmd) {
   } else if (!strcmp(f[0], "on")) {
     q.armed = q.step != QS_NONE;
     if (q.armed) { q.closing = 0; asked(); }
+  } else if (!strcmp(f[0], "full")) {
+    full = atoi(f[1]);
   } else if (!strcmp(f[0], "never")) {
     snprintf(q.never, sizeof q.never, "%s", f[1]);
   } else if (!strcmp(f[0], "keep")) {          /* full auto runs, within the time the operator gave it (Ft8Full.kt): no watchdog meanwhile */
@@ -282,8 +285,8 @@ static void unkey(void) {                      /* the over has ended, or is cut 
 void droid_ft8_tx_end(int why) {
   pthread_mutex_lock(&lock);
   /* full auto between two contacts: nothing is armed, but it's over just the same (once: a PTT held comes here every round) */
-  if (q.armed || atomic_load(&keyed) == K_ON || q.max_calls) stopped(why);
-  q.max_calls = 0;
+  if (q.armed || atomic_load(&keyed) == K_ON || full) stopped(why);
+  full = 0;
   pthread_mutex_unlock(&lock);
   if (atomic_load(&keyed) == K_ON) atomic_store(&keyed, K_TAIL);
 }

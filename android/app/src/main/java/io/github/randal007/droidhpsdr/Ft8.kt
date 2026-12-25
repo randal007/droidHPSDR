@@ -218,12 +218,12 @@ object Ft8 {
             while (msgs.size > KEEP) { val o = msgs.removeAt(0); seen.remove("${o.slot}|${o.text}") }
         }
         status.value = engine.ft8Status()
-        Ft8Full.decoded(status.value.split(',').getOrElse(1) { "" }, now)
+        Ft8Full.decoded(status.value.split(',').getOrNull(7)?.toLongOrNull() ?: 0)
         Ft8Tx.poll()
         Ft8Heard.sync(isOpen, band, Spots.call.value, mode.value.name)
     }
 
-    fun clearList() { msgs.clear(); sent.clear(); seen.clear(); Ft8Stations.clear() }
+    fun clearList() { Ft8Full.cleared(); msgs.clear(); sent.clear(); seen.clear(); Ft8Stations.clear() }
 
     /** What a message is to you: CQ, addressed to you, or someone else's. */
     enum class Kind { CQ, ME, OTHER }

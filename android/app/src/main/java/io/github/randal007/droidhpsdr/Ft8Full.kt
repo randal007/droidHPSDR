@@ -52,7 +52,6 @@ internal object Ft8Full {
     private var waitUntil = 0L
     private var kept = 0L
     private var dial = 0L                             // where it was started
-    private var slots = ""                            // the decoder's count of slots
     private var fresh = 0L                            // the slot just decoded, all of it: when it began
     private var next = 0L
     private val received = ArrayDeque<Long>()         // the last ones received (not those sent in), also with nothing in them
@@ -80,8 +79,13 @@ internal object Ft8Full {
     }
 
     /** What the core gives up a station after: only when it was called without you. */
-    fun giveUp() = if (run != null) rules.value.giveUp else 0
-    fun never() = if (mode.value != AutoMode.OFF) rules.value.never.joinToString(" ").take(199).let { if (rules.value.never.joinToString(" ").length > 199) it.substringBeforeLast(' ') else it } else ""
+    fun giveUp() = if (mode.value != AutoMode.OFF) rules.value.giveUp else 0
+    /** ...or waiting for one station: PTT ends that too. */
+    fun running() = run != null
+    fun never() = if (mode.value != AutoMode.OFF) short(rules.value.never.joinToString(" ")) else ""
+    private const val NEVER_MAX = 990                 // ft8_qso.h never[]: over 120 calls
+    /** As much as the core takes, whole calls. */
+    fun short(t: String) = if (t.length <= NEVER_MAX) t else t.take(NEVER_MAX).substringBeforeLast(' ')
 
     // ---- start and end
 
@@ -94,6 +98,7 @@ internal object Ft8Full {
             if (!Ft8Tx.opts.value.auto) Ft8Tx.set(Ft8Tx.opts.value.copy(auto = true))
             val now = System.currentTimeMillis()
             val a = run?.takeIf { mode.value != AutoMode.OFF }
+            if (m == AutoMode.HUNT && Ft8Tx.state.value.let { it.armed && it.step == Ft8Tx.CQ }) Ft8Tx.off()      // no more CQs
             if (a != null) a.mode = m else { run = Ft8Auto(m, now, Ft8Tx.state.value.stops); dial = Radio.freq.value }
             mode.value = m
             Ft8Tx.send()
@@ -129,17 +134,18 @@ internal object Ft8Full {
 
     // ---- at work: with every poll of the screen (5 times a second)
 
-    /** The decoder's count of slots, with every poll. What it gave of the last one may come a poll later. */
-    fun decoded(count: String, now: Long) {
+    /** The slot the core has just decoded, all of it (when it began, by the core's clock), with every poll. Its last messages may come a poll later. */
+    fun decoded(slot: Long) {
         fresh = next
-        if (count == slots) return
-        if (slots.isNotEmpty()) {
-            next = Ft8Auto.decoded(now, (Ft8.mode.value.period * 1000).toLong())
-            received.addLast(next)
+        if (slot == next) return
+        if (next != 0L && slot != 0L) {
+            received.addLast(slot)
             while (received.size > 8) received.removeFirst()
         }
-        slots = count
+        next = slot
     }
+    /** Another band or mode: what was heard is gone. */
+    fun cleared() { received.clear(); fresh = 0 }
 
     fun poll(s: Ft8Tx.State, now: Long) {
         val a = run ?: return
@@ -286,7 +292,7 @@ internal fun Ft8Settings(close: () -> Unit) {
                     Ft8Pick.CONTINENTS.dropLast(1).forEach { c -> SmallButton(c, on = c in r.continents) { Ft8Full.set(r.copy(continents = if (c in r.continents) r.continents - c else r.continents + c)) } }
                 }
                 Row_("Give up after", "then it leaves that station alone for 30 min") { Step("${r.giveUp} calls") { Ft8Full.set(r.copy(giveUp = (r.giveUp + it).coerceIn(1, 10))); Ft8Tx.send(always = false) } }
-                SpotField("Never call", r.never.joinToString(" "), caps = true, clean = { t -> t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == '/' || it == ' ' } }) { t ->
+                SpotField("Never call", r.never.joinToString(" "), caps = true, clean = { t -> t.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' || it == '/' || it == ' ' }.let(Ft8Full::short) }) { t ->
                     Ft8Full.set(r.copy(never = t.split(' ').filter { it.isNotEmpty() }.toSet())) }
                 Text("It answers a CQ for a continent only when you're in it, CQ DX only from another one, and never a contest's.", color = Dim, fontSize = 11.5.sp)
             }

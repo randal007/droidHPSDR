@@ -200,6 +200,7 @@ int main(int c, char **v) {
     /* FT8: "ft8 1 0"; "fc 0 0" + a command, | for tab; "hear hz snr" + a decode from the slot before this one; ftget: state and lines */
     else if (!strcmp(k, "ft8")) droid_ft8_on(f);
     else if (!strcmp(k, "fc")) droid_ft8_cmd(rest());
+    else if (!strcmp(k, "ftstat")) { char t[128]; droid_ft8_status(t, sizeof t); printf("@@ %s\n", t); fflush(stdout); }
     else if (!strcmp(k, "hear")) droid_ft8_tx_heard((int64_t)(floor(wall() / 15) - 1) * 15, f, (int)x, rest());
     else if (!strcmp(k, "ftget")) { char t[512]; static char l[65536]; static uint64_t last; droid_ft8_tx_state(t, sizeof t); last = droid_ft8_lines(last, l, sizeof l);
       for (char *c = t; *c; c++) if (*c == '\t') *c = '|'; for (char *c = l; *c; c++) if (*c == '\n') *c = '~'; else if (*c == '\t') *c = ',';

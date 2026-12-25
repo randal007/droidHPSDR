@@ -216,7 +216,7 @@ static int over(ftq *q, int why) {   /* this QSO is over: back to CQ, or stop */
 
 /* one of the calls full auto leaves alone (PJ4/K1ABC is K1ABC too) */
 static int is_never(const ftq *q, const char *call) {
-  char a[16], b[208];
+  char a[16], b[sizeof q->never + 2];
   char *sa;
   if (!q->never[0]) return 0;
   snprintf(b, sizeof b, " %s ", q->never);

@@ -71,6 +71,7 @@ static char save_dir[256];
 static struct { uint64_t n; int slot, mode; double t; ft8d_msg m; char note[96]; } q[Q];   /* t: when it was decoded (wall clock); note: ft8_tx.c's, in the place of m.text */
 static uint64_t q_n;
 static unsigned slots_done;
+static long long slot_done;                    /* the last one decoded, all of it: when it began, ms UTC */
 static int last_count, last_ms;
 
 void droid_ft8_settings(int depth, int fmin, int fmax, int rx_hz, const char *mycall, const char *hiscall,
@@ -176,8 +177,8 @@ uint64_t droid_ft8_recent(double secs) {
 
 void droid_ft8_status(char *buf, int size) {
   pthread_mutex_lock(&q_lock);
-  snprintf(buf, size, "%d,%u,%d,%d,%.0f,%d,%s", atomic_load(&on), slots_done, last_count, last_ms,
-           atomic_load(&level_db), app_tap_muted(), ft8d_modes[atomic_load(&mode)].name);
+  snprintf(buf, size, "%d,%u,%d,%d,%.0f,%d,%s,%lld", atomic_load(&on), slots_done, last_count, last_ms,
+           atomic_load(&level_db), app_tap_muted(), ft8d_modes[atomic_load(&mode)].name, slot_done);
   pthread_mutex_unlock(&q_lock);
 }
 
@@ -346,6 +347,7 @@ static void *decoder(void *arg) {
       if (half == 1) {
         pthread_mutex_lock(&q_lock);
         slots_done++;
+        slot_done = llround(start * 1000);
         last_count = count;
         last_ms = ms;
         pthread_mutex_unlock(&q_lock);

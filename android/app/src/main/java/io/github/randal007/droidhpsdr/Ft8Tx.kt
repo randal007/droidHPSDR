@@ -85,10 +85,11 @@ internal object Ft8Tx {
     /** The settings and your station, to the engine: at every start, and when one changes. */
     fun send(always: Boolean = true) {
         val o = opts.value
-        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0, Ft8Full.giveUp())      // a new "never" list: Ft8Full.set sends it
+        val v = listOf<Any>("opts", me(), Station.grid.value.take(4), if (o.auto) 1 else 0, o.watchdog, o.hz, o.seq, o.cq, if (o.rrr) 1 else 0, Ft8Full.giveUp(), if (Ft8Full.running()) 1 else 0)      // a new "never" list: Ft8Full.set sends it
         if (!always && v == sent) return
         sent = v
-        cmd(v)
+        cmd(v.dropLast(1))
+        cmd("full", v.last())
         cmd("never", Ft8Full.never())
     }
 

@@ -142,9 +142,6 @@ class Ft8Auto(mode: AutoMode, val began: Long, stops0: Int) {
         const val DONE = 20; const val NO_ANSWER = 21 // app_tx.h FTS_*
 
         /** Is it the time to answer who was heard in the slot that began at start (once all of it is decoded)? From half a second before it ends to a good way into the next. */
-        /** The slot whose decoding ended at t: when it began. That's from half a second before its end to a while into the next. */
-        fun decoded(t: Long, slotMs: Long) = Math.floorDiv(t - slotMs + 600, slotMs) * slotMs
-
         fun inTime(start: Long, slotMs: Long, t: Long) = t - start in slotMs - 500..slotMs + slotMs * 2 / 5
     }
 }
