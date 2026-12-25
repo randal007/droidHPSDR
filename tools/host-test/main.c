@@ -81,6 +81,7 @@ void __wrap_old_protocol_iq_audio_samples(int i, int q, int l, int r) {
   __real_old_protocol_iq_audio_samples(i, q, l, r);
 }
 static void cap_got(void *c, const ft8d_msg *m) { size_t n = strlen(cap_text); snprintf(cap_text + n, sizeof cap_text - n, "%s%s|%.1f|%.2f", n ? "~" : "", m->text, m->freq, m->dt); }
+static char cap_me[13];
 static void cap_say(void) {
   static int16_t w[FT8D_SLOT_SAMPLES];
   int cap_lo = -1, cap_hi = 0;
@@ -95,6 +96,7 @@ static void cap_say(void) {
   }
   cap_text[0] = 0;
   ft8d_opts o; ft8d_opts_default(&o); o.fmax = 3000; o.ap = 0;
+  if (cap_me[0]) { o.ap = 1; snprintf(o.mycall, sizeof o.mycall, "%s", cap_me); }   /* as the station called: it knows its own call */
   ft8d_decode_slot(w, FT8D_SLOT_SAMPLES, &o, cap_got, NULL);
   printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", cap_peak, cap_lo < 0 ? -1 : cap_t0 - slot + cap_lo / 48000.0, cap_t0 - slot + cap_hi / 48000.0, cap_text); fflush(stdout);
 }
@@ -227,6 +229,7 @@ int main(int c, char **v) {
     else if (!strcmp(k, "tcimox")) { extern int droid_tci_mox(void *); g_idle_add(droid_tci_mox, GINT_TO_POINTER(f)); }   /* a TCI program's TX */
     else if (!strcmp(k, "rit")) droid_rit(f, (long long)x);
     else if (!strcmp(k, "cap")) { if (f) { cap_n = 0; cap_peak = 0; cap_on = 1; } else { cap_on = 0; cap_say(); } }
+    else if (!strcmp(k, "capme")) snprintf(cap_me, sizeof cap_me, "%.12s", rest());
     else if (!strcmp(k, "mic")) { char *l = rest(); FILE *i = fopen(l, "rb"); static float b[48000 * 40]; mic_n = i ? (long)fread(b, 4, 48000 * 40, i) : 0; if (i) fclose(i); micv = f ? b : NULL; transmitter->local_microphone = f; }
     else if (!strcmp(k, "hcap")) { char *l = rest(); if (f) { hcap = fopen(l, "wb"); app_tap(TAP_JS8, hcap_got); } else { app_tap(TAP_JS8, NULL); fclose(hcap); printf("@@ heard\n"); fflush(stdout); } }
     else if (!strcmp(k, "rc")) droid_rade_cmd(rest());

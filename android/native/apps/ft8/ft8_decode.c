@@ -17,10 +17,10 @@
 #include "ft8/encode.h"
 
 const ft8d_mode ft8d_modes[FT8D_MODES] = {
-  [FT8D_FT8] = { "FT8", 15.0, 15 * FT8D_RATE, 14 * FT8D_RATE + 4 * FT8D_RATE / 10, 79, 7680, 0.5, 3.0, 50 },
-  [FT8D_FT4] = { "FT4", 7.5, 15 * FT8D_RATE / 2, FT4_NMAX, 105, 2304, 0.45, 1.5, 83 },
+  [FT8D_FT8] = { "FT8", 15.0, 15 * FT8D_RATE, 14 * FT8D_RATE + 4 * FT8D_RATE / 10, 79, 7680, 0.5, 3.0, 11.25, 50 },
+  [FT8D_FT4] = { "FT4", 7.5, 15 * FT8D_RATE / 2, FT4_NMAX, 105, 2304, 0.45, 1.5, 5.0, 83 },
   /* others begin at 0 (Decodium), 0.15 (WSJT-X improved, JTDX) or 0.5 s (OpenX6100): all inside what's read */
-  [FT8D_FT2] = { "FT2", 3.75, 15 * FT8D_RATE / 4, FT2_NMAX, 105, 1152, 0.2, 0.7, 167 },
+  [FT8D_FT2] = { "FT2", 3.75, 15 * FT8D_RATE / 4, FT2_NMAX, 105, 1152, 0.2, 0.7, 0.7, 167 },
 };
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;

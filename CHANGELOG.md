@@ -1,5 +1,9 @@
 # Changelog
 
+## Not released yet
+
+- FT8, FT4: a station you tap is called at once, also when the time slot has already begun (FT8 up to 11 s into it, FT4 5 s). A tap on another station while you send changes over at once. CQ and automatic answers still wait for a whole slot *(not on the air yet)*
+
 ## 1.0-alpha1
 
 The first public release, for testers. Built on deskHPSDR (as of 18 December 2026) and WDSP 2.20.

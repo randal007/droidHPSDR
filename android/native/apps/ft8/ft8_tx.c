@@ -8,6 +8,11 @@
  * 0.8 s are the sync and the two calls: the same in every message to the same station. The receiver at the other
  * end corrects what's lost. The tones follow the clock, so a late start leaves out the beginning.
  *
+ * A station you pick is called at once, up to 75 % into the slot, also when another over is going out (Randal, 2026-12-25; as
+ * WSJT-X and OpenX6100). CQ and what the sequencer does by itself keep the 3 s: they can wait for a whole slot. Measured with
+ * WSJT-X's decoder, a first call to someone who called CQ: FT8 begun at 7 s is read down to -14 dB, at 8 s mostly, at 9 s
+ * seldom, at 11 s never; a report in a QSO up to 9 s. FT4: 2 s, seldom at 3.5 s, never at 4 s.
+ *
  * Three threads: the decoder's and the UI's change the QSO (under lock), radio_core.c's loop keys the radio (poll), the
  * protocol's takes the samples (droid_ft8_mic, no locks).
  */
@@ -44,6 +49,7 @@ static long long dial;                         /* the frequency it was armed on;
 static int stop_why, stops;
 static char now_text[40];                      /* the message going out */
 static int64_t over_slot, done_slot;
+static int picked;                             /* the operator chose this station just now: its first over may start late */
 static long long over_dial;                    /* where the last over went out: for the log */
 static int over_hz;
 static atomic_int halt_now;
@@ -155,6 +161,7 @@ static void after(int e) {                     /* what ft8_qso.c's calls gave ba
 static void asked(void) {                      /* the operator wants to transmit */
   touched = armed_at = wall();
   dial = 0;
+  picked = 0;
   done_slot = -1;                              /* this slot too, if it isn't too late in it */
   stop_why = 0;
   if (q.armed && !q.my[0]) stopped(FTS_NO_CALL);
@@ -204,7 +211,7 @@ void droid_ft8_cmd(const char *cmd) {
   } else if (!strcmp(f[0], "call")) {
     /* the slot it was heard in: hhmmss, today's or yesterday's; only its half of the minute counts */
     int s = atoi(f[1]) % 100;
-    if (ftq_call(&q, s, atoi(f[2]), atoi(f[3]), f[4], now)) asked();
+    if (ftq_call(&q, s, atoi(f[2]), atoi(f[3]), f[4], now)) { asked(); picked = q.armed; }
   } else if (!strcmp(f[0], "pick")) {
     if (ftq_pick(&q, atoi(f[1]))) touched = wall();
   } else if (!strcmp(f[0], "text")) {
@@ -292,7 +299,7 @@ void droid_ft8_tx_poll(void) {
   const ft8d_mode *M = &ft8d_modes[droid_ft8_mode()];
   const double t = wall();
   const int64_t slot = (int64_t)floor(t / M->period);
-  const double in = t - slot * M->period;
+  const double in = t - slot * M->period, late = picked ? M->pick_late : M->late;
   char text[40];
   if (q.armed && t - touched > watchdog_min * 60) stopped(FTS_WATCHDOG);   /* an over that's going out is finished */
   if (q.armed && !dial && t - armed_at > 0.3) dial = app_heard_on();   /* what tuned it a moment before has come through by then */
@@ -314,7 +321,8 @@ void droid_ft8_tx_poll(void) {
       /* CQ or someone else was picked while the last QSO's end goes out: that's finished first, and logged (ftq_sent) */
     } else if (q.armed && (int)(slot & 1) != q.tx_seq) {
       unkey();                                 /* someone else was picked, who sends in this half */
-    } else if (slot == over_slot && in < M->late && q.armed) {
+    } else if (slot == over_slot && in < late && q.armed) {
+      picked = 0;
       /* the last decodes of the slot before may have changed the message */
       if (!ftq_next(&q, text, 0)) unkey();     /* or ended the QSO */
       else if (strcmp(text, now_text)) {
@@ -330,7 +338,7 @@ void droid_ft8_tx_poll(void) {
       }
     }
   } else if (k == K_OFF && q.armed && dial && (int)(slot & 1) == q.tx_seq && slot != done_slot) {
-    if (in >= M->late) {
+    if (in >= late) {
       done_slot = slot;
       after(ftq_idle(&q));
     } else if (ftq_next(&q, text, 0)) {
@@ -344,6 +352,7 @@ void droid_ft8_tx_poll(void) {
         stopped(FTS_MESSAGE);
       } else {
         stop_why = 0;
+        picked = 0;
         done_slot = over_slot = slot;
         ftq_begin(&q);
         over_dial = dial;

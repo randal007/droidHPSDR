@@ -28,6 +28,7 @@ typedef struct {
   int symbol;        /* of one, at 48 kHz */
   double start;      /* s into the slot: where ours begins to send */
   double late;       /* s into the slot: up to here an over can start, or its message change */
+  double pick_late;  /* the same for a station you just picked: as WSJT-X and OpenX6100, 75 % of the slot, what's past is left out */
   int width;         /* Hz: all its tones */
 } ft8d_mode;
 extern const ft8d_mode ft8d_modes[FT8D_MODES];

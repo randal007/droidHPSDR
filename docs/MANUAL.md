@@ -658,6 +658,8 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 
 Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines are for you.
 
+**Calling late:** when you call a station, it goes out at once if the time slot is yours, even up to 11 seconds into it (FT4: 5 seconds). The part that is late is left out. Up to about 7 seconds the other station can usually still read you; later than that is a gamble. **CQ** waits for a whole slot.
+
 **To answer a station:** tap its line. With **Auto** on, the app does the rest of the contact by itself, and logs it at the end.
 
 **To call CQ:** tap **CQ**.

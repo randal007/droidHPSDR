@@ -44,6 +44,10 @@ NO void apps_tx_stop(void) {}
 NO void apps_operator(void) {}
 NO int apps_keyed(void) { return 0; }
 NO int apps_mic(double *s) { (void)s; return 0; }
+/* nor the waterfall, unless the test has it */
+NO void awf_tx(const float *x, int n, double t0) { (void)x; (void)n; (void)t0; }
+NO void awf_tx_end(void) {}
+NO int app_tap_on(void) { return 0; }
 void droid_log(const char *f, ...) { va_list a; va_start(a, f); vprintf(f, a); putchar('\n'); fflush(stdout); va_end(a); }
 /* ft8_app.c has the real ones (tap_test) */
 static int mode;
