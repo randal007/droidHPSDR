@@ -17,6 +17,10 @@ carriers and Morse: nothing. Real speech did look like Olivia and DominoEX now a
 core of this PC. All made-up bands and recordings so far: **the real band is next.**
 **Installed 2026-12-24 17:35** (app + server 123999b3, link 16): starts, connects over Remote, receives, no crash. **Next:** Randal's look on a live band.
 **Code review:** rounds 1 and 2 of the first part (`259f1a06..ef271457`), rounds 1 and 2 of the new modes (up to `9b9df0ce`), everything important fixed (REVIEW-TODO.md 29). Not reviewed: `ef271457..09744747` (the first part's last fixes) and the commit after `9b9df0ce`.
+**Then, his first look (2026-12-24 evening):** the black strip gone, names as bubbles on the waterfall; in a crowd they go into rows (4 at most), the top one first, like the spots.
+**The smear while scrolling, once more** (Randal: "think really hard"): it was the radio's centre moving inside the samples of a row, not the row's label. Now the centre stays still while tuning (CLAUDE.md, "While tuning the
+radio's centre stays still"). Measured on a carrier while scrolling a screen a second, 384 kHz: worst row 5.4 kHz wide before, 188 Hz now, as at rest. With the whole received band on the screen the leading edge fills a moment late: there is nothing
+beyond it. **To check on the radio:** scrolling in SSB and CW (sound too), step buttons, pinching, a CAT or MIDI knob.
 **Next:** later packet, Q65, JT65, MSK144, NAVTEX, DSC, WeFax.
 
 *2026-12-24, afternoon:* **RADE V1 and V2, FreeDV's digital voice, are in the mode sheet** (Randal: "you select RADE, and the bandwidth also changes"): V1 700-2300 Hz, V2

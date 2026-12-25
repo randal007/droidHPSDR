@@ -24,6 +24,7 @@ typedef struct {
   int width;               /* pixels in this row */
   double fmin;             /* Hz at the left edge of pixel 0 */
   double hzpp;             /* Hz per pixel */
+  double mid;              /* Hz: the middle of the screen (the dial; the row's own middle is the radio's centre) */
   uint64_t seq;            /* 1, 2, 3, ... */
 } droid_row;
 
@@ -33,7 +34,7 @@ int droid_rows_pull(uint64_t *seq, void (*fn)(const droid_row *row, void *ctx), 
 
 /* Queues one spectrum row (db[i] + offset) for the renderer: from
  * rx_panadapter_update(), or from the demo (demo.c). */
-void droid_rows_push(const float *db, float offset, int width, double fmin, double hzpp);
+void droid_rows_push(const float *db, float offset, int width, double fmin, double hzpp, double mid);
 void droid_meter_set(double dbm);
 
 /* Demo band (demo.c): a made-up 20 m band fed to the renderer while there is
@@ -442,6 +443,12 @@ void droid_get_status(droid_status *s);
 /* The VFO frequency the radio was on age_us ago (radio_core.c keeps a short
  * history), for labelling spectrum rows with the frequency of their data. */
 long long droid_freq_ago(int64_t age_us);
+/* Did the receiver's centre move between age_us + span_us and age_us ago? */
+int droid_freq_moved(int64_t age_us, int64_t span_us);
+/* How long a time of samples one spectrum row is made of, waiting and the way to the radio included (display_bridge.c). */
+int64_t droid_row_span_us(void);
+/* VFO A's CTUN is on only to keep the radio's centre still while tuning (radio_core.c, "hold"): for the user it's off. */
+int droid_holding(void);
 /* CW: deskHPSDR shows the spectrum and filter edges shifted by the sidetone
  * pitch, so a CW signal you hear at the pitch sits on the VFO line
  * (rx_panadapter.c, receiver.c rx_set_filter). +pitch in CWU, -pitch in CWL. */

@@ -9,10 +9,10 @@
 #define ROWS_HEADER 30
 #define ROWS_PACKET_MAX 1240   /* under Tailscale's 1280 with the IP and UDP headers */
 
-/* The view (a screen of `screen` analyzer points in the middle of the row) plus half a screen each side,
+/* The view (a screen of `screen` analyzer points, its middle at mid Hz) plus half a screen each side,
  * thinned to `points` per screen (the highest of each group). Fills out[] (ROWS_MAX), its left edge and
  * Hz per point; returns its points. */
-int rows_cut(const float *db, int width, double fmin, double hzpp, int screen, int points,
+int rows_cut(const float *db, int width, double fmin, double hzpp, double mid, int screen, int points,
              float *out, double *ofmin, double *ohzpp);
 
 /* Packs a row (dBm per point) into packets and hands each to send(). Returns the bytes sent, -1 on a

@@ -457,7 +457,7 @@ JNIEXPORT void JNICALL FN(rowsPush)(JNIEnv *env, jobject self, jfloatArray db, j
   if (width > DROID_ROW_MAX) width = DROID_ROW_MAX;
   if (width <= 0) return;
   (*env)->GetFloatArrayRegion(env, db, 0, width, b);
-  droid_rows_push(b, 0.0f, width, fmin, hzpp);
+  droid_rows_push(b, 0.0f, width, fmin, hzpp, fmin + width * hzpp / 2);
 }
 
 /* Remote: a TX spectrum row from the server (RemoteEngine.kt): drawn as in Direct (gl_render.c) */

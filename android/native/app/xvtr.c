@@ -202,6 +202,11 @@ static void check_vfos(void) {
   for (int v = 0; v < MAX_VFOS; v++) {
     if (vfo_ok(v)) {
       good[v] = vfo[v];
+      if (v == VFO_A && droid_holding()) {   /* the VFO without what tuning does underneath */
+        good[v].frequency = vfo[v].ctun_frequency;
+        good[v].ctun = 0;
+        good[v].offset = vfo[v].rit_enabled ? vfo[v].rit : 0;
+      }
       have_good[v] = 1;
       continue;
     }

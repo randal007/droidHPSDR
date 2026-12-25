@@ -568,7 +568,7 @@ static void row_out(const droid_row *row, void *ctx) {
   if (!udp_heard || t - udp_heard > 10 || rows_credit < 1) return;
   static float v[ROWS_MAX];
   double fmin, hzpp;
-  int n = rows_cut(row->db, row->width, row->fmin, row->hzpp, server_pixels(), q_points, v, &fmin, &hzpp);
+  int n = rows_cut(row->db, row->width, row->fmin, row->hzpp, row->mid, server_pixels(), q_points, v, &fmin, &hzpp);
   if (n <= 0) return;
   rows_pack('R', ++rows_out, v, n, fmin, hzpp, row_send, NULL);
   rows_credit -= 1;

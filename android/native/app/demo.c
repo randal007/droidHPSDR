@@ -139,7 +139,7 @@ static void *run(void *arg) {
       if (fabs(s->f - c) < 1500 && s->l > meter) meter = s->l;
     }
     for (int b = 0; b < W; b++) db[b] = (float)(10 * log10(p[b]));
-    droid_rows_push(db, 0.0f, W, fmin, hzpp);
+    droid_rows_push(db, 0.0f, W, fmin, hzpp, fmin + W * hzpp / 2);
     droid_meter_set(meter > -127 ? meter : -118 + rnd() * 2);
     usleep(1000000 / atomic_load(&fps));
   }

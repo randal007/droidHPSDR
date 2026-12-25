@@ -52,6 +52,7 @@
 #include "transmitter.h"
 #include "vfo.h"
 #include "store.h"
+#include "tci.h"
 #include "store_menu.h"
 #include "property.h"
 #include <wdsp.h>
@@ -236,6 +237,140 @@ long long droid_freq_ago(int64_t age_us) {
   return f;
 }
 
+int droid_freq_moved(int64_t age_us, int64_t span_us) {
+  int64_t b = now_us() - age_us, a = b - span_us;
+  int hit = 0;
+  pthread_mutex_lock(&fhist_lock);
+  for (int k = fhist_n - 1; k >= 1 && k > fhist_n - FHIST && !hit; k--) {
+    if (fhist[k % FHIST].t_us < a) break;
+    hit = fhist[k % FHIST].t_us <= b && fhist[k % FHIST].f != fhist[(k - 1) % FHIST].f;
+  }
+  pthread_mutex_unlock(&fhist_lock);
+  return hit;
+}
+
+/* ---- tuning without moving the radio's centre (Randal, 2026-12-24: the waterfall smeared while scrolling) ----
+ * A spectrum row is made of 40-340 ms of samples. When every step of a drag moves the HL2's centre, the signals move inside
+ * those samples, and the row shows each one as wide as the drag went meanwhile: no label puts that right. So the centre stays
+ * where it is and the receiver moves inside what is received: deskHPSDR's CTUN, switched on underneath ("hold"; the user's own
+ * CTUN is another thing and stays as it is). The centre only jumps when the screen (rate / zoom wide, Radio.applyZoom) would run
+ * out of data, a little ahead of the way tuned, and not again before a clean row could be made; display_bridge.c shows no row with
+ * a jump in it. Everything else (band stacks, memories, the settings file, the status) sees an ordinary VFO: hold_settle(),
+ * hold_saved(). All of it on the loop's thread, like the display timer. */
+static int hold;                 /* CTUN is on because of this */
+static long long hold_lo;        /* and the centre is here, as far as we know */
+static long long hold_dial;      /* the last frequency seen */
+static double hold_speed;        /* and how fast it goes, Hz a second; 0: a single step */
+static int64_t hold_at, hold_tuned;   /* the last jump, the last tuning */
+static int hold_band, hold_stack;
+
+int droid_holding(void) { return hold && vfo[0].ctun; }
+static int holding(void) { return droid_holding(); }
+static long long dial_now(void) { return vfo[0].ctun ? vfo[0].ctun_frequency : vfo[0].frequency; }
+
+/* how far from the centre the dial may go: the screen stays inside what's received (its last 3 % are the filters' slopes) */
+static long long hold_room(void) {
+  const RECEIVER *rx = receiver[0];
+  double fs = rx->sample_rate, z = rx->zoom < 1 ? 1 : rx->zoom;
+  return (long long)fmax(0.485 * fs - 0.5 * fs / z, 0.015 * fs);
+}
+
+static void hold_centre(long long lo) {
+  long long dial = dial_now();
+  /* in this order: old_protocol.c's thread reads them for the transmitter, and must find the dial at every moment */
+  vfo[0].ctun_frequency = dial;
+  atomic_thread_fence(memory_order_seq_cst);
+  if (vfo[0].ctun) vfo[0].frequency = lo;
+  atomic_thread_fence(memory_order_seq_cst);
+  vfo[0].ctun = lo != dial;
+  hold = vfo[0].ctun;
+  hold_lo = lo;
+  hold_at = now_us();
+  rx_frequency_changed(receiver[0]);
+  fhist_add(vfo[0].frequency);
+  tci_vfo_changed(VFO_A);        /* a program that takes the I and Q must know their middle */
+}
+
+/* An ordinary VFO again, before anything that saves, copies or replaces it. */
+static void hold_settle(void) {
+  if (holding()) hold_centre(vfo[0].ctun_frequency);
+  hold = 0;
+}
+
+/* A band stack entry or VFO B that got a copy of the held VFO (CAT's band change, A>B or A<>B; vfo.c's save): as an ordinary one. */
+static void hold_saved(int band, int stack) {
+  BANDSTACK *b = bandstack_get_bandstack(band);
+  if (b && stack >= 0 && stack < b->entries && b->entry[stack].ctun && b->entry[stack].frequency == hold_lo) {
+    b->entry[stack].frequency = b->entry[stack].ctun_frequency;
+    b->entry[stack].ctun = 0;
+  }
+}
+
+/* Tuning starts: from here on the centre stays. */
+static void hold_start(void) {
+  if (vfo[0].ctun || atomic_load(&droid_playback_on)) return;
+  vfo[0].ctun_frequency = vfo[0].frequency;
+  atomic_thread_fence(memory_order_seq_cst);
+  vfo[0].ctun = 1;
+  hold = 1;
+  hold_lo = hold_dial = vfo[0].frequency;
+  hold_speed = 0;
+}
+
+/* Each round of the loop, and after each step: whoever tuned (the screen, CAT, TCI, MIDI), the centre follows when it has to. */
+static void hold_poll(void) {
+  if (atomic_load(&droid_playback_on)) return;
+  int64_t t = now_us();
+  if (hold) {
+    hold_saved(hold_band, hold_stack);
+    if (vfo[1].ctun && vfo[1].frequency == hold_lo) {
+      vfo[1].frequency = vfo[1].ctun_frequency;
+      vfo[1].ctun = 0;
+      vfo[1].offset = 0;
+    }
+  }
+  if (hold && !vfo[0].ctun) hold = 0;
+  if (hold && vfo[0].frequency != hold_lo) {
+    /* somebody moved it: receiver.c, when the filter left what's received (a big step): still ours. Or CAT called up a band
+     * whose stack has the user's own CTUN: that's theirs */
+    const BANDSTACK *b = bandstack_get_bandstack(vfo[0].band);
+    const BANDSTACK_ENTRY *e = b && vfo[0].bandstack >= 0 && vfo[0].bandstack < b->entries ? &b->entry[vfo[0].bandstack] : NULL;
+    if (e && e->ctun && e->frequency == vfo[0].frequency) hold = 0;
+    else { hold_lo = vfo[0].frequency; hold_at = t; }
+  }
+  long long dial = dial_now();
+  if (!hold) {
+    /* moved from outside, centre and all (CAT's or a MIDI knob's first step): the next ones without it */
+    if (!vfo[0].ctun && hold_dial && dial != hold_dial) { hold_start(); hold_tuned = t; }
+    hold_dial = dial;
+    return;
+  }
+  hold_band = vfo[0].band;
+  hold_stack = vfo[0].bandstack;
+  long long step = dial - hold_dial, off = dial - hold_lo, room = hold_room();
+  if (step) {
+    double dt = (double)(t - hold_tuned) * 1e-6, v = (double)step / fmax(dt, 0.004);
+    hold_speed = dt > 0.25 ? 0 : hold_speed * v > 0 ? hold_speed + 0.3 * (v - hold_speed) : v;
+    hold_tuned = t;
+  }
+  hold_dial = dial;
+  if (llabs(off) > room && !radio_is_transmitting()) {
+    /* a clean row or two between two jumps */
+    int64_t pause = droid_row_span_us() + 60000;
+    if (t - hold_at < pause) return;
+    /* one step, or it has stopped: there. Scrolling: ahead, so that the next jump is a while off; with no room at all (the whole
+     * band on the screen), to the middle of where the screen will be until then */
+    double ahead = 0;
+    if (hold_speed != 0 && t - hold_tuned < 100000)
+      ahead = copysign(fmin(fmax(0.8 * (double)room, fabs(hold_speed) * (double)pause * 0.5e-6), 0.25 * receiver[0]->sample_rate), hold_speed);
+    if (!droid_xvtr_reachable(dial + (long long)ahead)) ahead = 0;
+    hold_centre(dial + (long long)ahead);
+  } else if (off == 0 && t - hold_tuned > 1000000) {
+    vfo[0].ctun = 0;             /* back where it started: nothing to hold */
+    hold = 0;
+  }
+}
+
 /* ---- deskHPSDR's props file: radio.c's save and restore order ---- */
 
 static char props_path[400];
@@ -249,6 +384,12 @@ static void droid_radio_save_now(void) {
   bandSaveState();
   memSaveState();
   vfo_save_state();
+  if (holding()) {   /* saved as the ordinary VFO it is for everybody else */
+    hold_saved(vfo[0].band, vfo[0].bandstack);
+    SetPropI0("vfo.0.frequency", vfo[0].ctun_frequency);
+    SetPropI0("vfo.0.ctun", 0);
+    SetPropI0("vfo.0.offset", vfo[0].rit_enabled ? vfo[0].rit : 0);
+  }
   /* radio.c's own entries for what the RX menu sets globally */
   SetPropI0("rx_audio_network_reserve_enabled", rx_audio_network_reserve_enabled);
   SetPropI0("rx_audio_network_reserve_ms", rx_audio_network_reserve_ms);
@@ -283,15 +424,21 @@ static void run(const cmd *c) {
     }
   }
   RECEIVER *rx = receiver[0];
+  switch (c->type) {   /* these save, copy or replace the VFO */
+  case CMD_BAND: case CMD_BANDSTACK: case CMD_VFO_OP: case CMD_CTUN: case CMD_MEMORY: hold_settle(); break;
+  default: break;
+  }
   switch (c->type) {
   case CMD_FREQ:
     /* vfo.c's frequency set (the one CAT uses): moves the band with the
      * frequency, leaves the band stacks alone. Like vfo_move(), not when locked. */
     if (locked || !droid_xvtr_reachable(c->i)) break;   /* the HL2's range, or a transverter band's */
+    hold_start();
     vfo_set_frequency(VFO_A, c->i);
     droid_xvtr_drive(0);
+    hold_poll();
     /* the rows' centre: with CTUN only ctun_frequency moves (receiver.c) */
-    fhist_add(vfo[0].frequency);
+    fhist_follow();
     break;
   case CMD_MODE:
     if (droid_rade_set_mode(c->a)) break;    /* RADE V1 or V2 (apps/rade/rade_mode.h) */
@@ -538,6 +685,7 @@ static void *loop(void *arg) {
     droid_oc_poll();
     droid_midi_poll();            /* the MIDI controllers */
     droid_xvtr_poll();            /* the transverter bands; no frequency the radio can't tune */
+    hold_poll();
     fhist_follow();               /* CAT may have moved the frequency: the spectrum's rows follow */
     droid_rade_poll();
     app_tx_poll();                /* the apps' overs (FT8, JS8, WSPR) */
@@ -795,6 +943,8 @@ setup:
            radio->software_version / 10, radio->software_version % 10);
 
   fhist_add(vfo[0].frequency);
+  hold = 0;
+  hold_dial = 0;
   if (pb) {
     snprintf(msg, msglen, "IQ recording at %.3f MHz, %d kHz wide", o->freq / 1e6, sample_rate / 1000);
     droid_playback_run();
@@ -840,6 +990,7 @@ void droid_radio_stop(void) {
     receiver[0]->local_audio = 0;
     audio_close_output(receiver[0]);
   }
+  if (!atomic_load(&droid_playback_on)) hold_settle();
   droid_radio_save_now();   /* the loop thread has stopped: safe here */
   if (atomic_load(&droid_playback_on)) {
     droid_playback_stop();
@@ -890,7 +1041,7 @@ void droid_get_status(droid_status *s) {
   s->mode_b = vfo[1].mode;
   s->rit_on = vfo[0].rit_enabled;
   s->rit = vfo[0].rit;
-  s->ctun = vfo[0].ctun;
+  s->ctun = vfo[0].ctun && !holding();
   s->locked = locked;
   s->split = split;
   s->step = vfo[0].step;

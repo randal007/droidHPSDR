@@ -18,6 +18,7 @@
 #include "finder_app.h"
 #include "radio.h"
 #include "transmitter.h"
+#include "vfo.h"
 extern int cw_key_down, pa_enabled;
 int droid_test_mute(void);   /* mkstubs.py */
 extern atomic_int MIDI_cw_is_active;
@@ -97,12 +98,24 @@ static void cap_say(void) {
   printf("@@ peak=%.4f from=%.2f to=%.2f text=%s\n", cap_peak, cap_lo < 0 ? -1 : cap_t0 - slot + cap_lo / 48000.0, cap_t0 - slot + cap_hi / 48000.0, cap_text); fflush(stdout);
 }
 static char *rest(void) { static char b[8192]; if (scanf("%8191[^\n]", b) != 1) b[0] = 0; for (char *c = b; *c; c++) if (*c == '|') *c = '\t'; return b[0] == ' ' ? b + 1 : b; }
+/* the spectrum rows since the last call, for a carrier at row_hz: where each one's peak is, how wide it is 20 dB down, the row's edges */
+static double row_hz;
+static void row_see(const droid_row *r, void *x) {
+  (void)x;
+  int a = (int)((row_hz - 25000 - r->fmin) / r->hzpp), b = (int)((row_hz + 25000 - r->fmin) / r->hzpp), m = -1;
+  if (a < 0) a = 0;
+  if (b > r->width) b = r->width;
+  for (int i = a; i < b; i++) if (m < 0 || r->db[i] > r->db[m]) m = i;
+  int l = m, h = m;
+  if (m >= 0) for (int i = a; i < b; i++) if (r->db[i] > r->db[m] - 20) { if (i < l) l = i; if (i > h) h = i; }
+  printf("%.0f,%.0f,%.0f,%.0f,%.1f ", m < 0 ? 99999 : r->fmin + (m + 0.5) * r->hzpp - row_hz, (h - l + 1) * r->hzpp, r->fmin, r->fmin + r->width * r->hzpp, m < 0 ? -200 : r->db[m]);
+}
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
 int main(int c, char **v) {
   if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
   if (c < 3) return 0;
   droid_start_opts o = {0}; char msg[256] = "";
-  o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = getenv("RATE") ? atoi(getenv("RATE")) : 48000; o.pixels = 512; o.fps = 10;
+  o.freq = 14074000; o.mode = 1; o.lna_db = 20; o.codec = 1; o.sample_rate = getenv("RATE") ? atoi(getenv("RATE")) : 48000; o.pixels = getenv("PIXELS") ? atoi(getenv("PIXELS")) : 512; o.fps = getenv("FPS") ? atoi(getenv("FPS")) : 10;
   snprintf(o.radio_ip, 64, "%s", v[1]); snprintf(o.props_dir, 256, "%s", v[2]);
   { char d[600]; snprintf(d, sizeof d, "%s/js8", v[2]); droid_js8_dir(d); }
   int r = droid_radio_start(&o, msg, sizeof msg);
@@ -151,6 +164,10 @@ int main(int c, char **v) {
              n[NC_R_HAVE], n[NC_R_GAP], n[NC_R_LOST], n[NC_R_DROP], n[NC_R_STALL]); fflush(stdout); }
     else if (!strcmp(k, "vfoop")) droid_vfo_op(f);
     else if (!strcmp(k, "ctun")) droid_ctun(f);
+    else if (!strcmp(k, "zoom")) droid_set_zoom(f);
+    /* the waterfall while tuning: "rowsee 0 hz" (scroll_test.py) */
+    else if (!strcmp(k, "rowsee")) { static uint64_t seq; row_hz = x; printf("@@ rows "); droid_rows_pull(&seq, row_see, NULL); printf("\n"); fflush(stdout); }
+    else if (!strcmp(k, "vget")) { droid_status st; droid_get_status(&st); printf("@@ f=%lld ctun=%d band=%d lo=%lld fb=%lld\n", st.freq, st.ctun, st.band, vfo[0].frequency, st.freq_b); fflush(stdout); }
     else if (!strcmp(k, "mem")) droid_memory(f, (int)x);
     /* the OC outputs: "oc field value" + band; "board n 0"; ocget */
     else if (!strcmp(k, "oc")) { int b; if (scanf("%d", &b) != 1) return 2; droid_oc_set(f, b, (int)x); }

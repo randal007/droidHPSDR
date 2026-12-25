@@ -360,6 +360,11 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   replug the watchdog retries every 1.5 s and the screen says so.
 - **A band that sounds dead may be dead**: check with another radio before
   debugging (40 m on 2026-11-25 was).
+- **While tuning the radio's centre stays still** (radio_core.c "hold", Randal 2026-12-24: the smear while scrolling): a row is
+  40-340 ms of samples, and a centre that moves inside them draws every signal out (measured: 188 Hz became 5.4 kHz; no label
+  puts that right). CTUN is on underneath, the user sees it off (`droid_holding()`); the centre jumps only when the screen would
+  run out of data, and a row with a jump in it isn't shown (the one before it again). So `vfo[0].frequency` is the radio's
+  centre, **the dial is `ctun ? ctun_frequency : frequency`** as in upstream. Check: `TESTS=scroll tools/host-test/run.sh`.
 - **WDSP display averaging is off** on purpose (it smeared the 3D view when
   tuning); the renderer averages rows itself (2D Av. Time setting).
 - **Linker wrap**: `-Wl,--wrap=old_protocol_audio_samples` (CMakeLists.txt)

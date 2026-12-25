@@ -39,14 +39,15 @@ static void put64d(uint8_t *p, double d) {
   for (int i = 0; i < 8; i++) p[i] = (uint8_t)(v >> (8 * i));
 }
 
-int rows_cut(const float *db, int width, double fmin, double hzpp, int screen, int points,
+int rows_cut(const float *db, int width, double fmin, double hzpp, double mid, int screen, int points,
              float *out, double *ofmin, double *ohzpp) {
   if (width <= 0 || screen <= 0 || points <= 0) return 0;
   int group = screen / points;
   if (group < 1) group = 1;
   int keep = screen * 2;   /* the screen plus half a screen each side */
   if (keep > width) keep = width;
-  int start = width / 2 - keep / 2;
+  double at = (mid - fmin) / hzpp - keep / 2;
+  int start = at < 0 ? 0 : at > width - keep ? width - keep : (int)at;
   int n = keep / group;
   if (n > ROWS_MAX) n = ROWS_MAX;
   for (int i = 0; i < n; i++) {

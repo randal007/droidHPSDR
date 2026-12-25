@@ -64,7 +64,18 @@ static int64_t row_age_us(const RECEIVER *rx) {
   int64_t us = (int64_t)(s * 1e6) + droid_row_delay_us;
   return us < 0 ? 0 : us;
 }
+/* the samples a row is made of go this far back: the whole window, not its middle, and room for what isn't known exactly (the
+ * HL2 gets a new frequency within a round of old_protocol.c's commands, the network's jitter) */
+#define ROW_SLACK_US 45000
+int64_t droid_row_span_us(void) {
+  const RECEIVER *rx = receiver[0];
+  int id = rx->id >= 0 && rx->id < AN_IDS ? rx->id : 0;
+  double sz = atomic_load(&an_fft[id]), block = atomic_load(&an_block[id]);
+  double rate = rx->sample_rate > 0 ? rx->sample_rate : 192000.0, fps = rx->fps > 0 ? rx->fps : 30.0;
+  return (int64_t)(((sz > 0 ? sz : 16384) + (block > 0 ? block : 1024)) / rate * 1e6 + 1e6 / fps) + ROW_SLACK_US;
+}
 static double meter_dbm = -140.0;
+static int droid_rows_again(double mid);
 static double noise_floor = -125.0;   /* 20th percentile of the newest row, dBm */
 
 void rx_panadapter_init(RECEIVER *rx, int width, int height) { (void)rx; (void)width; (void)height; }
@@ -124,9 +135,12 @@ void rx_panadapter_update(RECEIVER *rx) {
   if (rx != receiver[0] || rx->pixel_samples == NULL || rx->pixels <= 0) return;
   /* Not just the zoomed window upstream would draw: as much of the whole
    * (zoomed) analyzer row as fits, centred on the VFO, so dragging a zoomed
-   * view finds real data instead of black (Randal, 2026-11-24). */
+   * view finds real data instead of black (Randal, 2026-11-24). While tuning
+   * the VFO isn't in the middle of what's received (radio_core.c, "hold"). */
+  const double dial = (double)(vfo[rx->id].ctun ? vfo[rx->id].ctun_frequency : vfo[rx->id].frequency);
+  const double centre = (double)droid_freq_ago(row_age_us(rx));   /* of the row's data, not of now: see droid_freq_ago() */
   int width = rx->pixels < DROID_ROW_MAX ? rx->pixels : DROID_ROW_MAX;
-  int start = rx->pixels / 2 - width / 2;
+  int start = rx->pixels / 2 - width / 2 + (int)lround((dial - centre) / ((double)rx->sample_rate / (double)rx->pixels));
   if (start < 0) start = 0;
   if (start + width > rx->pixels) start = rx->pixels - width;
 
@@ -134,11 +148,18 @@ void rx_panadapter_update(RECEIVER *rx) {
   const BAND *band = band_get_band(vfo[rx->id].band);
   double soffset = (double)(rx_gain_calibration - band->gain) + (double)adc[rx->adc].attenuation - adc[rx->adc].gain;
   double hzpp = (double)rx->sample_rate / (double)rx->pixels;
-  /* the frequency of the row's data, not of now: see droid_freq_ago() */
-  double fmin = (double)droid_freq_ago(row_age_us(rx)) - (double)rx->sample_rate * 0.5 + (double)start * hzpp;
+  double fmin = centre - (double)rx->sample_rate * 0.5 + (double)start * hzpp;
   fmin -= droid_cw_shift();   /* rx_panadapter.c: in CW the axis is shifted by the pitch */
 
-  droid_rows_push(rx->pixel_samples + start, (float)soffset, width, fmin, hzpp);
+  /* A row with a move of the radio's centre in its samples has every signal twice, or drawn out: the row before it again
+   * instead, so that the waterfall runs on. Not for ever: something that keeps moving the centre is shown as it comes. */
+  static int again;
+  if (droid_freq_moved(0, droid_row_span_us()) && again < 2 + (int)(2e-6 * (double)droid_row_span_us() * rx->fps) && droid_rows_again(dial)) {
+    again++;
+  } else {
+    again = 0;
+    droid_rows_push(rx->pixel_samples + start, (float)soffset, width, fmin, hzpp, dial);
+  }
 
   agc_auto(rx, rx->pixel_samples + start, width, soffset);
 
@@ -155,7 +176,21 @@ void rx_panadapter_update(RECEIVER *rx) {
   }
 }
 
-void droid_rows_push(const float *db, float offset, int width, double fmin, double hzpp) {
+/* The newest row once more, for a screen whose middle is at mid. 0: there is none. */
+static int droid_rows_again(double mid) {
+  pthread_mutex_lock(&lock);
+  int any = newest > 0;
+  if (any) {
+    droid_row *r = &queue[(newest + 1) % DROID_ROW_QUEUE];
+    *r = queue[newest % DROID_ROW_QUEUE];
+    r->mid = mid;
+    r->seq = ++newest;
+  }
+  pthread_mutex_unlock(&lock);
+  return any;
+}
+
+void droid_rows_push(const float *db, float offset, int width, double fmin, double hzpp, double mid) {
   if (width > DROID_ROW_MAX) width = DROID_ROW_MAX;
   pthread_mutex_lock(&lock);
   droid_row *r = &queue[(newest + 1) % DROID_ROW_QUEUE];
@@ -163,6 +198,7 @@ void droid_rows_push(const float *db, float offset, int width, double fmin, doub
   r->width = width;
   r->fmin = fmin;
   r->hzpp = hzpp;
+  r->mid = mid;
   r->seq = ++newest;
 
   /* noise floor for the display's auto levels: 1 dB histogram, 20th percentile */

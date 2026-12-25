@@ -77,7 +77,7 @@ tasks.register<JavaExec>("ft8Test") {
 }
 // The log (Ft8LogText.kt), the world map's sums (MapMath.kt), and PSK Reporter's feed with a made-up server (PskFeed.kt): ./gradlew mapTest pskTest;
 // JS8's words (Js8Text.kt): js8Test; WSPR's and WSPRnet: wsprTest; the keyboard modes' contact and macros: textTest; SSTV's words and lines: sstvTest;
-// JTTY's words, keys and numbers: jttyTest; what a DSC call says: dscTest; WeFax's stations, times and files: wefaxTest; NAVTEX's messages, repeats and search: navtexTest; the CW reader's stations and words: cwTest; the mode finder's lane: finderTest
+// JTTY's words, keys and numbers: jttyTest; what a DSC call says: dscTest; WeFax's stations, times and files: wefaxTest; NAVTEX's messages, repeats and search: navtexTest; the CW reader's stations and words: cwTest; the mode finder's names: finderTest
 for ((name, cls) in listOf("ft8LogTest" to "Ft8LogTestKt", "js8Test" to "Js8TextTestKt", "mapTest" to "MapMathTestKt", "pskTest" to "PskFeedTestKt", "wsprTest" to "WsprTestKt", "textTest" to "TextQsoTestKt", "sstvTest" to "SstvTextTestKt", "jttyTest" to "JttyTextTestKt", "dscTest" to "DscTextTest", "wefaxTest" to "WefaxTextTestKt", "navtexTest" to "NavtexTextTestKt", "cwTest" to "CwTextTestKt", "finderTest" to "FinderTextTestKt")) tasks.register<JavaExec>(name) {
     val unit = tasks.named<Test>("testDebugUnitTest")
     classpath(unit.map { it.testClassesDirs }, unit.map { it.classpath })

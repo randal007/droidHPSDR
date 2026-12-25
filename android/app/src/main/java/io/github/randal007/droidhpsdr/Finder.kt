@@ -132,6 +132,7 @@ internal object Finder {
         return x.takeIf { x == a || x + w <= end }
     }
 
+    private const val ROWS = 4                     // names on top of each other at most, in a crowd
     private val LABEL = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
 
     fun DrawScope.drawTags(m: TextMeasurer, all: List<Heard>, lo: Double, span: Double, y: Float) {
@@ -142,11 +143,15 @@ internal object Finder {
         val pad = 7.dp.toPx()
         for (s in all) {                           // each signal's own place, whether its label fits or not
             val a = x(s.lo); val b = maxOf(x(s.hi), a + 2.dp.toPx())
-            if (b > 0 && a < size.width) drawRect(color(s), Offset(a, y + h - 2.5.dp.toPx()), Size(b - a, 2.5.dp.toPx()))
+            if (b <= 0 || a >= size.width) continue
+            val rim = 1.dp.toPx(); val top = y + h - 2.5.dp.toPx()
+            drawRect(Color(0xCC060A14), Offset(a - rim, top - rim), Size(b - a + 2 * rim, 2.5.dp.toPx() + 2 * rim))
+            drawRect(color(s), Offset(a, top), Size(b - a, 2.5.dp.toPx()))
         }
-        for (t in FinderText.place(all, size.width, 3.dp.toPx(), ::x) { m.measure(it, LABEL, maxLines = 1).size.width + 2 * pad }) {
+        for (t in FinderText.place(all, size.width, 3.dp.toPx(), ROWS, ::x) { m.measure(it, LABEL, maxLines = 1).size.width + 2 * pad }) {
             val s = t.of[0]
-            val r = Rect(t.x0, y + 1.5.dp.toPx(), t.x1, y + h - 4.dp.toPx())
+            val top = y + t.row * h
+            val r = Rect(t.x0, top + 1.5.dp.toPx(), t.x1, top + h - 4.dp.toPx())
             val rim = 1.dp.toPx()                  // dark around it, and behind a pale one: readable on a bright waterfall
             drawRoundRect(Color(0xCC060A14), Offset(r.left - rim, r.top - rim), Size(r.width + 2 * rim, r.height + 2 * rim), CornerRadius(5.dp.toPx()))
             drawRoundRect(if (s.sure) color(s) else color(s).copy(alpha = 0.38f), r.topLeft, r.size, CornerRadius(4.dp.toPx()))

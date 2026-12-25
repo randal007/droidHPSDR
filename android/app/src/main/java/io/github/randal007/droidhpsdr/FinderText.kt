@@ -3,9 +3,9 @@ package io.github.randal007.droidhpsdr
 
 import kotlin.math.abs
 
-/** The mode finder's list and its lane, without Android: what the lines say, what fits next to what, where to go. Test: ./gradlew finderTest */
+/** The mode finder's list and its names on the waterfall, without Android: what the lines say, what fits next to what, where to go. Test: ./gradlew finderTest */
 internal data class Heard(val name: String, val kind: String, val sure: Boolean, val lo: Long, val hi: Long, val hz: Long) {
-    /** What the lane says. */
+    /** What the bubble says. */
     val label: String get() = when {
         name == "Olivia" && kind.isNotEmpty() -> "Olivia $kind"
         name == "MFSK" -> "MFSK$kind"
@@ -14,8 +14,9 @@ internal data class Heard(val name: String, val kind: String, val sure: Boolean,
     } + if (sure) "" else "?"
 }
 
-/** A label on the lane: its box, the signals it stands for (several stations of one mode side by side share one). Pixels. */
-internal class LaneTag(var x0: Float, var x1: Float, val of: MutableList<Heard>) {
+/** A bubble on the waterfall: its box, the signals it stands for (several stations of one mode side by side share one). Pixels. */
+internal class Tag(var x0: Float, var x1: Float, val of: MutableList<Heard>) {
+    var row = 0                                // 0: right under the band bar
     val text: String get() = of[0].label + if (of.size > 1) " ×${of.size}" else ""
 }
 
@@ -75,35 +76,39 @@ internal object FinderText {
     }
     private val GROUPS = setOf("FT8", "FT4", "FT2", "JS8", "WSPR")
 
-    /** The labels that fit into a lane this wide, from left to right. x: where a frequency is; w: how wide a text's box is. */
-    fun place(l: List<Heard>, width: Float, gap: Float, x: (Long) -> Float, w: (String) -> Float): List<LaneTag> {
-        val out = ArrayList<LaneTag>()
-        fun box(t: LaneTag) {
+    /**
+     * The bubbles, from left to right, each no wider than its text (they hide the waterfall) and over its signal. Neighbours of the same mode
+     * that would touch share one; the others go a row down when the top one is taken there, like the spots, or away when all rows are.
+     * x: where a frequency is; w: how wide a text's box is.
+     */
+    fun place(l: List<Heard>, width: Float, gap: Float, rows: Int, x: (Long) -> Float, w: (String) -> Float): List<Tag> {
+        val out = ArrayList<Tag>()
+        fun box(t: Tag) {
             val a = x(t.of.minOf { it.lo }).coerceAtLeast(0f)
             val b = x(t.of.maxOf { it.hi }).coerceAtMost(width)
-            val half = maxOf(b - a, w(t.text)) / 2
+            val half = w(t.text) / 2
             val mid = ((a + b) / 2).coerceIn(minOf(half, width / 2), maxOf(width - half, width / 2))
             t.x0 = mid - half; t.x1 = mid + half
         }
+        fun touch(a: Tag, b: Tag) = a.x0 < b.x1 + gap && b.x0 < a.x1 + gap
         for (h in l.filter { x(it.hi) > 0 && x(it.lo) < width }.sortedBy { it.lo + it.hi }) {
-            var t = LaneTag(0f, 0f, mutableListOf(h))
+            var t = Tag(0f, 0f, mutableListOf(h))
             box(t)
             while (true) {
-                val last = out.lastOrNull() ?: break
-                if (t.x0 >= last.x1 + gap || last.of[0].label != t.of[0].label) break
-                out.removeAt(out.size - 1)                 // the same mode next to it: one label for both
-                last.of += t.of
-                t = last
+                val same = out.lastOrNull { it.of[0].label == t.of[0].label && touch(it, t) } ?: break
+                out.remove(same)
+                same.of += t.of
+                t = same
                 box(t)
-            }
-            val last = out.lastOrNull()
-            if (last != null && t.x0 < last.x1 + gap) {
-                val by = last.x1 + gap - t.x0              // a little to the side, or none: its line is there all the same
-                if (by > (t.x1 - t.x0) * 0.7f || t.x1 + by > width) continue
-                t.x0 += by; t.x1 += by
             }
             out += t
         }
-        return out
+        out.sortBy { it.x0 }
+        val placed = ArrayList<Tag>()
+        for (t in out) {
+            t.row = (0 until rows).firstOrNull { r -> placed.none { it.row == r && touch(it, t) } } ?: continue
+            placed += t
+        }
+        return placed
     }
 }
