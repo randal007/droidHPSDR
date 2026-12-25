@@ -64,6 +64,29 @@ internal object PsD {
     const val X = 3; const val YM = X + SAMPLES; const val YC = YM + SAMPLES; const val YS = YC + SAMPLES
     const val XM_COR = YS + SAMPLES; const val YM_COR = XM_COR + POINTS; const val XA_COR = YM_COR + POINTS
     const val YA_COR = XA_COR + POINTS; const val COUNT = YA_COR + POINTS
+
+    /** The server's frame (server/ps_frame.c says how it's packed) as [Engine.psDisp] gives it; null: none, or not one. */
+    fun unpack(s: String?): FloatArray? {
+        val f = s?.split(',') ?: return null
+        if (f.size != 12) return null
+        val ns = f[0].toIntOrNull() ?: return null
+        val cp = f[1].toIntOrNull() ?: return null
+        if (ns !in 0..SAMPLES || cp !in 0..POINTS) return null
+        val b = try { java.util.Base64.getDecoder().decode(f[11]) } catch (_: IllegalArgumentException) { return null }
+        if (b.size != 2 * (4 * ns + 4 * cp)) return null
+        val o = FloatArray(COUNT)
+        o[0] = ns.toFloat(); o[1] = cp.toFloat(); o[2] = f[2].toFloatOrNull() ?: 0f
+        val base = intArrayOf(X, YM, YC, YS, XM_COR, YM_COR, XA_COR, YA_COR)
+        var k = 0
+        for (a in base.indices) {
+            val m = (f[3 + a].toFloatOrNull() ?: 0f) / 32767f
+            for (i in 0 until if (a < 4) ns else cp) {
+                o[base[a] + i] = m * ((b[k].toInt() and 255) or (b[k + 1].toInt() shl 8))
+                k += 2
+            }
+        }
+        return o
+    }
 }
 
 private val FbBlue = Color(0xFF4A8CFF)

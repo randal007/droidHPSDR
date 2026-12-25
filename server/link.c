@@ -28,7 +28,7 @@
  * and the server answers every one, in order:
  *   done <seq> [result%]        start's reason, xvtrSet's / midiAssign's 1 or 0, serverLog's last 48 KB of the
  *                               server's output (logcap.c; the phone's bug report), psDisp's AmpView frame
- *                               (ps_disp_text())
+ *                               (ps_frame.c)
  * The server sends by itself:
  *   status <ack> <27 numbers>   10 times a second; ack = the last command done (engine_text.h's order)
  *   radio <state> <words%>      when it changes: stopped, starting, running, waiting, error
@@ -114,6 +114,7 @@
 #include "web.h"
 #include "mic_net.h"
 #include "rows.h"
+#include "ps_frame.h"
 #include "logcap.h"
 #include "ft8_app.h"
 #include "ft8_tx.h"
@@ -137,29 +138,14 @@ static void hex(const unsigned char *b, size_t n, char *out) {
   out[2 * n] = 0;
 }
 
-/* %-encode s into a new string (caller frees) */
-/* AmpView over the link (psDisp): droid_ps_disp()'s frame with all eight curves thinned to 256 points at most
- * (a phone-wide drawing, about 13 KB a frame, once a second; the full frame is 18435 numbers: code review), commas
- * so nothing needs %-encoding:
- * "ns,cp,ref,x[ns],ym[ns],yc[ns],ys[ns],xm[cp],ymc[cp],xa[cp],yac[cp]"; "0" when PureSignal is off. */
+/* AmpView (psDisp): the frame as text (ps_frame.c); "0" when PureSignal is off (512 empty points otherwise) */
 static void ps_disp_text(char *res, size_t rn) {
   static float d[PSD_COUNT];
-  snprintf(res, rn, "0");
-  if (!droid_ps_is_on() || droid_ps_disp(d, PSD_COUNT) <= 0) return;   /* off: 512 empty points otherwise */
-  int ns = (int)d[0], cp = (int)d[1];
-  if (ns < 0 || ns > PSD_SAMPLES) ns = 0;
-  if (cp < 0 || cp > PSD_POINTS) cp = 0;
-  int step = ns > 256 ? (ns + 255) / 256 : 1, m = (ns + step - 1) / step;
-  int cstep = cp > 256 ? (cp + 255) / 256 : 1, cm = (cp + cstep - 1) / cstep;
-  size_t k = (size_t)snprintf(res, rn, "%d,%d,%.5g", m, cm, d[2]);
-  const int base[4] = {PSD_X, PSD_YM, PSD_YC, PSD_YS}, cor[4] = {PSD_XM_COR, PSD_YM_COR, PSD_XA_COR, PSD_YA_COR};
-  for (int a = 0; a < 4; a++)
-    for (int i = 0; i < m && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[base[a] + i * step]);
-  for (int a = 0; a < 4; a++)
-    for (int i = 0; i < cm && k < rn; i++) k += (size_t)snprintf(res + k, rn - k, ",%.4g", d[cor[a] + i * cstep]);
-  if (k >= rn) snprintf(res, rn, "0");   /* never a cut frame */
+  if (!droid_ps_is_on() || droid_ps_disp(d, PSD_COUNT) <= 0) snprintf(res, rn, "0");
+  else ps_frame_text(d, res, rn);
 }
 
+/* %-encode s into a new string (caller frees) */
 static char *enc(const char *s) {
   size_t n = strlen(s);
   char *o = malloc(3 * n + 1), *p = o;

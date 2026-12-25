@@ -47,7 +47,7 @@ class RemoteEngine private constructor(
 
     companion object {
         const val DROPPED = "The link to the server dropped"
-        const val PROTO = 16   // server/link.h LINK_PROTO
+        const val PROTO = 17   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -643,39 +643,26 @@ class RemoteEngine private constructor(
         }
     }
     override fun txGet(out: DoubleArray): Int = copy(tx, out)
-    /** AmpView (link 7, PureSignal in Remote since 2026-12-19): the server's frame, fetched off the screen's thread
-     *  about once a second while AmpView asks, one request at a time (a slow link never piles them up: code
-     *  review); the screen gets the newest one. The server thins the curves to 256 points (link.c ps_disp_text):
-     *  "ns,cp,ref,x..,ym..,yc..,ys..,xm..,ymc..,xa..,yac..", about 13 KB. */
+    /** AmpView (PureSignal in Remote): the server's frame, all its dots (link 17; link.c ps_disp_text() says how it's
+     *  packed: about 49 KB), fetched off the screen's thread while AmpView asks. Four a second, but one at a time and
+     *  never more than a third of the time under way: on a slow link they get rarer and the rest of it stays quick. */
     @Volatile private var psd: FloatArray? = null
-    @Volatile private var psdAt = 0L
+    @Volatile private var psdNext = 0L
     private val psdBusy = java.util.concurrent.atomic.AtomicBoolean(false)
     override fun psDisp(out: FloatArray): Int {
-        val now = nowMs()
-        if (now - psdAt >= 1000 && psdBusy.compareAndSet(false, true)) {
+        if (nowMs() >= psdNext && psdBusy.compareAndSet(false, true)) {
             Thread({
+                val asked = nowMs()
                 // the answer, or the link gone: the server answers every call in order, and a waited-for answer is never
                 // pruned from done (code review), so waiting can't strand one
-                try { psd = psdParse(answer(send("psDisp"), 60_000)) } finally { psdAt = nowMs(); psdBusy.set(false) }
+                try { psd = PsD.unpack(answer(send("psDisp"), 60_000)) }
+                finally { psdNext = maxOf(asked + 250, nowMs() + 2 * (nowMs() - asked)); psdBusy.set(false) }
             }, "psDisp").start()
         }
         val d = psd ?: return 0
         if (out.size < d.size) return 0
         System.arraycopy(d, 0, out, 0, d.size)
         return d.size
-    }
-
-    private fun psdParse(s: String?): FloatArray? {
-        val f = s?.split(',') ?: return null
-        val ns = f[0].toIntOrNull() ?: return null
-        val cp = f.getOrNull(1)?.toIntOrNull() ?: return null
-        if (ns !in 0..PsD.SAMPLES || cp !in 0..PsD.POINTS || f.size != 3 + 4 * ns + 4 * cp) return null
-        val o = FloatArray(PsD.COUNT)
-        o[0] = ns.toFloat(); o[1] = cp.toFloat(); o[2] = f[2].toFloatOrNull() ?: 0f
-        var k = 3
-        for (b in intArrayOf(PsD.X, PsD.YM, PsD.YC, PsD.YS)) for (i in 0 until ns) o[b + i] = f[k++].toFloatOrNull() ?: 0f
-        for (b in intArrayOf(PsD.XM_COR, PsD.YM_COR, PsD.XA_COR, PsD.YA_COR)) for (i in 0 until cp) o[b + i] = f[k++].toFloatOrNull() ?: 0f
-        return o
     }
 
     private fun copy(src: DoubleArray?, out: DoubleArray): Int {

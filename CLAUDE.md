@@ -416,7 +416,7 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   Randal on Remote Control: send pictures with SendUserFile as JPEG.
 
 **PureSignal's Auto att. on voice** is ours: `app/ps_voice_att.c`; after a change run `tools/ps/build.sh` (WDSP's real PureSignal, a made-up voice and
-amplifier, 40 s). `ps_calibration_timer` (Two Tone / Noise) stays deskHPSDR's copy.
+amplifier, 40 s; `frame`: only AmpView's packing for Remote). `ps_calibration_timer` (Two Tone / Noise) stays deskHPSDR's copy.
 
 **Test without a phone or radio:** `tools/host-test/run.sh` builds the native
 side on this PC against deskHPSDR's simulator and runs CAT, TCI, MIDI, OC, TX,
@@ -438,7 +438,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(16 since 2026-12-24: the mode finder, `finderOn` / `finder`; 15: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(17 since 2026-12-24: PureSignal's AmpView whole, `psDisp`, server/ps_frame.c; 16: the mode finder, `finderOn` / `finder`; 15: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
