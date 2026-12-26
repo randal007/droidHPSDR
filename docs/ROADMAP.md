@@ -9,7 +9,7 @@ next, what's waiting on whom. Session history lives in git and in
 *2026-12-26:* **Hell (Hellschreiber), a new app, built** (Randal: "do a ton of research on it ... add all the features that you need"; picked HE1 of six pictures: like the PSK31 page). 16 submodes, sends, receives, reads callsigns; engine ours, checked against
 fldigi's way of doing it; the mode finder opens it. Seen on the virtual phone in Remote with made-up stations (Feld-Hell, FM 105; an answer and typed text sent). No change of the link's number, but the server must be the new one. Left out: GL-Hell, PC-Hell, CP-16.
 Reviewed twice (a8ecceff..970dd58b), all findings fixed; the fixes of round 2 are in the commit after it. All host tests pass, `tools/hell/build.sh` 120/120. A whole contact with the log (73, "Logged") made on the virtual phone. The Apps box got lower cards, so nine fit.
-**Open: installing (app and server together), a radio test. The next review starts after the commit that says "round 2".**
+**Installed 2026-12-26 10:41** (app and server a75a610e; also the FT8 Auto button): the app starts, no crash. **Open: a radio test. The next review starts after the commit that says "round 2".**
 
 *2026-12-25, after the release, not installed yet:* **FT8 late start** (Randal: "let's just copy how they did 75%"): a tapped station is called at once up to 11.25 s into the slot (FT4 5 s, FT2 0.7 s as before), its first over only, also in the
 middle of another over; CQ and automatic answers keep 3 s. Measured with WSJT-X's decoder: a first call begun at 7 s is read, at 9 s seldom, at 11 s never (ft8_tx.c's header). Host tests ft8 39/39, ft8qso 9/9, `--qso` 80/80. Radio test open.
