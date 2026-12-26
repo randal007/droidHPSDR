@@ -81,7 +81,6 @@ static void aim(void) {                        /* the mixers on the two tones; m
 
 static void rtty_tune(int hz) {
   (void)hz;
-  snap_ticks = 0;                   /* moved by hand: a tap's search that is still going on is over */
   bit = FS / rate;
   len = (int)lround(bit);
   aim();
@@ -217,7 +216,7 @@ static void rtty_tick(void) {
 }
 
 static int rtty_set(const char *what, const char *v) {
-  if (!strcmp(what, "snap")) { rtty_afc_reset(); afc_at = 0; snap_ticks = 16; return 0; }   /* 1.6 s of fresh sound */
+  if (!strcmp(what, "snap")) { rtty_afc_reset(); afc_at = 0; snap_ticks = atoi(v) ? 16 : 0; return 0; }   /* 1.6 s of fresh sound; 0: never mind */
   double n = atof(v);
   if (!strcmp(what, "rate")) rate = n < 40 ? 45.45 : n > 150 ? 150 : n;
   else if (!strcmp(what, "shift")) shift = n < 50 ? 170 : n > 1000 ? 1000 : (int)n;

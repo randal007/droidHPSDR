@@ -242,9 +242,8 @@ private fun Strip(m: TextMode, o: TextMode.Opts, now: Long, open: (TextBox) -> U
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.tx == 2) Color(0xFF4A1016) else Color(0xFF0B101C)).clickable { open(TextBox.QSO) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.tx != 0) {
-            val tx = Tx.v.collectAsState().value
             Text("▲ ${m.kind.title} on ${o.hz} Hz" + if (s.waiting > 0) " · ${s.waiting} to go" else "", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+            AirLine()
         }
         if (now - note.second < 6000 && note.first.isNotEmpty()) Text(note.first, color = Amb, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         else Text(if (q.dx.isEmpty()) "Nobody yet: tap a callsign ${if (m.kind == TextKind.HELL) "on the paper" else "in the text"}, or it's taken after \"de\"" else listOf(q.dx, q.name, q.qth, "sent ${q.rstSent}${if (q.serialSent > 0) " %03d".format(q.serialSent) else ""}",

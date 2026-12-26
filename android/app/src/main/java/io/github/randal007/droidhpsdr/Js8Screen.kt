@@ -381,9 +381,8 @@ private fun Strip(version: Int, chat: String, o: Js8.Opts, now: Long, see: Boole
             s.state != 0 -> {
                 Text((if (s.state == 2) "▲ " else "") + s.text, color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (s.state == 2) {
-                    val tx = Tx.v.collectAsState().value
                     val left = (s.frames - s.frame) * Js8Text.SPEEDS[s.speed.coerceIn(0, 4)].period
-                    Text("${s.frame}/${s.frames}${if (left > 0) " · $left s more" else ""} · %.1f W · SWR %.1f".format(tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+                    AirLine("${s.frame}/${s.frames}${if (left > 0) " · $left s more" else ""} · ")
                 } else Text("goes out in ${((s.next - now - Js8.book.clock) / 1000).coerceAtLeast(0)} s", color = Dim, fontSize = 11.5.sp, maxLines = 1)
                 Mini("Stop", Red) { Js8.stop() }
             }

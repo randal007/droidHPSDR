@@ -235,9 +235,8 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
         val pick = p
         when {
             s.sending -> {
-                val tx = Tx.v.collectAsState().value
                 Text("▲ ${neat(s.now)}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("%.1f W · SWR %.1f".format(tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+                AirLine()
             }
             pick != null -> {
                 Text(neat(pick.text), color = Acc, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

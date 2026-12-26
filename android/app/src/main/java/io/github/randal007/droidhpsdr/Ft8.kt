@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -298,10 +299,10 @@ internal fun Ft8Screen(close: () -> Unit) {
                 YourFrequency(Modifier.weight(1f).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF080D17)), me, rx, view)
             }
             Ft8Strip(now, see) { txBox = true }
-            BottomRow(view, see, { kinds = true }, { log = true }) { bands = true }
+            BottomRow(view, see, { kinds = true }) { log = true }
         }
         }
-        if (kinds) AutoKinds(249.dp) { kinds = false }       // over the button: the row's padding, Enable TX, CQ and Halt
+        if (kinds) AutoKinds(231.dp) { kinds = false }       // over the button: the row's padding, Enable TX, CQ and Halt
         if (bands) BandPicker(freq) { bands = false }
         if (txBox) Ft8TxBox { txBox = false }
         if (log) LogBox { log = false }
@@ -313,8 +314,6 @@ internal fun Ft8Screen(close: () -> Unit) {
 @Composable
 private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: () -> Unit, gear: () -> Unit, band: () -> Unit) {
     val s = st.split(',')
-    val count = s.getOrNull(2)?.toIntOrNull() ?: 0
-    val ms = s.getOrNull(3)?.toIntOrNull() ?: 0
     val slots = s.getOrNull(1)?.toIntOrNull() ?: 0
     val muted = s.getOrNull(5) == "1"
     val m by Ft8.mode.collectAsState()
@@ -327,8 +326,6 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = close).padding(horizontal = 6.dp))
-        Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(Color(0xFF1FA2FF), Color(0xFF1152C4)))),
-            contentAlignment = Alignment.Center) { Text(m.name, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold) }
         Row(Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Ft8Mode.entries.forEach { x ->
                 val on = x == m
@@ -338,21 +335,21 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
             }
         }
         val b = Ft8.bandFreq(freq)
-        Tag("${b?.first?.let { "${Adif.bandName(it)} · " } ?: ""}${ft8Mhz(freq)}", Acc, Modifier.clickable(onClick = band))
+        Tag("${b?.first?.let { "${Adif.bandName(it)} · " } ?: ""}${ft8Mhz(freq)} ▾", Acc, Modifier.clickable(onClick = band))
         val mode = Radio.status.collectAsState().value.mode
         val full by Ft8Full.mode.collectAsState()
         if (full == AutoMode.OFF || mode != Modes.DIGU) Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)   // the room is full auto's
         if (full != AutoMode.OFF) Tag("AUTO · ${full.short} · ${Ft8Full.left(now)} min", Red, Modifier.clickable(onClick = gear))
-        else if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
-        Spacer(Modifier.weight(1f))
-        when {
-            !running -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp)
-            muted -> Text("AF all the way down: nothing to decode", color = Amb, fontSize = 11.5.sp)
-            off != null -> Text("%s clock is about %.1f s off: signals look %s".format(if (engine === Native) "your" else "the server's", abs(off), if (off > 0) "late" else "early"), color = Amb, fontSize = 11.5.sp)
-            slots == 0 -> Text("waits for a whole slot", color = Dim, fontSize = 11.5.sp)
-            else -> Text("decoded $count · %.1f s".format(ms / 1000.0), color = Dim, fontSize = 11.5.sp)
+        val (say, amber) = when {
+            !running -> "the radio isn't running" to true
+            muted -> "AF all the way down: nothing to decode" to true
+            off != null -> "%s clock is about %.1f s off: signals look %s".format(if (engine === Native) "your" else "the server's", abs(off), if (off > 0) "late" else "early") to true
+            slots == 0 -> "waits for a whole slot" to false
+            else -> "" to false
         }
-        Box(Modifier.width(90.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1AFFFFFF))) {
+        // takes what's left, so Settings is never pushed off the screen (Randal's S26, 2026-12-26)
+        Text(say, color = if (amber) Amb else Dim, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Box(Modifier.width(64.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1AFFFFFF))) {
             Box(Modifier.fillMaxHeight().fillMaxWidth((into / m.period).toFloat()).background(Acc))
         }
         Text("%02d:%02d:%02d".format(utc.hour, utc.minute, utc.second), color = Txt, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -424,11 +421,17 @@ private fun BandActivity(modifier: Modifier, me: String) {
     val groups = Ft8.msgs.toList().asReversed().filter { (!cq || Ft8.kind(it.text, me) == Ft8.Kind.CQ) &&
         (!x.hideWorked || logged >= 0 && Ft8Text.parse(it.text)?.let { t -> t.to != me && Ft8Log.isWorked(t.from, band) } != true) }.groupBy { it.slot }   // newest slot first, in arrival order
     Column(modifier.padding(start = 4.dp, end = 4.dp, top = 3.dp)) {
-        Row(Modifier.padding(horizontal = 9.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(Modifier.padding(horizontal = 9.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("dB" to 34, "DT" to 28, "Hz" to 36).forEach { (t, w) ->
                 Text(t.uppercase(), color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, textAlign = TextAlign.End, modifier = Modifier.width(w.dp))
             }
-            Text(if (cq) "BAND ACTIVITY · CQ ONLY" else "BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp)
+            Text("BAND ACTIVITY", color = Dim, fontSize = 9.5.sp, letterSpacing = 0.8.sp, modifier = Modifier.weight(1f))
+            // over the list it is about; a taller finger's place than it looks
+            Box(Modifier.height(28.dp).clickable { Ft8.setCqOnly(!cq) }.padding(start = 12.dp), contentAlignment = Alignment.Center) {
+                Text("CQ only", color = if (cq) Acc else Txt, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (cq) Color(0x293FD0FF) else Color(0xFF0F1624))
+                        .border(1.dp, if (cq) Acc.copy(alpha = 0.5f) else Line, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 3.dp))
+            }
         }
         if (groups.isEmpty()) {
             Text(if (cq && Ft8.msgs.isNotEmpty()) "No CQs heard yet. Tap \"CQ only\" to see everything." else "Decodes show here at the end of each ${"%.2f".format(java.util.Locale.US, Ft8.mode.collectAsState().value.period).trimEnd('0').trimEnd('.')} s slot.", color = Dim, fontSize = 12.sp, modifier = Modifier.padding(12.dp))
@@ -465,39 +468,65 @@ private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.Vie
     }
 }
 
-/** Transmit (Ft8Tx.kt), the log, List / Map / Split (Ft8Map.kt), the band. */
+/** Transmit (Ft8Tx.kt), the log; at the right, always whole, List / Map / Split (Ft8Map.kt): Randal's picks FB1 and FB2 in one,
+ * 2026-12-26. The band is the blue tag on top, "CQ only" is over the list. */
 @Composable
-private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -> Unit, band: () -> Unit) {
+private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -> Unit) {
     val tx by Ft8Tx.state.collectAsState()
     Row(
         Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
+        // what doesn't fit (a big font) is scrolled here, not pushed off the right edge
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         val full by Ft8Full.mode.collectAsState()
         val on = tx.armed || full != AutoMode.OFF            // full auto at work, also while it only listens
-        Btn(if (on) "TX on" else "Enable TX", Red, on, Modifier.width(92.dp)) { Ft8Tx.enable() }
-        Btn("CQ", Acc, tx.armed && tx.step == Ft8Tx.CQ, Modifier.width(62.dp)) { Ft8Tx.cq() }
-        Btn("Halt", Amb, tx.sending, Modifier.width(66.dp)) { Ft8Tx.halt() }
+        Btn(if (on) "TX on" else "Enable TX", Red, on, Modifier.width(86.dp)) { Ft8Tx.enable() }
+        Btn("CQ", Acc, tx.armed && tx.step == Ft8Tx.CQ, Modifier.width(56.dp)) { Ft8Tx.cq() }
+        Btn("Halt", Amb, tx.sending, Modifier.width(60.dp)) { Ft8Tx.halt() }
         // amber: chosen, Enable TX starts it; red: it runs, whichever kind; a hold changes the kind (Randal, 2026-12-25 and 26)
         HoldBtn("Auto: ${Ft8Full.kind.collectAsState().value.short}", if (full != AutoMode.OFF) Red else Amb, full != AutoMode.OFF || Ft8Full.on.collectAsState().value, Modifier.width(92.dp), hold = kinds) { Ft8Full.toggle() }
-        SmallButton("Log", onClick = log)
         // WSJT-X has these two on its main window too
         val o by Ft8Tx.opts.collectAsState()
         SmallButton("Hold TX", on = Ft8Tx.placeOf(o, Ft8Full.more.collectAsState().value) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }
         val contact = tx.armed && tx.busy && tx.dx.isNotEmpty()      // they send in the other half
         val half = if ((if (contact) tx.seq else o.seq) == 0) "Even" else "Odd"
         SmallButton(if (tx.busy && !contact) "CQ: $half" else half) { if (contact) Ft8Tx.say("${tx.dx} sends in the other half: this one is yours until the contact is over") else Ft8Tx.half(1 - o.seq) }
-        if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
-        Spacer(Modifier.weight(1f))
+        SmallButton("Log", onClick = log)
+        }
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             Ft8.View.entries.forEach { v ->
                 val on = v == view
-                Text(v.label, color = if (on) Acc else Dim, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (on) Acc.copy(alpha = 0.2f) else Color.Transparent)
-                        .clickable { Ft8.setView(v) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                Row(Modifier.height(36.dp).clip(RoundedCornerShape(8.dp)).background(if (on) Acc.copy(alpha = 0.2f) else Color.Transparent).clickable { Ft8.setView(v) }.padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    val c = if (on) Acc else Txt
+                    ViewIcon(v, c)
+                    Text(v.label, color = c, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
         }
-        SmallButton("Band", onClick = band)
+    }
+}
+
+/** Lines, a globe, a window in two, one over the other. */
+@Composable
+private fun ViewIcon(v: Ft8.View, c: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+        val u = size.width / 24
+        val pen = androidx.compose.ui.graphics.drawscope.Stroke(2 * u)
+        fun line(x0: Float, y0: Float, x1: Float, y1: Float) = drawLine(c, Offset(x0 * u, y0 * u), Offset(x1 * u, y1 * u), 2 * u, androidx.compose.ui.graphics.StrokeCap.Round)
+        when (v) {
+            Ft8.View.LIST -> for (y in listOf(5f, 12f, 19f)) { line(3f, y, 3.2f, y); line(8f, y, 21f, y) }
+            Ft8.View.MAP -> {
+                drawCircle(c, 9.5f * u, Offset(12 * u, 12 * u), style = pen)
+                drawOval(c, Offset(8 * u, 2.5f * u), androidx.compose.ui.geometry.Size(8 * u, 19 * u), style = pen)
+                line(2.5f, 12f, 21.5f, 12f)
+            }
+            Ft8.View.SPLIT -> {
+                drawRoundRect(c, Offset(2.5f * u, 3.5f * u), androidx.compose.ui.geometry.Size(19 * u, 17 * u), androidx.compose.ui.geometry.CornerRadius(2.5f * u), style = pen)
+                line(2.5f, 10.5f, 21.5f, 10.5f)     // the map over the list
+            }
+        }
     }
 }
 

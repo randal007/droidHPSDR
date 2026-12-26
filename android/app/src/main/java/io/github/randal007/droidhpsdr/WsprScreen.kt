@@ -219,9 +219,8 @@ private fun Strip(o: Wspr.Opts, now: Long, version: Int, freq: Long, open: () ->
         val into = (now / 1000 - b.slot).toInt()
         when {
             b.sending -> {
-                val tx = Tx.v.collectAsState().value
                 Text("▲ ${b.text} dBm · ${WsprText.mw(b.mw)}", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-                Text("%d s more · %.2f W · SWR %.1f".format(Locale.US, (112 - into).coerceIn(0, 112), tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+                AirLine("${(112 - into).coerceIn(0, 112)} s more · ", "%.2f")
                 Mini("Stop", Red) { Wspr.start(false) }
             }
             now - note.second < 8000 && note.first.isNotEmpty() -> Text(note.first, color = Amb, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

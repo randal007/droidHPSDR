@@ -156,6 +156,7 @@ static void text_cmd(int n, char **w) {
     quiet = 0;
     snap_wait = !strcmp(w[2], "snap") ? 4 : 0;
     sql_primed = 0;
+    if (m->set) m->set("snap", "0");          /* moved by hand: a tap's search that is still going on is over */
     m->tune(text_hz);
   } else if (!strcmp(w[0], "sql") && n >= 2) {
     int v = atoi(w[1]);

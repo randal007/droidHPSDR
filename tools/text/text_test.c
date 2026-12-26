@@ -285,6 +285,10 @@ int main(int argc, char **argv) {
     e = run(t, 100, 0, 0);
     ok(e < 1, "Olivia %s, no noise: %.1f%% wrong (%.1f s)", m[i], e, wn / 48000.0);
     if (e >= 1) printf("[%s] %s\n", got, state);
+    double pk = 0, pw = 0;                     /* full power: the peaks where FT8's are, the average close under them */
+    for (int k = 0; k < wn; k++) { pk = fmax(pk, fabsf(wav[k])); if (k > 24000 && k < wn - 24000) pw += wav[k] * wav[k]; }
+    pw = 10 * log10(pw / (wn - 48000) * 2);
+    ok(pk < 1.03 && pk > 0.98 && pw > -1.5, "...at full level: peak %.3f, average %.1f dB under a steady tone", pk, -pw);
     e = run(t, -10, 0, 0);
     ok(e < 3, "Olivia %s at -10 dB: %.1f%% wrong", m[i], e);
   }

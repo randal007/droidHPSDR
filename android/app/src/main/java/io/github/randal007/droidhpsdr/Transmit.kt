@@ -624,6 +624,26 @@ private fun SegBar(frac: Double, h: Int, n: Int, col: (Double) -> Color) {
     }
 }
 
+/** What goes out, in an app's own line while it sends: power, SWR, and the ALC (Randal, 2026-12-26: Olivia gave a quarter of FT8's
+ * power and nothing said so). The ALC only ever turns down: near 0 dB the transmitter is full, under -3 dB (amber) the app sends
+ * too quietly and power is lost, whatever the drive. The highest of the last 3 s: Hell and Olivia go up and down all the time. */
+@Composable
+internal fun AirLine(before: String = "", watts: String = "%.1f") {
+    val v = Tx.v.collectAsState().value
+    val now = System.currentTimeMillis()
+    val held = remember { doubleArrayOf(-100.0, 0.0) }
+    if (v[Tx.ALC] >= held[0] || now - held[1] > 3000) { held[0] = v[Tx.ALC]; held[1] = now.toDouble() }
+    val alc = held[0]
+    val c = if (alc < -3) Amb else Grn
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("$before$watts W · SWR %.1f".format(java.util.Locale.US, v[Tx.FWD], v[Tx.SWR]), color = if (v[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+        if (alc < -90) return@Row
+        Text("ALC", color = Dim, fontSize = 10.sp, maxLines = 1)
+        Box(Modifier.width(46.dp)) { SegBar(((alc + 20) / 20).coerceIn(0.0, 1.0), 8, 10) { c } }
+        Text("%.1f dB".format(java.util.Locale.US, if (alc > -0.05) 0.0 else alc), color = c, fontSize = 11.5.sp, maxLines = 1)
+    }
+}
+
 // ---------------------------------------------------------------- warnings (M8)
 
 /** High SWR (drive dropped to 0), the timeout, a refused PTT: briefly, over the spectrum. */

@@ -12,6 +12,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "olivia_level.h"
 #include "olivia_mod.h"
 #include "olivia_resamp.h"
 #include "olivia_sync.h"
@@ -85,12 +86,13 @@ static void oli_state(int *quality, int *lock, float *error) {
 #define LEAD 4                                 /* blocks of nothing first: the other receiver needs them to find us */
 static olivia_mod_t mod;
 static olivia_resamp_t up;
-static int tx_ok, lead, tail, left, off;
+static int tx_ok, lead, tail, left, off, skip;   /* skip: what the level control holds back at the start */
 static float *blk, *out;
 static enum { P_LEAD, P_TEXT, P_TAIL, P_END } phase;
 
 static void tx_free(void) {
   if (tx_ok) { olivia_mod_free(&mod); olivia_resamp_free(&up); }
+  olivia_level_end();
   free(blk);
   free(out);
   blk = out = NULL;
@@ -101,18 +103,28 @@ static void oli_begin(int hz) {
   if (olivia_mod_init(&mod, tones, bw, 8000, hz - bw / 2.0) != 0) return;
   if (olivia_resamp_init(&up, 8000, 48000) != 0) { olivia_mod_free(&mod); return; }
   int n = olivia_mod_block_samples(&mod);
-  blk = malloc(sizeof(float) * (size_t)(n + mod.symbol_len + OLIVIA_RESAMP_TAPS));
-  out = malloc(sizeof(float) * (size_t)olivia_resamp_max_out(&up, n + mod.symbol_len + OLIVIA_RESAMP_TAPS));
+  int most = n + mod.symbol_len + olivia_level_delay() + OLIVIA_RESAMP_TAPS;
+  blk = malloc(sizeof(float) * (size_t)most);
+  out = malloc(sizeof(float) * (size_t)olivia_resamp_max_out(&up, most));
   tx_ok = 1;
-  if (!blk || !out) { tx_free(); return; }
+  /* the tones' middle, not hz: they are put on the nearest step (olivia_mod.c) */
+  if (!blk || !out || !olivia_level_begin((olivia_mod_tone_freq(&mod, 0) + olivia_mod_tone_freq(&mod, tones - 1)) / 2, bw)) { tx_free(); return; }
   struct timespec t;
   clock_gettime(CLOCK_MONOTONIC, &t);
   olivia_mod_seed(&mod, (uint32_t)(t.tv_nsec ^ t.tv_sec) | 1u);
   phase = P_LEAD;
   lead = LEAD;
   tail = left = off = 0;
+  skip = olivia_level_delay();
 }
 
+static void ready(int n) {                     /* blk goes out at full level */
+  olivia_level(blk, n);
+  int k = skip < n ? skip : n;
+  skip -= k;
+  left = olivia_resamp_process(&up, blk + k, n - k, out);
+  off = 0;
+}
 static int next_block(void) {                  /* 0 = that was all */
   uint8_t c[OLIVIA_MAX_BITS] = { 0 };
   if (phase == P_END) return 0;
@@ -121,9 +133,9 @@ static int next_block(void) {                  /* 0 = that was all */
     if (digi_txq_close_if_empty(&text_txq)) {  /* what the last windows still hold: it fades, instead of being cut */
       phase = P_END;
       int n = olivia_mod_flush(&mod, blk);
-      memset(blk + n, 0, sizeof(float) * OLIVIA_RESAMP_TAPS);
-      left = olivia_resamp_process(&up, blk, n + OLIVIA_RESAMP_TAPS, out);
-      off = 0;
+      int z = olivia_level_delay() + OLIVIA_RESAMP_TAPS;
+      memset(blk + n, 0, sizeof(float) * (size_t)z);
+      ready(n + z);
       return 1;
     }
     phase = P_TEXT;                            /* more came meanwhile */
@@ -134,8 +146,7 @@ static int next_block(void) {                  /* 0 = that was all */
     if (!n && !digi_txq_held(&text_txq)) { phase = P_TAIL; tail = 0; }      /* this empty block closes it */
   }
   olivia_mod_block(&mod, c, blk);
-  left = olivia_resamp_process(&up, blk, olivia_mod_block_samples(&mod), out);
-  off = 0;
+  ready(olivia_mod_block_samples(&mod));
   return 1;
 }
 

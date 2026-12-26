@@ -229,10 +229,9 @@ private fun Strip(now: Long, version: Int, open: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (Jtty.tx == 2) Color(0xFF4A1016) else Color(0xFF0B101C)).clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (Jtty.tx != 0) {
-            val tx = Tx.v.collectAsState().value
             val wait = q.waiting()
             Text("▲ " + (sends?.let { "${it.text} · ${it.hz} Hz" } ?: "JTTY") + if (wait > 0) " · $wait more" else "", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+            AirLine()
         }
         val c = q.contact(q.call)
         if (now - note.second < 6000 && note.first.isNotEmpty()) Text(note.first, color = Amb, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

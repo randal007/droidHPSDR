@@ -157,10 +157,9 @@ private fun sentLeft() = if (Sstv.state.tx == 2) SstvText.time(sentSecs() * (1 -
 @Composable
 private fun OnAir() = Row(Modifier.fillMaxWidth().height(42.dp).background(if (Sstv.state.tx == 2) Color(0xFF4A1016) else Color(0xFF2A1218)).windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp),
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    val tx = Tx.v.collectAsState().value
     Text("▲ ${sentWhat()}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     Text(sentLeft(), color = Txt, fontSize = 12.sp, maxLines = 1)
-    if (Sstv.state.tx == 2) Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+    if (Sstv.state.tx == 2) AirLine()
     Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x1AFFFFFF))) { Box(Modifier.fillMaxHeight().fillMaxWidth(if (Sstv.state.tx == 2) Sstv.state.txPart.coerceIn(0f, 1f) else 0f).background(Red)) }
     Btn("Stop", Red, true, Modifier.width(110.dp)) { Sstv.halt() }
 }
@@ -354,9 +353,8 @@ private fun Strip(s: Sstv.State, q: SstvContact, now: Long, open: () -> Unit) {
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.tx == 2) Color(0xFF4A1016) else Color(0xFF0B101C)).clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.tx != 0) {
-            val tx = Tx.v.collectAsState().value
             Text("▲ sending", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
+            AirLine()
         }
         if (now - note.second < 7000 && note.first.isNotEmpty()) Said(now, Modifier.weight(1f))
         else Text(if (q.dx.isEmpty()) "Nobody yet: a picture that names its sender fills this in, or tap here" else listOf(q.dx, q.name, "sent ${q.sent}", "got ${q.rcvd}", if (q.logged) "logged ✓" else "").filter { it.isNotEmpty() }.joinToString("  ·  "),

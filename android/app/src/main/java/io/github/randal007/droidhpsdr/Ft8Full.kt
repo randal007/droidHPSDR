@@ -347,7 +347,7 @@ internal fun AutoKinds(start: Dp, close: () -> Unit) {
     Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close)
         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomStart) {
         // Halt, left of the button, has to work at the first tap; any other tap only closes the list
-        Box(Modifier.padding(start = start - 73.dp).width(66.dp).height(48.dp).clickable { Ft8Tx.halt(); close() })
+        Box(Modifier.padding(start = start - 67.dp).width(60.dp).height(48.dp).clickable { Ft8Tx.halt(); close() })
         Column(Modifier.padding(start = start, bottom = 52.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) { AutoMode.entries.drop(1).forEach { AutoCard(it, Modifier.fillMaxWidth(), close) } }
     }

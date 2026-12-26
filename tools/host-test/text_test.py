@@ -1,6 +1,6 @@
 """PSK31, RTTY and Olivia (apps/text/) on this PC, against the simulated radio: heard through the real receiver, sent through the
 real transmitter and read back, stopped, refused, closed. (The modems themselves: tools/text/build.sh.) Run by tools/host-test/run.sh."""
-import subprocess,time,os,shutil,sys,threading,queue
+import subprocess,time,os,shutil,sys,threading,queue,array,math
 S=sys.argv[1]; P=S+'/props-text'; shutil.rmtree(P,ignore_errors=True); os.makedirs(P)
 TT=os.path.abspath('build-android/text/text_test'); W=S+'/band.f32'; C=S+'/sent.f32'
 subprocess.run([TT,'make','psk',W,'1200','CQ CQ de K1ABC K1ABC pse k\n'],check=True)
@@ -67,6 +67,10 @@ try:
     # --- RTTY and Olivia, there and back
     new('rtty'); cmd('ac 0 0 rtty hz|1000','fcap 1 0 '+C,'ac 0 0 rtty send|RYRY DE VE7XYZ 599'); w(1.2); a=on(); ck('RTTY goes out',a=='1' and until(lambda: get('rtty')['e']==['20'],20),R['e']); cmd('fcap 0 0 x'); c=line(); t=read('rtty',1000); ck('...and reads',  'RYRY DE VE7XYZ 599' in t,(c,t))
     cmd('app 1 0 oli','ac 0 0 oli set|mode|8/500','ac 0 0 oli hz|1500'); w(.3); new('oli'); cmd('fcap 1 0 '+C,'ac 0 0 oli send|VE7XYZ k'); w(1.2); a=on(); ck('Olivia goes out',a=='1' and until(lambda: get('oli')['e']==['20'],20),R['e']); cmd('fcap 0 0 x'); c=line(); t=read('oli',1500,'mode','8/500'); ck('...and reads','VE7XYZ k' in t,(c,t))
+    def level(app,text,loud):                      # what the radio is sent, 0 dB = full: peak, average, and the ALC reading in the middle of it
+        new(app); cmd('fcap 1 0 '+C,f'ac 0 0 {app} send|{text}'); w(1.5+loud/2); alc=float(tx()['alc']); until(lambda: get(app)['e']==['20'],60); cmd('fcap 0 0 x'); pk=float(line().split()[0][5:])
+        x=array.array('f',open(C,'rb').read()); x=x[len(x)//2-24000:len(x)//2+24000]; return 20*math.log10(pk),10*math.log10(2*sum(v*v for v in x)/len(x)),alc
+    o=level('oli','CQ CQ de VE7XYZ k',4); cmd('app 1 0 rtty'); w(.5); r=level('rtty','RYRYRYRYRYRYRYRYRYRY',2); ck('Olivia fills the transmitter as a steady tone does',abs(o[0]-r[0])<.7 and r[1]-o[1]<1.7 and -1.5<o[2]<=.1 and -1.5<r[2]<=.1,(o,r)); cmd('app 1 0 oli'); w(.5)
     new('oli'); cmd('ac 0 0 oli send|'+'the quick brown fox '*3); w(2); a=on(); cmd('app 0 0 oli'); w(.7); ck('closed: receive at once',a+on()=='10',a)
     cmd('app 1 0 psk'); w(1); ck('opened again: nothing on the air',on()=='0'); new(); cmd('ac 0 0 psk send|'+'the quick brown fox '*5); w(2); a=on(); cmd('stop 0 0'); line(); w(.5); get('psk'); cmd('ac 0 0 psk send|later'); w(1.6); cmd('start 0 0'); line(); w(2); ck('the radio stopped and started: what was asked for meanwhile doesn\'t go out',a+on()=='10',(a,R['e']))
 finally:

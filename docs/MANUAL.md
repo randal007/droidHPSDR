@@ -643,7 +643,7 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - An app sets the mode and filter it needs, and puts your own back when you leave.
 - **Opening an app never transmits.** You need **Transmit enabled**, and the time limit counts here too. If transmit is off, the app asks.
 - **Drive.** Digital modes work the transmitter harder than speech. Start with 20 to 30 %.
-- Tap the waterfall to choose a frequency, or drag the bar: hold it by its tab and move your finger. While you drag, the frequency stands beside it. **Band** has the usual frequencies.
+- Tap the waterfall to choose a frequency, or drag the bar: hold it by its tab and move your finger. While you drag, the frequency stands beside it. The usual frequencies are under **Band**; in FT8 and in the keyboard modes, tap the blue frequency on top.
 - Contacts go into one shared [log](#log).
 - **•••** has the app's settings.
 - **List, Map, Split:** where there is a map, one finger moves it, two fingers zoom it, and two fingers up or down tilt it. **Auto** follows the activity, and **World** shows all of it. **Layers** has more to see.
@@ -673,7 +673,7 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 | **Hold TX** | Your transmit frequency stays where it is. Off: it goes to the station you call |
 | **Even** / **Odd** | The half of the minute your CQ goes out in: even starts at :00 and :30, odd at :15 and :45. During a contact it shows the half you send in, which the other station decides. **CQ: Even**: a contact is stopped, and this is only for your next CQ |
 | **Log** | Logs the contact now |
-| **CQ only** | Shows only CQs |
+| **CQ only** (over the list) | Shows only CQs |
 
 **The two bars on the waterfall:** blue (**RX**) is where you listen, red (**TX**) is where you send. Drag either one by its tab. When they lie over each other, the upper half moves the blue one, the lower half the red one. A tap moves both, or only the blue one with **Hold TX**. A long press puts the red one there. During a contact the blue bar follows the other station.
 
@@ -746,7 +746,7 @@ These three work alike.
 
 - **PSK31:** keep the drive low. A PSK31 signal that is too strong gets wide.
 - **RTTY:** the usual 45.45 baud and 170 Hz shift are set. If only nonsense appears, try **Reverse** in •••.
-- **Olivia:** very good in heavy noise, but slow. Both stations need the same setting. 8/250, 16/500 and 32/1000 are the usual ones.
+- **Olivia:** very good in heavy noise, but slow. Both stations need the same setting. 8/250, 16/500 and 32/1000 are the usual ones. Its power goes up and down all the time, so a meter that shows the average reads about three quarters of FT8's. The peaks are the same: leave the drive where it is.
 
 ### Hell
 
