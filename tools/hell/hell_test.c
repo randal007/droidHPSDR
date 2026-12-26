@@ -326,10 +326,10 @@ int main(int argc, char **argv) {
   }
   wait_more = 0;
   /* the squelch closes right after the call */
-  static const char *const last[] = { "feld", "msk31", "slow", "duplo" };
-  for (int i = 0; i < 4; i++) {
+  static const char *const last[] = { "feld", "msk31", "slow", "duplo", "press", "x5", "x9" };
+  for (int i = 0; i < 7; i++) {
     cmd("set\tkind\t%s", last[i]); cmd("set\tdots\t0"); cmd("sql\t4"); cmd("send\tCQ DE K1ABC"); over(); got[0] = 0; hear(15, 2, 9);
-    ok(strstr(got, "K1ABC ") != NULL, "%s with the squelch on, the end isn't lost: \"%s\"", last[i], got); cmd("sql\t0"); cmd("set\tdots\t1");
+    ok(strstr(got, "CQ DE K1ABC ") != NULL, "%s with the squelch on, the end isn't lost: \"%s\"", last[i], got); cmd("sql\t0"); cmd("set\tdots\t1");
   }
   /* only noise, only a carrier, only CW: nothing to read */
 junk:

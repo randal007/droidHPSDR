@@ -175,7 +175,7 @@ internal class TextMode(val kind: TextKind) {
             fun n(i: Int) = f.getOrNull(i)?.toIntOrNull() ?: 0
             when (f[0]) {
                 "r" -> { val t = plain(f.getOrElse(1) { "" }); add(t, false); Digi.received(t) }
-                "o" -> { val t = signs.decode(plain(f.getOrElse(1) { "" })); add(t, true); Digi.sent(t) }
+                "o" -> { val t = signs.out(plain(f.getOrElse(1) { "" })); add(t, true); Digi.sent(t) }
                 "q" -> Digi.say(when (f.getOrNull(1)) { "full" -> "Not sent: too much is waiting already"; "snap" -> "On the station at ${n(2)} Hz"; "nosnap" -> "No station found near here"; else -> continue })
                 "e" -> { endLine(); Digi.ended(n(1)) }
                 "m", "b", "p", "a", "t", "k", "l" -> if (kind == TextKind.HELL && paper.take(f)) version.intValue++

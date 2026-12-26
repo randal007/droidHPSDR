@@ -118,7 +118,7 @@ internal class HellPaper(private var keep: Int = 50_000) {
         fun n(i: Int) = f.getOrNull(i)?.toLongOrNull() ?: 0L
         when (f[0]) {
             "m" -> { two = n(2).toInt().coerceIn(1, 4); wide = f.getOrNull(3)?.toDoubleOrNull()?.takeIf { it in 0.2..20.0 } ?: wide; picture = n(4) == 1L }
-            "b" -> { word = ArrayList(); strip(n(2) == 1L) }
+            "b" -> { word.lastOrNull()?.let { if (end - it.col - it.cols > 24) endWord() }; word = ArrayList(); strip(n(2) == 1L) }
             "p" -> put(base + n(1), n(2).toInt(), n(3) == 1L, f.getOrElse(4) { "" })
             "a" -> move(base + n(1), base + n(2), n(3).toInt())
             "t" -> f.getOrElse(1) { "" }.split(';').forEach { x -> val v = x.split(',').mapNotNull { it.toLongOrNull() }; if (v.size == 4) letter(Letter(base + v[0], v[1].toInt(), v[2].toInt(), v[3].toInt().toChar())) }
@@ -225,32 +225,37 @@ internal class HellPaper(private var keep: Int = 50_000) {
 /** Letters the fonts don't have go to the core as small pictures, in places of their own (characters 14..31). */
 internal class HellSigns {
     private val chars = CharArray(18)
-    private val busy = BooleanArray(18)        // in a text that may not be out yet: its picture must stay
+    private val busy = IntArray(18)            // so many times in what isn't out yet: its picture must stay
     private var next = 0
     /** Everything sent is out. */
-    fun free() = busy.fill(false)
+    fun free() = busy.fill(0)
     /** The text as the core wants it; new: a sign's place and the sign, before it's sent. Capitals, as the fonts have them; no more than 18 different ones on their way: the rest goes out as what's nearest, or ?. */
     fun encode(t: String, new: (Int, Char) -> Unit) = buildString {
-        for (small in t) {
+        for ((at, small) in t.withIndex()) {
             if (small in ' '..'~' || small == '\n') { append(small); continue }
             if (small < ' ') continue
+            // micro, not a capital M; in a Greek word it's a letter
+            if (small == 'µ' || small == 'μ' && !greek(t.getOrNull(at - 1)) && !greek(t.getOrNull(at + 1))) { append('u'); continue }
             val c = small.uppercaseChar()
             val same = SAME.indexOf(c)
             if (same >= 0) { append(AS[same]); continue }
             var i = chars.indexOf(c)
             if (i < 0) {
-                i = (0 until 18).map { (next + it) % 18 }.firstOrNull { !busy[it] } ?: -1
+                i = (0 until 18).map { (next + it) % 18 }.firstOrNull { busy[it] == 0 } ?: -1
                 if (i < 0) { append(java.text.Normalizer.normalize("$c", java.text.Normalizer.Form.NFD).firstOrNull { it in ' '..'~' } ?: '?'); continue }
                 next = (i + 1) % 18; chars[i] = c; new(i + 14, c)
             }
-            busy[i] = true
+            busy[i]++
             append((i + 14).toChar())
         }
     }
+    /** What went out. */
+    fun out(t: String): String { for (c in t) if (c.code in 14..31 && busy[c.code - 14] > 0) busy[c.code - 14]--; return decode(t) }
     fun decode(t: String) = t.map { if (it.code in 14..31) chars[it.code - 14].takeIf { c -> c.code != 0 } ?: '?' else it }.joinToString("")
     /** Another engine doesn't know them. */
     fun forget() { chars.fill(0.toChar()); free() }
     private companion object {
+        fun greek(c: Char?) = c != null && c != 'μ' && c in 'Ͱ'..'Ͽ'
         // Greek and Cyrillic capitals that look like ours
         const val SAME = "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧАВЕЅІЈКМНОРСТУХ"
         const val AS = "ABEZHIKMNOPTYXABESIJKMHOPCTYX"

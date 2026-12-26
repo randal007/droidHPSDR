@@ -120,6 +120,7 @@ static int text_at(long c) {
 }
 static int late, owed;                         /* read after the squelch closed; a letter is out and no space after it yet */
 static long owed_at;
+static int widest;                             /* of this word's letters */
 static void letters(hell_char *c, int n) {
   static int was_sure;
   int kept = 0;
@@ -127,7 +128,7 @@ static void letters(hell_char *c, int n) {
     if (c[i].c != ' ' && (!signal_at(c[i].col) || !text_at(c[i].col))) { was_sure = 0; continue; }
     int good = c[i].sure >= 50;
     if (c[i].c == ' ' ? !owed : !good && !was_sure) continue;
-    if (c[i].c != ' ') { was_sure = good; owed_at = c[i].col + c[i].cols; }
+    if (c[i].c != ' ') { was_sure = good; owed_at = c[i].col + c[i].cols; if (!owed || c[i].cols > widest) widest = c[i].cols; }
     owed = c[i].c != ' ';
     c[kept++] = c[i];
   }
@@ -154,7 +155,7 @@ static void letters(hell_char *c, int n) {
   }
 }
 
-/* a word is over when so much blank paper has followed (a wide letter may still be on its way); 0: at once */
+/* a word is over when so much blank paper has followed */
 static void word_over(int after) {
   if (owed && col - owed_at > after) letters(&(hell_char){ ' ', owed_at, 5, 100, 0, 0 }, 1);
 }
@@ -170,20 +171,21 @@ static void take(const float *grey, const float *ink, float signal) {
   if (!reads || !read_on) return;
   hell_char c[24];
   letters(c, hell_read(ink, c, 24));
-  word_over(48);
+  word_over(20 + (widest > 8 ? widest : 8));   /* the next letter as wide as the widest, and what the reader waits */
 }
 /* The squelch goes by the strength of a moment, but a pause between two words is seconds in a slow kind: it holds for HANG columns.
- * And it opens late: the last PRE before it aren't lost (an even number, for Duplo's pairs). */
+ * And it opens late, by a line or three of the spectrum: the last 0.35 s before it aren't lost (an even number of columns, for Duplo's pairs). */
 #define HANG 10
-#define PRE 4
+#define PRE 64
 static struct { float grey[R], ink[R], look; } pre[PRE];
+static int keep_back(void) { int n = (int)(k->cols * 0.35 / 2 + 1) * 2; return n < 4 ? 4 : n > PRE ? PRE : n; }
 static int npre, hang;
 static void column(const float *grey, const float *ink) {
   int n = 0;
   if (deaf) return;
   for (int i = 0; i < R; i++) n += grey[i] > 0.6f;
   heard += 0.04f * ((float)n / R - heard);
-  if (text_open()) hang = HANG;
+  if (text_open()) hang = keep_back() > HANG ? keep_back() : HANG;
   else if (hang) hang--;
   late = !text_open();
   if (hang) {
@@ -197,7 +199,7 @@ static void column(const float *grey, const float *ink) {
       word_over(-100);
     }
     breaking = 1;
-    if (npre == PRE) memmove(pre, pre + 1, sizeof pre[0] * (size_t)(--npre));
+    if (npre >= keep_back()) memmove(pre, pre + 1, sizeof pre[0] * (size_t)(--npre));
     memcpy(pre[npre].grey, grey, sizeof pre[0].grey);
     memcpy(pre[npre].ink, ink, sizeof pre[0].ink);
     pre[npre++].look = (float)hell_rx_look();

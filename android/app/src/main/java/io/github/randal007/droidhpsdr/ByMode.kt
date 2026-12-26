@@ -25,6 +25,13 @@ internal object ByMode {
     fun vox(m: Int) = if (isCwMode(m)) CW else if (Modes.isRade(m)) "Not in RADE: hold PTT" else ""
     fun monitor(m: Int) = if (isCwMode(m)) "Not in CW: the sidetone is on the CW page" else ""
 
+    // Hell's kinds
+    fun hellSwap(k: HellKind) = if (k.keyed) "${k.name} is keyed on and off: black and white can't be swapped" else ""
+    fun hellFading(k: HellKind) = if (k.keyed || k.tones || k.id.startsWith("duplo")) "" else "Not in ${k.name}: it goes by the tone or the phase, not by the strength"
+    fun hellFont(k: HellKind) = if (k.id == "psk105") "PSK 105 has only six dots a column: it always sends the 7x7 letters" else ""
+    fun hellEdges(k: HellKind) = if (k.edges) "" else "${k.name}'s edges are what the mode needs"
+    fun hellRsid(k: HellKind) = if (k.id in setOf("feld", "fm105", "fm245", "psk105", "psk245", "hell80")) "" else "There's no RSID for ${k.name}"
+
     /** The mode the transmitter is in: with split not the receiver's. */
     fun txShown(v: DoubleArray, st: Status): Int {
         val m = if (Radio.running && !Radio.playback.value) v[Tx.TX_MODE].toInt() else return st.shown
