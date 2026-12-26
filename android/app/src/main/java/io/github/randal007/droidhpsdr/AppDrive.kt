@@ -87,7 +87,10 @@ internal object AppDrive {
     /** What this mode goes out with; 0 on the radio's drive is nothing, whatever is set here. */
     fun now(a: DriveApp, radio: Double): Double = if (byHand[a.n] && radio > 0) drive[a.n].toDouble() else radio
 
+    /** The first time it starts from the radio's drive: that must be the real one (the radio runs), and not the 0 of the SWR protection. */
+    fun canHand(a: DriveApp) = drive[a.n] > 0 || AppRadio.live() && Tx.v.value[Tx.DRIVE] > 0
     fun setHand(a: DriveApp, on: Boolean) {
+        if (on && !canHand(a)) return
         if (on && drive[a.n] == 0) drive[a.n] = Tx.v.value[Tx.DRIVE].roundToInt().coerceIn(1, 100)      // from where it is
         byHand[a.n] = on
         keep(a)
@@ -143,16 +146,21 @@ private fun Level(a: DriveApp, big: Boolean, hz: Int, where: String) {
     LaunchedEffect(asked) {
         if (asked == 0) return@LaunchedEffect
         delay(1200)
-        if (Tx.v.value[Tx.APP_TUNE] == 0.0) said = Tx.refusal().ifEmpty { "No TUNE now: something else is transmitting" }
+        if (Tx.v.value[Tx.APP_TUNE] == 0.0 && said.isEmpty()) said = Tx.refusal().ifEmpty { "No TUNE now: something else is transmitting" }
     }
-    // left, another mode picked, or the app closed: no carrier left behind
-    DisposableEffect(a) { onDispose { if (Tx.v.value[Tx.APP_TUNE] != 0.0) AppDrive.tune(a, hz, false) } }
+    // it ended by itself: high SWR
+    val was = remember(a) { booleanArrayOf(false) }
+    LaunchedEffect(tuning) { if (was[0] && !tuning) { asked = 0; if (v[Tx.REFUSED] == 9.0) said = Tx.refusal() }; was[0] = tuning }
+    // left, another mode picked, or the app closed: no carrier left behind, also when the radio hasn't said yet that it's on (Remote)
+    val mine = remember(a) { booleanArrayOf(false) }
+    DisposableEffect(a) { onDispose { if (mine[0] || Tx.v.value[Tx.APP_TUNE] != 0.0) AppDrive.tune(a, hz, false) } }
+    val moves = !hand || radio > 0          // By hand with the radio's drive at 0: the 0 shown isn't its own
     PowerBar(if (onAir) v[Tx.FWD] else 0.0, top[0], onAir, v[Tx.MAX_W].coerceAtLeast(1.0), big)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SmallButton("−", Modifier.width(44.dp)) { AppDrive.set(a, d.roundToInt() - 1) }
+        SmallButton("−", Modifier.width(44.dp), enabled = moves) { AppDrive.set(a, d.roundToInt() - 1) }
         Slider(value = d.toFloat().coerceIn(0f, 100f), valueRange = 0f..100f, onValueChange = { AppDrive.set(a, it.roundToInt()) }, modifier = Modifier.weight(1f).height(34.dp),
-            enabled = !hand || radio > 0, colors = SliderDefaults.colors(thumbColor = Acc, activeTrackColor = Acc))
-        SmallButton("+", Modifier.width(44.dp)) { AppDrive.set(a, d.roundToInt() + 1) }
+            enabled = moves, colors = SliderDefaults.colors(thumbColor = Acc, activeTrackColor = Acc))
+        SmallButton("+", Modifier.width(44.dp), enabled = moves) { AppDrive.set(a, d.roundToInt() + 1) }
         Text("%.0f %%".format(Locale.US, d), color = Txt, fontSize = if (big) 20.sp else 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(if (big) 64.dp else 56.dp))
     }
     val line: @Composable () -> Unit = {
@@ -167,14 +175,15 @@ private fun Level(a: DriveApp, big: Boolean, hz: Int, where: String) {
     val button: @Composable (Modifier) -> Unit = { m ->
         if (tuning || !onAir) Btn(if (tuning) "Stop" else "TUNE", Red, tuning || big, m) {
             said = ""
-            if (tuning) AppDrive.tune(a, hz, false) else AppTx.ready({ said = it }) { AppDrive.tune(a, hz, true); asked++ }
+            if (tuning) { asked = 0; AppDrive.tune(a, hz, false) } else AppTx.ready({ said = it }) { mine[0] = true; AppDrive.tune(a, hz, true); asked++ }
         }
     }
     if (big) { line(); button(Modifier.fillMaxWidth()) }
     else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Box(Modifier.weight(1f)) { line() }; button(Modifier.width(96.dp)) }
 }
 
-private fun explain(a: DriveApp, hand: Boolean) = if (hand) "A drive of its own, kept for ${a.title}. The other modes stay as they are."
+private fun explain(a: DriveApp, hand: Boolean) = if (!hand && !AppDrive.canHand(a)) "By hand starts from the radio's drive: " + if (AppRadio.live()) "turn that up first, it's at 0." else "the radio must run first."
+    else if (hand) "A drive of its own, kept for ${a.title}. The other modes stay as they are."
     else "The radio's drive, the same for every mode on Automatic. ${a.title} fills it by itself."
 
 /** The box over the app: Automatic or By hand, the power as it goes out, the drive, TUNE. [hz]: where the mode sends, TUNE's carrier goes there. */
@@ -192,7 +201,7 @@ internal fun DriveBox(a: DriveApp, hz: Int) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${a.title}'s power", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 SmallButton("Automatic", on = !hand) { AppDrive.setHand(a, false) }
-                SmallButton("By hand", on = hand) { AppDrive.setHand(a, true) }
+                SmallButton("By hand", on = hand, enabled = hand || AppDrive.canHand(a)) { AppDrive.setHand(a, true) }
                 SmallButton("Close", onClick = close)
             }
             Text(explain(a, hand), color = Dim, fontSize = 11.sp)
@@ -234,7 +243,7 @@ internal fun DrivePage(close: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(a.title, color = Txt, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         SmallButton("Automatic", on = !hand) { AppDrive.setHand(a, false) }
-                        SmallButton("By hand", on = hand) { AppDrive.setHand(a, true) }
+                        SmallButton("By hand", on = hand, enabled = hand || AppDrive.canHand(a)) { AppDrive.setHand(a, true) }
                     }
                     Text(explain(a, hand), color = Dim, fontSize = 11.sp)
                     // no app is open: on the dial, as the radio's own TUNE

@@ -223,8 +223,7 @@ class RadioService : Service() {
                     Cat.apply()   // M8: the CAT server
                     Tci.apply()   // M8: the TCI server
                     Midi.apply()  // M8: the MIDI controllers
-                    lastNote = "Receiving on $net"
-                    getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
+                    getSystemService(NotificationManager::class.java).notify(1, notification("Receiving on $net"))
                 } else {
                     Radio.setPhase(Phase.ERROR, err)
                     getSystemService(NotificationManager::class.java).notify(1, notification("Not connected: $err"))
@@ -292,8 +291,7 @@ class RadioService : Service() {
             Radio.fitSpan()
             Radio.setDisplay()
             engine.setRowDelayMs(Radio.rowDelayMs.value)   // the tuning delay trim: the phone's, as the display settings
-            lastNote = "Receiving through the shack PC (${Remote.via.value})"
-            getSystemService(NotificationManager::class.java).notify(1, notification(lastNote))
+            getSystemService(NotificationManager::class.java).notify(1, notification("Receiving through the shack PC (${Remote.via.value})"))
         } else {
             synchronized(this) { engine.stop() }   // hang up: the server lets go of the HL2
             if (again && wanted && err.startsWith(RemoteEngine.DROPPED)) {
@@ -350,6 +348,7 @@ class RadioService : Service() {
     }
 
     private fun notification(text: String): Notification {
+        lastNote = text   // what a swiped one comes back with
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Radio", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(

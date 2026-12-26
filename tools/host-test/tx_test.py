@@ -60,6 +60,9 @@ try:
     cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(2.5); key(1); w(); a=get(); key(0); w(.8); ck('a press soon after a start works',a['onair']+a['pa']=='11',str(a))
     cmd(f'tx {TWOTONE} 1'); w(.6); cmd(f'tx {TWOTONE} 0'); time.sleep(.04); key(1); w(.6); a=get(); key(0); w(.8); ck('Two Tone off, the key right after: the key has it',a['onair']+a['pa']=='11',str(a))
     key(1); w(); hold(.4); key(0); w(.3); cmd('ptt 0 1'); a=get(); cmd('ptt 0 0'); w(.8); ck('the key inside a screen PTT: the PTT goes on',a['onair']+a['pa']=='11' and get()['onair']=='0',str(a))
+    # --- a digital mode's own TUNE (TX_APP_TUNE = 71) into this simulator's bad antenna; the radio's own TUNE goes on, as in deskHPSDR
+    cmd('mode 7 0','tx 4 100','tx 71 61500'); w(.3); a=get(); w(1.7); b=get(); cmd('tune 0 1'); w(2); c=get(); cmd('tune 0 0','tx 4 50','mode 1 0'); w(.8)
+    ck("an app's TUNE stops by itself at a high SWR, and says so",a['onair']+a['apptune']=='16' and b['onair']+b['refused']=='09' and c['onair']=='1',f'{a} {b}')
     # --- what the review of these fixes found
     cmd('txen 0 0'); w(.3); key(1); w(); cmd('txen 0 1','cat 3 1','cat 0 1','mode 4 0'); w(.8); k=socket.create_connection(('127.0.0.1',19090),3); k.sendall(b'KY TEST;'); g=[]
     for i in range(6): x=get(); g.append(x['onair']); w(.1)

@@ -557,6 +557,8 @@ static void run(const cmd *c) {
     droid_dsp_apply(c->a, c->d);
     break;
   case CMD_TX:
+    /* refused, or an over has just begun: that one goes on. Its app must not lose it with MOX still on (the microphone would go out) */
+    if (c->a == TX_APP_TUNE && c->d != 0 && !droid_app_tune_ok(c->d)) break;
     if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TX_APP_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
       droid_cat_operator();
       droid_tci_operator();

@@ -422,6 +422,7 @@ object Tx {
         6 -> "The key or PTT on the radio is held down: let it go first"
         7 -> "Back to receive: the band or frequency changed. Let go of PTT, then press again"
         8 -> "Back to receive: the server lost the link to the phone. Let go of PTT, then press again"
+        9 -> "Stopped: high SWR. For the antenna tuner, use the radio's own TUNE"
         else -> ""
     }
 

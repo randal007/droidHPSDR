@@ -647,7 +647,7 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - **The Drive button** at the top of every app that sends (WSPR has its own power, in watts) shows the power the mode goes out with. Tap it, also when you aren't sending:
   - **Automatic**: the radio's drive, the same for all modes on Automatic.
   - **By hand**: a drive of its own for this mode only, remembered. The button is blue then.
-  - **TUNE** sends a steady carrier where the mode sends, with that drive, for 10 seconds at most. A second tap stops it. The bar shows the power and the highest reading.
+  - **TUNE** sends a steady carrier where the mode sends, with that drive, for 10 seconds at most. A second tap stops it, and so does an SWR over 3. For an antenna tuner, use the radio's own TUNE. The bar shows the power and the highest reading.
   - **All modes on one page:** ☰, then **Digital drive**. Pick a mode at the left; set and test it at the right. TUNE is on the dial there.
 
 ![Digital drive](manual/drive.jpg)

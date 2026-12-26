@@ -1308,6 +1308,13 @@ static void tx_audio_get(const TRANSMITTER *tx, double *o) {
 static int kept(int drive) { return drive < 1 ? 1 : drive; }
 
 /* On the loop thread (radio_core.c CMD_TX). */
+int droid_app_tune_ok(double v) {
+  int a = (int)v / 10000;
+  if (!can_transmit || a <= 0 || a >= APP_NUMBERS) return 0;
+  if (radio_is_transmitting()) { atomic_store(&refused, TXR_NONE); return 0; }
+  return droid_tx_refuse_reason() == TXR_NONE && transmitter->drive > 0;
+}
+
 void droid_tx_apply(int field, double v) {
   if (field == TX_ENABLED) {
     atomic_store(&tx_enabled, v != 0);
@@ -1360,10 +1367,8 @@ void droid_tx_apply(int field, double v) {
   }
   case TX_APP_TUNE: {                          /* TUNE without the IO board's tuner: it's for the level */
     if (v == 0) { if (tune && app_tune) radio_tune_update(0); break; }
-    int a = (int)v / 10000, why;
-    if (a <= 0 || a >= APP_NUMBERS || radio_is_transmitting()) break;
-    if ((why = droid_tx_refuse_reason())) { atomic_store(&refused, why); break; }
-    if (transmitter->drive <= 0) break;
+    int a = (int)v / 10000;
+    if (!droid_app_tune_ok(v)) break;
     atomic_store(&ptt_screen, 0);
     app_tune = a;
     app_tune_hz = clampi((int)v % 10000, 0, 4000);
@@ -1553,7 +1558,15 @@ void droid_tx_poll(void) {
   }
   if (tx_since_us == 0) tx_since_us = t;
   atomic_store(&tx_since_s, (int)((t - tx_since_us) / 1000000));
-  if (tune && app_tune && t - tx_since_us > 10000000) { radio_tune_update(0); return; }
+  if (tune && app_tune) {
+    /* upstream's SWR protection leaves TUNE alone (its low drive); this one has the mode's: the apps' own limit (apps.c) */
+    static long long swr_us;
+    if (transmitter->fwd <= 0.5 || transmitter->swr <= 3.0) swr_us = 0;
+    else if (swr_us == 0) swr_us = t;
+    int high = swr_us && t - swr_us > 500000;
+    if (high) atomic_store(&refused, TXR_SWR);
+    if (high || t - tx_since_us > 10000000) { swr_us = 0; radio_tune_update(0); return; }
+  }
   /* once a second on the air: what goes out, for checking on the radio (logcat droidHPSDR) */
   if (log_us == 0) {   /* first moment on the air: a baseline, nothing from the receive gap */
     log_us = t;
