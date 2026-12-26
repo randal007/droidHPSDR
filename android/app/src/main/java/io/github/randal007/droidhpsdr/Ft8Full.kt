@@ -43,8 +43,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * FT8's full auto at work (Ft8Auto.kt decides) and the settings page, picture FA1 (Randal, 2026-12-25). It runs on the phone,
- * where the log and the country file are; the core sends (on the phone, or the server). It never runs by itself: only from the
- * page, and it ends with the time you gave it, with Halt or Enable TX, when you use PTT, tune away or close FT8. If the phone
+ * where the log and the country file are; the core sends (on the phone, or the server). It only starts with the Auto
+ * button (the page chooses the kind), and it ends with the time you gave it, with Halt or Enable TX, when you use PTT, tune away or close FT8. If the phone
  * goes quiet, the core's watchdog ends it. Main thread.
  */
 internal object Ft8Full {
@@ -102,14 +102,21 @@ internal object Ft8Full {
     // ---- start and end
 
     /** The Auto button: a tap starts the kind chosen, the next one ends it (what's on the air is finished). */
-    fun toggle() { if (mode.value == AutoMode.OFF) start(kind.value) else stop("Full auto is off") }
+    fun toggle() {
+        if (mode.value != AutoMode.OFF) { stop("Full auto is off"); endedAt = 0; return }
+        // it has just ended by itself (PTT, SWR, its time): this tap was meant to stop it
+        if (System.currentTimeMillis() - endedAt > 2000) start(kind.value)
+    }
+    private var endedAt = 0L
 
     /** Another kind. It only starts with the button; while it runs it goes on as that one. */
     fun choose(m: AutoMode) {
         if (m == AutoMode.OFF) return
+        if (mode.value != AutoMode.OFF) start(m) else keepKind(m)       // running: once it really is that one
+    }
+    private fun keepKind(m: AutoMode) {
         kind.value = m
         prefs?.edit()?.putString("autoKind", m.name)?.apply()
-        if (mode.value != AutoMode.OFF) start(m)
     }
 
     /** Only from your tap. Another kind while it runs: the time goes on. */
@@ -117,14 +124,14 @@ internal object Ft8Full {
         if (m == mode.value) return
         AppTx.ready(Ft8Tx::say) {
             Ft8Tx.picked.value = null
-            if (!Ft8Tx.opts.value.auto) Ft8Tx.set(Ft8Tx.opts.value.copy(auto = true))
             val now = System.currentTimeMillis()
             val a = run?.takeIf { mode.value != AutoMode.OFF }
             if (m == AutoMode.HUNT && Ft8Tx.state.value.let { it.armed && it.step == Ft8Tx.CQ }) Ft8Tx.off()      // no more CQs
             if (a != null) a.mode = m else { run = Ft8Auto(m, now, Ft8Tx.state.value.stops); dial = Radio.freq.value }
             mode.value = m
+            keepKind(m)
             Ft8Tx.send()
-            Ft8Tx.say("Full auto: ${m.label}, for ${span(rules.value.minutes)}")
+            Ft8Tx.say("Full auto: ${m.label}, for ${if (a != null) "${left(now)} min more" else span(rules.value.minutes)}")
         }
     }
 
@@ -134,6 +141,7 @@ internal object Ft8Full {
         wait.value = ""
         if (mode.value == AutoMode.OFF) { run = null; if (waited && why.isNotEmpty()) Ft8Tx.say("Not waiting any more"); return }
         mode.value = AutoMode.OFF
+        endedAt = System.currentTimeMillis()
         run = null
         Ft8Tx.off()
         Ft8Tx.send()
@@ -175,7 +183,6 @@ internal object Ft8Full {
         if (kotlin.math.abs(Radio.freq.value - dial) > 20) { stop("Full auto is off: the frequency changed"); return }
         if (wait.value.isNotEmpty() && now > waitUntil) { Ft8Tx.say("${wait.value} wasn't free for half an hour: not waiting any more"); wait.value = "" }
         if (mode.value == AutoMode.OFF && wait.value.isEmpty()) { run = null; return }
-        if (mode.value != AutoMode.OFF && !Ft8Tx.opts.value.auto) { stop("Full auto is off: the answers are yours now"); return }
         val m = Ft8.mode.value
         val slotMs = (m.period * 1000).toLong()
         val me = Ft8Tx.me()
@@ -292,9 +299,10 @@ private fun AutoCard(a: AutoMode, modifier: Modifier, then: () -> Unit) {
 @Composable
 internal fun AutoKinds(start: Dp, close: () -> Unit) {
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close)
+    // the bottom row stays free: Halt has to work at the first tap
+    Box(Modifier.fillMaxSize().padding(bottom = 48.dp).clickable(interactionSource = null, indication = null, onClick = close)
         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomStart) {
-        Column(Modifier.padding(start = start, bottom = 52.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
+        Column(Modifier.padding(start = start, bottom = 4.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) { AutoMode.entries.drop(1).forEach { AutoCard(it, Modifier.fillMaxWidth(), close) } }
     }
 }

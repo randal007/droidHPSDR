@@ -301,11 +301,11 @@ internal fun Ft8Screen(close: () -> Unit) {
             BottomRow(view, see, { kinds = true }, { log = true }) { bands = true }
         }
         }
+        if (kinds) AutoKinds(249.dp) { kinds = false }       // over the button: the row's padding, Enable TX, CQ and Halt
         if (bands) BandPicker(freq) { bands = false }
         if (txBox) Ft8TxBox { txBox = false }
         if (log) LogBox { log = false }
         if (gear) Ft8Settings { gear = false }
-        if (kinds) AutoKinds(249.dp) { kinds = false }       // over the button: the row's padding, Enable TX, CQ and Halt
         AppAsk()
     }
 }
