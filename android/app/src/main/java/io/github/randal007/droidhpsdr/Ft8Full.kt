@@ -1,6 +1,8 @@
 // droidHPSDR - GPL v3 or later.
 package io.github.randal007.droidhpsdr
 
+import androidx.compose.foundation.layout.height
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Box
@@ -92,6 +94,12 @@ internal object Ft8Full {
 
     /** What the core gives up a station after: only when it was called without you. */
     fun giveUp() = if (mode.value != AutoMode.OFF) rules.value.giveUp else 0
+    /** The contact it was in when it was stopped: its last answer is still followed and logged, also with "Follow the answers" off. */
+    private var finish = ""
+    fun follows(): Boolean {
+        if (finish.isNotEmpty() && Ft8Tx.state.value.dx != finish) finish = ""
+        return mode.value != AutoMode.OFF || finish.isNotEmpty()
+    }
     /** ...or waiting for one station: PTT ends that too. */
     fun running() = run != null
     fun never() = if (mode.value != AutoMode.OFF) short(rules.value.never.joinToString(" ")) else ""
@@ -103,11 +111,11 @@ internal object Ft8Full {
 
     /** The Auto button: a tap starts the kind chosen, the next one ends it (what's on the air is finished). */
     fun toggle() {
-        if (mode.value != AutoMode.OFF) { stop("Full auto is off"); endedAt = 0; return }
+        if (mode.value != AutoMode.OFF) { stop("Full auto is off"); return }
         // it has just ended by itself (PTT, SWR, its time): this tap was meant to stop it
-        if (System.currentTimeMillis() - endedAt > 2000) start(kind.value)
+        if (SystemClock.elapsedRealtime() - endedAt > 2000) start(kind.value) else Ft8Tx.say("Full auto had just stopped by itself: tap again to start it")
     }
-    private var endedAt = 0L
+    private var endedAt = -2001L
 
     /** Another kind. It only starts with the button; while it runs it goes on as that one. */
     fun choose(m: AutoMode) {
@@ -141,7 +149,7 @@ internal object Ft8Full {
         wait.value = ""
         if (mode.value == AutoMode.OFF) { run = null; if (waited && why.isNotEmpty()) Ft8Tx.say("Not waiting any more"); return }
         mode.value = AutoMode.OFF
-        endedAt = System.currentTimeMillis()
+        Ft8Tx.state.value.let { if (it.step != Ft8Tx.NONE && it.step != Ft8Tx.CQ && it.step != Ft8Tx.CALL) finish = it.dx }
         run = null
         Ft8Tx.off()
         Ft8Tx.send()
@@ -156,10 +164,10 @@ internal object Ft8Full {
         if (run == null) { run = Ft8Auto(AutoMode.OFF, System.currentTimeMillis(), Ft8Tx.state.value.stops); dial = Radio.freq.value }
     }
 
-    fun logged(call: String) { run?.logged(call, System.currentTimeMillis()) }
+    fun logged(call: String) { if (call == finish) finish = ""; run?.logged(call, System.currentTimeMillis()) }
     fun dropped(call: String) { run?.leaveAlone(call, System.currentTimeMillis()) }
 
-    fun left(now: Long): Int = run?.let { ((it.endsAt(rules.value) - now) / 60_000L).toInt().coerceAtLeast(0) } ?: 0
+    fun left(now: Long): Int = run?.let { ((it.endsAt(rules.value) - now + 59_999) / 60_000L).toInt().coerceAtLeast(0) } ?: 0
     fun done() = run?.qsos ?: 0
 
     // ---- at work: with every poll of the screen (5 times a second)
@@ -198,7 +206,7 @@ internal object Ft8Full {
             }
             Ft8Auto.Act.Cq -> { beforeCq(auto = true); Ft8Tx.cqNow() }
             Ft8Auto.Act.Clear -> Ft8Tx.drop()
-            is Ft8Auto.Act.End -> stop(if (act.why != 0) "Full auto is off. ${Ft8Tx.why(act.why)}" else if (rules.value.qsos in 1..a.qsos) "Full auto is off: ${a.qsos} QSOs" else "Full auto is off: ${span(rules.value.minutes)} are over")
+            is Ft8Auto.Act.End -> { endedAt = SystemClock.elapsedRealtime(); stop(if (act.why != 0) "Full auto is off. ${Ft8Tx.why(act.why)}" else if (rules.value.qsos in 1..a.qsos) "Full auto is off: ${a.qsos} QSOs" else "Full auto is off: ${span(rules.value.minutes)} are over") }
         }
         // the operator gave it a time, so the watchdog waits; past that time it's the watchdog's again
         if (mode.value != AutoMode.OFF && s.armed && !a.over(now, rules.value) && now - kept > 10_000) { kept = now; Ft8Tx.keep() }
@@ -299,10 +307,11 @@ private fun AutoCard(a: AutoMode, modifier: Modifier, then: () -> Unit) {
 @Composable
 internal fun AutoKinds(start: Dp, close: () -> Unit) {
     BackHandler(onBack = close)
-    // the bottom row stays free: Halt has to work at the first tap
-    Box(Modifier.fillMaxSize().padding(bottom = 48.dp).clickable(interactionSource = null, indication = null, onClick = close)
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close)
         .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomStart) {
-        Column(Modifier.padding(start = start, bottom = 4.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
+        // Halt, left of the button, has to work at the first tap; any other tap only closes the list
+        Box(Modifier.padding(start = start - 73.dp).width(66.dp).height(48.dp).clickable { Ft8Tx.halt(); close() })
+        Column(Modifier.padding(start = start, bottom = 52.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) { AutoMode.entries.drop(1).forEach { AutoCard(it, Modifier.fillMaxWidth(), close) } }
     }
 }
@@ -340,7 +349,7 @@ internal fun Ft8Settings(close: () -> Unit) {
                 Text("It answers a CQ for a continent only when you're in it, CQ DX only from another one, and never a contest's.", color = Dim, fontSize = 11.5.sp)
             }
             2 -> {
-                SwitchRow("Follow the answers", "after your tap the contact goes on by itself; off: you pick every message", o.auto) { Ft8Tx.set(o.copy(auto = it)) }
+                SwitchRow("Follow the answers", if (run == AutoMode.OFF) "after your tap the contact goes on by itself; off: you pick every message" else "full auto always follows them; this is for your own contacts", o.auto) { Ft8Tx.set(o.copy(auto = it)) }
                 Row_("CQ goes out in", "the two halves of the minute: a station you answer decides it for you") {
                     SmallButton("Quieter half", on = x.quietHalf) { Ft8Full.set(x.copy(quietHalf = !x.quietHalf)) }
                     SmallButton("Even ${m.first}", on = !x.quietHalf && o.seq == 0) { Ft8Tx.half(0) }
