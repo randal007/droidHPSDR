@@ -1,6 +1,15 @@
 // droidHPSDR - GPL v3 or later.
 package io.github.randal007.droidhpsdr
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
@@ -46,6 +55,8 @@ internal object Ft8Full {
     val more = MutableStateFlow(More())
     /** OFF: not running. */
     val mode = MutableStateFlow(AutoMode.OFF)
+    /** The kind the Auto button starts (never OFF): kept; that it runs never is. */
+    val kind = MutableStateFlow(AutoMode.HUNT)
     /** The one station to call as soon as it's free, "" = none. */
     val wait = MutableStateFlow("")
     private var run: Ft8Auto? = null
@@ -63,6 +74,7 @@ internal object Ft8Full {
         fun set(k: String) = (p.getString(k, "") ?: "").split(' ').filter { it.isNotEmpty() }.toSet()
         rules.value = AutoRules(CallFirst.entries.getOrElse(p.getInt("autoFirst", 0)) { CallFirst.NEW }, p.getInt("autoSnr", -16), WorkedRule.entries.getOrElse(p.getInt("autoWorked", 0)) { WorkedRule.BAND },
             set("autoCont"), set("autoNever"), p.getInt("autoGiveUp", 4), p.getInt("autoMinutes", 60), p.getInt("autoQsos", 0), p.getInt("autoCqAfter", 2))
+        kind.value = AutoMode.entries.firstOrNull { it.name == p.getString("autoKind", "") && it != AutoMode.OFF } ?: AutoMode.HUNT
         more.value = More(p.getBoolean("quietHalf", false), p.getBoolean("clearSpot", false), p.getBoolean("hideWorked", false), p.getBoolean("where", true))
     }
 
@@ -89,9 +101,19 @@ internal object Ft8Full {
 
     // ---- start and end
 
+    /** The Auto button: a tap starts the kind chosen, the next one ends it (what's on the air is finished). */
+    fun toggle() { if (mode.value == AutoMode.OFF) start(kind.value) else stop("Full auto is off") }
+
+    /** Another kind. It only starts with the button; while it runs it goes on as that one. */
+    fun choose(m: AutoMode) {
+        if (m == AutoMode.OFF) return
+        kind.value = m
+        prefs?.edit()?.putString("autoKind", m.name)?.apply()
+        if (mode.value != AutoMode.OFF) start(m)
+    }
+
     /** Only from your tap. Another kind while it runs: the time goes on. */
-    fun start(m: AutoMode) {
-        if (m == AutoMode.OFF) { stop("Full auto is off"); return }
+    private fun start(m: AutoMode) {
         if (m == mode.value) return
         AppTx.ready(Ft8Tx::say) {
             Ft8Tx.picked.value = null
@@ -254,6 +276,29 @@ private fun Step(t: String, by: (Int) -> Unit) {
 @Composable
 private fun <T> Pick(l: List<Pair<T, String>>, on: T, set: (T) -> Unit) = l.forEach { (v, t) -> SmallButton(t, on = v == on) { set(v) } }
 
+/** One kind of full auto: a tap chooses it. Blue: chosen; red: it runs. */
+@Composable
+private fun AutoCard(a: AutoMode, modifier: Modifier, then: () -> Unit) {
+    val on = Ft8Full.kind.collectAsState().value == a
+    val c = if (Ft8Full.mode.collectAsState().value == AutoMode.OFF) Acc else Red
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) c.copy(alpha = 0.28f) else Color(0xFF0F1624))
+        .border(1.dp, if (on) c else Line, RoundedCornerShape(12.dp)).clickable { Ft8Full.choose(a); then() }.padding(horizontal = 12.dp, vertical = 9.dp)) {
+        Text(a.label, color = if (on) Color.White else Txt, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(a.sub, color = Dim, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+/** The Auto button held: which kind. start: the button's left edge. */
+@Composable
+internal fun AutoKinds(start: Dp, close: () -> Unit) {
+    BackHandler(onBack = close)
+    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close)
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)), contentAlignment = Alignment.BottomStart) {
+        Column(Modifier.padding(start = start, bottom = 52.dp).width(196.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) { AutoMode.entries.drop(1).forEach { AutoCard(it, Modifier.fillMaxWidth(), close) } }
+    }
+}
+
 @Composable
 internal fun Ft8Settings(close: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -267,18 +312,8 @@ internal fun Ft8Settings(close: () -> Unit) {
         Seg(TABS, tab) { tab = it }
         when (tab) {
             0 -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AutoMode.entries.forEach { a ->
-                        val on = a == run
-                        val c = if (a == AutoMode.OFF) Acc else Red
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) c.copy(alpha = 0.28f) else Color(0xFF0F1624))
-                            .border(1.dp, if (on) c else Line, RoundedCornerShape(12.dp)).clickable { Ft8Full.start(a) }.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                            Text(a.label, color = if (on) Color.White else Txt, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                            Text(a.sub, color = Dim, fontSize = 11.sp, maxLines = 1)
-                        }
-                    }
-                }
-                Text("A tap starts it: it transmits by itself. Stay at the radio while it runs.", color = Amb, fontSize = 11.5.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { AutoMode.entries.drop(1).forEach { AutoCard(it, Modifier.weight(1f)) {} } }
+                Text("The Auto button in the bottom row starts and stops it; hold it to change the kind. It transmits by itself: stay at the radio while it runs.", color = Amb, fontSize = 11.5.sp, lineHeight = 14.sp)
                 Row_("Stop after", "then nothing goes out until you start it again") { Pick(listOf(30, 60, 120, 240).map { it to span(it) }, r.minutes) { Ft8Full.set(r.copy(minutes = it)) } }
                 Row_("Or after") { Pick(listOf(0 to "No limit", 5 to "5 QSOs", 10 to "10", 25 to "25"), r.qsos) { Ft8Full.set(r.copy(qsos = it)) } }
                 Row_("Both: CQ when there's nobody to answer for") { Step("${r.cqAfter} slots") { Ft8Full.set(r.copy(cqAfter = (r.cqAfter + it).coerceIn(1, 20))) } }
@@ -317,7 +352,7 @@ internal fun Ft8Settings(close: () -> Unit) {
             }
             else -> {
                 Row_("Watchdog", "without full auto: transmit goes off after this long without an answer") { Pick(listOf(3, 6, 10, 20).map { it to "$it min" }, o.watchdog) { Ft8Tx.set(o.copy(watchdog = it)) } }
-                Text("What stops full auto: its time or its number of QSOs, Halt, Enable TX, the Full auto button, PTT or TUNE, another frequency or mode, high SWR (with SWR protection on), and closing ${m.name}.", color = Txt, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("What stops full auto: its time or its number of QSOs, Halt, Enable TX, the Auto button, PTT or TUNE, another frequency or mode, high SWR (with SWR protection on), and closing ${m.name}.", color = Txt, fontSize = 13.sp, lineHeight = 18.sp)
                 Text("It doesn't change the band. It can't hear who else is on your frequency while you send, so look at the waterfall now and then. In many countries you have to be at the radio while it runs.", color = Dim, fontSize = 12.sp, lineHeight = 16.sp)
             }
         }

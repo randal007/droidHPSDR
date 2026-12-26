@@ -669,7 +669,7 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 | **Enable TX** | Allows the next message to go out |
 | **CQ** | Calls CQ |
 | **Halt** | Stops at once |
-| **Full auto** | Opens the settings, where you start it. While it runs, the button says **Auto off** and ends it |
+| **Auto: Hunt** (or **CQ**, **Both**) | Full auto: a tap starts it, the next tap ends it. Red while it runs. Hold it to change the kind |
 | **Log** | Logs the contact now |
 | **CQ only** | Shows only CQs |
 
@@ -677,7 +677,7 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 
 **Wait for it:** the station you tapped is busy with someone else? Tap **Wait for it**. The app calls it as soon as it calls CQ or has finished. After half an hour it stops waiting.
 
-**Full auto** (**Settings** at the top right, or the **Full auto** button) makes contacts by itself:
+**Full auto** (the **Auto** button) makes contacts by itself. Hold the button to choose the kind, or choose it in **Settings** at the top right. The button shows which one it is:
 
 | Choice | What it does |
 |---|---|
@@ -685,7 +685,7 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 | **Hunt** | Answers stations that call CQ |
 | **Both** | Hunts, and calls CQ when there is nobody left to answer |
 
-A tap on one of them starts it. **It transmits by itself: stay at the radio while it runs.** In many countries you have to. It stops after an hour (you can choose 30 minutes to 4 hours, or a number of contacts), with **Halt**, **Enable TX** or **Auto off**, when you use PTT or TUNE, when you change the frequency, and when you close FT8. It never changes the band.
+A tap on the button starts it, and the button turns red. Another tap ends it. You can change the kind while it runs. When you open FT8, full auto is always off. **It transmits by itself: stay at the radio while it runs.** In many countries you have to. It stops after an hour (you can choose 30 minutes to 4 hours, or a number of contacts), with **Halt**, **Enable TX** or the **Auto** button, when you use PTT or TUNE, when you change the frequency, and when you close FT8. It never changes the band.
 
 Under **Who to call** you say who comes first (a new country, the strongest, the farthest), how weak a station may be, whether to skip stations in your log, which continents, how many calls before it gives up, and which stations it never calls. It leaves alone CQs that aren't meant for you: CQ DX from your own continent, CQ EU when you aren't in Europe, and contests.
 

@@ -270,6 +270,7 @@ internal fun Ft8Screen(close: () -> Unit) {
     var txBox by remember { mutableStateOf(false) }
     var log by remember { mutableStateOf(false) }
     var gear by remember { mutableStateOf(false) }
+    var kinds by remember { mutableStateOf(false) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { MapData.load(ctx) }              // countries and distances: the list, full auto
     var bands by remember { mutableStateOf(false) }
@@ -297,13 +298,14 @@ internal fun Ft8Screen(close: () -> Unit) {
                 YourFrequency(Modifier.weight(1f).fillMaxHeight().background(if (see) Color.Transparent else Color(0xFF080D17)), me, rx, view)
             }
             Ft8Strip(now, see) { txBox = true }
-            BottomRow(view, see, { gear = true }, { log = true }) { bands = true }
+            BottomRow(view, see, { kinds = true }, { log = true }) { bands = true }
         }
         }
         if (bands) BandPicker(freq) { bands = false }
         if (txBox) Ft8TxBox { txBox = false }
         if (log) LogBox { log = false }
         if (gear) Ft8Settings { gear = false }
+        if (kinds) AutoKinds(249.dp) { kinds = false }       // over the button: the row's padding, Enable TX, CQ and Halt
         AppAsk()
     }
 }
@@ -340,7 +342,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         val mode = Radio.status.collectAsState().value.mode
         val full by Ft8Full.mode.collectAsState()
         if (full == AutoMode.OFF || mode != Modes.DIGU) Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)   // the room is full auto's
-        if (full != AutoMode.OFF) Tag("AUTO · ${full.label} · ${Ft8Full.left(now)} min", Red, Modifier.clickable(onClick = gear))
+        if (full != AutoMode.OFF) Tag("AUTO · ${full.short} · ${Ft8Full.left(now)} min", Red, Modifier.clickable(onClick = gear))
         else if (mode == Modes.DIGU) Text("NR off", color = Dim, fontSize = 10.5.sp)
         Spacer(Modifier.weight(1f))
         when {
@@ -465,7 +467,7 @@ private fun YourFrequency(modifier: Modifier, me: String, rx: Int, view: Ft8.Vie
 
 /** Transmit (Ft8Tx.kt), the log, List / Map / Split (Ft8Map.kt), the band. */
 @Composable
-private fun BottomRow(view: Ft8.View, see: Boolean, gear: () -> Unit, log: () -> Unit, band: () -> Unit) {
+private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -> Unit, band: () -> Unit) {
     val tx by Ft8Tx.state.collectAsState()
     Row(
         Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
@@ -475,8 +477,8 @@ private fun BottomRow(view: Ft8.View, see: Boolean, gear: () -> Unit, log: () ->
         Btn("CQ", Acc, tx.armed && tx.step == Ft8Tx.CQ, Modifier.width(62.dp)) { Ft8Tx.cq() }
         Btn("Halt", Amb, tx.sending, Modifier.width(66.dp)) { Ft8Tx.halt() }
         val full by Ft8Full.mode.collectAsState()
-        // off: the page, where a tap starts it; on: it ends, what's on the air is finished
-        Btn(if (full == AutoMode.OFF) "Full auto" else "Auto off", Red, full != AutoMode.OFF, Modifier.width(88.dp)) { if (full == AutoMode.OFF) gear() else Ft8Full.stop("Full auto is off") }
+        // red: it runs, whichever kind; a hold changes the kind (Randal, 2026-12-25)
+        HoldBtn("Auto: ${Ft8Full.kind.collectAsState().value.short}", Red, full != AutoMode.OFF, Modifier.width(92.dp), hold = kinds) { Ft8Full.toggle() }
         SmallButton("Log", onClick = log)
         if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
         Spacer(Modifier.weight(1f))

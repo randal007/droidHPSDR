@@ -7,9 +7,10 @@ package io.github.randal007.droidhpsdr
  * Ft8Full.kt gives it what's heard and does what it says.
  */
 
-enum class AutoMode(val label: String, val sub: String) {
-    OFF("Off", "you tap, it finishes"), CQ("Call CQ", "answers who comes back"),
-    HUNT("Hunt", "answers CQs by itself"), BOTH("Both", "hunts, CQ when quiet")
+/** short: on the button in the bottom row, "Auto: Hunt". */
+enum class AutoMode(val label: String, val short: String, val sub: String) {
+    OFF("Off", "off", ""), CQ("Call CQ", "CQ", "answers who comes back"),
+    HUNT("Hunt", "Hunt", "answers CQs by itself"), BOTH("Both", "Both", "hunts, CQ when quiet")
 }
 enum class CallFirst(val label: String) { NEW("New ones"), STRONG("Strongest"), FAR("Farthest") }
 enum class WorkedRule(val label: String) { BAND("Skip on this band"), ANY("Skip"), CALL("Call") }

@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -242,9 +243,12 @@ internal fun Mini(t: String, c: Color, tap: () -> Unit) {
 
 /** A button that shows a state in its own colour. */
 @Composable
-internal fun Btn(t: String, c: Color, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) {
+internal fun Btn(t: String, c: Color, on: Boolean, modifier: Modifier = Modifier, tap: () -> Unit) = HoldBtn(t, c, on, modifier, null, tap)
+/** ...and one that does something else when it is held. */
+@Composable
+internal fun HoldBtn(t: String, c: Color, on: Boolean, modifier: Modifier, hold: (() -> Unit)?, tap: () -> Unit) {
     Box(modifier.height(34.dp).clip(RoundedCornerShape(10.dp)).background(if (on) c.copy(alpha = 0.32f) else Color(0xFF0F1624))
-        .border(1.dp, c.copy(alpha = if (on) 0.9f else 0.35f), RoundedCornerShape(10.dp)).clickable(onClick = tap).padding(horizontal = 12.dp),
+        .border(1.dp, c.copy(alpha = if (on) 0.9f else 0.35f), RoundedCornerShape(10.dp)).combinedClickable(onLongClick = hold, onClick = tap).padding(horizontal = if (hold == null) 12.dp else 6.dp),
         contentAlignment = Alignment.Center) { Text(t, color = if (on) Color.White else Txt, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
