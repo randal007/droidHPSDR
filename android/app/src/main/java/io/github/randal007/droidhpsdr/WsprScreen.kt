@@ -91,7 +91,7 @@ internal fun WsprScreen(close: () -> Unit) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))) {
             TopBar(freq, now, o, close) { box = it }
             when (view) {
-                Wspr.View.LIST -> AudioWaterfall(AudioWaterfallState.wspr, Modifier.fillMaxWidth().height(110.dp), txHz = o.hz - 3, width = 6, slot = 120.0, edges = listOf(1400, 1600), txIn = 1402..1592, onTx = { Wspr.set(o.copy(hz = it + 3)) },
+                Wspr.View.LIST -> AudioWaterfall(AudioWaterfallState.wspr, Modifier.fillMaxWidth().height(110.dp), txHz = o.hz - 3, width = 6, slot = 120.0, edges = listOf(1400, 1600), txIn = 1402..1592, txSays = { (it + 3 + 2) / 5 * 5 }, onTx = { Wspr.set(o.copy(hz = it + 3)) },
                     onTap = { Wspr.set(o.copy(hz = it)) })
                 Wspr.View.MAP -> WsprMap(Modifier.weight(1f).fillMaxWidth(), true, version, freq)
                 Wspr.View.SPLIT -> WsprMap(Modifier.fillMaxWidth().height(150.dp), false, version, freq)

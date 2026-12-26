@@ -211,12 +211,12 @@ private suspend fun AwaitPointerEventScope.next(id: PointerId): PointerInputChan
  *  onRx, onTx: that bar can be dragged (Randal, 2026-12-26); they get its new place, its left edge, when the finger lifts, and until then only the
  *  bar moves. It's held at the bar or up to 24 dp beside it; where the two lie over each other the upper half is RX's, the lower TX's, as their tabs are. A drag that starts
  *  elsewhere brings the blue one to the finger, a long press the red one (onHold: the long press is that instead). rxIn, txIn: where they may be. rxTag: on the
- *  blue one's tab. inner: lines that go with the blue bar, Hz from its left edge. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8, FT8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
+ *  blue one's tab. rxSays, txSays: the frequency beside it, from its left edge. inner: lines that go with the blue bar, Hz from its left edge. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8, FT8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
     axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(), edges: List<Int> = emptyList(), strip: Dp = Dp.Unspecified,
-    inner: List<Int> = emptyList(), rxTag: String = "RX", rxIn: IntRange = 0..3000, txIn: IntRange = 0..3000, onRx: ((Int) -> Unit)? = null, onTx: ((Int) -> Unit)? = null,
+    inner: List<Int> = emptyList(), rxTag: String = "RX", rxIn: IntRange = 0..3000, txIn: IntRange = 0..3000, rxSays: (Int) -> Int = { it }, txSays: (Int) -> Int = { it }, onRx: ((Int) -> Unit)? = null, onTx: ((Int) -> Unit)? = null,
     onHold: ((Int) -> Unit)? = null, onTap: ((Int) -> Unit)? = null,
 ) {
     val text = rememberTextMeasurer()
@@ -262,17 +262,20 @@ fun AudioWaterfall(
                 val slop = if (near) 5.dp.toPx() else viewConfiguration.touchSlop
                 var p = down.position
                 var up = false
+                var strayed = false                  // up or down: a swipe, or a finger slid away, no tap
                 val moved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     while (true) {
                         val c = next(down.id) ?: break
                         p = c.position
+                        if (abs(p.y - down.position.y) > viewConfiguration.touchSlop) strayed = true
                         if (abs(p.x - down.position.x) > slop) break
                     }
                     up = abs(p.x - down.position.x) <= slop
                     true
                 } == true
-                if (up) { if (currentEvent.changes.none { it.isConsumed }) tap?.invoke(hz(p)); return@awaitEachGesture }
+                if (up) { if (!strayed && currentEvent.changes.none { it.isConsumed }) tap?.invoke(hz(p)); return@awaitEachGesture }
                 if (!moved) {
+                    if (strayed && !near) return@awaitEachGesture
                     val h = hold
                     if (h != null) { h(hz(p)); while (next(down.id) != null) Unit; return@awaitEachGesture }
                     if (!can) return@awaitEachGesture
@@ -290,6 +293,7 @@ fun AudioWaterfall(
                     while (true) {
                         val e = awaitPointerEvent()
                         val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        if (c.isConsumed) break              // Android took the touch (its back swipe): nothing moves
                         p = c.position
                         show()
                         c.consume()
@@ -370,7 +374,7 @@ fun AudioWaterfall(
         if (onRx != null && rx >= 0) tab(rx, rxTag, blue, 15.dp.toPx())
         if (onTx != null && tx >= 0) tab(tx, "TX", red, tall - 15.dp.toPx())
         if (drag != null) {
-            val t = text.measure("${if (drag.tx) "TX" else "RX"} ${drag.hz.roundToInt() + if (onRx != null && onTx == null) width / 2 else 0} Hz", TextStyle(Color.White, 14.sp, FontWeight.SemiBold))
+            val t = text.measure("${if (drag.tx) "TX" else "RX"} ${(if (drag.tx) txSays else rxSays)(drag.hz.roundToInt())} Hz", TextStyle(Color.White, 14.sp, FontWeight.SemiBold))
             val pad = 7.dp.toPx()
             val w = t.size.width + 2 * pad
             val right = xf(drag.hz) + wide(width) + 12.dp.toPx()

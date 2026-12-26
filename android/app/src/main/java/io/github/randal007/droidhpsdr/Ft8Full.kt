@@ -144,6 +144,7 @@ internal object Ft8Full {
         AppTx.ready(Ft8Tx::say) {
             if (!on.value) return@ready                   // taken away while it asked
             val first = Ft8Tx.picked.value
+            val core = Ft8Tx.state.value
             Ft8Tx.picked.value = null
             val now = System.currentTimeMillis()
             val a = run?.takeIf { mode.value != AutoMode.OFF }
@@ -153,7 +154,12 @@ internal object Ft8Full {
             keepKind(m)
             Ft8Tx.send()
             Ft8Tx.say("Full auto: ${m.label}, for ${if (a != null) "${left(now)} min more" else span(rules.value.minutes)}")
-            if (first != null && a == null) { Ft8Tx.picked.value = first; Ft8Tx.call() }        // whom you picked comes first
+            // what you had begun comes first: the contact that goes on, whom you picked, the one that TX off had stopped
+            if (a == null) when {
+                core.armed && core.busy -> Ft8Tx.picked.value = first
+                first != null -> { Ft8Tx.picked.value = first; Ft8Tx.call() }
+                core.busy -> { asked(core.dx); Ft8Tx.on() }
+            }
         }
     }
 

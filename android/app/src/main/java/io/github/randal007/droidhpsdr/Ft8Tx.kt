@@ -50,7 +50,10 @@ internal object Ft8Tx {
 
     data class State(val armed: Boolean = false, val sending: Boolean = false, val step: Int = NONE, val dx: String = "", val grid: String = "",
                      val given: String = "", val got: String = "", val next: String = "", val now: String = "", val hold: Boolean = false,
-                     val why: Int = 0, val stops: Int = 0, val left: Int = 0, val seq: Int = 0, val run: Boolean = false)
+                     val why: Int = 0, val stops: Int = 0, val left: Int = 0, val seq: Int = 0, val run: Boolean = false) {
+        /** Someone's being called or worked, or a free text is next; also while TX is off: the core keeps it. */
+        val busy get() = step != NONE && step != CQ && (step == TEXT || dx.isNotEmpty())
+    }
     data class Opts(val auto: Boolean = true, val watchdog: Int = 6, val hz: Int = 1500, val hold: Boolean = false, val seq: Int = 0,
                     val cq: String = "", val rrr: Boolean = false)
 
@@ -111,7 +114,7 @@ internal object Ft8Tx {
     /** The blue bar goes where the contact is heard, as WSJT-X's does: also when they answered your CQ, and when they move. Only with something new from them, so
      *  you can still drag it away. */
     private fun follow(s: State) {
-        if (s.dx.isEmpty() || s.step == NONE) { followed = ""; return }
+        if (!s.busy || !s.armed && !s.sending) return          // TX off: the bar is yours
         val now = s.dx to Ft8.msgs.lastOrNull()
         if (now == looked) return                       // nothing new
         looked = now
@@ -143,6 +146,7 @@ internal object Ft8Tx {
     fun clear() { picked.value = null; Ft8Full.dropped(state.value.dx); cmd("clear") }
     // full auto's (Ft8Full.kt)
     fun off() = cmd("off")
+    fun on() = cmd("on")
     fun keep() = cmd("keep")
     fun drop() = cmd("clear")
     fun cqNow() = cmd("cq")
@@ -252,7 +256,7 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
                     s.armed && s.hold -> "${s.dx} is answering someone else: waiting"
                     s.armed && s.next.isEmpty() -> "waiting for ${s.dx.ifEmpty { "an answer" }}"
                     s.armed -> "next: ${neat(s.next)}"
-                    full == AutoMode.OFF && chosen -> "full auto, ${kind.label}: Enable TX starts it"
+                    full == AutoMode.OFF && chosen -> if (s.busy) "ready: ${neat(s.next)}, then full auto. Enable TX starts it" else "full auto, ${kind.label}: Enable TX starts it"
                     s.next.isNotEmpty() -> "ready: ${neat(s.next)}"
                     full != AutoMode.OFF -> "full auto: listening for someone to call" + Ft8Full.rules.value.continents.let { if (it.isEmpty()) "" else " · only from " + it.joinToString(", ") }
                     else -> "tap a station to answer it, or CQ"

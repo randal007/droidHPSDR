@@ -283,7 +283,7 @@ internal fun Ft8Screen(close: () -> Unit) {
         val see = view == Ft8.View.LIST
         if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
             AudioWaterfall(AudioWaterfallState.long, Modifier.fillMaxSize(), strip = STRIP, rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
-                rxIn = 200..3000 - mode.width, txIn = 200..2850 - mode.width, onRx = { Ft8.setRx(it) }, onTx = { Ft8Tx.set(Ft8Tx.opts.value.copy(hz = it)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
+                rxIn = 200..3000 - mode.width, txIn = 200..2850 - mode.width, onRx = { Ft8.setRx(it) }, onTx = { Ft8Tx.set(Ft8Tx.opts.value.copy(hz = it)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (Ft8Tx.placeOf(Ft8Tx.opts.value, Ft8Full.more.value) != Ft8Tx.Place.HOLD) Ft8Tx.set(Ft8Tx.opts.value.copy(hz = hz)) })
             Box(Modifier.fillMaxSize().padding(top = STRIP).background(OverWaterfall))
         }
         ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
@@ -484,7 +484,7 @@ private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -
         // WSJT-X has these two on its main window too
         val o by Ft8Tx.opts.collectAsState()
         SmallButton("Hold TX", on = Ft8Tx.placeOf(o, Ft8Full.more.collectAsState().value) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }
-        val contact = tx.step != Ft8Tx.NONE && tx.step != Ft8Tx.CQ && tx.dx.isNotEmpty()      // they send in the other half
+        val contact = tx.armed && tx.busy && tx.dx.isNotEmpty()      // they send in the other half
         SmallButton(if ((if (contact) tx.seq else o.seq) == 0) "Even" else "Odd") { if (contact) Ft8Tx.say("${tx.dx} sends in the other half: this one is yours until the contact is over") else Ft8Tx.half(1 - o.seq) }
         if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
         Spacer(Modifier.weight(1f))
