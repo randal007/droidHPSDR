@@ -67,6 +67,7 @@ internal class TextMode(val kind: TextKind) {
     fun set(o: Opts) {
         val was = opts.value
         if (o == was) return
+        if (o.hz != was.hz) movedAt = android.os.SystemClock.elapsedRealtime()
         opts.value = o
         save(mine(o))
         tell(was)
@@ -120,6 +121,7 @@ internal class TextMode(val kind: TextKind) {
 
     fun begin() {
         state = State(hz = opts.value.hz)
+        movedAt = android.os.SystemClock.elapsedRealtime()
         paper.restart()
         signs.forget()
         engine.appOn(kind.id, true)
@@ -134,8 +136,11 @@ internal class TextMode(val kind: TextKind) {
     /** A tap on the waterfall: onto the signal there, where the mode can tell (PSK31, RTTY). */
     fun tap(hz: Int) {
         if (state.tx != 0) { Digi.say("Stop sending first"); return }
-        if (kind == TextKind.PSK) { opts.value = opts.value.copy(hz = hz); cmd("hz", hz, "snap") } else { set(opts.value.copy(hz = hz)); if (kind == TextKind.RTTY || (kind == TextKind.HELL && HellKinds.of(opts.value.hell.kind).group != HellKinds.MORE)) snap() }
+        if (kind == TextKind.PSK) { movedAt = android.os.SystemClock.elapsedRealtime(); opts.value = opts.value.copy(hz = hz); cmd("hz", hz, "snap") } else { set(opts.value.copy(hz = hz)); if (kind == TextKind.RTTY || (kind == TextKind.HELL && HellKinds.of(opts.value.hell.kind).group != HellKinds.MORE)) snap() }
     }
+    private var movedAt = 0L
+    /** The bar dragged there: exactly there, no looking for a signal. */
+    fun place(hz: Int) { if (state.tx != 0) Digi.say("Stop sending first") else set(opts.value.copy(hz = hz)) }
     fun resync() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("resync") }
     fun snap() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("set", "snap", 1) }
     fun hold(on: Boolean) = cmd("hold", if (on) 1 else 0)
@@ -176,13 +181,14 @@ internal class TextMode(val kind: TextKind) {
             when (f[0]) {
                 "r" -> { val t = plain(f.getOrElse(1) { "" }); add(t, false); Digi.received(t) }
                 "o" -> { val t = signs.out(plain(f.getOrElse(1) { "" })); add(t, true); Digi.sent(t) }
-                "q" -> Digi.say(when (f.getOrNull(1)) { "full" -> "Not sent: too much is waiting already"; "snap" -> "On the station at ${n(2)} Hz"; "nosnap" -> "No station found near here"; else -> continue })
+                "q" -> { movedAt = 0; Digi.say(when (f.getOrNull(1)) { "full" -> "Not sent: too much is waiting already"; "snap" -> "On the station at ${n(2)} Hz"; "nosnap" -> "No station found near here"; else -> continue }) }
                 "e" -> { endLine(); Digi.ended(n(1)) }
                 "m", "b", "p", "a", "t", "k", "l" -> if (kind == TextKind.HELL && paper.take(f)) version.intValue++
                 "s" -> {
                     state = State(n(1), n(2), n(3), n(4) == 1, n(5), n(6), f.getOrNull(7)?.toDoubleOrNull() ?: 0.0, n(8), n(9) == 1)
                     // the core moves it too: onto a signal, and after one that drifts
-                    if (n(2) > 0 && n(2) != opts.value.hz) opts.value = opts.value.copy(hz = n(2))
+                    // (just moved here: its next lines still tell the old place, and the bar would jump back and forth)
+                    if (n(2) > 0 && n(2) != opts.value.hz && android.os.SystemClock.elapsedRealtime() - movedAt > 1200) opts.value = opts.value.copy(hz = n(2))
                 }
             }
         }

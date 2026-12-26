@@ -283,7 +283,7 @@ internal fun Ft8Screen(close: () -> Unit) {
         val see = view == Ft8.View.LIST
         if (see) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).padding(top = 44.dp)) {
             AudioWaterfall(AudioWaterfallState.long, Modifier.fillMaxSize(), strip = STRIP, rxHz = rx, txHz = txo.hz, width = mode.width, slot = mode.period,
-                onHold = { Ft8Tx.set(txo.copy(hz = it - mode.width / 2)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
+                rxIn = 200..3000 - mode.width, txIn = 200..2850 - mode.width, onRx = { Ft8.setRx(it) }, onTx = { Ft8Tx.set(Ft8Tx.opts.value.copy(hz = it)) }, onTap = { val hz = it - mode.width / 2; Ft8.setRx(hz); if (!txo.hold) Ft8Tx.set(txo.copy(hz = hz)) })
             Box(Modifier.fillMaxSize().padding(top = STRIP).background(OverWaterfall))
         }
         ProvideTextStyle(if (see) TextStyle(shadow = Shadow(Color.Black, Offset(0f, 2f), 5f)) else TextStyle.Default) {
@@ -349,7 +349,7 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
             !running -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp)
             muted -> Text("AF all the way down: nothing to decode", color = Amb, fontSize = 11.5.sp)
             off != null -> Text("%s clock is about %.1f s off: signals look %s".format(if (engine === Native) "your" else "the server's", abs(off), if (off > 0) "late" else "early"), color = Amb, fontSize = 11.5.sp)
-            slots == 0 -> Text("first decode after the next whole slot", color = Dim, fontSize = 11.5.sp)
+            slots == 0 -> Text("waits for a whole slot", color = Dim, fontSize = 11.5.sp)
             else -> Text("decoded $count · %.1f s".format(ms / 1000.0), color = Dim, fontSize = 11.5.sp)
         }
         Box(Modifier.width(90.dp).height(7.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x1AFFFFFF))) {
@@ -473,13 +473,19 @@ private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -
         Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Btn(if (tx.armed) "TX on" else "Enable TX", Red, tx.armed, Modifier.width(92.dp)) { Ft8Tx.enable() }
+        val full by Ft8Full.mode.collectAsState()
+        val on = tx.armed || full != AutoMode.OFF            // full auto at work, also while it only listens
+        Btn(if (on) "TX on" else "Enable TX", Red, on, Modifier.width(92.dp)) { Ft8Tx.enable() }
         Btn("CQ", Acc, tx.armed && tx.step == Ft8Tx.CQ, Modifier.width(62.dp)) { Ft8Tx.cq() }
         Btn("Halt", Amb, tx.sending, Modifier.width(66.dp)) { Ft8Tx.halt() }
-        val full by Ft8Full.mode.collectAsState()
-        // red: it runs, whichever kind; a hold changes the kind (Randal, 2026-12-25)
-        HoldBtn("Auto: ${Ft8Full.kind.collectAsState().value.short}", Red, full != AutoMode.OFF, Modifier.width(92.dp), hold = kinds) { Ft8Full.toggle() }
+        // amber: chosen, Enable TX starts it; red: it runs, whichever kind; a hold changes the kind (Randal, 2026-12-25 and 26)
+        HoldBtn("Auto: ${Ft8Full.kind.collectAsState().value.short}", if (full != AutoMode.OFF) Red else Amb, full != AutoMode.OFF || Ft8Full.on.collectAsState().value, Modifier.width(92.dp), hold = kinds) { Ft8Full.toggle() }
         SmallButton("Log", onClick = log)
+        // WSJT-X has these two on its main window too
+        val o by Ft8Tx.opts.collectAsState()
+        SmallButton("Hold TX", on = Ft8Tx.placeOf(o, Ft8Full.more.collectAsState().value) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }
+        val contact = tx.step != Ft8Tx.NONE && tx.step != Ft8Tx.CQ && tx.dx.isNotEmpty()      // they send in the other half
+        SmallButton(if ((if (contact) tx.seq else o.seq) == 0) "Even" else "Odd") { if (contact) Ft8Tx.say("${tx.dx} sends in the other half: this one is yours until the contact is over") else Ft8Tx.half(1 - o.seq) }
         if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
         Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

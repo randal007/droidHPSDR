@@ -103,7 +103,7 @@ internal fun JttyScreen(close: () -> Unit) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)).then(if (typing) Modifier.imePadding() else Modifier)) {
             if (!typing) {
                 TopBar(now, version, close) { box = it }
-                AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(104.dp), rxHz = q.picked()?.takeIf { !it.tx }?.hz ?: -1, txHz = q.hz, width = JttyText.WIDTH, slot = 0.0,
+                AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(104.dp), rxHz = q.picked()?.takeIf { !it.tx }?.hz ?: -1, txHz = q.hz, width = JttyText.WIDTH, slot = 0.0, txIn = 200..2690, onTx = { Jtty.place((it + 5) / 10 * 10) },
                     onTap = { Jtty.place((it - JttyText.WIDTH / 2 + 5) / 10 * 10) })
             }
             Messages(version, Modifier.weight(1f).fillMaxWidth().background(Panel))

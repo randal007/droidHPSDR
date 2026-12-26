@@ -643,7 +643,7 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - An app sets the mode and filter it needs, and puts your own back when you leave.
 - **Opening an app never transmits.** You need **Transmit enabled**, and the time limit counts here too. If transmit is off, the app asks.
 - **Drive.** Digital modes work the transmitter harder than speech. Start with 20 to 30 %.
-- Tap the waterfall to choose a frequency. **Band** has the usual frequencies.
+- Tap the waterfall to choose a frequency, or drag the bar: hold it by its tab and move your finger. While you drag, the frequency stands beside it. **Band** has the usual frequencies.
 - Contacts go into one shared [log](#log).
 - **•••** has the app's settings.
 - **List, Map, Split:** where there is a map, one finger moves it, two fingers zoom it, and two fingers up or down tilt it. **Auto** follows the activity, and **World** shows all of it. **Layers** has more to see.
@@ -666,12 +666,16 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 
 | Button | What it does |
 |---|---|
-| **Enable TX** | Allows the next message to go out |
+| **Enable TX** | Allows the next message to go out, and starts full auto when **Auto** is on. Red with **TX on** while it may send; the next tap takes it off |
 | **CQ** | Calls CQ |
 | **Halt** | Stops at once |
-| **Auto: Hunt** (or **CQ**, **Both**) | Full auto: a tap starts it, the next tap ends it. Red while it runs. Hold it to change the kind |
+| **Auto: Hunt** (or **CQ**, **Both**) | Full auto: a tap selects it (amber), then **Enable TX** starts it (red). The next tap on **Auto** ends it. Hold it to change the kind |
+| **Hold TX** | Your transmit frequency stays where it is. Off: it goes to the station you call |
+| **Even** / **Odd** | The half of the minute your CQ goes out in: even starts at :00 and :30, odd at :15 and :45. During a contact it shows the half you send in, which the other station decides |
 | **Log** | Logs the contact now |
 | **CQ only** | Shows only CQs |
+
+**The two bars on the waterfall:** blue (**RX**) is where you listen, red (**TX**) is where you send. Drag either one by its tab. When they lie over each other, the upper half moves the blue one, the lower half the red one. A tap moves both, or only the blue one with **Hold TX**. A long press puts the red one there. During a contact the blue bar follows the other station.
 
 **The transmit box:** tap the line above the buttons. There you choose the next message yourself, or type free text (13 characters). You also set your frequency here (**Clear spot** finds a free one), the kind of CQ (DX, POTA, a continent), and the **Drive**.
 
@@ -685,11 +689,15 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 | **Hunt** | Answers stations that call CQ |
 | **Both** | Hunts, and calls CQ when there is nobody left to answer |
 
-A tap on the button starts it, and the button turns red. Another tap ends it. You can change the kind while it runs. When you open FT8, full auto is always off. **It transmits by itself: stay at the radio while it runs.** In many countries you have to. It stops after an hour (you can choose 30 minutes to 4 hours, or a number of contacts), with **Halt**, **Enable TX** or the **Auto** button, when you use PTT or TUNE, when you change the frequency, and when you close FT8. It never changes the band.
+A tap on the button selects it, and the button turns amber. Nothing goes out yet: **Enable TX** starts it, and both buttons turn red. (If TX is on already, it starts at once.) Tap **TX on** to stop it: full auto stays selected, for the next **Enable TX**. Tap **Auto** to switch it off. You can change the kind while it runs. When you open FT8, full auto is always off. **It transmits by itself: stay at the radio while it runs.** In many countries you have to. It stops after an hour (you can choose 30 minutes to 4 hours, or a number of contacts), with **Halt**, **TX on** or the **Auto** button, when you use PTT or TUNE, when you change the frequency, and when you close FT8. It never changes the band.
 
-Under **Who to call** you say who comes first (a new country, the strongest, the farthest), how weak a station may be, whether to skip stations in your log, which continents, how many calls before it gives up, and which stations it never calls. It leaves alone CQs that aren't meant for you: CQ DX from your own continent, CQ EU when you aren't in Europe, and contests.
+**My TX frequency** has three choices. **Follows the contact:** you send where the station you call is. **Stays (Hold TX):** you always send on your own frequency. **Finds a clear spot:** the app looks for a free place. When full auto calls CQ, it always looks for a clear spot, except with Hold TX. Whoever answers your CQ finds you there, so your frequency doesn't move then.
 
-Under **My calls**: which half of the minute your CQ uses (**Quieter half** picks the one with fewer signals), and whether the app finds a clear spot by itself.
+**Full auto sends in:** normally in whichever half the station needs. With **Even** or **Odd** it stays in that half, and only answers stations heard in the other one. That's useful when a second radio nearby must not send while you listen.
+
+Under **Who to call** you say who comes first (a new country, the strongest, the farthest), how weak a station may be, whether to skip stations in your log, which continents, how many calls before it gives up, and which stations it never calls. With **Also who has just finished** it also calls a station that has just sent RR73 or 73 to someone, without waiting for its CQ. It leaves alone CQs that aren't meant for you: CQ DX from your own continent, CQ EU when you aren't in Europe, and contests.
+
+Under **My calls**: which half of the minute your CQ uses (**Quieter half** picks the one with fewer signals), and your TX frequency as above.
 
 Under **List**: only CQs, hide stations you've worked on this band, and the country and distance on each line. Amber is a country that isn't in your log yet.
 
@@ -727,7 +735,7 @@ If nothing decodes, look at the time at the top. In the settings, **Search: the 
 
 These three work alike.
 
-1. Tap a signal on the waterfall. Its text appears.
+1. Tap a signal on the waterfall, or drag the blue bar onto it. Its text appears. After a tap, PSK31 and RTTY look for the exact middle of the signal; where you drag the bar, it stays.
 2. Tap the other station's callsign in the text. The app also finds it by itself after "de".
 3. The coloured **Next** button suggests what to send: CQ, Answer, Report, TNX, 73. Or type your own text and tap **Send**.
 4. **Stop** ends it.
@@ -747,7 +755,7 @@ These three work alike.
 
 Hell (Feld-Hell, by Rudolf Hell, 1929) sends the letters as small pictures. You read them yourself, like handwriting in the noise. It works like PSK31, but the text is a strip of paper:
 
-1. Tap the middle of a signal on the waterfall. Its letters are drawn on the paper.
+1. Tap the middle of a signal on the waterfall, or drag the blue bar onto it. Its letters are drawn on the paper.
 2. The phone reads along. A callsign it can read is coloured: tap it to answer. If it can't read one, tap **QSO** and type it in.
 3. **Next** suggests what to send, or type your own text and tap **Send**. You can type on while it's sending.
 

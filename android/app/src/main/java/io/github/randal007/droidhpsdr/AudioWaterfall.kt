@@ -3,16 +3,21 @@ package io.github.randal007.droidhpsdr
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -20,19 +25,28 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /** The waterfall itself, over the lists of JS8, FT8, FT4 and FT2 (it was 56 and 60; Randal, 2026-12-24: "a little bigger"). */
 internal val STRIP = 80.dp
@@ -186,17 +200,38 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
 /** A mark on the waterfall: at a time (UTC, s) and audio frequency, so wide (JS8's decodes). */
 class WaterfallMark(val time: Double, val hz: Int, val width: Int, val color: Color)
 
-/** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap or a long press gives the audio
- *  frequency. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8, FT8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
+/** A bar under a finger: which one, and where it is meanwhile. */
+private class Held(val tx: Boolean, val hz: Float)
+
+/** The next of [id]'s touches; null: it's lifted, or somebody else's. */
+private suspend fun AwaitPointerEventScope.next(id: PointerId): PointerInputChange? =
+    awaitPointerEvent().changes.firstOrNull { it.id == id }?.takeIf { it.pressed && !it.isConsumed }
+
+/** The waterfall, with the RX (blue) and TX (red outline) frequencies marked; a tap gives the audio frequency.
+ *  onRx, onTx: that bar can be dragged (Randal, 2026-12-26); they get its new place, its left edge, when the finger lifts, and until then only the
+ *  bar moves. It's held at the bar or up to 24 dp beside it; where the two lie over each other the upper half is RX's, the lower TX's, as their tabs are. A drag that starts
+ *  elsewhere brings the blue one to the finger, a long press the red one (onHold: the long press is that instead). rxIn, txIn: where they may be. rxTag: on the
+ *  blue one's tab. inner: lines that go with the blue bar, Hz from its left edge. strip: only so much of its height, at the top, is the waterfall itself; it runs on below, as fast, behind what's over it (JS8, FT8), and takes taps only there. slot: seconds, a dashed line where each starts ([shift]: that clock's own offset, s). edges: frequencies with a line down. */
 @Composable
 fun AudioWaterfall(
     state: AudioWaterfallState, modifier: Modifier = Modifier, rxHz: Int = -1, txHz: Int = -1, width: Int = 50,
     axis: Boolean = true, slot: Double = 15.0, shift: Double = 0.0, marks: List<WaterfallMark> = emptyList(), edges: List<Int> = emptyList(), strip: Dp = Dp.Unspecified,
+    inner: List<Int> = emptyList(), rxTag: String = "RX", rxIn: IntRange = 0..3000, txIn: IntRange = 0..3000, onRx: ((Int) -> Unit)? = null, onTx: ((Int) -> Unit)? = null,
     onHold: ((Int) -> Unit)? = null, onTap: ((Int) -> Unit)? = null,
 ) {
     val text = rememberTextMeasurer()
     val tap by rememberUpdatedState(onTap)
     val hold by rememberUpdatedState(onHold)
+    val setRx by rememberUpdatedState(onRx)
+    val setTx by rememberUpdatedState(onTx)
+    val rxNow by rememberUpdatedState(rxHz)
+    val txNow by rememberUpdatedState(txHz)
+    val wideNow by rememberUpdatedState(width)
+    val inRx by rememberUpdatedState(rxIn)
+    val inTx by rememberUpdatedState(txIn)
+    var held by remember(state) { mutableStateOf<Held?>(null) }
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
     val src = remember { android.graphics.Rect() }
     val dst = remember { android.graphics.RectF() }
     val paint = remember { android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG) }
@@ -209,10 +244,63 @@ fun AudioWaterfall(
         }
     }
     Canvas(
-        modifier.clipToBounds().then(if (onTap == null) Modifier else Modifier.pointerInput(state) {
-            fun hz(p: Offset) = (state.low + p.x / size.width * (state.high - state.low)).toInt().coerceIn(state.low.toInt(), state.high.toInt())
-            fun on(p: Offset) = !strip.isSpecified || p.y < strip.toPx()
-            detectTapGestures(onLongPress = { if (on(it)) hold?.invoke(hz(it)) }) { if (on(it)) tap?.invoke(hz(it)) }
+        modifier.clipToBounds().then(if (onTap == null && onRx == null && onTx == null) Modifier else Modifier.pointerInput(state) {
+            fun at(p: Offset) = state.low + p.x / size.width * (state.high - state.low)
+            fun hz(p: Offset) = at(p).toInt().coerceIn(state.low.toInt(), state.high.toInt())
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val tall = if (strip.isSpecified) strip.toPx() else size.height.toFloat()
+                if (down.position.y >= tall) return@awaitEachGesture
+                val per = size.width / (state.high - state.low)
+                // how far the finger is from a bar, pixels; far away: it can't be dragged, or isn't there
+                fun off(bar: Int, can: Boolean) = if (!can || bar < 0) Float.MAX_VALUE else maxOf(bar - at(down.position), at(down.position) - bar - wideNow, 0f) * per
+                val r = off(rxNow, setRx != null)
+                val t = off(txNow, setTx != null)
+                val near = minOf(r, t) <= 24.dp.toPx()
+                var tx = if (!near) setRx == null else if (abs(r - t) > 8.dp.toPx()) t < r else down.position.y > tall / 2
+                val can = setRx != null || setTx != null
+                val slop = if (near) 5.dp.toPx() else viewConfiguration.touchSlop
+                var p = down.position
+                var up = false
+                val moved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val c = next(down.id) ?: break
+                        p = c.position
+                        if (abs(p.x - down.position.x) > slop) break
+                    }
+                    up = abs(p.x - down.position.x) <= slop
+                    true
+                } == true
+                if (up) { if (currentEvent.changes.none { it.isConsumed }) tap?.invoke(hz(p)); return@awaitEachGesture }
+                if (!moved) {
+                    val h = hold
+                    if (h != null) { h(hz(p)); while (next(down.id) != null) Unit; return@awaitEachGesture }
+                    if (!can) return@awaitEachGesture
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    if (!near && setTx != null) tx = true
+                }
+                if (!can) return@awaitEachGesture
+                val range = if (tx) inTx else inRx
+                val from = if (near) (if (tx) txNow else rxNow).toFloat() else at(p) - wideNow / 2f
+                val began = at(p)                    // from here on it goes with the finger: no jump at the start
+                var now = from
+                fun show() { now = (from + at(p) - began).coerceIn(range.first.toFloat(), range.last.toFloat()); held = Held(tx, now) }
+                show()
+                try {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == down.id } ?: break
+                        p = c.position
+                        show()
+                        c.consume()
+                        if (!c.pressed) { val to = now.roundToInt(); if (!near || to != from.roundToInt()) (if (tx) setTx else setRx)?.invoke(to); break }
+                    }
+                } finally {
+                    // the new place comes back through the caller's state, a frame or two later
+                    val mine = held
+                    scope.launch { delay(120); if (held === mine) held = null }
+                }
+            }
         }),
     ) {
         state.version.intValue               // drawn again as it slides
@@ -253,9 +341,43 @@ fun AudioWaterfall(
                 drawRect(m.color, Offset(x(m.hz), yy + (tall - thick) / 2), Size(w, thick))
             }
         }
-        if (rxHz >= 0) drawRect(Color(0x2E3FD0FF), Offset(x(rxHz), 0f), Size(wide(width), size.height))
-        if (rxHz >= 0) drawRect(Color(0xFF3FD0FF), Offset(x(rxHz), 0f), Size(wide(width), size.height), style = Stroke(2f))
-        if (txHz >= 0) drawRect(Color(0xFFFF4D4D), Offset(x(txHz), 1f), Size(wide(width), size.height - 2f), style = Stroke(3f))
+        val drag = held
+        val rx = if (drag?.tx == false) drag.hz else rxHz.toFloat()
+        val tx = if (drag?.tx == true) drag.hz else txHz.toFloat()
+        fun xf(hz: Float) = (hz - state.low) / (state.high - state.low) * size.width
+        val blue = Color(0xFF3FD0FF)
+        val red = Color(0xFFFF4D4D)
+        if (rx >= 0) {
+            drawRect(blue.copy(alpha = if (drag?.tx == false) 0.34f else 0.18f), Offset(xf(rx), 0f), Size(wide(width), size.height))
+            drawRect(blue, Offset(xf(rx), 0f), Size(wide(width), size.height), style = Stroke(2f))
+            for (e in inner) drawLine(Color(0x55FFFFFF), Offset(xf(rx + e), 0f), Offset(xf(rx + e), size.height), 2f)
+        }
+        if (tx >= 0) {
+            if (drag?.tx == true) drawRect(red.copy(alpha = 0.3f), Offset(xf(tx), 1f), Size(wide(width), size.height - 2f))
+            drawRect(red, Offset(xf(tx), 1f), Size(wide(width), size.height - 2f), style = Stroke(3f))
+        }
         for ((f, t) in labels) drawText(t, topLeft = Offset(x(f) + 3f, 2f))
+        // the tabs to hold them by, and while one is held, where it is
+        val tall = if (strip.isSpecified) strip.toPx() else size.height
+        fun tab(hz: Float, name: String, c: Color, y: Float) {
+            val t = text.measure(name, TextStyle(Color(0xFF04121C), 9.sp, FontWeight.Bold))
+            val w = maxOf(t.size.width + 6.dp.toPx(), 20.dp.toPx())
+            val h = 13.dp.toPx()
+            val x = (xf(hz) + wide(width) / 2 - w / 2).coerceIn(0f, size.width - w)
+            drawRoundRect(c, Offset(x, y), Size(w, h), CornerRadius(4.dp.toPx()))
+            drawText(t, topLeft = Offset(x + (w - t.size.width) / 2, y + (h - t.size.height) / 2))
+        }
+        if (onRx != null && rx >= 0) tab(rx, rxTag, blue, 15.dp.toPx())
+        if (onTx != null && tx >= 0) tab(tx, "TX", red, tall - 15.dp.toPx())
+        if (drag != null) {
+            val t = text.measure("${if (drag.tx) "TX" else "RX"} ${drag.hz.roundToInt() + if (onRx != null && onTx == null) width / 2 else 0} Hz", TextStyle(Color.White, 14.sp, FontWeight.SemiBold))
+            val pad = 7.dp.toPx()
+            val w = t.size.width + 2 * pad
+            val right = xf(drag.hz) + wide(width) + 12.dp.toPx()
+            val x = if (right + w < size.width) right else xf(drag.hz) - 12.dp.toPx() - w
+            val y = (tall - t.size.height) / 2
+            drawRoundRect(Color(0xE6060A12), Offset(x, y - 3.dp.toPx()), Size(w, t.size.height + 6.dp.toPx()), CornerRadius(7.dp.toPx()))
+            drawText(t, topLeft = Offset(x + pad, y))
+        }
     }
 }

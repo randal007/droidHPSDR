@@ -5,7 +5,9 @@
 The app and the server have to be updated together (connection version 18).
 
 - **Hell (Hellschreiber)**, a new app: Feld-Hell, FM 105 / 245, PSK 105 / 245, Slow, MSK 31 / 63, Press, Hell 80, X5, X9, Duplo, S/MT, C/MT. The letters are drawn on paper as they come; the phone reads along and finds callsigns. Fifteen fonts, contest buttons, the paper as a picture to share. The mode finder opens it *(not on the air yet)*
-- FT8, FT4, FT2: a settings page, and **full auto**, after WSJT-Z: calls CQ, hunts stations that call CQ, or both, for the time you give it. New countries, the strongest or the farthest first; skips who's in your log; limits for signal, continent and calls; a list of stations never to call *(not on the air yet)*
+- FT8, FT4, FT2: a settings page, and **full auto**, after WSJT-Z: calls CQ, hunts stations that call CQ, or both, for the time you give it. New countries, the strongest or the farthest first; skips who's in your log; limits for signal, continent and calls; a list of stations never to call. **Auto** selects it, **Enable TX** starts it *(not on the air yet)*
+- FT8: **Hold TX** and **Even / Odd** in the bottom row, as in WSJT-X; without Hold TX your frequency follows the station you call, also in full auto. Full auto can stay in one half of the minute, and can call stations that have just finished a contact
+- **The bars on the apps' waterfalls can be dragged** (FT8, JS8, WSPR, JTTY, PSK31, RTTY, Olivia, Hell), with the frequency beside them. In the keyboard modes the bar no longer jumps back for a moment
 - "Wait for it": calls a busy station as soon as it's free. CQ in the quieter half of the minute, a clear spot by itself
 - The FT8 list shows each station's country and distance; amber is a country that isn't in your log
 - FT8, FT4: a station you tap is called at once, also when the time slot has already begun (FT8 up to 11 s into it, FT4 5 s). A tap on another station while you send changes over at once. CQ and automatic answers still wait for a whole slot *(not on the air yet)*

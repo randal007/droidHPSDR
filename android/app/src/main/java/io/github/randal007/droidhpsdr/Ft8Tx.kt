@@ -102,7 +102,24 @@ internal object Ft8Tx {
         val f = engine.ft8TxState().split('\t')
         fun n(i: Int) = f.getOrNull(i)?.toIntOrNull() ?: 0
         if (f.size >= 15) state.value = State(n(0) == 1, n(1) == 1, n(2), f[3], f[4], f[5], f[6], f[7], f[8], n(9) == 1, n(10), n(11), n(12), n(13), n(14) == 1)
+        follow(state.value)
         Ft8Full.poll(state.value, System.currentTimeMillis())
+    }
+
+    private var followed = ""
+    private var looked: Pair<String, Ft8.Msg?>? = null
+    /** The blue bar goes where the contact is heard, as WSJT-X's does: also when they answered your CQ, and when they move. Only with something new from them, so
+     *  you can still drag it away. */
+    private fun follow(s: State) {
+        if (s.dx.isEmpty() || s.step == NONE) { followed = ""; return }
+        val now = s.dx to Ft8.msgs.lastOrNull()
+        if (now == looked) return                       // nothing new
+        looked = now
+        val m = Ft8.msgs.lastOrNull { Ft8Text.parse(it.text)?.from == s.dx } ?: return
+        val key = "${m.slot}|${m.text}"
+        if (key == followed) return
+        followed = key
+        if (Ft8.rxHz.value != m.hz) Ft8.setRx(m.hz)
     }
 
     /** Another frequency: who was picked or called isn't there. (Armed, the core stops by itself and says so.) */
@@ -110,12 +127,12 @@ internal object Ft8Tx {
         picked.value = null
         AppTx.ask = null
         val full = Ft8Full.mode.value != AutoMode.OFF
-        Ft8Full.ended("Full auto is off: the frequency or the mode changed")
+        Ft8Full.ended("Full auto stopped: the frequency or the mode changed")
         if (full) cmd("clear")                       // the core may not have seen the new frequency yet: nobody of the old one stays
         else if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
     }
 
-    fun closed() { Ft8Full.stop(); picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
+    fun closed() { Ft8Full.on.value = false; Ft8Full.stop(); picked.value = null; AppTx.ask = null; state.value = State(); sent = emptyList() }
 
     fun say(t: String) { note.value = t to System.currentTimeMillis() }
 
@@ -130,17 +147,23 @@ internal object Ft8Tx {
     fun drop() = cmd("clear")
     fun cqNow() = cmd("cq")
     fun callNow(c: Cand) { Ft8.setRx(c.hz); cmd("call", "%06d".format(c.slot), c.hz, c.snr, c.text) }
+    /** Your frequency stays (WSJT-X's Hold Tx Freq), goes to the station called, or to a clear spot. */
+    enum class Place(val label: String) { FOLLOW("Follows the contact"), HOLD("Stays (Hold TX)"), CLEAR("Finds a clear spot") }
+    fun placeOf(o: Opts, x: Ft8Full.More) = if (x.clear) Place.CLEAR else if (o.hold) Place.HOLD else Place.FOLLOW
+    fun toggleHold() = setPlace(if (placeOf(opts.value, Ft8Full.more.value) == Place.HOLD) Place.FOLLOW else Place.HOLD)
+    fun setPlace(p: Place) { Ft8Full.set(Ft8Full.more.value.copy(clear = p == Place.CLEAR)); set(opts.value.copy(hold = p == Place.HOLD)) }
     /** You say in which half CQ goes out. */
     fun half(seq: Int) { Ft8Full.set(Ft8Full.more.value.copy(quietHalf = false)); set(opts.value.copy(seq = seq)) }
     fun pick(step: Int) = cmd("pick", step)
     fun text(t: String) { if (t.isNotBlank()) cmd("text", t.trim()) }
 
-    /** Enable TX: on = the message that's next goes out in your next slot; off = this one is finished. */
+    /** Enable TX: on = full auto starts, when it's chosen; else the message that's next goes out in your next slot; off = this one is finished. */
     fun enable() {
         val s = state.value
         when {
-            Ft8Full.mode.value != AutoMode.OFF -> Ft8Full.stop("Full auto is off")
+            Ft8Full.mode.value != AutoMode.OFF -> Ft8Full.stop("TX is off. Full auto waits for Enable TX")
             s.armed -> cmd("off")
+            Ft8Full.on.value -> Ft8Full.enable()
             picked.value != null -> call()
             s.step == NONE -> say("Tap a station to answer, or CQ")
             else -> ready { cmd("on") }
@@ -160,7 +183,9 @@ internal object Ft8Tx {
             Ft8.setRx(m.hz)
             if (Ft8Full.more.value.clear) set(opts.value.copy(hz = clearNear(opts.value.hz)))
             else if (!opts.value.hold) set(opts.value.copy(hz = m.hz))
+            followed = "${m.slot}|${m.text}"
             Ft8Full.wait.value = ""
+            Ft8Full.asked(Ft8Text.parse(m.text)?.from ?: "")
             cmd("call", "%06d".format(m.slot), m.hz, m.snr, m.text)
             picked.value = null
         }
@@ -170,7 +195,8 @@ internal object Ft8Tx {
         val last = Ft8.msgs.map { it.slot }.distinct().takeLast(4).toSet()
         return ft8Clear(Ft8.msgs.filter { it.slot in last }.map { it.hz }, hz, Ft8.mode.value.width)
     }
-    fun clearSpot() = set(opts.value.copy(hz = clearNear(opts.value.hz), hold = true))
+    /** Your tap: there, and it stays there. */
+    fun clearSpot() { setPlace(Place.HOLD); set(opts.value.copy(hz = clearNear(opts.value.hz))) }
 
     /** Why it stopped by itself, or didn't start: app_tx.h; the rest: AppTx.why. "" = nothing to say. */
     fun why(w: Int): String = when (w) {
@@ -194,11 +220,14 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
     val m by Ft8.mode.collectAsState()
     val wait by Ft8Full.wait.collectAsState()
     val full by Ft8Full.mode.collectAsState()
+    val chosen by Ft8Full.on.collectAsState()
+    val kind by Ft8Full.kind.collectAsState()
+    val x by Ft8Full.more.collectAsState()
     Row(Modifier.fillMaxWidth().height(28.dp).background(if (s.sending) Color(0xFF4A1016) else if (s.armed) Color(0xFF241016) else if (see) Color.Transparent else Color(0xFF0B101C))
         .clickable(onClick = open).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val seq = if (s.step == Ft8Tx.NONE) o.seq else s.seq
-        Text("TX ${o.hz} Hz${if (o.hold) " held" else ""} · ${if (seq == 0) m.first else m.second}", color = Dim, fontSize = 11.sp, maxLines = 1)
+        Text("TX ${o.hz} Hz${if (o.hold && !x.clear) " held" else ""} · ${if (seq == 0) m.first else m.second}", color = Dim, fontSize = 11.sp, maxLines = 1)
         val pick = p
         when {
             s.sending -> {
@@ -223,10 +252,11 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
                     s.armed && s.hold -> "${s.dx} is answering someone else: waiting"
                     s.armed && s.next.isEmpty() -> "waiting for ${s.dx.ifEmpty { "an answer" }}"
                     s.armed -> "next: ${neat(s.next)}"
+                    full == AutoMode.OFF && chosen -> "full auto, ${kind.label}: Enable TX starts it"
                     s.next.isNotEmpty() -> "ready: ${neat(s.next)}"
                     full != AutoMode.OFF -> "full auto: listening for someone to call" + Ft8Full.rules.value.continents.let { if (it.isEmpty()) "" else " · only from " + it.joinToString(", ") }
                     else -> "tap a station to answer it, or CQ"
-                }, color = if (s.armed) Color(0xFFFFB4B4) else Txt, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }, color = if (s.armed) Color(0xFFFFB4B4) else if (chosen && full == AutoMode.OFF) Amb else Txt, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (why.isNotEmpty()) Text(why, color = if (s.why == 20) Grn else Amb, fontSize = 11.5.sp, maxLines = 1)
                 if (s.armed && full == AutoMode.OFF) Text("%d:%02d".format(s.left / 60, s.left % 60), color = Dim, fontSize = 11.sp)
             }
@@ -259,6 +289,7 @@ internal fun Ft8TxBox(close: () -> Unit) {
     val o by Ft8Tx.opts.collectAsState()
     val tx by Tx.v.collectAsState()
     val rx by Ft8.rxHz.collectAsState()
+    val x by Ft8Full.more.collectAsState()
     val m by Ft8.mode.collectAsState()
     val me = Spots.call.collectAsState().value.trim().uppercase()
     val grid = Station.grid.collectAsState().value.take(4)
@@ -305,7 +336,7 @@ internal fun Ft8TxBox(close: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         SmallButton("Clear spot") { Ft8Tx.clearSpot() }
                         SmallButton("Same as RX") { Ft8Tx.set(o.copy(hz = rx)) }
-                        SmallButton("Hold TX", on = o.hold) { Ft8Tx.set(o.copy(hold = !o.hold)) }
+                        SmallButton("Hold TX", on = Ft8Tx.placeOf(o, x) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }
                     }
                     Head("CQ")
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

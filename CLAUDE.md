@@ -547,7 +547,7 @@ every step, then report. Nothing may live only in this conversation.
 - **FT8, FT4, FT2:** native `apps/ft8/` (`ft8_app.c` receiver, `ft8_tx.c` transmitter and commands, `ft8_qso.c` who says what; `ft8_decode.c`'s table `ft8d_modes` has every mode's times and tones;
   `ft4_wsjtx.c` the FT4 decoder, which **includes** third_party's `ft8_wsjtx.c`: compile only the one), Kotlin `Ft8*.kt` (`Ft8Text.kt`, `Ft8LogText.kt` have no Android in them). Tests: `tools/ft8/build.sh --qso`,
   host tests `ft8`, `ft8qso`, `ft4qso`, `ft2qso`, `./gradlew ft8Test ft8LogTest ft8AutoTest`. **Full auto** (after WSJT-Z): `Ft8Auto.kt` decides, no Android in it, `Ft8Full.kt` does it and has the settings page; the phone runs it, in Remote too, and the
-  core's watchdog ends it when the phone's `keep` stops coming. Look at it: the lab with `robotsim` (`tools/ft8/build.sh --robot`) as the simulator.
+  core's watchdog ends it when the phone's `keep` stops coming. The Auto button only selects it (`Ft8Full.on`); `Ft8Tx.enable()` starts it (Randal, 2026-12-26). Look at it: the lab with `robotsim` (`tools/ft8/build.sh --robot`) as the simulator.
 - **JS8:** native `apps/js8/` (`js8_app.cpp` the app on its own thread, its events listed at its top; `js8_key.cpp` the
   transmitter), Kotlin `Js8*.kt` (`Js8Text.kt` has no Android in it). Everything automatic is off when it opens.
 - **RADE V1 and V2 (FreeDV's digital voice) are modes, not an app** (Randal, 2026-12-24): `droid_set_mode(21 / 22)`, native `apps/rade/` (`rade_mode.h` says how it hangs in

@@ -16,9 +16,9 @@ enum class CallFirst(val label: String) { NEW("New ones"), STRONG("Strongest"), 
 enum class WorkedRule(val label: String) { BAND("Skip on this band"), ANY("Skip"), CALL("Call") }
 
 /** What the operator set. continents: empty = all. giveUp: calls without an answer. minutes: how long it may run. qsos: 0 = no limit.
- *  cqAfter: slots with nobody to call until Both calls CQ. */
+ *  cqAfter: slots with nobody to call until Both calls CQ. tail: also who has just finished with someone (WSJT-Z: "Treat 73's as CQ"). */
 data class AutoRules(val first: CallFirst = CallFirst.NEW, val minSnr: Int = -16, val worked: WorkedRule = WorkedRule.BAND, val continents: Set<String> = emptySet(),
-                     val never: Set<String> = emptySet(), val giveUp: Int = 4, val minutes: Int = 60, val qsos: Int = 0, val cqAfter: Int = 2)
+                     val never: Set<String> = emptySet(), val giveUp: Int = 4, val minutes: Int = 60, val qsos: Int = 0, val cqAfter: Int = 2, val tail: Boolean = false)
 
 /** A station heard in the slot that's just over. word: what stands after its CQ (DX, POTA), "" nothing, null: it isn't calling CQ.
  *  done: it has just finished with someone (RR73, 73). toMe: it calls you, or answers you. km: null = not known. */
@@ -51,7 +51,7 @@ object Ft8Pick {
     fun never(call: String, r: AutoRules) = call in r.never || call.split('/').any { it in r.never }
 
     /** May it be called by itself? */
-    fun may(c: Cand, r: AutoRules, mine: String): Boolean = c.word != null && meant(c.word, mine, c.continent) && c.snr >= r.minSnr && !never(c.call, r) &&
+    fun may(c: Cand, r: AutoRules, mine: String): Boolean = (if (c.word != null) meant(c.word, mine, c.continent) else r.tail && c.done) && c.snr >= r.minSnr && !never(c.call, r) &&
         (r.continents.isEmpty() || c.continent in r.continents) &&
         when (r.worked) { WorkedRule.BAND -> !c.workedBand; WorkedRule.ANY -> !c.workedAny; WorkedRule.CALL -> true }
 
@@ -93,6 +93,8 @@ class Ft8Auto(mode: AutoMode, val began: Long, stops0: Int) {
     private val leave = HashMap<String, Long>()       // call to until when it's left alone
 
     fun logged(call: String, t: Long) { qsos++; leaveAlone(call, t) }
+    /** The operator called someone: nobody else until the core says so. */
+    fun asked(call: String, t: Long) { dx = call; holdSince = 0; idleSince = t; quietUntil = t + QUIET }
     fun leaveAlone(call: String, t: Long) { if (call.isNotEmpty()) leave[call] = t + LEAVE }
     fun endsAt(r: AutoRules) = began + r.minutes * 60_000L
     fun over(t: Long, r: AutoRules) = mode != AutoMode.OFF && (t >= endsAt(r) || r.qsos > 0 && qsos >= r.qsos)

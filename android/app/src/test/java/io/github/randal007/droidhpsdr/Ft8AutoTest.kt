@@ -22,6 +22,9 @@ fun main() {
     ck("worked anywhere", may(c("CQ K1ABC FN42", any = true), r.copy(worked = WorkedRule.ANY)), false); ck("worked, call", may(c("CQ K1ABC FN42", band = true), r.copy(worked = WorkedRule.CALL)), true)
     ck("continent", listOf("EU", "AS").map { may(c("CQ G1ABC IO91", cont = it), r.copy(continents = setOf("EU"))) }, listOf(true, false))
     ck("never", may(c("CQ PJ4/K1ABC"), r.copy(never = setOf("K1ABC"))), false); ck("not a CQ", may(c("W9XYZ K1ABC RR73")), false)
+    val tail = r.copy(tail = true)
+    ck("just finished", may(c("W9XYZ K1ABC RR73"), tail), true); ck("...worked", may(c("W9XYZ K1ABC 73", band = true), tail), false)
+    ck("...still in it", may(c("W9XYZ K1ABC R-05"), tail), false); ck("...a CQ not for you", may(c("CQ EU G1ABC IO91", cont = "EU"), tail), false)
     // the first
     val l = listOf(c("CQ K1ABC FN42", 5, 4000.0, any = true), c("CQ JA1XYZ PM95", -12, 7500.0, "AS", new = true), c("CQ VK3XYZ QF22", -15, 12000.0, "OC"), c("CQ W7ABC CN87", -3, 200.0))
     ck("new", Ft8Pick.best(l, r)?.call, "JA1XYZ"); ck("no new country", Ft8Pick.best(l - l[1], r)?.call, "W7ABC")
@@ -50,6 +53,7 @@ fun main() {
         ck("hold, nobody else", go(60000, core(1, "JA1XYZ", hold = true, stops = 5)), "None"); ck("...given up later", go(151000, core(1, "JA1XYZ", hold = true, stops = 5)), "Clear")
         ck("PTT", go(200000, off.copy(stops = 6, why = 29)), "end 29")
     }
+    Ft8Auto(AutoMode.HUNT, 0, 0).run { asked("W9XYZ", 15000); ck("you called one yourself: nobody else meanwhile", go(15200, off, k), "None"); ck("...it's calling", go(17000, core(1, "W9XYZ"), k), "None") }
     Ft8Auto(AutoMode.CQ, 0, 0).run {
         ck("CQ at once", go(0, off, j), "Cq"); ck("CQ: hunts nobody", go(15000, core(6), j), "None"); ck("an answer: the core's", go(15000, core(6), listOf(c("VE7XYZ W9XYZ EN52"))), "None")
         ck("in the QSO past the time", go(3_700_000, core(3, "W9XYZ")), "None"); ck("...then ends", go(3_760_000, core(6)), "end 0")

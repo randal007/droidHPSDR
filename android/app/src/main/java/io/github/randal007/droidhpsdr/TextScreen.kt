@@ -107,7 +107,8 @@ internal fun TextScreen(kind: TextKind, close: () -> Unit) {
             if (!typing) {
                 TopBar(m, o, close) { box = it }
                 AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(104.dp), rxHz = o.hz - half, width = 2 * half, slot = 0.0,
-                    edges = (if (kind == TextKind.RTTY) o.shift else if (kind == TextKind.HELL) HellKinds.of(o.hell.kind).shift else 0).let { if (it > 0) listOf(o.hz - it / 2, o.hz + it / 2) else emptyList() }, onTap = { m.tap(it) })
+                    inner = (if (kind == TextKind.RTTY) o.shift else if (kind == TextKind.HELL) HellKinds.of(o.hell.kind).shift else 0).let { if (it > 0) listOf(half - it / 2, half + it / 2) else emptyList() },
+                    rxTag = "‹ ›", rxIn = 170..2830 - 2 * half, onRx = { m.place(it + half) }, onTap = { m.tap(it) })
             }
             if (kind == TextKind.HELL) HellPaperView(m, o, Modifier.weight(1f).fillMaxWidth()) else Words(m, Modifier.weight(1f).fillMaxWidth().background(Panel))
             Strip(m, o, now) { box = it }
