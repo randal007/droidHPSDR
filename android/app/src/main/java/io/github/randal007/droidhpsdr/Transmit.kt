@@ -81,7 +81,7 @@ object Tx {
     const val ON_AIR = 48; const val FWD = 49; const val REV = 50; const val SWR = 51; const val ALC = 52
     const val MIC = 53; const val HIGH_SWR = 54; const val SECONDS = 55; const val TIMEOUTS = 56; const val REFUSED = 57
     const val RADIO_PTT = 58; const val UNDERRUN = 59; const val OVERRUN = 60; const val OUT_OF_BAND_NOW = 61
-    const val MAX_W = 62; const val PICO = 63; const val INHIBITED = 64; const val PA_FILE_OK = 65; const val VOX_PEAK = 66
+    const val MAX_W = 62; const val PICO = 63; const val INHIBITED = 64; const val PA_FILE_OK = 65; const val VOX_PEAK = 66; const val APP_DRIVE = 70; const val APP_TUNE = 71
     const val VOX_REFUSED = 67; const val TX_MODE = 68; const val SCREEN_PTT = 69
     /** the live fields, the radio's and never the UI's: [LIVE] until [LIVE_END] */
     private const val LIVE = ON_AIR
@@ -361,6 +361,7 @@ object Tx {
         if (!running) { clearLive(); remoteOnAir(false); return }
         val e = engine   // one engine for the whole poll (code review: Remote.disconnect() switches it on its own thread)
         if (e.txGet(buf) != COUNT) return
+        AppDrive.poll(buf[APP_DRIVE])
         remoteOnAir(e !== Native && buf[ON_AIR] != 0.0)
         if (e !== Native) remoteMon(buf[MON] != 0.0)
         val fresh = System.currentTimeMillis() - lastSetMs > 800
@@ -631,13 +632,15 @@ private fun SegBar(frac: Double, h: Int, n: Int, col: (Double) -> Color) {
 internal fun AirLine(before: String = "", watts: String = "%.1f") {
     val v = Tx.v.collectAsState().value
     val now = System.currentTimeMillis()
-    val held = remember { doubleArrayOf(-100.0, 0.0) }
-    if (v[Tx.ALC] >= held[0] || now - held[1] > 3000) { held[0] = v[Tx.ALC]; held[1] = now.toDouble() }
-    val alc = held[0]
+    val last = remember { ArrayDeque<Pair<Long, Double>>() }
+    val since = remember { longArrayOf(0L) }
+    if (v[Tx.ALC] > -90) { if (since[0] == 0L) since[0] = now; last.addLast(now to v[Tx.ALC]) }
+    while (last.isNotEmpty() && now - last.first().first > 3000) last.removeFirst()
+    val alc = last.maxOfOrNull { it.second } ?: -100.0
     val c = if (alc < -3) Amb else Grn
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("$before$watts W · SWR %.1f".format(java.util.Locale.US, v[Tx.FWD], v[Tx.SWR]), color = if (v[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
-        if (alc < -90) return@Row
+        if (alc < -90 || alc < -3 && now - since[0] < 1000) return@Row      // the over is only beginning
         Text("ALC", color = Dim, fontSize = 10.sp, maxLines = 1)
         Box(Modifier.width(46.dp)) { SegBar(((alc + 20) / 20).coerceIn(0.0, 1.0), 8, 10) { c } }
         Text("%.1f dB".format(java.util.Locale.US, if (alc > -0.05) 0.0 else alc), color = c, fontSize = 11.5.sp, maxLines = 1)

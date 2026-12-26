@@ -240,6 +240,7 @@ object Radio {
         Disp.init(ctx)
         Hl2.init(ctx)
         Tx.init(ctx)
+        AppDrive.init(ctx)
         Cat.init(ctx)
         Tci.init(ctx)
         Midi.init(ctx)

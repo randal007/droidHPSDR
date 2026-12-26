@@ -49,6 +49,7 @@ void apps_tx_end(int why);
 void apps_tx_stop(void);
 void apps_operator(void);
 int apps_keyed(void);
+int apps_which(void);            /* the last over's app: app_tx.h's numbers */
 int apps_mic(double *sample);
 #ifdef __cplusplus
 }

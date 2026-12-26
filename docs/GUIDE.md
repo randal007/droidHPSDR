@@ -41,7 +41,7 @@ Only one program can use the HL2 at a time. Close deskHPSDR, SparkSDR, Quisk and
 At the first start:
 
 - **Local network:** on Android 17 and newer, Android asks if the app may use devices on your local network. Say **Allow**. Without it the app can't reach the radio. If you said no by mistake, change it in Android's settings under Apps → droidHPSDR → Permissions.
-- **Notifications:** say yes. While the radio runs there is a notification with a **Stop** button.
+- **Notifications:** say yes. While the radio runs there is a notification with a **Stop** button. In the app, ☰ then **Exit** does the same and closes it.
 - **Microphone:** Android asks when you first use the phone's microphone.
 - The app says **Preparing FFT plans (first start only)**. This takes about ten seconds, once.
 

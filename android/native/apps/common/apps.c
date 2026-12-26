@@ -177,6 +177,14 @@ static void fill(const droid_app *a) {         /* the app's thread */
 static const droid_app *cur;                   /* the app's thread: which is open */
 static unsigned opened, sent_in;               /* its: counts the openings; the one the over belongs to */
 
+static atomic_int who;                         /* whose over it is: app_tx.h's numbers */
+static int number(const char *id) {
+  static const char *const ids[] = { "psk", "rtty", "oli", "hell", "jtty", "sstv" };
+  for (int i = 0; i < 6; i++) if (!strcmp(id, ids[i])) return APP_PSK + i;
+  return 0;
+}
+int apps_which(void) { return atomic_load(&who); }
+
 int app_send(int low_hz, int high_hz, double secs) {
   if (!cur || !cur->tx || atomic_load(&busy)) return 0;
   atomic_store(&busy, 1);
@@ -189,6 +197,7 @@ int app_send(int low_hz, int high_hz, double secs) {
   hi = high_hz;
   secs_max = secs;
   allow_lsb = cur->lsb;
+  atomic_store(&who, number(cur->id));
   fill(cur);
   atomic_store(&want_at, mono());
   atomic_store(&state, S_WANT);

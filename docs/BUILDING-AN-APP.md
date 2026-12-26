@@ -45,7 +45,7 @@ Copy the frame of `TextScreen.kt` or `WsprScreen.kt`: `TopBar` 44 dp (back, `App
 `Page`, `Chips`, `Btn`, `SmallButton`, `Seg`, `Toggle`, `Setting`, `SpotField`, `Head`, `Note`; `AppAsk()` last; `LogBox` for the log.
 - `AppRadio.open(filter, near) { the frequencies }` / `.setUp()` in `poll()` / `.close()`: USB-D, filter, NB off, and all put back on closing. Another
   mode or filter than USB-D 3.0k: look at how it's done there first, and extend it, don't go around it.
-- Sending goes through `AppTx.ready(::say) { ... }` (asks when Transmit is off); reasons from `AppTx.why()`.
+- Sending goes through `AppTx.ready(::say) { ... }` (asks when Transmit is off); reasons from `AppTx.why()`. The mode's own drive: a number in app_tx.h and `DriveApp`, `DriveTag` in the top bar, `DriveBox` before `AppAsk()`.
 - `Ft8Log.add(Qso(...))` logs. `Station.grid / name / qth`, `Spots.call`: My station. `WorldMap.kt`: the map (see `WsprScreen.kt`).
 - Landscape, S26 Ultra; `displayCutout` padding; the keyboard covers half. Big enough to tap, readable, no amplifier or tuner names.
 - Words: short and plain, British dates and units as elsewhere; `Randal` doesn't program and neither do most users.

@@ -83,7 +83,7 @@ static pthread_mutex_t cmd_lock = PTHREAD_MUTEX_INITIALIZER;
 /* TX fields that are events, not settings: every one runs, in order (code review: a PTT 1 in
  * flight replaced a queued release; a mic close + open merged into one no-op open) */
 static int tx_event(const cmd *c) {
-  return c->type == CMD_TX && (c->a == TX_PTT || c->a == TX_TUNE || c->a == TX_MIC_LOCAL || c->a == TX_ENABLED ||
+  return c->type == CMD_TX && (c->a == TX_PTT || c->a == TX_TUNE || c->a == TX_APP_TUNE || c->a == TX_APP_DRIVE || c->a == TX_MIC_LOCAL || c->a == TX_ENABLED ||
                                c->a == TX_PA_FILE || c->a == TXP_ENABLE || c->a == TXP_RESET || c->a == TXP_RESUME ||
                                c->a == TXP_TWOTONE || c->a == TXP_NOISE || c->a == TXC_ZB_START || c->a == TXC_REARM);
 }
@@ -130,7 +130,7 @@ static void drop_tx_commands(void) {
   pthread_mutex_lock(&cmd_lock);
   for (int k = cmd_tail; k != cmd_head; k = (k + 1) % CMD_MAX)
     if (cmds[k].type == CMD_TX && cmds[k].d != 0 &&
-        (cmds[k].a == TX_PTT || cmds[k].a == TX_TUNE || cmds[k].a == TXP_TWOTONE || cmds[k].a == TXP_NOISE || cmds[k].a == TXA_VOX))
+        (cmds[k].a == TX_PTT || cmds[k].a == TX_TUNE || cmds[k].a == TX_APP_TUNE || cmds[k].a == TXP_TWOTONE || cmds[k].a == TXP_NOISE || cmds[k].a == TXA_VOX))
       cmds[k].type = CMD_NONE;
   pthread_mutex_unlock(&cmd_lock);
 }
@@ -557,7 +557,7 @@ static void run(const cmd *c) {
     droid_dsp_apply(c->a, c->d);
     break;
   case CMD_TX:
-    if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
+    if ((c->a == TX_PTT || c->a == TX_TUNE || c->a == TX_APP_TUNE || c->a == TXP_TWOTONE || c->a == TXP_NOISE) && c->d != 0) {
       droid_cat_operator();
       droid_tci_operator();
       app_tx_operator();

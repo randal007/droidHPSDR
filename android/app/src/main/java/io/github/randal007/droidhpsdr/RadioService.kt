@@ -92,6 +92,14 @@ class RadioService : Service() {
                 .onFailure { Log.w("droidHPSDR", "microphone foreground type refused", it) }
             return START_STICKY
         }
+        if (intent?.action == ACTION_NOTE) {
+            // swiped or "Clear all" (Android 14 and later let that happen to a running service's too): the radio still
+            // runs, and Stop was only there (Randal, 2026-12-26)
+            if (wanted) runCatching { startForeground(1, notification(lastNote), fgsType(this)) }
+                .onFailure { getSystemService(NotificationManager::class.java).notify(1, notification(lastNote)) }
+            else stopSelf()
+            return if (wanted) START_STICKY else START_NOT_STICKY
+        }
         if (intent?.action == ACTION_STOP) {
             shutdown()
             stopSelf()
@@ -350,7 +358,11 @@ class RadioService : Service() {
         val stop = PendingIntent.getService(
             this, 1, Intent(this, RadioService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
+        val gone = PendingIntent.getService(
+            this, 2, Intent(this, RadioService::class.java).setAction(ACTION_NOTE), PendingIntent.FLAG_IMMUTABLE,
+        )
         return Notification.Builder(this, CHANNEL)
+            .setDeleteIntent(gone)
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle("DroidHPSDR")
             .setContentText(text)
@@ -380,6 +392,7 @@ class RadioService : Service() {
         fun micInUse(ctx: Context) {
             if (Radio.running) runCatching { ctx.startForegroundService(Intent(ctx, RadioService::class.java).setAction(ACTION_MIC)) }
         }
+        const val ACTION_NOTE = "io.github.randal007.droidhpsdr.NOTE"
         const val ACTION_MIC = "io.github.randal007.droidhpsdr.MIC"
         fun restart(ctx: Context) =
             ctx.startForegroundService(Intent(ctx, RadioService::class.java).setAction(ACTION_RESTART))

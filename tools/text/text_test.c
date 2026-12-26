@@ -270,6 +270,8 @@ int main(int argc, char **argv) {
       cmd("set\trate\t%s", m[i][0]); cmd("set\tshift\t%s", m[i][1]); cmd("set\treverse\t%s", m[i][2]);
       e = run(t, 3, 0, 0); ok(e < 2, "RTTY %s Bd, %s Hz%s at 3 dB: %.1f%% wrong", m[i][0], m[i][1], m[i][2][0] == '1' ? " reversed" : "", e); }
     cmd("set\trate\t45.45"); cmd("set\tshift\t170"); cmd("set\treverse\t0"); }
+  { cmd("hz\t1200"); cmd("set\tsnap\t1"); cmd("send\tCQ CQ DE VE7XYZ"); over(); cmd("hz\t1050"); cmd("set\tsnap\t1"); cmd("send\tCQ"); { int k; float y[480]; while ((k = a->tx(y, 480)) == 480) ; } sending = 0; a->tx_end(FTS_DONE); hear(0, 0, 0, 1);
+    ok(text_hz == 1050, "RTTY: a CQ ends a tap's search, the frequency stays: %d Hz", text_hz); cmd("hz\t1000"); }
   { free(wav); wav = calloc(48000, 4); wn = 48000; for (int i = 0; i < wn; i++) wav[i] = 1e-3f; got[0] = 0; cmd("sql\t4"); hear(-30, 0, 60, 0); ok(strlen(got) < 5, "RTTY, a minute of noise through the squelch: %zu characters", strlen(got)); cmd("sql\t0"); got[0] = 0; hear(-30, 0, 60, 0); printf("     without it: %zu\n", strlen(got)); }
   { cmd("hz\t1200"); char b[4096]; snprintf(b, sizeof b, "send\t%s", fox); for (char *p = b; *p; p++) if (*p == '\n') *p = ' '; cmd("%s", b); over(); cmd("hz\t1050"); cmd("set\tsnap\t1"); other[0] = 0; hear(-3, 0, 0, 0); ok(abs(text_hz - 1200) <= 6, "RTTY Snap from 150 Hz away: %d Hz (%s)", text_hz, other); cmd("hz\t1000"); }
   a->close();

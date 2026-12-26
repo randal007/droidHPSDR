@@ -446,7 +446,7 @@ server and the phone's `RemoteEngine.kt` (on the PC JVM) against the simulator.
 the phone (RemoteEngine.kt sends `here` every 250 ms), held until the PTT lets go; server.conf `receive_only`
 (default on), `max_drive`, `tx_time_limit` (default 120 s) hold in transmit.c whatever asks. A change to what the
 phone and server send bumps LINK_PROTO (link.h), RemoteEngine.PROTO and tools/remote-client.py's PROTO together
-(18 since 2026-12-25: FT8's full auto, `keep`, `never` and the calls until it gives up; 17: PureSignal's AmpView whole, `psDisp`, server/ps_frame.c; 16: the mode finder, `finderOn` / `finder`; 15: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
+(19 since 2026-12-26: a digital mode's own drive and TUNE, `TX_APP_DRIVE` / `TX_APP_TUNE`; 18: FT8's full auto, `keep`, `never` and the calls until it gives up; 17: PureSignal's AmpView whole, `psDisp`, server/ps_frame.c; 16: the mode finder, `finderOn` / `finder`; 15: RADE's line in the status; 14: FT4 and FT2, the mode in FT8's lines and status; 13: every newer app through one channel, `appOn` / `appCmd` / `app`; 12: the WSPR app, `wsprOn` / `wsprCmd` / `wspr`, and its narrow waterfall rows, their times negative; 11: the JS8 app, `js8On` / `js8Cmd` / `js8`; 10: the FT8 transmitter, `ft8Cmd` / `ft8t`; 9: the FT8 app's decodes and audio waterfall (8: the HL2+ jack as the mic in Remote; 7: the `hl2set` list, `serverLog`, `psDisp` for PureSignal in Remote)). Host test `txsafe`.
 **Remote's transmit switch and TX spectrum (2026-12-15):** the server switches "Transmit enabled" off at every start
 and the phone must not send its own saved one (Randal: off at every connect); in Remote the TX page shows the server's
 value (`Tx.enabled` follows it in `Tx.poll`, never saved; `Tx.engineChanged()` on connect / back to Direct). While on
@@ -522,7 +522,8 @@ every step, then report. Nothing may live only in this conversation.
 
 - **Shared by every app, so a new one uses them:** native `apps/common/`: `app_tap` (received audio), `app_tx` (the sound
   into the transmitter and keying, through `droid_mox_request`), `audio_wf` (waterfall rows), `map/`. Kotlin: `AppRadio.kt` (USB-D, 3.0k,
-  NB off and the app's frequency while it's open, all put back after; "Transmit is off" question), `AudioWaterfall.kt`,
+  NB off and the app's frequency while it's open, all put back after; "Transmit is off" question), `AppDrive.kt` (each mode's own
+  drive: `DriveTag` in the top bar, `DriveBox` before `AppAsk()`, a number in `DriveApp` = app_tx.h's; ☰ → Digital drive), `AudioWaterfall.kt`,
   `WorldMap.kt`, `Ft8Log.kt` (one log).
 - **A new app: read docs/BUILDING-AN-APP.md first** (where things go, the native frame `apps/common/apps.h`, the lab, the nevers).
 - **Log, Channels, Recorder:** Kotlin only (`LogScreen.kt`, `Channels.kt`, `Recorder.kt`) but for `app/recorder.c`, fed by app_tap.c (Direct) and remote_sound.c (Remote).

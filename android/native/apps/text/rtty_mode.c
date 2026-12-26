@@ -81,6 +81,7 @@ static void aim(void) {                        /* the mixers on the two tones; m
 
 static void rtty_tune(int hz) {
   (void)hz;
+  if (snap_ticks) snap_ticks = 16;             /* the sound begins afresh: so does the search */
   bit = FS / rate;
   len = (int)lround(bit);
   aim();

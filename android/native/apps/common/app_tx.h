@@ -17,6 +17,9 @@ void app_tx_poll(void);          /* loop thread, every round */
 void app_tx_end(int why);        /* loop thread: disarm (transmit.c is already back in receive, or about to be) */
 void app_tx_stop(void);          /* radio_core.c's stop, back in receive */
 void app_tx_operator(void);      /* loop thread: PTT, TUNE...: the radio is the operator's */
+/* the apps' numbers, in step with AppDrive.kt */
+enum { APP_FT8 = 1, APP_JS8, APP_WSPR, APP_PSK, APP_RTTY, APP_OLIVIA, APP_HELL, APP_JTTY, APP_SSTV, APP_NUMBERS };
+int app_tx_which(void);          /* whose over goes out; 0 = none */
 int app_tx_keyed(void);          /* an over is going out, or its MOX is on its way off */
 int app_tx_mic(double *sample);  /* the protocol thread, each TX sample: 1 = an app's, not the microphone's */
 

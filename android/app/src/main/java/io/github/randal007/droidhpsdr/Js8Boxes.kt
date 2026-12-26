@@ -157,7 +157,7 @@ private fun TxBox(close: () -> Unit) {
             SmallButton("+10") { by(10) }; SmallButton("+50") { by(50) }
         }
         Toggle("Hold", o.hold, Modifier.fillMaxWidth(), sub = "off: picking a station moves you to its frequency") { Js8.set(o.copy(hold = it)) }
-        Setting("Drive", tx[Tx.DRIVE], 0f..100f, 1.0, { Tx.driveLabel(it, false) }) { Tx.set(Tx.DRIVE, it) }
+        SmallButton("Drive ${Tx.driveLabel(AppDrive.now(DriveApp.JS8, tx[Tx.DRIVE]), false)} …") { close(); AppDrive.box = DriveApp.JS8 }
     }
 }
 

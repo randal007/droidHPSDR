@@ -140,6 +140,7 @@ internal fun SstvScreen(close: () -> Unit) {
             SstvBox.LOG -> LogBox { box = SstvBox.NONE }
         }
         big?.let { f -> Big(f) { big = null } }
+        DriveBox(DriveApp.SSTV, 1900)
         AppAsk()
       }
     } }
@@ -232,6 +233,7 @@ private fun Main(now: Long, close: () -> Unit, open: (SstvBox) -> Unit, look: (S
         Step("−1k") { Sstv.tune(Radio.freq.value - 1000) }
         Step("+1k") { Sstv.tune(Radio.freq.value + 1000) }
         if (st.phase == Phase.RUNNING) Tag(Modes.name(st.mode), if (st.mode == Modes.DIGU || st.mode == Modes.DIGL) Txt else Amb, Modifier.clickable { Sstv.flip() })
+        DriveTag(DriveApp.SSTV)
         Spacer(Modifier.weight(1f))
         when {
             st.phase != Phase.RUNNING -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp, maxLines = 1)
@@ -457,7 +459,7 @@ private fun Compose(now: Long, back: () -> Unit, sent: () -> Unit) = Column(Modi
     }
     if (!typing) Row(Modifier.fillMaxWidth().height(46.dp).background(Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val tx by Tx.v.collectAsState()
-        Text("Drive ${Tx.driveLabel(tx[Tx.DRIVE], false)}, all of it for the whole picture: more heat than speech", color = Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("Drive ${Tx.driveLabel(AppDrive.now(DriveApp.SSTV, tx[Tx.DRIVE]), false)}, all of it for the whole picture: more heat than speech", color = Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         val ok = b != null && SstvText.fits(d.mode, ident, limit)
         Btn("Send · ${d.mode.title} · ${SstvText.time(SstvText.seconds(d.mode, ident))}", SstvC, ok, Modifier.width(260.dp)) { if (b != null && Sstv.send(b, d)) sent() }
     }

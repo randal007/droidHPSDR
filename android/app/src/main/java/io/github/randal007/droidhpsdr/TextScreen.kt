@@ -123,6 +123,7 @@ internal fun TextScreen(kind: TextKind, close: () -> Unit) {
             TextBox.MORE -> if (kind == TextKind.HELL) HellBox(m, o, { box = TextBox.LOG }) { box = TextBox.NONE } else MoreBox(m, o) { box = TextBox.NONE }
             TextBox.LOG -> LogBox { box = TextBox.NONE }
         }
+        DriveBox(kind.drive, o.hz)
         AppAsk()
     } }
 }
@@ -149,6 +150,7 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         Step("+1k") { if (m.state.tx == 0) Radio.tune((Radio.freq.value + 1000).toDouble(), exact = true) }
         val st = Radio.status.collectAsState().value
         if (st.phase == Phase.RUNNING && st.mode != Modes.DIGU) Tag(Modes.name(st.mode), Amb)
+        DriveTag(m.kind.drive)
         if (m.kind == TextKind.RTTY) Tag("${rate(o.rate)} / ${o.shift}${if (o.reverse) " REV" else ""}", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
         if (m.kind == TextKind.OLIVIA) Tag(o.olivia + if (o.reverse) " REV" else "", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
         if (m.kind == TextKind.HELL) {
@@ -165,6 +167,8 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         Meter(m, o)
     }
 }
+
+private val TextKind.drive get() = when (this) { TextKind.PSK -> DriveApp.PSK; TextKind.RTTY -> DriveApp.RTTY; TextKind.OLIVIA -> DriveApp.OLIVIA; TextKind.HELL -> DriveApp.HELL }
 
 private fun rate(r: Double) = if (r == r.toInt().toDouble()) "${r.toInt()}" else "$r"
 

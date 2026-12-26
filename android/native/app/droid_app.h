@@ -155,6 +155,10 @@ enum {
   TXS_VOX_REFUSED,                 /* times VOX was refused out of band (the UI says so when it grows) */
   TXS_TX_MODE,                     /* the TX VFO's mode: the per-mode settings are that mode's */
   TXS_SCREEN_PTT,                  /* the screen PTT holds MOX (not the radio's PTT: CW's PADDLE label) */
+  /* a digital app's own drive (Randal, 2026-12-26: automatic, or by hand as VARA has it). Set: app number (app_tx.h) * 1000 + drive,
+   * drive 0 = the radio's again; read: a sum over all of them, so the phone sees when the core has lost them (AppDrive.kt) */
+  TX_APP_DRIVE = 70,
+  TX_APP_TUNE,                     /* set: app number * 10000 + Hz: a steady tone there with that app's drive, 10 s at most; 0 = off. Read: the app's number */
   TXS_LIVE_END = 72,               /* the live fields are TXS_ON_AIR .. TXS_LIVE_END-1 */
   /* M7 step 2, the TX audio chain (tx_menu.c, equalizer_menu.c, vox_menu.c, the TX monitor).
    * deskHPSDR keeps the ones marked "per mode" in mode_settings[] (copy_mode_settings). */

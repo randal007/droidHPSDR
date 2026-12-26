@@ -119,7 +119,7 @@ internal val Grn = Color(0xFF3EE07A)
 internal val Red = Color(0xFFFF5A50)
 
 
-internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, LICENCES, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS, LOG, LOGBOOK }
+internal enum class Sheet { ANT, LEVELS, HL2SETUP, SCREEN, BAND, MODE, AF, LNA, FILTER, MENU, DISPLAY, FREQ, VFO, AGC, SDR, DISCOVERY, ABOUT, LICENCES, NOISE, EQ, DSP, TOOLBAR, RX, METER, TX, PA, TXPANEL, TXAUDIO, TXVOX, PS, CW, CAT, TCI, MIDI, OC, XVTR, SPOTS, SPOTLIST, REPORT, APPS, LOG, LOGBOOK, DRIVE }
 
 internal fun Modifier.glass(r: Int = 14) =
     clip(RoundedCornerShape(r.dp)).background(Glass).border(1.dp, Line, RoundedCornerShape(r.dp))
@@ -232,6 +232,7 @@ fun Screen(onStart: () -> Unit, onStop: () -> Unit) {
                 Sheet.TXAUDIO -> TxAudioDrawer(status, null, dismiss)
                 Sheet.TXVOX -> TxAudioDrawer(status, "VOX", dismiss)
                 Sheet.PS -> PsDrawer(dismiss)
+                Sheet.DRIVE -> DrivePage(dismiss)
                 Sheet.CW -> CwDrawer(dismiss)
                 Sheet.TOOLBAR -> ToolbarEditor(status, dismiss)
                 Sheet.APPS -> AppsBox(dismiss, done)   // ☰ → Apps (A1 + A2/AP4)
@@ -1091,7 +1092,7 @@ private fun SheetHost(
                 Sheet.DSP -> DspSheet(st)
                 Sheet.RX -> RxSheet(st)
                 Sheet.METER -> MeterSheet()
-                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW, Sheet.APPS, Sheet.LOG, Sheet.LOGBOOK -> {}
+                Sheet.NOISE, Sheet.EQ, Sheet.TOOLBAR, Sheet.TXAUDIO, Sheet.TXVOX, Sheet.PS, Sheet.CW, Sheet.DRIVE, Sheet.APPS, Sheet.LOG, Sheet.LOGBOOK -> {}
                 Sheet.DISPLAY -> DisplaySheet()
                 Sheet.SCREEN -> ScreenSheet()
                 Sheet.ANT -> AntSheet()
@@ -1317,7 +1318,7 @@ private val MENU_COLUMNS = listOf(
     listOf(MenuItem("VFO", Sheet.VFO), MenuItem("Band", Sheet.BAND), MenuItem("BandStack", Sheet.BAND),
         MenuItem("Mode", Sheet.MODE), MenuItem("Memory", Sheet.BAND)),
     listOf(MenuItem("RX", Sheet.RX), MenuItem("RX Filter", Sheet.FILTER), MenuItem("Noise", Sheet.NOISE),
-        MenuItem("AGC", Sheet.AGC)),
+        MenuItem("AGC", Sheet.AGC), MenuItem("Digital drive", Sheet.DRIVE)),
     listOf(MenuItem("TX", Sheet.TX), MenuItem("PA", Sheet.PA), MenuItem("TX audio", Sheet.TXAUDIO), MenuItem("VOX", Sheet.TXVOX),
         MenuItem("PureSignal", Sheet.PS), MenuItem("CW", Sheet.CW)),
     listOf(MenuItem("DSP", Sheet.DSP), MenuItem("WDSP EQ", Sheet.EQ), MenuItem("Ant", Sheet.ANT),
@@ -1350,9 +1351,9 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                         color = Dim, fontSize = 11.sp,
                     )
                 }
-                // first row: Close / Restart Protocol / Minimize (deskHPSDR's Iconify; Randal: "Minimize" says what it does)
+                // first row: Close menu / Restart Protocol / Minimize (deskHPSDR's Iconify; Randal: "Minimize" says what it does) / Exit
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MenuButton("Close", Modifier.weight(1f), onClick = close)
+                    MenuButton("Close menu", Modifier.weight(1f), onClick = close)
                     if (st.phase == Phase.RUNNING && Remote.selected.value && !Radio.playback.value) {
                         Spacer(Modifier.weight(1f))   // Remote: no protocol here to restart (Discovery disconnects)
                     } else if (st.phase == Phase.RUNNING && !Radio.playback.value) {
@@ -1362,6 +1363,11 @@ private fun MainMenu(st: Status, onStart: () -> Unit, close: () -> Unit, open: (
                     }
                     // the radio keeps running in the background (foreground service)
                     MenuButton("Minimize", Modifier.weight(1f)) { (ctx as? Activity)?.moveTaskToBack(true); close() }
+                    // the radio stops and the app goes, as the notification's Stop does; that one can be swiped away (Randal, 2026-12-26)
+                    MenuButton("Exit", Modifier.weight(1f), color = Red) {
+                        if (Radio.status.value.phase == Phase.DEMO || Radio.playback.value) Radio.stopDemo()
+                        RadioService.stop(ctx); close(); (ctx as? Activity)?.finishAndRemoveTask()
+                    }
                     // the Apps box (picture A1, Randal 2026-12-06)
                     MenuButton("Apps", Modifier.weight(1f), color = Acc) { open(Sheet.APPS) }
                 }

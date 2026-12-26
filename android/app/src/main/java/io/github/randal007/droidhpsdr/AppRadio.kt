@@ -170,7 +170,7 @@ internal fun AppAsk() {
         Column(Modifier.width(420.dp).glass(16).background(Color(0xF50A0E1A)).clickable(enabled = false) {}.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Transmit is switched off", color = Txt, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val d = Tx.v.collectAsState().value[Tx.DRIVE]
-            Text("Switch it on and send? ${AppTx.power.ifEmpty { "Drive: ${Tx.driveLabel(d, false)}" }}. It stays on afterwards, as in ☰ → TX.", color = Dim, fontSize = 12.5.sp, lineHeight = 17.sp)
+            Text("Switch it on and send? ${AppTx.power.ifEmpty { "Drive: ${Tx.driveLabel(AppDrive.open?.let { AppDrive.now(it, d) } ?: d, false)}" }}. It stays on afterwards, as in ☰ → TX.", color = Dim, fontSize = 12.5.sp, lineHeight = 17.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallButton("Not now", Modifier.weight(1f)) { AppTx.ask = null }
                 Btn("Switch on and send", Red, true, Modifier.weight(1f)) { AppTx.yes() }

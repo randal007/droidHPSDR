@@ -84,7 +84,7 @@ The phone connects to a small server on a Linux PC. See [section 24](#24-remote)
 
 ### Running in the background
 
-The radio keeps playing when the screen is off or you use another app. A notification shows that it runs, with a **Stop** button. If Android ends it after a while, tap **Let it run in the background (battery setting)** in Discovery.
+The radio keeps playing when the screen is off or you use another app. A notification shows that it runs, with a **Stop** button. If you swipe it away, it comes back while the radio runs. To close the app from inside: ☰, then **Exit**. If Android ends it after a while, tap **Let it run in the background (battery setting)** in Discovery.
 
 When you leave the app while you hold PTT, it goes back to receive. **TUNE, and an app that is sending (FT8 for example), don't stop by themselves.** Stop them before you leave. The TX timeout is the last safety net.
 
@@ -644,6 +644,16 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - **Opening an app never transmits.** You need **Transmit enabled**, and the time limit counts here too. If transmit is off, the app asks.
 - **Drive.** Digital modes work the transmitter harder than speech. Start with 20 to 30 %.
 - Tap the waterfall to choose a frequency, or drag the bar: hold it by its tab and move your finger. While you drag, the frequency stands beside it. The usual frequencies are under **Band**; in FT8 and in the keyboard modes, tap the blue frequency on top.
+- **The Drive button** at the top of every app that sends (WSPR has its own power, in watts) shows the power the mode goes out with. Tap it, also when you aren't sending:
+  - **Automatic**: the radio's drive, the same for all modes on Automatic.
+  - **By hand**: a drive of its own for this mode only, remembered. The button is blue then.
+  - **TUNE** sends a steady carrier where the mode sends, with that drive, for 10 seconds at most. A second tap stops it. The bar shows the power and the highest reading.
+  - **All modes on one page:** ☰, then **Digital drive**. Pick a mode at the left; set and test it at the right. TUNE is on the dial there.
+
+![Digital drive](manual/drive.jpg)
+*Digital drive: every mode's power on one page.*
+
+- **While an app sends**, its red line shows the power, the SWR and the **ALC**. Green means the transmitter is full. Amber (under −3 dB) means the app sends too quietly and power is lost.
 - Contacts go into one shared [log](#log).
 - **•••** has the app's settings.
 - **List, Map, Split:** where there is a map, one finger moves it, two fingers zoom it, and two fingers up or down tilt it. **Auto** follows the activity, and **World** shows all of it. **Layers** has more to see.
@@ -1062,7 +1072,7 @@ You can also write on [github.com/randal007/droidHPSDR/issues](https://github.co
 ![The menu](manual/menu.jpg)
 *The menu.*
 
-At the top: **Close**, starting or restarting the radio (Direct only), **Minimize** (puts the app in the background, and the radio plays on), and **Apps**.
+At the top: **Close menu**, starting or restarting the radio (Direct only), **Minimize** (puts the app in the background, and the radio plays on), **Exit** (stops the radio and closes the app), and **Apps**.
 
 | Button | What's there | More in |
 |---|---|---|
@@ -1079,6 +1089,7 @@ At the top: **Close**, starting or restarting the radio (Direct only), **Minimiz
 | **RX Filter** | Filter widths | [7](#7-filters-notches-and-squelch) |
 | **Noise** | Noise reduction, notches, squelch | [8](#8-noise-reduction) |
 | **AGC** | AGC | [9](#9-gain-and-agc) |
+| **Digital drive** | Each digital mode's power, and TUNE | [21](#21-apps-for-talking) |
 | **TX** | Transmit enabled, timeout, protection | [13](#13-transmitting) |
 | **PA** | Power calibration per band | [13](#13-transmitting) |
 | **TX audio, VOX** | Processor, CFC, equalizer, VOX, gate | [14](#14-tx-audio) |

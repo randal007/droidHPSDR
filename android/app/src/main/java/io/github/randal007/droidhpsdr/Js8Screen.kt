@@ -140,6 +140,7 @@ internal fun Js8Screen(close: () -> Unit) {
         }
         }
         Js8Boxes(box, version, now) { box = it }
+        DriveBox(DriveApp.JS8, Js8.opts.collectAsState().value.hz)
         AppAsk()
     } }
 }
@@ -162,6 +163,7 @@ private fun TopBar(freq: Long, now: Long, running: Boolean, version: Int, close:
         val mode = Radio.status.collectAsState().value.mode
         if (mode != Modes.DIGU) Tag(Modes.name(mode), Amb)
         Tag("${sp.name} · ${o.hz} Hz", if (o.hold) Amb else Txt, Modifier.clickable { open(Js8Box.TX) })
+        DriveTag(DriveApp.JS8)
         // what sends by itself, always in sight
         if (b.on("auto")) Tag("AUTO${if (b.on("idle")) " · idle" else ""}", if (b.on("idle")) Amb else Grn, Modifier.clickable { open(Js8Box.AUTO) })
         if (b.on("hb")) Tag(if (b.num("paused") > js8) "heartbeat paused" else "heartbeat ${if (b.num("hbnext") > 0) Js8Text.mmss(b.num("hbnext") - js8) else ""}",

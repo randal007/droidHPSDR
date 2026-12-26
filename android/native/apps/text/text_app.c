@@ -131,6 +131,8 @@ static void text_close(void) {
 }
 
 static void start_over(void) {
+  snap_wait = 0;                               /* a tap's search would move us when the over has ended, away from who answers (code review) */
+  if (m->set) m->set("snap", "0");
   int half = m->width() / 2;
   m->begin(text_hz);
   if (!app_send(text_hz - half, text_hz + half, 0)) {   /* can't be: one is still going */

@@ -2,11 +2,13 @@
 
 ## Not released yet
 
-The app and the server have to be updated together (connection version 18).
+The app and the server have to be updated together (connection version 19).
 
 - **Hell (Hellschreiber)**, a new app: Feld-Hell, FM 105 / 245, PSK 105 / 245, Slow, MSK 31 / 63, Press, Hell 80, X5, X9, Duplo, S/MT, C/MT. The letters are drawn on paper as they come; the phone reads along and finds callsigns. Fifteen fonts, contest buttons, the paper as a picture to share. The mode finder opens it *(not on the air yet)*
 - FT8, FT4, FT2: a settings page, and **full auto**, after WSJT-Z: calls CQ, hunts stations that call CQ, or both, for the time you give it. New countries, the strongest or the farthest first; skips who's in your log; limits for signal, continent and calls; a list of stations never to call. **Auto** selects it, **Enable TX** starts it *(not on the air yet)*
 - **Olivia at full power:** at the same drive it gave about a quarter of FT8's power (10 W where FT8 gives 40). Its peaks are now limited and filtered, so it's about three quarters (31 W), with the same peak power and nothing extra beside the signal *(not on the air yet)*
+- **Power by hand for each digital mode:** the new **Drive** button at the top of every app that sends. Automatic uses the radio's drive; By hand gives the mode a drive of its own. All of them are on one page too: ☰, then **Digital drive**. **TUNE** there sends a carrier for 10 seconds at most *(not on the air yet)*
+- **Exit** in the menu stops the radio and closes the app. The notification comes back if it's swiped away while the radio runs; before, there was no way left to close the app
 - **ALC in every app that sends**, beside the power and SWR: green is full power, amber means the app sends too quietly
 - FT8: **Settings**, **List**, **Map** and **Split** are no longer cut off on narrower phones. The decode count is gone, **CQ only** is over the list, and the blue frequency on top opens the band list
 - FT8: **Hold TX** and **Even / Odd** in the bottom row, as in WSJT-X; without Hold TX your frequency follows the station you call, also in full auto. Full auto can stay in one half of the minute, and can call stations that have just finished a contact

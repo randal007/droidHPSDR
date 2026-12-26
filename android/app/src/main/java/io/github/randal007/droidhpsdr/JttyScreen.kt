@@ -119,6 +119,7 @@ internal fun JttyScreen(close: () -> Unit) {
             JttyBox.MORE -> MoreBox(version) { box = JttyBox.NONE }
             JttyBox.LOG -> LogBox { box = JttyBox.NONE }
         }
+        DriveBox(DriveApp.JTTY, Jtty.qso.hz)
         AppAsk()
     } }
 }
@@ -143,6 +144,7 @@ private fun TopBar(now: Long, version: Int, close: () -> Unit, open: (JttyBox) -
         val q = Jtty.qso
         Tag("TX ${q.hz} Hz", if (q.hz in JttyText.LOW..JttyText.HIGH) Txt else Amb, Modifier.clickable { open(JttyBox.MORE) })
         Tag("next nr %03d".format(Locale.US, q.serial), Txt, Modifier.clickable { open(JttyBox.QSO) })
+        DriveTag(DriveApp.JTTY)
         Spacer(Modifier.weight(1f))
         when {
             st.phase != Phase.RUNNING -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp, maxLines = 1)

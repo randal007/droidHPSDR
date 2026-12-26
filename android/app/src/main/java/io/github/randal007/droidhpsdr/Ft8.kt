@@ -307,6 +307,7 @@ internal fun Ft8Screen(close: () -> Unit) {
         if (txBox) Ft8TxBox { txBox = false }
         if (log) LogBox { log = false }
         if (gear) Ft8Settings { gear = false }
+        DriveBox(DriveApp.FT8, txo.hz)
         AppAsk()
     }
 }
@@ -338,12 +339,13 @@ private fun TopBar(freq: Long, st: String, now: Long, running: Boolean, close: (
         Tag("${b?.first?.let { "${Adif.bandName(it)} · " } ?: ""}${ft8Mhz(freq)} ▾", Acc, Modifier.clickable(onClick = band))
         val mode = Radio.status.collectAsState().value.mode
         val full by Ft8Full.mode.collectAsState()
-        if (full == AutoMode.OFF || mode != Modes.DIGU) Tag(if (mode == Modes.DIGU) "USB-D" else Modes.name(mode), if (mode == Modes.DIGU) Txt else Amb)   // the room is full auto's
+        if (mode != Modes.DIGU) Tag(Modes.name(mode), Amb)
+        DriveTag(DriveApp.FT8)
         if (full != AutoMode.OFF) Tag("AUTO · ${full.short} · ${Ft8Full.left(now)} min", Red, Modifier.clickable(onClick = gear))
         val (say, amber) = when {
             !running -> "the radio isn't running" to true
-            muted -> "AF all the way down: nothing to decode" to true
-            off != null -> "%s clock is about %.1f s off: signals look %s".format(if (engine === Native) "your" else "the server's", abs(off), if (off > 0) "late" else "early") to true
+            muted -> "AF is down: no decodes" to true
+            off != null -> "%s clock %.1f s %s".format(java.util.Locale.US, if (engine === Native) "your" else "server", abs(off), if (off > 0) "fast" else "slow") to true     // their signals look late: it's ahead
             slots == 0 -> "waits for a whole slot" to false
             else -> "" to false
         }
@@ -477,8 +479,6 @@ private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -
         Modifier.fillMaxWidth().height(48.dp).background(if (see) Color.Transparent else Color(0xF7080C16)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        // what doesn't fit (a big font) is scrolled here, not pushed off the right edge
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         val full by Ft8Full.mode.collectAsState()
         val on = tx.armed || full != AutoMode.OFF            // full auto at work, also while it only listens
         Btn(if (on) "TX on" else "Enable TX", Red, on, Modifier.width(86.dp)) { Ft8Tx.enable() }
@@ -486,6 +486,8 @@ private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -
         Btn("Halt", Amb, tx.sending, Modifier.width(60.dp)) { Ft8Tx.halt() }
         // amber: chosen, Enable TX starts it; red: it runs, whichever kind; a hold changes the kind (Randal, 2026-12-25 and 26)
         HoldBtn("Auto: ${Ft8Full.kind.collectAsState().value.short}", if (full != AutoMode.OFF) Red else Amb, full != AutoMode.OFF || Ft8Full.on.collectAsState().value, Modifier.width(92.dp), hold = kinds) { Ft8Full.toggle() }
+        // what doesn't fit (a big font) is scrolled here, not pushed off the right edge; the four before it stay put (AutoKinds goes by their places)
+        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         // WSJT-X has these two on its main window too
         val o by Ft8Tx.opts.collectAsState()
         SmallButton("Hold TX", on = Ft8Tx.placeOf(o, Ft8Full.more.collectAsState().value) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }

@@ -246,6 +246,7 @@ static void rxtx(int state) {
   }
   pre_mox = state && !duplex;
   if (state) droid_tx_begins();   /* headless/xvtr_view.h */
+  if (state && !tune) radio_calc_drive_level();   /* an app's own drive, or the radio's again */
   if (state) {
     droid_xvtr_drive(1);   /* droidHPSDR: this band's; a program may have tuned here just now */
     radio_set_alex_antennas();
@@ -517,6 +518,7 @@ void radio_set_vox(int state) {
   schedule_receive_specific();
 }
 
+static int app_tune, app_tune_hz;              /* TX_APP_TUNE: whose, and where */
 void radio_set_tune(int state) {
   t_print("%s: mox=%d vox=%d tune=%d NewState=%d\n", __func__, mox, vox, tune, state);
   if (!can_transmit) { return; }
@@ -599,7 +601,7 @@ void radio_set_tune(int state) {
       int txmode = vfo_get_tx_mode();
       pre_tune_mode = txmode;
       pre_tune_cw_internal = cw_keyer_internal;
-      double freq = 0.0;
+      double freq = app_tune ? (txmode == modeDIGL || txmode == modeLSB ? -app_tune_hz : app_tune_hz) : 0.0;   /* where the app sends */
       tx_set_singletone(transmitter, 1, freq);
       switch (txmode) {
       case modeCWL:
@@ -631,6 +633,7 @@ void radio_set_tune(int state) {
       // restore settings we switched off earlier
       tx_set_compressor(transmitter);
       tune = state;
+      app_tune = 0;
       radio_calc_drive_level();
       transmitter->is_tuned = 1;
     }
@@ -687,11 +690,26 @@ static int calcLevel(double d) {
   return level;
 }
 
+static int clampi(double v, int lo, int hi) { int i = (int)lround(v); return i < lo ? lo : i > hi ? hi : i; }
+
+/* A digital app's own drive (TX_APP_DRIVE), only while that app's over, or its TUNE, goes out: the radio's own drive isn't touched, so
+ * nothing stays behind for the next one. 0 on the radio's drive stays nothing (SWR protection puts it there). All on the loop thread. */
+static int hand[APP_NUMBERS];                  /* 0: the radio's */
+static double drive_for(int app) {
+  if (app <= 0 || app >= APP_NUMBERS || !hand[app] || transmitter->drive <= 0) return transmitter->drive;
+  return hand[app] > drive_digi_max ? drive_digi_max : hand[app];
+}
+static double hand_sum(void) {
+  long long h = 0;
+  for (int i = 1; i < APP_NUMBERS; i++) h = (h * 131 + hand[i]) % 2147483647;
+  return (double)h;
+}
+
 void radio_calc_drive_level(void) {
   int level;
   if (!can_transmit) { return; }
   if (droid_tx_moved()) { return; }   /* droidHPSDR: not the new band's power into the old one; xvtr.c does it once it's over */
-  double d = tune && !transmitter->tune_use_drive ? transmitter->tune_drive : transmitter->drive;
+  double d = tune && app_tune ? drive_for(app_tune) : tune && !transmitter->tune_use_drive ? transmitter->tune_drive : drive_for(tune ? 0 : app_tx_which());
   int cap = atomic_load(&droid_drive_cap);   /* droidHPSDR: the remote server's highest drive (remote section 6) */
   if (d > cap) d = cap;
   level = calcLevel(d);
@@ -1141,7 +1159,6 @@ _Static_assert(TXA_ADDGAIN_GAIN == 103 && TXP_ENABLE == 169 && TXP_ZERO_WARN == 
                TXPS_BAND == 193 && TXC_SPEED == 194 && TXC_REARM == 205 && TXCS_ARMED == 206 && TXCS_CW == 211 &&
                TX_COUNT == 212, "TXA_* / TXP_* / TXC_* numbering: keep in step with Tx in Transmit.kt");
 
-static int clampi(double v, int lo, int hi) { int i = (int)lround(v); return i < lo ? lo : i > hi ? hi : i; }
 
 /* A frequency point of the TX EQ or the CFC: in order, 10 Hz apart
  * (equalizer_menu.c freq_changed_cb(), tx_menu.c CFCFREQ). */
@@ -1334,6 +1351,26 @@ void droid_tx_apply(int field, double v) {
     if (device == DEVICE_HERMES_LITE2 && hl2_pico_is_present()) hl2_iob_set_antenna_tuner(want ? 1 : 0);
     break;
   }
+  case TX_APP_DRIVE: {
+    int a = (int)v / 1000, d = (int)v % 1000;
+    if (a <= 0 || a >= APP_NUMBERS) break;
+    hand[a] = clampi(d, 0, 100);
+    radio_calc_drive_level();
+    break;
+  }
+  case TX_APP_TUNE: {                          /* TUNE without the IO board's tuner: it's for the level */
+    if (v == 0) { if (tune && app_tune) radio_tune_update(0); break; }
+    int a = (int)v / 10000, why;
+    if (a <= 0 || a >= APP_NUMBERS || radio_is_transmitting()) break;
+    if ((why = droid_tx_refuse_reason())) { atomic_store(&refused, why); break; }
+    if (transmitter->drive <= 0) break;
+    atomic_store(&ptt_screen, 0);
+    app_tune = a;
+    app_tune_hz = clampi((int)v % 10000, 0, 4000);
+    radio_tune_update(1);
+    if (!tune) app_tune = 0;
+    break;
+  }
   case TX_DRIVE: {
     /* sliders.c's drive slider; with "per band" the band keeps it (band.c, vfo.c) */
     set_drive(clampd(v, 0, drive_max));
@@ -1430,6 +1467,8 @@ void droid_tx_get(double *o) {
   o[TX_PTT] = mox;
   o[TX_TUNE] = tune;
   o[TX_DRIVE] = tx->drive;
+  o[TX_APP_DRIVE] = hand_sum();
+  o[TX_APP_TUNE] = tune ? app_tune : 0;
   o[TX_TUNE_DRIVE] = tx->tune_drive;
   o[TX_TUNE_USE_DRIVE] = tx->tune_use_drive;
   o[TX_DRIVE_PER_BAND] = tx->drive_per_band;
@@ -1500,6 +1539,9 @@ void droid_tx_poll(void) {
   }
   droid_ps_poll();   /* Two Tone / Noise end with the transmission */
   droid_cw_poll();   /* the radio's keyer: armed only while transmitting is allowed */
+  static int was;                              /* an app's over began or ended: the radio's keyer (CW) doesn't pass through rxtx() */
+  int app = app_tx_which();
+  if (app != was) { was = app; radio_calc_drive_level(); }
   int on = radio_is_transmitting();
   static long long log_us;
   static unsigned frames_then;
@@ -1511,6 +1553,7 @@ void droid_tx_poll(void) {
   }
   if (tx_since_us == 0) tx_since_us = t;
   atomic_store(&tx_since_s, (int)((t - tx_since_us) / 1000000));
+  if (tune && app_tune && t - tx_since_us > 10000000) { radio_tune_update(0); return; }
   /* once a second on the air: what goes out, for checking on the radio (logcat droidHPSDR) */
   if (log_us == 0) {   /* first moment on the air: a baseline, nothing from the receive gap */
     log_us = t;
@@ -1525,7 +1568,7 @@ void droid_tx_poll(void) {
     droid_log("TX %s: fwd %.2f W, SWR %.2f, ALC %.1f dB, WDSP mic %.1f dB, %s mic%s, drive %d (level %d), PA %s%s",
               tune ? "TUNE" : mox ? "MOX" : "VOX", transmitter->fwd, transmitter->swr, transmitter->alc,
               GetTXAMeter(transmitter->id, TXA_MIC_PK),
-              transmitter->local_microphone ? "phone" : "HL2+", "", transmitter->drive, transmitter->drive_level,
+              transmitter->local_microphone ? "phone" : "HL2+", "", (int)(tune && app_tune ? drive_for(app_tune) : drive_for(app_tx_which())), transmitter->drive_level,
               pa_enabled ? "on" : "OFF", ps);
     if (transmitter->local_microphone)
       droid_log("TX phone mic: %.0f frames/s, peak %.3f", (fr - frames_then) / secs, pk);

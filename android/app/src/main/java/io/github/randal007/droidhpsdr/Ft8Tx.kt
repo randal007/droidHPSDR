@@ -353,7 +353,7 @@ internal fun Ft8TxBox(close: () -> Unit) {
                         SmallButton(if (o.rrr) "RRR" else "RR73") { Ft8Tx.set(o.copy(rrr = !o.rrr)) }
                         SmallButton("Watchdog ${o.watchdog} min") { val l = listOf(3, 6, 10, 20); Ft8Tx.set(o.copy(watchdog = l[(l.indexOf(o.watchdog) + 1) % l.size])) }
                     }
-                    Setting("Drive", tx[Tx.DRIVE], 0f..100f, 1.0, { Tx.driveLabel(it, false) }) { Tx.set(Tx.DRIVE, it) }
+                    SmallButton("Drive ${Tx.driveLabel(AppDrive.now(DriveApp.FT8, tx[Tx.DRIVE]), false)} …") { close(); AppDrive.box = DriveApp.FT8 }
                 }
             }
         }
