@@ -110,7 +110,7 @@ internal object Ft8Tx {
         picked.value = null
         AppTx.ask = null
         val full = Ft8Full.mode.value != AutoMode.OFF
-        Ft8Full.stop("Full auto is off: the frequency or the mode changed")
+        Ft8Full.ended("Full auto is off: the frequency or the mode changed")
         if (full) cmd("clear")                       // the core may not have seen the new frequency yet: nobody of the old one stays
         else if (!state.value.armed && state.value.dx.isNotEmpty()) cmd("clear")
     }

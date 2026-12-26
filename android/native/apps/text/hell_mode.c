@@ -92,7 +92,7 @@ static void fold(const float *grey) {
 
 /* ---- what's read ---- */
 
-static int read_on = 1, reads, sure, inked;
+static int read_on = 1, reads, sure;
 static float heard;
 static float look[64];                         /* the last columns: signal or noise */
 static int signal_at(long c) {
@@ -118,14 +118,17 @@ static int text_at(long c) {
   }
   return 0;
 }
+static int late, owed;                         /* read after the squelch closed; a letter is out and no space after it yet */
+static long owed_at;
 static void letters(hell_char *c, int n) {
   static int was_sure;
   int kept = 0;
   for (int i = 0; i < n; i++) {                /* one that can't be read counts only beside one that can */
     if (c[i].c != ' ' && (!signal_at(c[i].col) || !text_at(c[i].col))) { was_sure = 0; continue; }
     int good = c[i].sure >= 50;
-    if ((c[i].c == ' ' || !good) && !was_sure) continue;
-    if (c[i].c != ' ') was_sure = good;
+    if (c[i].c == ' ' ? !owed : !good && !was_sure) continue;
+    if (c[i].c != ' ') { was_sure = good; owed_at = c[i].col + c[i].cols; }
+    owed = c[i].c != ' ';
     c[kept++] = c[i];
   }
   if (!(n = kept)) return;
@@ -133,7 +136,7 @@ static void letters(hell_char *c, int n) {
   int m = 0;
   for (int i = 0; i < n && m < (int)sizeof b - 48; i++) {
     m += snprintf(b + m, sizeof b - (size_t)m, "%s%ld,%d,%d,%d", i ? ";" : "", c[i].col, c[i].cols, c[i].sure, c[i].c);
-    text_rx(c[i].sure >= 50 ? c[i].c : '*');
+    (late ? text_rx_late : text_rx)(c[i].sure >= 50 ? c[i].c : '*');
     if (c[i].c != ' ') sure += (c[i].sure - sure) / 4;
   }
   app_say("t\t%s", b);
@@ -151,23 +154,55 @@ static void letters(hell_char *c, int n) {
   }
 }
 
+/* a word is over when so much blank paper has followed (a wide letter may still be on its way); 0: at once */
+static void word_over(int after) {
+  if (owed && col - owed_at > after) letters(&(hell_char){ ' ', owed_at, 5, 100, 0, 0 }, 1);
+}
+
 static int deaf;                               /* our own over is still coming out of the receiver */
-static void column(const float *grey, const float *ink) {
-  int n = 0;
-  if (deaf) return;
-  for (int i = 0; i < R; i++) n += grey[i] > 0.6f;
-  heard += 0.04f * ((float)n / R - heard);
-  if (!text_open()) { breaking = 1; return; }
-  if (breaking && reads) hell_read_reset(col);
+static void take(const float *grey, const float *ink, float signal) {
+  if (breaking && reads) { hell_read_reset(col); owed = 0; }
   if (known) { long p = base + lround(drift * (double)(col - at)); if (p != phase) { paper(); phase = p; } }
   memcpy(greys[col & 63], grey, sizeof greys[0]);
-  look[col & 63] = (float)hell_rx_look();
+  look[col & 63] = signal;
   onto(grey, 0);
   fold(grey);
   if (!reads || !read_on) return;
   hell_char c[24];
   letters(c, hell_read(ink, c, 24));
-  inked = col;
+  word_over(48);
+}
+/* The squelch goes by the strength of a moment, but a pause between two words is seconds in a slow kind: it holds for HANG columns.
+ * And it opens late: the last PRE before it aren't lost (an even number, for Duplo's pairs). */
+#define HANG 10
+#define PRE 4
+static struct { float grey[R], ink[R], look; } pre[PRE];
+static int npre, hang;
+static void column(const float *grey, const float *ink) {
+  int n = 0;
+  if (deaf) return;
+  for (int i = 0; i < R; i++) n += grey[i] > 0.6f;
+  heard += 0.04f * ((float)n / R - heard);
+  if (text_open()) hang = HANG;
+  else if (hang) hang--;
+  late = !text_open();
+  if (hang) {
+    for (int i = 0; i < npre; i++) take(pre[i].grey, pre[i].ink, pre[i].look);
+    npre = 0;
+    take(grey, ink, (float)hell_rx_look());
+  } else {
+    if (!breaking && reads && read_on) {       /* what was still open comes out now */
+      hell_char c[24];
+      letters(c, hell_read_end(c, 24));
+      word_over(-100);
+    }
+    breaking = 1;
+    if (npre == PRE) memmove(pre, pre + 1, sizeof pre[0] * (size_t)(--npre));
+    memcpy(pre[npre].grey, grey, sizeof pre[0].grey);
+    memcpy(pre[npre].ink, ink, sizeof pre[0].ink);
+    pre[npre++].look = (float)hell_rx_look();
+  }
+  late = 0;
 }
 
 static void start(void) {
@@ -178,7 +213,7 @@ static void start(void) {
   hell_read_reset(col);
   memset(strip, 0, sizeof strip);
   strips = 0;
-  known = sure = 0;
+  known = sure = owed = npre = hang = 0;
   drift = 0;
   heard = 0;
   phase = phase % R;
@@ -218,6 +253,13 @@ static void hell_line(const float *l, int n, float hz0, float df) {
     float mid = 0;
     for (int i = 0; i < n; i++) { float f = bin0 + (float)i * bind; if (fabsf(f - m) < 3 * bind) { mid += f * avg[i]; sum += avg[i]; } }
     if (sum > 0) at = (int)lroundf(mid / sum);
+  }
+  /* two tones far apart: white is on most of the time, a line of its own */
+  if (k->how == HELL_FM && k->shift > 80) {
+    float h = (float)k->shift / 2, top = 0, m = 0, side = 0, mid = 0, sum = 0;
+    for (int s = -1; s <= 1; s += 2) for (int i = 0; i < n; i++) { float f = bin0 + (float)i * bind; if (fabsf(f - (float)at - (float)s * h) < 24 && avg[i] > top) { top = avg[i]; m = f; side = (float)s; } }
+    for (int i = 0; i < n; i++) { float f = bin0 + (float)i * bind; if (fabsf(f - m) < 1.6f * bind) { mid += f * avg[i]; sum += avg[i]; } }
+    if (sum > 0) at = (int)lroundf(mid / sum - side * h);
   }
   float floor = power(at - 1.6f * w, at - 0.8f * w) + power(at + 0.8f * w, at + 1.6f * w), in = power(at - w / 2, at + w / 2);
   if (in < 0.7f * floor || all <= 0) { app_say("q\tnosnap"); return; }

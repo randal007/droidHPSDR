@@ -5,6 +5,7 @@
  *   hell_test one KIND dB [WHAT V]...  one over; hell.pgm is the paper, as in fldigi (twice, one above the other) and lined up
  *   hell_test curve                    every kind against noise
  *   hell_test noise KIND SECONDS       only noise: letters read (none is right)
+ *   hell_test snap KIND dB HZ          where Snap ends, from HZ beside it
  *   hell_test make KIND FILE HZ TEXT [WHAT V]...    an over, 48 kHz floats;  read KIND FILE HZ [WHAT V]...
  * GPL v3 or later.
  */
@@ -25,7 +26,7 @@ static const droid_app *const a = &app_hell;
 
 static int sending, reversed;
 static char got[1 << 16], sent[1 << 16], other[1 << 16];
-#define PAPER 200000
+#define PAPER 500000
 static unsigned char px[PAPER][28];
 static long ph[PAPER], cols;
 static unsigned char ours[PAPER];
@@ -156,6 +157,7 @@ static void ok(int good, const char *f, ...) {
   fflush(stdout);
 }
 
+static double wait_more;                       /* seconds later: their columns begin elsewhere in ours */
 static const char fox[] = "CQ CQ CQ DE K1ABC K1ABC K1ABC PSE K THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG 0123456789 W9XYZ DE K1ABC UR RST 599 599 NAME JOHN QTH BOSTON, MA";
 static double run(const char *t, double snr, int off) {        /* wrong characters, % */
   got[0] = sent[0] = 0;
@@ -163,7 +165,7 @@ static double run(const char *t, double snr, int off) {        /* wrong characte
   over();
   if (off) cmd("hz\t%d", text_hz + off);
   got[0] = 0;
-  hear(snr, 2.3, 2);
+  hear(snr, 2.3 + wait_more, 2);
   if (off) cmd("hz\t%d", text_hz - off);
   return 100.0 * distance(t, got) / (double)strlen(t);
 }
@@ -275,6 +277,12 @@ int main(int argc, char **argv) {
     }
     return 0;
   }
+  if (argc > 4 && !strcmp(argv[1], "snap")) {          /* snap KIND dB HZ: from HZ beside it, 40 times */
+    cmd("set\tkind\t%s", argv[2]);
+    for (int i = 0; i < 40; i++) { cmd("hz\t1500"); cmd("send\t%.*s", 40 + i, fox); over(); cmd("hz\t%d", 1500 + atoi(argv[4])); cmd("set\tsnap\t1"); hear(atof(argv[3]), -2 - i * 0.05, -0.6 * (double)wn / 48000); printf("%d ", text_hz - 1500); }
+    printf("\n");
+    return 0;
+  }
   if (argc > 1 && !strcmp(argv[1], "junk")) goto junk;
   /* every kind there and back, and the picture kinds at least on their way */
   for (const hell_kind *k = hell_kinds; k->id; k++) {
@@ -306,6 +314,23 @@ int main(int argc, char **argv) {
   cmd("set\tkind\tfm105"); cmd("set\trev\t1");
   { double e = run(fox, 15, 0); ok(e < 1, "fm105 reversed at both ends: %.1f%% wrong", e); }
   { cmd("send\t%s", fox); over(); cmd("set\trev\t0"); hear(15, 1, 0); ok(reversed, "fm105 reversed at one end: it's noticed"); }
+  cmd("set\tkind\tpsk105"); cmd("set\trev\t1");
+  { double e = run(fox, 15, 0); ok(e < 1, "psk105 reversed at both ends: %.1f%% wrong", e); }
+  { cmd("send\t%s", fox); over(); cmd("set\trev\t0"); got[0] = 0; hear(15, 1, 0); double e = 100.0 * distance(fox, got) / (double)strlen(fox); ok(e > 50, "psk105 reversed at one end can't be read: %.1f%% wrong", e); }
+  /* wherever their columns begin in ours */
+  static const char *const starts[] = { "duplo", "duplo490", "feld", "fm105" };
+  for (int i = 0; i < 4; i++) for (int j = 1; j < 4; j++) {
+    cmd("set\tkind\t%s", starts[i]);
+    wait_more = j * hell_two(hell_find(starts[i])) / hell_find(starts[i])->cols / 4;
+    double e = run(fox, 15, 0); ok(e < 2, "%s, their columns beginning %d/4 into ours: %.1f%% wrong", starts[i], j, e);
+  }
+  wait_more = 0;
+  /* the squelch closes right after the call */
+  static const char *const last[] = { "feld", "msk31", "slow", "duplo" };
+  for (int i = 0; i < 4; i++) {
+    cmd("set\tkind\t%s", last[i]); cmd("set\tdots\t0"); cmd("sql\t4"); cmd("send\tCQ DE K1ABC"); over(); got[0] = 0; hear(15, 2, 9);
+    ok(strstr(got, "K1ABC ") != NULL, "%s with the squelch on, the end isn't lost: \"%s\"", last[i], got); cmd("sql\t0"); cmd("set\tdots\t1");
+  }
   /* only noise, only a carrier, only CW: nothing to read */
 junk:
   if (argc > 2) goto typed;
@@ -334,7 +359,7 @@ typed:
   { cmd("send\ta long text that is stopped before it has gone out, all of it"); static float x[48000 * 3]; a->tx(x, 48000 * 3); cmd("stop"); int n = 0, m; float y[480]; while ((m = a->tx(y, 480)) == 480 && n < 48000 * 30) n += m; sending = 0; a->tx_end(FTS_DONE);
     ok(n < 48000 * 2.5, "Stop ends it in %.2f s", n / 48000.0); }
   /* a letter of the phone's own drawing; every font's look */
-  { cmd("set\tglyph\t14:ff,81,81,ff"); long c0 = cols; cmd("send\tA\016B"); over(); int hit = 0; for (long c = c0; c + 3 < cols; c++) hit += px[c][0] == 63 && px[c][15] == 63 && px[c][16] == 0 && px[c + 1][4] == 0 && px[c + 1][14] == 63 && px[c + 3][8] == 63; ok(hit == 1, "a drawn sign goes out as it is (%d)", hit); }
+  { cmd("set\tglyph\t14:ff,81,81,ff"); long c0 = cols; cmd("send\tA\016B"); over(); int hit = 0; for (long c = c0; c + 3 < cols; c++) hit += px[c][0] == 63 && px[c][15] == 63 && px[c][16] == 0 && px[c + 1][4] == 0 && px[c + 1][14] == 63 && px[c + 3][8] == 63; ok(hit == 1, "a drawn sign goes out as it is (%d)", hit); ok(strstr(sent, "A\016B") != NULL, "...and is said"); }
   printf("%d of %d passed\n", pass, all);
   return pass != all;
 }

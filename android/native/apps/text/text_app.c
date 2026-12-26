@@ -51,13 +51,14 @@ static void keep(char *b, int *n, const char *head, int c) {
   if (*n > (int)sizeof rbuf - 4) flush(b, n, head);
   if (c == '\n') { b[(*n)++] = '\\'; b[(*n)++] = 'n'; }
   else if (c == '\\') { b[(*n)++] = '\\'; b[(*n)++] = '\\'; }
-  else if (c >= 32 && c < 127) b[(*n)++] = (char)c;      /* the rest is a decoder's noise */
+  else if ((c >= 32 && c < 127) || (c >= 14 && c < 32 && *head == 'o')) b[(*n)++] = (char)c;     /* 14..31: signs of the phone's own, sent in Hell */
+      /* the rest is a decoder's noise */
 }
 
 void text_rx(int c) {
-  if (!sql_open || app_sending() || deaf) return;     /* noise, or our own signal */
-  keep(rbuf, &rn, "r", c);
+  if (sql_open) text_rx_late(c);               /* noise */
 }
+void text_rx_late(int c) { if (!app_sending() && !deaf) keep(rbuf, &rn, "r", c); }     /* not our own signal */
 int text_tx_get(void) {
   int c = digi_txq_get(&text_txq);
   if (c >= 0) keep(obuf, &on, "o", c);

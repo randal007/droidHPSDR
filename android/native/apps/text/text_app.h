@@ -41,6 +41,7 @@ typedef struct {
 } text_mode;
 
 /* for the modes, on the app's thread */
+void text_rx_late(int c);                       /* the same, read after the squelch has closed */
 void text_rx(int c);                           /* a character was received */
 int text_tx_get(void);                         /* the next to send; -1 = none now */
 extern digi_txq_t text_txq;

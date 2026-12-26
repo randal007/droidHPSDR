@@ -114,7 +114,8 @@ static int dot(int (*next)(void)) {
     if (k->dots == 6) { int d = 0; for (int i = 0; i < 6; i++) if (col >> (i * 14 + 7) / 6 & 1) d |= 1 << i; col = d; }
     if (k->dots == 7) { int d = 0; for (int i = 0; i < 7; i++) if (col >> (2 * i) & 3) d |= 1 << i; col = d; }
   }
-  return col >> row++ & 1;
+  int d = col >> row++ & 1;
+  return k->how == HELL_PSK && s.reverse ? !d : d;
 }
 
 int hell_tx(float *x, int n, int (*next)(void)) {

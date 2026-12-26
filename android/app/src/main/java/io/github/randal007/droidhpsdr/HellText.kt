@@ -9,7 +9,13 @@ import java.util.Locale
  */
 
 /** A submode: id as in hell_kinds.c; width: Hz; shift: between its two tones, 0 = one; cps: characters a second, about; sub: ADIF's submode. */
-internal class HellKind(val id: String, val name: String, val group: String, val width: Int, val shift: Int, val cps: Double, val sub: String, val note: String)
+internal class HellKind(val id: String, val name: String, val group: String, val width: Int, val shift: Int, val cps: Double, val sub: String, val note: String) {
+    /** Keyed on and off: there's no other way round. */
+    val keyed get() = shift == 0 && !tones && !id.startsWith("psk")
+    val tones get() = id == "smt" || id == "cmt"
+    /** Its edges can be chosen. */
+    val edges get() = keyed || id.startsWith("duplo")
+}
 
 internal object HellKinds {
     const val USUAL = "THE USUAL ONES"
@@ -62,7 +68,7 @@ internal data class HellOpts(
 }
 
 /** What came in and went out, column by column. Main thread. */
-internal class HellPaper(private val keep: Int = 50_000) {
+internal class HellPaper(private var keep: Int = 50_000) {
     /** A stretch without a break: what we sent or what we heard, all of one kind. two: the column drawn above one is so much further on; wide: a column's width in 28ths of its height. */
     class Strip(val from: Long, val sent: Boolean, val two: Int, val wide: Double, val picture: Boolean)
     /** A line on the screen; v changes when it looks different. */
@@ -71,8 +77,8 @@ internal class HellPaper(private val keep: Int = 50_000) {
     class Letter(val col: Long, val cols: Int, val sure: Int, val c: Char)
     class Word(val from: Long, val to: Long, val text: String)
 
-    private val grey = ByteArray(keep * R)
-    private val phase = IntArray(keep)
+    private var grey = ByteArray(keep * R)
+    private var phase = IntArray(keep)
     var end = 0L; private set                      // columns ever
     private var begin = 0L                         // cleared up to here
     private var base = 0L                          // the core's column 0
@@ -90,6 +96,13 @@ internal class HellPaper(private val keep: Int = 50_000) {
     /** Every font's look at the text asked for: its name and columns. */
     val looks = HashMap<Int, Pair<String, IntArray>>()
     private var across = 0.0                       // the screen's width over a line's height
+
+    /** As it is now, for another thread to draw. */
+    fun copy() = HellPaper(1).also { c ->
+        c.keep = keep; c.grey = grey.copyOf(); c.phase = phase.copyOf(); c.end = end; c.begin = begin; c.across = across
+        c.strips.addAll(strips); c.calls.addAll(calls)
+        lines.forEach { l -> c.lines.add(Line(l.from, l.to, l.strip)) }
+    }
 
     /** The core starts counting again. */
     fun restart() { base = end; reversed = false; word = ArrayList() }
@@ -139,7 +152,8 @@ internal class HellPaper(private val keep: Int = 50_000) {
 
     private fun letter(l: Letter) {
         letters.add(l)
-        if (l.c == ' ' || !(l.c in 'A'..'Z' || l.c in '0'..'9' || l.c == '/' || l.c == '*')) endWord() else word.add(l)
+        if (l.c == ' ' || !(l.c in 'A'..'Z' || l.c in '0'..'9' || l.c == '/' || l.c == '*')) endWord()
+        else word.add(if (l.sure < 50) Letter(l.col, l.cols, l.sure, '*') else l)                // guessed: no callsign with it
     }
     private fun endWord() {
         val w = word.joinToString("") { it.c.toString() }
@@ -211,18 +225,34 @@ internal class HellPaper(private val keep: Int = 50_000) {
 /** Letters the fonts don't have go to the core as small pictures, in places of their own (characters 14..31). */
 internal class HellSigns {
     private val chars = CharArray(18)
+    private val busy = BooleanArray(18)        // in a text that may not be out yet: its picture must stay
     private var next = 0
-    /** The text as the core wants it; new: a sign's place and the sign, before it's sent. */
+    /** Everything sent is out. */
+    fun free() = busy.fill(false)
+    /** The text as the core wants it; new: a sign's place and the sign, before it's sent. Capitals, as the fonts have them; no more than 18 different ones on their way: the rest goes out as what's nearest, or ?. */
     fun encode(t: String, new: (Int, Char) -> Unit) = buildString {
-        for (c in t) {
-            if (c in ' '..'~' || c == '\n') { append(c); continue }
-            if (c < ' ') continue
+        for (small in t) {
+            if (small in ' '..'~' || small == '\n') { append(small); continue }
+            if (small < ' ') continue
+            val c = small.uppercaseChar()
+            val same = SAME.indexOf(c)
+            if (same >= 0) { append(AS[same]); continue }
             var i = chars.indexOf(c)
-            if (i < 0) { i = next; next = (next + 1) % chars.size; chars[i] = c; new(i + 14, c) }
+            if (i < 0) {
+                i = (0 until 18).map { (next + it) % 18 }.firstOrNull { !busy[it] } ?: -1
+                if (i < 0) { append(java.text.Normalizer.normalize("$c", java.text.Normalizer.Form.NFD).firstOrNull { it in ' '..'~' } ?: '?'); continue }
+                next = (i + 1) % 18; chars[i] = c; new(i + 14, c)
+            }
+            busy[i] = true
             append((i + 14).toChar())
         }
     }
     fun decode(t: String) = t.map { if (it.code in 14..31) chars[it.code - 14].takeIf { c -> c.code != 0 } ?: '?' else it }.joinToString("")
     /** Another engine doesn't know them. */
-    fun forget() { chars.fill(0.toChar()) }
+    fun forget() { chars.fill(0.toChar()); free() }
+    private companion object {
+        // Greek and Cyrillic capitals that look like ours
+        const val SAME = "ΑΒΕΖΗΙΚΜΝΟΡΤΥΧАВЕЅІЈКМНОРСТУХ"
+        const val AS = "ABEZHIKMNOPTYXABESIJKMHOPCTYX"
+    }
 }

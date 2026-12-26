@@ -1,7 +1,6 @@
 // droidHPSDR - GPL v3 or later.
 package io.github.randal007.droidhpsdr
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as BitmapCanvas
 import android.graphics.Paint
@@ -38,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +56,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -160,13 +163,15 @@ internal fun hellSign(c: Char): List<Int> {
     return cols.dropWhile { it == 0 }.dropLastWhile { it == 0 }.ifEmpty { listOf(0) }
 }
 
-/** All of the paper that's kept, as one picture. */
+/** The paper as one picture, its newest part if it's very long. */
 private fun whole(p: HellPaper, h: HellOpts, dx: String, me: String): Bitmap? {
-    val lines = p.lines.filter { it.to - it.from > 8 }.takeLast(150)
-    if (lines.isEmpty()) return null
     val row = 56
     val gap = 14
-    val high = lines.map { row * (if (h.twice && !it.strip.picture) 2 else 1) + gap }
+    fun tall(l: HellPaper.Line) = row * (if (h.twice && !l.strip.picture) 2 else 1) + gap
+    var sum = 0
+    val lines = p.lines.filter { it.to - it.from > 8 }.takeLastWhile { sum += tall(it); sum < 10_000 }
+    if (lines.isEmpty()) return null
+    val high = lines.map(::tall)
     val b = Bitmap.createBitmap(1640, high.sum() + 2 * 20, Bitmap.Config.ARGB_8888)
     val c = BitmapCanvas(b)
     c.drawColor(if (h.white) WHITE.paper else DARK.paper)
@@ -203,8 +208,9 @@ internal fun HellBox(m: TextMode, o: TextMode.Opts, log: () -> Unit, close: () -
 private fun ColumnScope.ModeTab(m: TextMode, h: HellOpts, free: Boolean, close: () -> Unit, set: ((HellOpts) -> HellOpts) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Snap to the station", Color(0xFFFF7A4A), false, Modifier.weight(1f)) { m.snap(); close() }
-        Toggle("Swap black and white", h.reverse, Modifier.weight(1f), enabled = free, sub = "Reverse") { v -> set { it.copy(reverse = v) } }
+        Toggle("Swap black and white", h.reverse, Modifier.weight(1f), enabled = free && !HellKinds.of(h.kind).keyed, sub = "Reverse") { v -> set { it.copy(reverse = v) } }
     }
+    if (HellKinds.of(h.kind).keyed) WhyNot("${HellKinds.of(h.kind).name} is keyed on and off: black and white can't be swapped")
     for (g in listOf(HellKinds.USUAL, HellKinds.SLOW, HellKinds.FAST, HellKinds.MORE)) {
         Head(g)
         Chips { HellKinds.all.filter { it.group == g }.forEach { k -> SmallButton(k.name, on = k.id == h.kind, enabled = free) { set { it.copy(kind = k.id, bw = 0) } } } }
@@ -234,13 +240,15 @@ private fun ColumnScope.ReceiveTab(m: TextMode, o: TextMode.Opts, free: Boolean,
 private fun ColumnScope.SendTab(m: TextMode, h: HellOpts, free: Boolean, set: ((HellOpts) -> HellOpts) -> Unit) {
     val me = Spots.call.collectAsState().value.trim().uppercase().ifEmpty { "CQ HELL" }
     val v by m.version
+    val k = HellKinds.of(h.kind)
     LaunchedEffect(me) { m.look("$me ur 599") }
     Head("YOUR LETTERS")
+    if (k.id == "psk105") WhyNot("PSK 105 has only six dots a column: it always sends the 7x7 letters")
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         (0 until 15).chunked(3).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { r.forEach { f ->
             val look = remember(v) { m.paper.looks[f] }
             Column(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (f == h.font) Acc.copy(alpha = 0.16f) else Color(0x0DFFFFFF)).border(1.dp, if (f == h.font) Acc.copy(alpha = 0.5f) else Color.Transparent, RoundedCornerShape(9.dp))
-                .clickable(enabled = free) { set { it.copy(font = f) } }.padding(horizontal = 9.dp, vertical = 5.dp)) {
+                .clickable(enabled = free && k.id != "psk105") { set { it.copy(font = f) } }.padding(horizontal = 9.dp, vertical = 5.dp)) {
                 Text(look?.first ?: "…", color = if (f == h.font) Acc else Dim, fontSize = 10.sp, maxLines = 1)
                 Canvas(Modifier.fillMaxWidth().height(22.dp)) {
                     val cols = look?.second ?: return@Canvas
@@ -254,14 +262,15 @@ private fun ColumnScope.SendTab(m: TextMode, h: HellOpts, free: Boolean, set: ((
     Note("Letters the fonts don't have (ä, é, ñ) are drawn by the phone.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { Head("WIDTH"); Seg(listOf("Normal", "Double", "Triple"), h.wide - 1, enabled = free) { v -> set { it.copy(wide = v + 1) } } }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { Head("EDGES OF THE DOTS"); Seg(listOf("Hard", "Soft", "Softest"), h.edge, enabled = free) { v -> set { it.copy(edge = v) } } }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { Head("EDGES OF THE DOTS"); Seg(listOf("Hard", "Soft", "Softest"), h.edge, enabled = free && k.edges) { v -> set { it.copy(edge = v) } } }
     }
+    if (!k.edges) WhyNot("${k.name}'s edges are what the mode needs")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Toggle("Three dots first and last", h.dots, Modifier.weight(1f), enabled = free) { v -> set { it.copy(dots = v) } }
         Toggle("Dots while you think", h.idle, Modifier.weight(1f), enabled = free) { v -> set { it.copy(idle = v) } }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Toggle("Say the mode first", h.id, Modifier.weight(1f), enabled = free && HellKinds.of(h.kind).id in RSID, sub = "RSID, 1.4 s") { v -> set { it.copy(id = v) } }
+        Toggle("Say the mode first", h.id, Modifier.weight(1f), enabled = free && k.id in RSID, sub = "RSID, 1.4 s") { v -> set { it.copy(id = v) } }
         Column(Modifier.weight(1f)) { SpotField("Feld Hell Club number", h.club, clean = { t -> t.filter { it.isLetterOrDigit() }.take(8) }) { t -> set { it.copy(club = t) } } }
     }
     Note("The club number goes out where a macro says <FHC>; without one, NONUM, as in the club's contests.")
@@ -274,11 +283,20 @@ private fun ColumnScope.PaperTab(m: TextMode, h: HellOpts, set: ((HellOpts) -> H
     var done by remember { mutableStateOf("") }
     val dx = Digi.qso.dx
     val me = Spots.call.collectAsState().value.trim().uppercase()
+    val scope = rememberCoroutineScope()
+    /** Draws it beside the screen's thread, then to: writes it. */
+    fun paint(to: (Bitmap) -> String) {
+        if (done == WORKING) return
+        done = WORKING
+        val p = m.paper.copy()
+        scope.launch { done = withContext(Dispatchers.IO) {
+            try { whole(p, h, dx, me)?.let(to) ?: "nothing on it yet" }
+            catch (e: Exception) { "not saved: ${e.message}" }          // whatever the place it's sent to throws
+            catch (e: OutOfMemoryError) { "too little memory for the picture" }
+        } }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri ->
-        if (uri != null) done = try {
-            val b = whole(m.paper, h, dx, me)
-            if (b == null) "nothing on it yet" else { (ctx.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no file")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; "saved" }
-        } catch (e: Exception) { "not saved: ${e.message}" }        // whatever the place it was sent to throws
+        if (uri != null) paint { b -> (ctx.contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("no file")).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; "saved" }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Toggle("White paper", h.white, Modifier.weight(1f)) { v -> set { it.copy(white = v) } }
@@ -290,17 +308,13 @@ private fun ColumnScope.PaperTab(m: TextMode, h: HellOpts, set: ((HellOpts) -> H
     Toggle("Write under it what the phone reads", h.under, Modifier.fillMaxWidth()) { v -> set { it.copy(under = v) } }
     Toggle("Keep what it reads in a file", Digi.saveText.collectAsState().value, Modifier.fillMaxWidth(), sub = "as text, for every keyboard mode") { Digi.setSaveText(it) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SmallButton("Share the paper") { done = share(ctx, m.paper, h, dx, me) }
+        SmallButton("Share the paper") { paint { b ->
+            val f = File(ctx.cacheDir, "hell-paper.png")
+            f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (shareFile(ctx, f, "image/png", "hell.png")) "" else "not shared"
+        } }
         SmallButton("Save it as a picture") { save.launch("hell.png") }
         Text(done, color = Dim, fontSize = 11.5.sp)
     }
 }
-
-private fun share(ctx: Context, p: HellPaper, h: HellOpts, dx: String, me: String): String = try {
-    val b = whole(p, h, dx, me)
-    if (b == null) "nothing on it yet" else {
-        val f = File(ctx.cacheDir, "hell-paper.png")
-        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        if (shareFile(ctx, f, "image/png", "hell.png")) "" else "not shared"
-    }
-} catch (e: java.io.IOException) { "not shared: ${e.message}" }
+private const val WORKING = "drawing it…"

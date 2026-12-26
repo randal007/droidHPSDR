@@ -36,6 +36,7 @@ static int16_t from[HYP][N];                   /* letter * 4 + slip + 1 (letter 
 static long e0, e1;                            /* samples from .. to */
 static long done;                              /* letters up to here are out */
 static long ph;
+static int two = 1, behind;                    /* Duplo: a carrier's next column is two on, so it reads one column behind what it has */
 static int ph_ok, any, before;                 /* before: the last letter */
 
 static void cut(face *f, int font, int as_six) {
@@ -58,6 +59,7 @@ static void cut(face *f, int font, int as_six) {
 int hell_read_set(const hell_kind *k) {
   static int have;
   hyps = 0;
+  two = hell_two(k);
   if (hell_picture(k)) return 0;
   if (!have) {
     for (int f = 0; f < HELL_FONTS; f++) cut(&faces[f], f, 0);
@@ -73,6 +75,7 @@ int hell_read_set(const hell_kind *k) {
 void hell_read_reset(long col) {
   e0 = e1 = done = col * R;
   ph_ok = 0;
+  behind = 0;
   any = before = 0;
   memset(ink, 0, sizeof ink);
   memset(low, 0, sizeof low);
@@ -82,11 +85,14 @@ void hell_read_reset(long col) {
 static inline int slot(long e) { return (int)(e % N); }
 static inline float line_at(long p, uint16_t bits) { int i = (int)(p & (NEAR - 1)); return low[i][bits & 127] + high[i][bits >> 7]; }
 
+/* sample r of a column that begins at p: past the end of ours it goes on in the next one of the same carrier */
+static inline float ink_at(long p, int r) { return ink[(p + r + (p % R + r >= R ? (two - 1) * R : 0)) & (NEAR - 1)]; }
+
 /* the tables for a column that begins at p: ink under any set of its lower and upper 7 dots */
 static void table(long p) {
   int i = (int)(p & (NEAR - 1));
   float d[14];
-  for (int r = 0; r < 14; r++) d[r] = ink[(p + 2 * r) & (NEAR - 1)] + ink[(p + 2 * r + 1) & (NEAR - 1)];
+  for (int r = 0; r < 14; r++) d[r] = ink_at(p, 2 * r) + ink_at(p, 2 * r + 1);
   low[i][0] = high[i][0] = 0;
   for (int b = 0; b < 7; b++) for (int j = 0; j < 1 << b; j++) {
     low[i][(1 << b) + j] = low[i][j] + d[b];
@@ -159,7 +165,7 @@ static int trace(long until, hell_char *out, int max) {
     const letter *t = &hyp[l[n].h]->l[l[n].j];
     /* how much of the ink in its place it explains */
     float all = 0;
-    if (e1 - l[n].b < NEAR - 2 * R) for (long p = l[n].b + R; p < l[n].e; p++) { float v = ink[p & (NEAR - 1)]; if (v > 0) all += v; }
+    if (e1 - l[n].b < NEAR - 2 * R) for (long p = l[n].b + R; p < l[n].e; p += R) for (int r = 0; r < R; r++) { float v = ink_at(p, r); if (v > 0) all += v; }
     int sure = all > 0 ? (int)(100 * l[n].g / all) : 60;
     if (sure < 0) sure = 0;
     if (sure > 100) sure = 100;
@@ -184,8 +190,9 @@ static int trace(long until, hell_char *out, int max) {
 int hell_read(const float *v, hell_char *out, int max) {
   if (!hyps) return 0;
   for (int r = 0; r < R; r++) {
-    ink[(e1 + r) & (NEAR - 1)] = v[r];
+    ink[(e1 + behind * R + r) & (NEAR - 1)] = v[r];
   }
+  if (behind < two - 1) { behind++; return 0; }
   if (e1 == e0) for (int h = 0; h < hyps; h++) { S[h][slot(e1)] = -hyp[h]->rare; from[h][slot(e1)] = -1; best[slot(e1)] = 0; bestof[slot(e1)] = 0; }
   for (int r = 1; r <= R; r++) {
     long e = e1 + r;

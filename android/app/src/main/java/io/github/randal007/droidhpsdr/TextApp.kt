@@ -110,7 +110,7 @@ internal class TextMode(val kind: TextKind) {
         if (h.trim != was?.trim) cmd("set", "trim", h.trim)
         if (h.font != was?.font) cmd("set", "font", h.font)
         if (h.wide != was?.wide) cmd("set", "wide", h.wide)
-        if (h.edge != was?.edge) cmd("set", "edge", h.edge)
+        if (h.edge != was?.edge) cmd("set", "edge", 2 - h.edge)        // the core: 2 = hard
         if (h.dots != was?.dots) cmd("set", "dots", on(h.dots))
         if (h.idle != was?.idle) cmd("set", "idle", on(h.idle))
         if (h.id != was?.id) cmd("set", "id", on(h.id))
@@ -140,7 +140,11 @@ internal class TextMode(val kind: TextKind) {
     fun snap() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("set", "snap", 1) }
     fun hold(on: Boolean) = cmd("hold", if (on) 1 else 0)
     fun stop() = cmd("stop")
+    private var sentAt = 0L
     fun send(t: String) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (state.tx == 0 && now - sentAt > 3000) signs.free()       // nothing on its way
+        sentAt = now
         val s = if (kind != TextKind.HELL) t else signs.encode(t) { i, c -> cmd("set", "glyph", "$i:" + hellSign(c).joinToString(",") { it.toString(16) }) }
         cmd("send", s.replace("\\", "\\\\").replace("\n", "\\n"))
     }

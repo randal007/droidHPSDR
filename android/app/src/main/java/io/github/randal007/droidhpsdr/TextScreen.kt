@@ -151,7 +151,7 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         if (m.kind == TextKind.RTTY) Tag("${rate(o.rate)} / ${o.shift}${if (o.reverse) " REV" else ""}", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
         if (m.kind == TextKind.OLIVIA) Tag(o.olivia + if (o.reverse) " REV" else "", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
         if (m.kind == TextKind.HELL) {
-            Tag(HellKinds.of(o.hell.kind).name + (if (o.hell.reverse) " REV" else "") + " ▾", if (o.hell.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
+            Tag(HellKinds.of(o.hell.kind).name + (if (o.hell.reverse && !HellKinds.of(o.hell.kind).keyed) " REV" else "") + " ▾", if (o.hell.reverse && !HellKinds.of(o.hell.kind).keyed) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
             m.version.intValue
             if (m.paper.reversed && s.tx == 0) Tag("Black and white swapped?", Amb, Modifier.clickable { m.set(o.copy(hell = o.hell.copy(reverse = !o.hell.reverse))) })
         }

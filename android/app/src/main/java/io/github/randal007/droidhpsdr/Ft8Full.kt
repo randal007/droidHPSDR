@@ -112,10 +112,12 @@ internal object Ft8Full {
     /** The Auto button: a tap starts the kind chosen, the next one ends it (what's on the air is finished). */
     fun toggle() {
         if (mode.value != AutoMode.OFF) { stop("Full auto is off"); return }
-        // it has just ended by itself (PTT, SWR, its time): this tap was meant to stop it
+        // it has just ended by itself (PTT, SWR, its time, another frequency): this tap was meant to stop it
         if (SystemClock.elapsedRealtime() - endedAt > 2000) start(kind.value) else Ft8Tx.say("Full auto had just stopped by itself: tap again to start it")
     }
     private var endedAt = -2001L
+    /** Not by your tap. */
+    fun ended(why: String) { if (mode.value != AutoMode.OFF) endedAt = SystemClock.elapsedRealtime(); stop(why) }
 
     /** Another kind. It only starts with the button; while it runs it goes on as that one. */
     fun choose(m: AutoMode) {
@@ -188,7 +190,7 @@ internal object Ft8Full {
     fun poll(s: Ft8Tx.State, now: Long) {
         val a = run ?: return
         // the core sees it only when something's to go out
-        if (kotlin.math.abs(Radio.freq.value - dial) > 20) { stop("Full auto is off: the frequency changed"); return }
+        if (kotlin.math.abs(Radio.freq.value - dial) > 20) { ended("Full auto is off: the frequency changed"); return }
         if (wait.value.isNotEmpty() && now > waitUntil) { Ft8Tx.say("${wait.value} wasn't free for half an hour: not waiting any more"); wait.value = "" }
         if (mode.value == AutoMode.OFF && wait.value.isEmpty()) { run = null; return }
         val m = Ft8.mode.value
@@ -206,7 +208,7 @@ internal object Ft8Full {
             }
             Ft8Auto.Act.Cq -> { beforeCq(auto = true); Ft8Tx.cqNow() }
             Ft8Auto.Act.Clear -> Ft8Tx.drop()
-            is Ft8Auto.Act.End -> { endedAt = SystemClock.elapsedRealtime(); stop(if (act.why != 0) "Full auto is off. ${Ft8Tx.why(act.why)}" else if (rules.value.qsos in 1..a.qsos) "Full auto is off: ${a.qsos} QSOs" else "Full auto is off: ${span(rules.value.minutes)} are over") }
+            is Ft8Auto.Act.End -> { ended(if (act.why != 0) "Full auto is off. ${Ft8Tx.why(act.why)}" else if (rules.value.qsos in 1..a.qsos) "Full auto is off: ${a.qsos} QSOs" else "Full auto is off: ${span(rules.value.minutes)} are over") }
         }
         // the operator gave it a time, so the watchdog waits; past that time it's the watchdog's again
         if (mode.value != AutoMode.OFF && s.armed && !a.over(now, rules.value) && now - kept > 10_000) { kept = now; Ft8Tx.keep() }
