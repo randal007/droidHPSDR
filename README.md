@@ -84,8 +84,8 @@ Get `droidhpsdr-server-1.0-alpha1-linux-x86_64.tar.gz` from the same page, unpac
 
 These are built, and most of them pass their tests on a simulated radio. They still need a real one:
 
-- Sending with any of the apps (FT8, JS8, WSPR, SSTV and the rest). Only FT8 *receive* has been compared with WSJT-X on a live band
-- RADE, both ways, and the mode finder on a live band
+- Sending with the other apps (FT4, FT2, JS8, WSPR, SSTV and the rest). FT8 has made about half a dozen contacts
+- Transmitting in RADE, and the mode finder on a live band
 - WeFax, NAVTEX, DSC and the CW reader in daily use
 - CAT and TCI with other programs
 - The TX speech processor, CFC, VOX, and most of the CW settings
@@ -93,7 +93,7 @@ These are built, and most of them pass their tests on a simulated radio. They st
 - An HL2 without the HL2+, and Direct over WiFi
 - **MIDI controllers and transverters: no real one has ever been connected.** If you have one, please tell me how it goes
 
-What has been on the air: receive, SSB voice with the phone's and a Bluetooth microphone, TUNE, PureSignal, and remote voice over home WiFi and over Tailscale.
+What has been on the air: receive, SSB voice with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 (about half a dozen contacts), RADE receive, and remote voice over home WiFi and over Tailscale.
 
 ## Known limits
 

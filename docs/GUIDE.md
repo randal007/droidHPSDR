@@ -209,7 +209,7 @@ On mobile data, choose the **Light** waterfall in Discovery. It uses about 70 MB
 ## 8. Where to go next
 
 - **☰ → Apps → Change** (My station): put in your callsign and grid. All the apps use them.
-- **☰ → Apps:** FT8, JS8, PSK31, SSTV, a log and more. Sending with these apps hasn't been tested on the air yet. Start with low power.
+- **☰ → Apps:** FT8, JS8, PSK31, SSTV, a log and more. FT8 has made contacts on the air. Sending with the others hasn't been tested on the air yet. Start with low power.
 - **3D** at the top right switches between the 3D and the 2D spectrum. Hold it for the colours.
 - The [manual](MANUAL.md) explains every page.
 

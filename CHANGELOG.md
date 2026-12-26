@@ -40,11 +40,11 @@ Marked *(not on the air yet)*: built, tested on a PC or a simulated radio, still
 
 ### Digital voice
 
-- RADE V1 and V2 (FreeDV) as modes *(not on the air yet)*
+- RADE V1 and V2 (FreeDV) as modes. Received on the air; transmitting *(not on the air yet)*
 
 ### Apps
 
-- FT8, FT4, FT2 with an automatic sequence, a list, and a world map. FT8 receive compared with WSJT-X on a live band; the rest *(not on the air yet)*
+- FT8, FT4, FT2 with an automatic sequence, a list, and a world map. FT8 has made about half a dozen contacts; FT4 and FT2 *(not on the air yet)*
 - JS8 with chat, inbox, heartbeats, APRS and the map *(not on the air yet)*
 - PSK31, RTTY, Olivia, JTTY, WSPR, SSTV *(not on the air yet)*
 - WeFax, NAVTEX, DSC and a CW reader, receive only

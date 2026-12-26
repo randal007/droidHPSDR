@@ -541,7 +541,7 @@ While nobody is decoded you hear the band. On the **Mode** page you can change t
 
 For transmitting, set the level with **MIC GAIN**. The line says when you are too loud or too quiet. VOX and the speech processor are off in RADE.
 
-RADE hasn't been tested on the air yet, neither receive nor transmit.
+RADE has been received on the air. Transmitting in RADE hasn't been tested on the air yet.
 
 ## 18. The radio's boards and setup
 
@@ -649,7 +649,7 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - **List, Map, Split:** where there is a map, one finger moves it, two fingers zoom it, and two fingers up or down tilt it. **Auto** follows the activity, and **World** shows all of it. **Layers** has more to see.
 - **The phone's clock must be right** for FT8, FT4, FT2, JS8 and WSPR. Leave Android's automatic time on.
 
-> **None of these apps has transmitted on the air yet.** On a simulated radio they work. FT8 *receive* has been compared with WSJT-X on a live band. Please start with low power, and check your signal.
+> **Only FT8 has transmitted on the air so far**, with about half a dozen contacts. The others work on a simulated radio. Please start with low power, and check your signal.
 
 ### FT8, FT4 and FT2
 
@@ -998,12 +998,12 @@ You can also write on [github.com/randal007/droidHPSDR/issues](https://github.co
 
 ## 26. Not tested yet, and known limits
 
-**Has been on the air:** receive, SSB with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 receive, and remote voice over home WiFi and Tailscale.
+**Has been on the air:** receive, SSB with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 (about half a dozen contacts), RADE receive, and remote voice over home WiFi and Tailscale.
 
 **Has not been on the air yet:**
 
-- Transmitting with any of the apps
-- RADE, both ways
+- Transmitting with the apps other than FT8
+- Transmitting in RADE
 - Most of the TX audio page, and VOX
 - The microphone jack of the HL2+, and most CW settings
 - CAT and TCI with other programs, and the upload to QRZ.com
