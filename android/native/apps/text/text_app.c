@@ -35,6 +35,7 @@ static int last_at;
 static char rbuf[512], obuf[512];
 static int rn, on;
 
+int text_open(void) { return sql_open; }
 int text_quiet(void) { return quiet * 100; }
 float text_window_db(void) { return 10 * log10f(sql_lin + 1e-6f); }
 
@@ -171,7 +172,7 @@ static void text_cmd(int n, char **w) {
   } else if (!strcmp(w[0], "resync")) {
     afresh(1);
   } else if (!strcmp(w[0], "set") && n >= 3) {
-    int any = !strcmp(w[1], "afc") || !strcmp(w[1], "usos");      /* only about receiving: while it sends too */
+    int any = !strcmp(w[1], "afc") || !strcmp(w[1], "usos") || !strcmp(w[1], "glyph") || !strcmp(w[1], "look");      /* not about what's going out: while it sends too */
     if (m->set && (any || !digi_txq_running(&text_txq)) && m->set(w[1], w[2])) { text_move(text_hz); m->tune(text_hz); }
   }
 }
@@ -224,3 +225,4 @@ static void text_tx_end(int why) {
 APP(psk, "psk", text_psk)
 APP(rtty, "rtty", text_rtty)
 APP(olivia, "oli", text_olivia)
+APP(hell, "hell", text_hell)

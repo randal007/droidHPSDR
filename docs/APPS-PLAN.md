@@ -19,6 +19,25 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
+## Hellschreiber (2026-12-26): the engine is done, the screen waits for Randal's pick (HE1-HE6)
+
+Randal: "make a digital app for hell ... do a ton of research ... all the features that you need to the UI", and: about six pictures first, as for
+every new page from now on. **Pictures:** `tools/mockups/layouts29.js`, `hell-pictures.sh` (the paper in them is real, from the engine).
+**Engine:** a fourth mode of the keyboard modes' frame (`text_app.c`, app id `hell`, so contact, macros, log and typing on come with it):
+`hell_kinds.c` (16 submodes: Feld, FM 105/245, PSK 105/245, Duplo 245/490, Slow, MSK 31/63, Press, Hell-80, X5, X9, and the tone pictures S/MT and
+C/MT), `hell_rx.c` (sound to grey), `hell_read.c` (reads the letters: a Viterbi search over fldigi's 15 fonts, two widths and every line-up),
+`hell_tx.c`, `hell_mode.c` (its commands and lines are at the top). The paper goes to the screen as columns of 28 greys with where the sender's
+columns begin, so it can be drawn twice, as the machines did, or lined up; the reader is only a help and for the log.
+- **Reads without a mistake down to** (peak power against the noise in 2.5 kHz): MSK 31 -9 dB, Slow, FM and MSK 63 -6 dB, PSK -3 to -6 dB, Feld and Hell-80 0 dB,
+  Press and Duplo 3 to 6 dB, X5 6 dB, X9 9 dB. Clocks 0.3 % off and 10 Hz mistuned don't matter. Noise, carriers and CW give no letters: signal
+  must be over what the filter makes of noise, and text has an empty strip under it.
+- **Against fldigi's code, both ways:** `tools/hell/build.sh fldigi`, all seven submodes it has. Our RSID is named by our mode finder.
+- **Which tone is black:** fldigi's way (the lower) for all; the inventor's page has PSK-Hell's white as the turned phase, another source the
+  opposite: that's what Reverse is for.
+- **Left out:** GL-Hell and PC-Hell (start-stop, not on HF), CP-16 (the tone pictures show it).
+- **Tests:** `tools/hell/build.sh` (98 checks), host test `hell` (27).
+- **Next:** the pick, then `HellScreen.kt`; the mode finder should open it and name FM and PSK Hell; manual, guide, About.
+
 ## FT8: the decoder in the app (2026-12-20)
 
 Randal: start with the qmx port, third-party code in its own folder (easy to update). **Done:** the decoder in

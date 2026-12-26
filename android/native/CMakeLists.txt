@@ -144,8 +144,9 @@ add_library(droidhpsdr SHARED
   apps/js8/js8_store.cpp         #     the station history
   apps/js8/js8_port.cpp          #     FFTW's one lock
   apps/common/apps.c apps/common/apps_list.c   # the frame of the newer apps
-  apps/text/text_app.c           # PSK31, RTTY and Olivia: what they share
+  apps/text/text_app.c           # PSK31, RTTY, Olivia and Hellschreiber: what they share
   apps/text/psk_mode.c apps/text/rtty_mode.c apps/text/olivia_mode.c apps/text/olivia_sync.c
+  apps/text/hell_mode.c apps/text/hell_kinds.c apps/text/hell_rx.c apps/text/hell_read.c apps/text/hell_tx.c
   ${OXTEXT}                      # third_party/openx6100-text, untouched
   apps/jtty/jtty_app.c apps/jtty/jtty_hear.c   # JTTY: its commands and the sound sent; what the receiver lacked
   ${OXJTTY_DIR}/jtty_demod.c ${OXJTTY_DIR}/jtty_fec.c ${OXJTTY_DIR}/jtty_pack.c ${OXJTTY_DIR}/jtty_proto.c ${OXJTTY_DIR}/jtty_rx.c ${OXJTTY_DIR}/jtty_source.c   # untouched
@@ -185,7 +186,7 @@ set_source_files_properties(apps/finder/finder.c apps/finder/finder_wide.c PROPE
 set_source_files_properties(${DEPS}/rade/rade.o PROPERTIES EXTERNAL_OBJECT TRUE GENERATED TRUE)
 # apps/text/standin: headers in place of OpenX6100's own, for its files only
 set_source_files_properties(${OXTEXT} PROPERTIES COMPILE_OPTIONS "-Wno-everything;-O2;-iquote;${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin;-I${CMAKE_CURRENT_SOURCE_DIR}/apps/text/standin")
-set_source_files_properties(apps/text/olivia_sync.c apps/text/rtty_mode.c PROPERTIES COMPILE_OPTIONS "-O2")   # quick enough in a debug build too
+set_source_files_properties(apps/text/olivia_sync.c apps/text/rtty_mode.c apps/text/hell_rx.c apps/text/hell_read.c PROPERTIES COMPILE_OPTIONS "-O2")   # quick enough in a debug build too
 # jtty_rx.c asks ours, which asks jtty_demod.c (apps/jtty/jtty_hear.c); quick enough in a debug build too
 set_source_files_properties(${OXJTTY_DIR}/jtty_demod.c ${OXJTTY_DIR}/jtty_fec.c ${OXJTTY_DIR}/jtty_rx.c apps/jtty/jtty_hear.c PROPERTIES COMPILE_OPTIONS "-O2")
 set_source_files_properties(${OXJTTY_DIR}/jtty_rx.c PROPERTIES COMPILE_DEFINITIONS "jtty_demod_search=jtty_hear_search;jtty_demod_try=jtty_hear_try;jtty_demod_ghost=jtty_hear_ghost")

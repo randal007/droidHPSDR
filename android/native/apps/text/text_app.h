@@ -1,5 +1,5 @@
 /*
- * text_app.h — the keyboard modes (docs/APPS-PLAN.md): PSK31, RTTY and Olivia share everything but their modem. What's heard
+ * text_app.h — the keyboard modes (docs/APPS-PLAN.md): PSK31, RTTY, Olivia and Hellschreiber share everything but their modem. What's heard
  * comes out as text, what you send goes in as text, and more can join while it's going out. The rules are OpenX6100's (its
  * PSK31, RTTY and Olivia windows, SP2KMO); macros, the QSO and the log are the phone's (Text*.kt).
  *
@@ -10,7 +10,7 @@
  *   stop            what waits is dropped; the character on the air and the end of the over still go
  *   hold 0|1        you're typing while it sends: idle rather than end when the text runs out
  *   resync          the receiver starts afresh
- *   set WHAT V      the mode's own (rtty: rate shift reverse afc usos; oli: mode)
+ *   set WHAT V      the mode's own (rtty: rate shift reverse afc usos; oli: mode; hell: hell_mode.c's, and its other lines)
  * What it says back:
  *   r TEXT          received
  *   o TEXT          sent: a piece at a time, as it goes to the transmitter
@@ -51,4 +51,5 @@ float text_window_db(void);
 /* a signal near hz in the averaged spectrum (PSK31's, psk_spec.h) */
 int text_snap(float hz, float range, float *found);
 
-extern const text_mode text_psk, text_rtty, text_olivia;
+int text_open(void);                           /* the squelch */
+extern const text_mode text_psk, text_rtty, text_olivia, text_hell;

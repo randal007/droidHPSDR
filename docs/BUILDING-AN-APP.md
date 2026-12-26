@@ -3,9 +3,11 @@
 How the newer apps are made, so that a session or an agent with an empty head can do one. Read CLAUDE.md first ("The apps", Guardrails),
 then this, then the app's lines in APPS-PLAN.md. The best example to copy from is PSK31 / RTTY / Olivia (2026-12-23).
 
-**What Randal asked for (2026-12-23):** every feature the OpenX6100 app has, with our waterfall and, where it makes sense, our 3D map; no
-picture rounds, it looks like the others (FT8, JS8, WSPR, PSK31); one app at a time, thoroughly; research what isn't clear. "If you think
+**What Randal asked for (2026-12-23):** every feature the OpenX6100 app has, with our waterfall and, where it makes sense, our 3D map; looking
+like the others (FT8, JS8, WSPR, PSK31); one app at a time, thoroughly; research what isn't clear. "If you think
 there's a feature missing that we really should have, you can tell me at the end."
+**Pictures first again (Randal, 2026-12-26, with Hellschreiber):** "I like to get back to doing that, where whenever you make a page, you can give me examples": every new page or screen
+gets about six example pictures (`tools/mockups/`), and is built after their pick. The engine underneath needn't wait for it.
 
 ## Where things go
 
