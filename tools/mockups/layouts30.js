@@ -1,0 +1,39 @@
+// FT8's two rows of buttons at the S26's real width, 832 dp (Randal, 2026-12-26: Settings and List/Map/Split are cut off; no decode count). FB1-FB6, pictures only.
+// ft8-buttons-pictures.sh OUTDIR
+'use strict';
+(() => {
+const W = 832, HH = 384, X0 = 34, R = 8, ACC = '#3fd0ff', DIM = '#93a0b8', TXT = '#e9eef7', AMB = '#ffb341', CQ = '#6df0a0', RED = '#ff4d4d';
+const T = (t, s = 13, c = TXT, st = '') => `<span style="font-size:${s}px;color:${c};white-space:nowrap;${st}">${t}</span>`;
+const C = { on: [ACC, 'rgba(63,208,255,.65)', 'rgba(63,208,255,.2)'], red: ['#fff', '#ff5a5a', '#5a1a24'], amb: [TXT, '#6d5426', '#0f1624'], blue: [TXT, '#235a72', '#0f1624'] };
+const bt = (t, k = '', st = '', h = 34) => { const [c, b, f] = C[k] || [TXT, '#28344a', '#0f1624'];
+  return `<div style="height:${h}px;padding:0 11px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:600;color:${c};border:1px solid ${b};background:${f};white-space:nowrap;box-sizing:border-box;flex:none;${st}">${t}</div>`; };
+const sp = '<div style="flex:1"></div>', row = (x, st = '') => `<div class="row" style="gap:7px;align-items:center;${st}">${x}</div>`;
+const seg = (l, on, pad = 12, h = 34, fs = 12.5) => `<div style="display:flex;gap:2px;padding:2px;height:${h}px;box-sizing:border-box;border-radius:10px;background:rgba(255,255,255,.07);flex:none">${l.map((t, i) => `<div style="display:flex;align-items:center;justify-content:center;padding:0 ${pad}px;border-radius:8px;font-size:${fs}px;font-weight:600;color:${i === on ? ACC : '#c3cde0'};background:${i === on ? 'rgba(63,208,255,.22)' : 'none'}">${t}</div>`).join('')}</div>`;
+const ic = { list: '<path d="M8 6h12M8 12h12M8 18h12M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>', map: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>', split: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 11h18"/>' };
+const icon = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic[n]}</svg>`;
+const V = ['List', 'Map', 'Split'];
+const tag = (t, c, f) => `<div style="padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;color:${c};background:${f};white-space:nowrap;flex:none">${t}</div>`;
+const top = (extra = '') => abs(0, 0, W, 44, row(T('‹', 24, DIM) + seg(['FT8', 'FT4', 'FT2'], 0, 10, 30) + tag('20 m · 14.074', ACC, 'rgba(63,208,255,.15)') + tag('AUTO · Hunt · 58 min', '#ff6b6b', 'rgba(255,77,77,.16)') + sp + extra +
+  `<div style="width:64px;height:7px;border-radius:4px;background:rgba(255,255,255,.1);flex:none"><div style="width:60%;height:7px;border-radius:4px;background:${ACC}"></div></div>` + T('20:15:38', 13) + bt('Settings', '', '', 32), `height:100%;padding:0 ${R}px 0 ${X0}px`), '', 'background:#080c16');
+const sig = (x, h, c) => `<div style="position:absolute;left:${x}px;top:0;width:15px;height:${h}px;background:repeating-linear-gradient(${c} 0 2px,transparent 2px 4px);opacity:.75"></div>`;
+const wf = abs(0, 44, W, 66, sig(210, 66, '#ff5a3a') + sig(330, 60, '#ffb341') + sig(505, 66, '#ff5a3a') + sig(690, 50, '#5fd0c0') +
+  [['RX', 330, ACC, 6], ['TX', 440, RED, 48]].map(([t, x, c, y]) => `<div style="position:absolute;left:${x}px;top:0;width:15px;height:66px;border:1.5px solid ${c};box-sizing:border-box"></div><div style="position:absolute;left:${x - 4}px;top:${y}px;padding:0 4px;border-radius:4px;background:${c};font-size:9px;font-weight:700;color:#04121c">${t}</div>`).join(''), '', 'background:linear-gradient(#0a1420,#08101a)');
+const M = [['+14', 640, 'CQ JA1XYZ PM95', 'Japan', '7 560 km'], ['+8', 1200, 'CQ K1ABC FN42', 'USA', '4 008 km'], ['+5', 2480, 'CQ PY2ABC GG66', 'Brazil', '11 026 km'], ['−3', 905, 'CQ N5ABC EM12', 'USA', '2 861 km'], ['−9', 1742, 'CQ ZL2ABC RE78', 'New Zealand', '11 786 km'], ['−12', 2210, 'CQ DL1ABC JO62', 'Germany', '7 940 km']];
+const list = (y, h, head = '', w = W, hh = 20) => abs(0, y, w * .59, h, row(T('BAND ACTIVITY', 9.5, DIM, 'letter-spacing:.8px') + sp + head, `height:${hh}px;padding:0 6px 0 ${X0 + 4}px`) + M.map(m => `<div class="row" style="height:29px;gap:9px;align-items:center;margin:0 4px 2px ${X0 - 4}px;padding:0 9px;border-radius:7px;background:rgba(62,224,122,.11)">${T(m[0], 13.5, '#7be59a', 'width:30px;text-align:right;font-weight:600')}${T(m[1], 11.5, DIM, 'width:34px;text-align:right')}${T(m[2], 14, CQ, 'font-weight:600')}${sp}${T(m[3], 11, AMB)}${T(m[4], 11, DIM)}</div>`).join(''), '', 'overflow:hidden') +
+  abs(w * .59, y, w * .41, h, row(T('YOUR FREQUENCY · 1200 Hz', 9.5, DIM, 'letter-spacing:.8px'), `height:${hh}px;padding:0 10px`) + [['TX', 'K1ABC VE7XYZ CN89', '#ffc36b', 'rgba(255,179,65,.14)'], ['+8', 'CQ K1ABC FN42', CQ, 'rgba(62,224,122,.11)']].map(m => `<div class="row" style="height:29px;gap:9px;align-items:center;margin:0 4px 2px;padding:0 9px;border-radius:7px;background:${m[3]}">${T(m[0], 13, m[2], 'width:26px;text-align:right')}${T(m[1], 14, m[2], 'font-weight:600')}</div>`).join(''), '', 'overflow:hidden;border-left:1px solid rgba(255,255,255,.14)');
+const strip = abs(0, 308, W, 28, row(T('TX 1300 Hz held · :15/:45', 11, DIM) + T('next: K1ABC VE7XYZ CN89', 12.5, '#ffb4b4'), `height:100%;padding:0 12px 0 ${X0}px`), '', 'background:#241016');
+const bar = b => abs(0, 336, W, 48, row(b, `height:100%;padding:0 ${R}px 0 ${X0}px`), '', 'background:#080c16');
+const tx = bt('TX on', 'red', 'width:84px;padding:0') + bt('CQ', 'blue', 'width:54px;padding:0') + bt('Halt', 'amb', 'width:58px;padding:0') + bt('Auto: Hunt', 'red', 'width:90px;padding:0');
+const mid = bt('Hold TX', 'on') + bt('Even');
+const hole = abs(9, 184, 16, 16, '', '', 'border-radius:50%;background:#000;box-shadow:0 0 0 1.5px #333;z-index:9');
+const P = (...x) => ({ html: abs(0, 0, W, HH, '', '', 'background:#060a12') + x.join('') + hole, canvases: [] });
+Object.assign(LAYOUTS, {
+  FB1: () => P(top(), wf, list(110, 198, bt('CQ only', 'on', 'height:24px;font-size:11.5px'), W, 28), strip, bar(tx + mid + bt('Log') + sp + seg(V, 0, 14, 36, 13))),
+  FB2: () => P(top(), wf, list(110, 198), strip, bar(tx + mid + bt('CQ only', 'on') + bt('Log') + sp + seg([icon('list'), icon('map'), icon('split')], 0, 11, 36))),
+  FB3: () => P(top(), wf, list(110, 198), strip, bar(tx + mid + bt('CQ only', 'on') + bt('Log') + sp + bt(icon('list', 17) + '&nbsp; View ▴', 'on')) +
+    abs(W - R - 130, 196, 130, 136, `<div class="col" style="gap:6px">${[['list', 'List', 'on'], ['map', 'Map', ''], ['split', 'Split', '']].map(([i, t, k]) => bt(icon(i, 17) + '&nbsp; ' + t, k, 'width:100%;justify-content:flex-start', 36)).join('')}</div>`, '', 'padding:8px;box-sizing:border-box;border-radius:14px;background:rgba(10,14,26,.97);border:1px solid rgba(255,255,255,.16)')),
+  FB4: () => P(top(seg([icon('list', 18), icon('map', 18), icon('split', 18)], 0, 9, 32)), wf, list(110, 198), strip, bar(tx + mid + bt('CQ only', 'on') + sp + bt('Log'))),
+  FB5: () => P(top(), wf, list(110, 198, '', W - 62), abs(W - 62, 110, 62, 198, ['list', 'map', 'split'].map((n, i) => `<div style="height:58px;margin:4px 6px 0;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:${i ? '#c3cde0' : ACC};background:${i ? 'rgba(255,255,255,.06)' : 'rgba(63,208,255,.2)'}">${icon(n)}${V[i]}</div>`).join('')), strip, bar(tx + mid + bt('CQ only', 'on') + sp + bt('Log'))),
+  FB6: () => P(top(), wf, abs(0, 110, W, 34, row(seg(V, 0, 26, 30, 13) + sp + bt('CQ only', 'on', '', 28) + bt('Log', '', '', 28), `height:100%;padding:0 ${R}px 0 ${X0}px`)), list(144, 164), strip, bar(bt('TX on', 'red', 'flex:1.3') + bt('CQ', 'blue', 'flex:1') + bt('Halt', 'amb', 'flex:1') + bt('Auto: Hunt', 'red', 'flex:1.3') + bt('Hold TX', 'on', 'flex:1') + bt('Even', '', 'flex:1'))),
+});
+})();

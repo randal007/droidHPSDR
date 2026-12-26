@@ -1,5 +1,5 @@
 #!/bin/bash
-# FT8's buttons, the pictures (layouts29.js) with a caption under each, half size: ft8-buttons-pictures.sh OUTDIR
+# FT8's buttons, the pictures (layouts30.js) with a caption under each, half size: ft8-buttons-pictures.sh OUTDIR
 set -e
 here=$(cd "$(dirname "$0")" && pwd); out=${1:?outdir}; mkdir -p "$out"; tmp=$(mktemp -d)
 while IFS='|' read -r id t; do
