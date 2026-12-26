@@ -4,7 +4,7 @@ package io.github.randal007.droidhpsdr
 import java.util.Locale
 
 /*
- * The keyboard modes' (PSK31, RTTY, Olivia) contact, macros and Next button, by OpenX6100's rules (digi_qso.c, digi_next.c,
+ * The keyboard modes' (PSK31, RTTY, Olivia, Hell) contact, macros and Next button, by OpenX6100's rules (digi_qso.c, digi_next.c,
  * Kris SP2KMO, LGPL-2.1-or-later). Nothing of Android in here: tested on the PC (./gradlew textTest).
  */
 
@@ -214,13 +214,13 @@ internal class TextQso(private val now: () -> Long = { System.currentTimeMillis(
 
         /** What can stand in a macro, and what it is. */
         val TOKENS = listOf("<MYCALL>" to "your callsign", "<CALL>" to "their call", "<RST>" to "the report you give", "<RSTR>" to "the one you got", "<NAME>" to "their name", "<QTH>" to "their place",
-            "<MYNAME>" to "your name", "<MYQTH>" to "your place", "<MYLOC>" to "your grid", "<CNTR>" to "contest number")
+            "<MYNAME>" to "your name", "<MYQTH>" to "your place", "<MYLOC>" to "your grid", "<CNTR>" to "contest number", "<FHC>" to "Feld Hell Club number")
     }
 
     /** The macro as it goes out, and which token had nothing in it (null: all had). */
-    fun fill(text: String, myName: String, myQth: String, myGrid: String): Pair<String, String?> {
+    fun fill(text: String, myName: String, myQth: String, myGrid: String, club: String = ""): Pair<String, String?> {
         val v = mapOf("<MYCALL>" to me, "<CALL>" to dx, "<RST>" to rstSent, "<RSTR>" to rstRcvd, "<NAME>" to name, "<QTH>" to qth, "<MYNAME>" to myName, "<MYQTH>" to myQth, "<MYLOC>" to myGrid,
-            "<CNTR>" to String.format(Locale.US, "%03d", if (serialSent > 0) serialSent else serialNext))
+            "<FHC>" to club.ifEmpty { "NONUM" }, "<CNTR>" to String.format(Locale.US, "%03d", if (serialSent > 0) serialSent else serialNext))
         var empty: String? = null
         val out = Regex("<[A-Z]+>").replace(text) { m -> val x = v[m.value] ?: return@replace m.value; if (x.isEmpty() && empty == null) empty = m.value; x }
         return out to empty
@@ -261,7 +261,10 @@ internal enum class TextKind(val id: String, val title: String, val mode: String
     RTTY("rtty", "RTTY", "RTTY", listOf(TextMacro("CQ", "CQ CQ CQ DE <MYCALL> <MYCALL> <MYCALL> K"), TextMacro("Answer", "<CALL> DE <MYCALL> <MYCALL> K"),
         TextMacro("Report", "<CALL> DE <MYCALL> UR RST <RST> <RST> NAME <MYNAME> <MYNAME> K"), TextMacro("73", "<CALL> TNX FER QSO 73 73 DE <MYCALL> SK"), TextMacro("RY", "RYRYRYRYRYRYRYRY"),
         TextMacro("Info", "NAME <MYNAME> QTH <MYQTH> LOC <MYLOC>"), TextMacro("CQ TEST", "CQ TEST <MYCALL> <MYCALL> CQ"), TextMacro("Exch", "<CALL> 599 <CNTR> <CNTR> <CALL>"))),
-    OLIVIA("oli", "Olivia", "OLIVIA", CHAT);
+    OLIVIA("oli", "Olivia", "OLIVIA", CHAT),
+    HELL("hell", "Hell", "HELL", listOf(TextMacro("CQ", "CQ CQ CQ de <MYCALL> <MYCALL> <MYCALL> pse k"), TextMacro("Answer", "<CALL> <CALL> de <MYCALL> <MYCALL> kn"),
+        TextMacro("Report", "<CALL> de <MYCALL> ur rst <RST> <RST> name <MYNAME> <MYNAME> qth <MYQTH> hw cpy? kn"), TextMacro("73", "<CALL> de <MYCALL> tnx fer nice qso 73 73 sk"),
+        TextMacro("Info", "loc <MYLOC> FHC <FHC>"), TextMacro("CQ TEST", "CQ TEST FHC de <MYCALL> <MYCALL> k"), TextMacro("Contest", "<CALL> 599 599 <FHC> <FHC> <MYQTH> k")));
 
     /** Band and dial; for the three IARU regions where they differ. */
     fun bands(region: Int): List<Pair<String, Long>> = BANDS.getValue(this).map { (n, f) -> n to (f.getOrNull(region - 1) ?: f[0]) }
@@ -276,6 +279,9 @@ internal enum class TextKind(val id: String, val title: String, val mode: String
                 "15 m" to listOf(21_084_000L), "12 m" to listOf(24_924_000L), "10 m" to listOf(28_084_000L)),
             OLIVIA to listOf("160 m" to listOf(1_837_500L, 1_825_500L), "80 m" to listOf(3_581_500L), "40 m" to listOf(7_071_000L, 7_038_500L), "30 m" to listOf(10_141_500L), "20 m" to listOf(14_071_000L), "20 m wide" to listOf(14_107_000L),
                 "17 m" to listOf(18_097_500L), "15 m" to listOf(21_071_000L), "12 m" to listOf(24_921_000L), "10 m" to listOf(28_121_000L)),
+            // Hell: the Feld Hell Club's places, with the signal at 1000 Hz; clear of FT8 (17 m), WSPR (30 m) and PSK31 (20 m)
+            HELL to listOf("160 m" to listOf(1_842_500L), "80 m" to listOf(3_579_000L), "40 m" to listOf(7_034_000L, 7_079_000L, 7_034_000L), "30 m" to listOf(10_143_000L, 10_137_000L), "20 m" to listOf(14_062_000L), "17 m" to listOf(18_097_000L),
+                "15 m" to listOf(21_062_000L), "12 m" to listOf(24_923_000L), "10 m" to listOf(28_062_000L), "6 m" to listOf(50_285_000L)),
         )
     }
 }

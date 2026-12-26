@@ -12,7 +12,7 @@ fun main() {
     check(l.size == 2 && l[0].name == "FT8" && l[0].hi == 14076710L, "the lines: $l")
     check(l[1].label == "MFSK16?" && h("Olivia", 1, kind = "8/250").label == "Olivia 8/250" && h("RTTY", 1, kind = "45/170").label == "RTTY", "their names")
     check(FinderText.rtty("45/170r") == Triple(45.45, 170, true) && FinderText.rtty("75/450") == Triple(75.0, 450, false) && FinderText.rtty("") == null, "RTTY's kind")
-    check(FinderText.app(h("CW", 1)) == "" && FinderText.app(h("Hell", 1)) == null && FinderText.app(h("PSK63", 1)) == null && FinderText.app(h("Olivia", 1, kind = "8/250")) == "oli" && FinderText.app(h("Olivia", 1, kind = "8/1000")) == null, "which app")
+    check(FinderText.app(h("CW", 1)) == "" && FinderText.app(h("Hell", 1)) == "hell" && h("Hell", 1, kind = "FM 105").label == "Hell FM 105" && FinderText.app(h("PSK63", 1)) == null && FinderText.app(h("Olivia", 1, kind = "8/250")) == "oli" && FinderText.app(h("Olivia", 1, kind = "8/1000")) == null, "which app")
 
     check(FinderText.app(h("JTTY", 1)) == "jtty" && FinderText.app(h("SSTV", 1, kind = "Scottie 2")) == "sstv" && FinderText.app(h("RADE", 1, kind = "V2")) == "" && FinderText.app(h("VARA", 1, kind = "500")) == null && h("RADE", 1, kind = "V1").label == "RADE V1", "the newer ones")
     check(FinderText.rade(14_237_535) == 14_236_000L && FinderText.rade(14_237_462) == 14_236_000L && FinderText.rade(14_237_620) == 14_236_100L, "RADE's dial")

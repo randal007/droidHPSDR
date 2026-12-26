@@ -1,7 +1,8 @@
 /*
  * band.c — a band for the newer apps: linked with deskHPSDR's radio simulator (tools/apps/build.sh makes build-android/apps/bandsim,
  * run like hpsdrsim -hermeslite2), it plays a sound file into the received samples as a USB signal on the dial, again and again,
- * with noise. APPBAND: the file, 48 kHz mono 32-bit float; APPBAND_DB: its RMS over the noise in 2500 Hz (default 10).
+ * with noise. APPBAND: the file, 48 kHz mono 32-bit float; APPBAND_DB: its RMS over the noise in 2500 Hz (default 10);
+ * APPBAND_HZ: the dial it stays on (without: on whatever the radio is tuned to).
  * Or a whole band: APPIQ: a file of I and Q (32-bit float, 192 kHz, noise and all), APPIQ_HZ: its middle, Hz; the dial moves over it
  * (tools/finder/build.sh --band makes one).
  * Run it in its own network (unshare -rn): it answers discovery like a radio. GPL v3 or later.
@@ -84,9 +85,12 @@ ssize_t __wrap_sendto(int s, const void *b, size_t n, int f, const struct sockad
       if (at >= (double)wn) at -= (double)wn;
     }
     v += NOISE * sqrt(-2 * log((rand() + 1.0) / (RAND_MAX + 2.0))) * cos(2 * M_PI * rand() / RAND_MAX);
-    uint8_t *q = p + 8 + 512 * fr + 8 + i * sz + 3;     /* HPSDR's order: Q, I */
-    int x = (int)lrint(v * 8388607);
-    q[0] = (uint8_t)(x >> 16); q[1] = (uint8_t)(x >> 8); q[2] = (uint8_t)x;
+    static double ph;
+    static double hz = -1;
+    if (hz < 0) hz = getenv("APPBAND_HZ") ? atof(getenv("APPBAND_HZ")) : 0;
+    if (hz > 0) ph = fmod(ph + 2 * M_PI * (hz - dial) / rate, 2 * M_PI);
+    double z[2] = { v * sin(ph), v * cos(ph) };         /* HPSDR's order: Q, I */
+    for (int j = hz > 0 ? 0 : 1; j < 2; j++) { int x = (int)lrint(z[j] * 8388607); uint8_t *q = p + 8 + 512 * fr + 8 + i * sz + 3 * j; q[0] = (uint8_t)(x >> 16); q[1] = (uint8_t)(x >> 8); q[2] = (uint8_t)x; }
   }
   return __real_sendto(s, b, n, f, a, l);
 }

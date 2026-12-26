@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## Hellschreiber (2026-12-26): the engine is done, the screen waits for Randal's pick (HE1-HE6)
+## Hellschreiber (2026-12-26): built, his pick HE1 (like the PSK31 page)
 
 Randal: "make a digital app for hell ... do a ton of research ... all the features that you need to the UI", and: about six pictures first, as for
 every new page from now on. **Pictures:** `tools/mockups/layouts29.js`, `hell-pictures.sh` (the paper in them is real, from the engine).

@@ -636,7 +636,7 @@ Open ☰ → **Apps**. The ‹ at the top left of each app brings you back.
 ![My station](manual/station.jpg)
 *Your callsign and grid, used by every app.*
 
-Tap **Change** beside **My station** and fill in your **callsign** and **grid**. PSK31, RTTY and Olivia also use your **name** and **place**.
+Tap **Change** beside **My station** and fill in your **callsign** and **grid**. PSK31, RTTY, Olivia and Hell also use your **name** and **place**.
 
 ### What all these apps have in common
 
@@ -739,6 +739,32 @@ These three work alike.
 - **PSK31:** keep the drive low. A PSK31 signal that is too strong gets wide.
 - **RTTY:** the usual 45.45 baud and 170 Hz shift are set. If only nonsense appears, try **Reverse** in •••.
 - **Olivia:** very good in heavy noise, but slow. Both stations need the same setting. 8/250, 16/500 and 32/1000 are the usual ones.
+
+### Hell
+
+![Hell](manual/hell.jpg)
+*Hell. The letters are drawn as they come in. Your own are yellow.*
+
+Hell (Feld-Hell, by Rudolf Hell, 1929) sends the letters as small pictures. You read them yourself, like handwriting in the noise. It works like PSK31, but the text is a strip of paper:
+
+1. Tap the middle of a signal on the waterfall. Its letters are drawn on the paper.
+2. The phone reads along. A callsign it can read is coloured: tap it to answer. If it can't read one, tap **QSO** and type it in.
+3. **Next** suggests what to send, or type your own text and tap **Send**. You can type on while it's sending.
+
+Two fingers on the paper make the letters larger or smaller. Scroll back to read what has gone by, and tap **▼ newest** to return.
+
+**Feld-Hell ▾** at the top, or •••, opens the settings.
+
+- **Mode:** nearly everybody uses **Feld-Hell**. **FM 105** is better in noise. Both stations need the same mode.
+    - **Snap to the station** finds the exact middle of a signal.
+    - **Swap black and white:** if the letters are dark on light, tap this. The app shows a question at the top when it thinks so.
+- **Receive:** a narrower filter, how fast it follows fading, squelch. If the lines climb or fall, move **Their clock**.
+- **Send:** fifteen kinds of letters, double and triple width for weak signals, softer edges for a narrower signal. **Say the mode first** sends a short code (RSID), so that other programs find the mode.
+- **Paper:** white or dark, size, **Clean the paper**. **Printed twice** shows every line twice, as the old machines did. Use it if letters are cut in half. **Share the paper** makes a picture of it.
+
+Feld-Hell is keyed on and off like Morse, so it's easy on the transmitter. The FM and PSK kinds send at full power all the time: keep the drive low.
+
+Most Hell is on 20 m, from 14.063 MHz up. The Feld Hell Club has contests: put your number under **Send**, and **CQ TEST** and **Contest** do the rest.
 
 ### JTTY
 
@@ -1070,6 +1096,7 @@ This app stands on other people's work.
 - **JS8:** its core is the JS8Call-improved team's, from their Android port by punk-kaos. The team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call.
 - **RADE:** David Rowe VK5DGR, Jean-Marc Valin and the FreeDV project.
 - **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ.
+- **Hell:** after Murray Greenman ZL1BPU's descriptions of the modes, by him, Nino Porcino IZ8BLY and Con Wassilieff ZL2AFP; fonts and RSID from **[fldigi](https://www.w1hkj.org/)** by Dave Freese W1HKJ; frequencies from the **[Feld Hell Club](https://sites.google.com/site/feldhellclub/)**; invented by Rudolf Hell
 - **CW reader:** the networks of DeepCW by e04 and of Modern CW Decoder by SP9EPS.
 - **Maps, lists and data:** NASA, Natural Earth, AD1C's country file, the World NAVTEX Database, the ship lists named in the app, PSK Reporter, WSPRnet and wspr.live.
 

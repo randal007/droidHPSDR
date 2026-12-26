@@ -28,7 +28,7 @@ It is [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) with a screen made for f
 - Transmit is off until you switch it on
 
 **Apps, built in**
-- FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, JTTY, WSPR and SSTV, to send and receive
+- FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, Hell, JTTY, WSPR and SSTV, to send and receive
 - WeFax, NAVTEX, DSC and a CW reader, to receive
 - A log with a map (ADIF in and out, upload to QRZ.com), saved channels, and a recorder
 - A mode finder that puts names on the digital signals in the waterfall. A tap opens the right app
@@ -140,6 +140,7 @@ droidHPSDR stands on other people's work:
 - **FT8 and FT4:** the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team; the FT8 one in C from [qmx-panadapter](https://github.com/SteffenLav/qmx-panadapter) by Steffen Lav OZ1LAV; [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba YL3JG. FT2 is a mode by Martino Merola IU8LMC
 - **JS8:** its core, the modem and the messages, is the [JS8Call-improved](https://github.com/JS8Call-improved/JS8Call-improved) team's, taken from their [Android port](https://github.com/JS8Call-improved/Android-port) by punk-kaos. The team: Chris Olson AC9KH, Allan Bazinet W6BAZ, Wyatt KJ4CTD, Joe Counsil K0OG, Andreas DJ3EI, Rob K4RWR and Jordan Sherer KN4CRD, who made JS8 and JS8Call
 - **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ
+- **Hell:** after Murray Greenman ZL1BPU's descriptions of the modes, by him, Nino Porcino IZ8BLY and Con Wassilieff ZL2AFP; fonts and RSID from **[fldigi](https://www.w1hkj.org/)** by Dave Freese W1HKJ; frequencies from the **[Feld Hell Club](https://sites.google.com/site/feldhellclub/)**; invented by Rudolf Hell
 - **RADE:** David Rowe VK5DGR and Jean-Marc Valin; the C version and the callsign from [FreeDV](https://github.com/freedv) by Peter B Marks and Mooneer Salem
 - **CW reader:** the networks of [DeepCW](https://github.com/e04/deepcw-engine) by e04 and [Modern CW Decoder](https://github.com/SP9EPS/modern-cw-decoder) by SP9EPS
 - **RSID's list of modes** from fldigi by Dave Freese W1HKJ and others

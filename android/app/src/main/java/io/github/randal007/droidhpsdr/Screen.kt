@@ -1525,6 +1525,10 @@ private fun AboutSheet(licences: () -> Unit) {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "Hell: after Murray Greenman ZL1BPU's descriptions of the Hellschreiber modes, by him, Nino Porcino IZ8BLY and Con Wassilieff ZL2AFP; the fonts and the RSID from fldigi by Dave Freese W1HKJ, GPLv3; the frequencies from the Feld Hell Club; Rudolf Hell invented it in 1929.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "The mode finder is ours; RSID's list of modes is from fldigi by Dave Freese W1HKJ, Stelios Bounanos M0GLD and John Douyere VK2ETA, GPLv3; RSID is by Patrick Lindecker F6CTE.",
         color = Dim, fontSize = 10.5.sp,
     )

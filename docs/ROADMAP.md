@@ -6,6 +6,10 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-26:* **Hell (Hellschreiber), a new app, built** (Randal: "do a ton of research on it ... add all the features that you need"; picked HE1 of six pictures: like the PSK31 page). 16 submodes, sends, receives, reads callsigns; engine ours, checked against
+fldigi's way of doing it; the mode finder opens it. Seen on the virtual phone in Remote with made-up stations (Feld-Hell, FM 105; an answer and typed text sent). No change of the link's number, but the server must be the new one. Left out: GL-Hell, PC-Hell, CP-16.
+**Open: the review, installing (app and server), a radio test.** The Apps box got lower cards, so nine fit.
+
 *2026-12-25, after the release, not installed yet:* **FT8 late start** (Randal: "let's just copy how they did 75%"): a tapped station is called at once up to 11.25 s into the slot (FT4 5 s, FT2 0.7 s as before), its first over only, also in the
 middle of another over; CQ and automatic answers keep 3 s. Measured with WSJT-X's decoder: a first call begun at 7 s is read, at 9 s seldom, at 11 s never (ft8_tx.c's header). Host tests ft8 39/39, ft8qso 9/9, `--qso` 80/80. Radio test open.
 **FT8 settings page and full auto, built 2026-12-25** (Randal: "a settings menu ... full auto on for CQ and, or just hunting for other stations", as WSJT-Z; picked FA1): Call CQ, Hunt, Both; Wait for it; the button "Auto" became

@@ -118,6 +118,7 @@ private val APPS = mapOf(
     "psk" to AppCard("PSK31", "keyboard chat", 0xFF9B6BFF, 0xFF5A2FC0, "M2 12c2-6 4-6 6 0s4 6 6 0 M14 12c2 6 4 6 8 0", built = true),
     "rtty" to AppCard("RTTY", "teletype", 0xFFFF9A3D, 0xFFC2571A, "M2 16h4V8h4v8h4V8h4v8h4", built = true),
     "oli" to AppCard("Olivia", "chat in heavy noise", 0xFFB6C93A, 0xFF6C7F12, "M4 18v-3M8 18V9M12 18v-6M16 18V6M20 18v-8", built = true),
+    "hell" to AppCard("Hell", "letters drawn on paper", 0xFFFF7A4A, 0xFFB3341A, "M6 5v14M18 5v14M6 12h12M9 5H6M18 19h-3", built = true),
     "jtty" to AppCard("JTTY", "contest messages", 0xFFF06BA8, 0xFFA82A6B,
         "M5 7h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M7 11h.01M11 11h.01M15 11h.01M8 14h8", built = true),
     "wspr" to AppCard("WSPR", "who can hear whom", 0xFF31C7D9, 0xFF0E7386,
@@ -135,7 +136,7 @@ private val APPS = mapOf(
     "web" to AppCard("Web page", "", 0xFF5B6B85, 0xFF2C374B,
         "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18", built = true),
 )
-private val TALK = listOf("ft8", "js8", "psk", "rtty", "oli", "jtty", "wspr", "sstv")
+private val TALK = listOf("ft8", "js8", "psk", "rtty", "oli", "hell", "jtty", "wspr", "sstv")
 private val LISTEN = listOf("fax", "nav", "dsc", "cw")
 private val TOOLS = listOf("rec", "chan", "log")
 private val SOON_C = Color(0xFFFFB341)
@@ -174,7 +175,7 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
     Box(modifier) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0EFFFFFF))
-                .clickable { onTap(key) }.padding(horizontal = 10.dp, vertical = 7.dp),
+                .clickable { onTap(key) }.padding(horizontal = 10.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             AppTile(app, 36.dp, 11.dp)
@@ -195,9 +196,9 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, JTTY, SSTV, FAX, NAVTEX, DSC, CW, LOG, CHANNELS, RECORDER }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, HELL, JTTY, SSTV, FAX, NAVTEX, DSC, CW, LOG, CHANNELS, RECORDER }
 
-private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" to AppsView.WSPR, "psk" to AppsView.PSK, "rtty" to AppsView.RTTY, "oli" to AppsView.OLIVIA, "jtty" to AppsView.JTTY, "sstv" to AppsView.SSTV, "dsc" to AppsView.DSC, "fax" to AppsView.FAX, "cw" to AppsView.CW, "nav" to AppsView.NAVTEX, "log" to AppsView.LOG, "rec" to AppsView.RECORDER, "chan" to AppsView.CHANNELS)
+private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" to AppsView.WSPR, "psk" to AppsView.PSK, "rtty" to AppsView.RTTY, "oli" to AppsView.OLIVIA, "hell" to AppsView.HELL, "jtty" to AppsView.JTTY, "sstv" to AppsView.SSTV, "dsc" to AppsView.DSC, "fax" to AppsView.FAX, "cw" to AppsView.CW, "nav" to AppsView.NAVTEX, "log" to AppsView.LOG, "rec" to AppsView.RECORDER, "chan" to AppsView.CHANNELS)
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -217,6 +218,7 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
     if (view == AppsView.RECORDER) { RecorderScreen(back); return }
     if (view == AppsView.LOG) { LogScreen(map = true, back); return }
     if (view == AppsView.OLIVIA) { TextScreen(TextKind.OLIVIA, back); return }
+    if (view == AppsView.HELL) { TextScreen(TextKind.HELL, back); return }
     if (view == AppsView.JTTY) { JttyScreen(back); return }
     if (view == AppsView.SSTV) { SstvScreen(back); return }
     if (view == AppsView.DSC) { DscScreen(back); return }
@@ -254,8 +256,9 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
                     Column(m) {
                         Section("TALK")
                         TALK.chunked(2).forEach { pair ->
-                            Row(Modifier.padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                 pair.forEach { AppCardView(it, Modifier.weight(1f), tap) }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -263,7 +266,7 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
                 val group = @Composable { m: Modifier, title: String, keys: List<String> ->
                     Column(m) {
                         Section(title)
-                        keys.forEach { AppCardView(it, Modifier.fillMaxWidth().padding(bottom = 7.dp), tap) }
+                        keys.forEach { AppCardView(it, Modifier.fillMaxWidth().padding(bottom = 4.dp), tap) }
                     }
                 }
                 if (narrow) {
@@ -335,7 +338,7 @@ private fun StationSetup(back: () -> Unit) {
         val name by Station.name.collectAsState()
         val qth by Station.qth.collectAsState()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f)) { SpotField("Name (PSK31, RTTY, Olivia say it)", name, clean = { it.take(31) }) { Station.setName(it) } }
+            Column(Modifier.weight(1f)) { SpotField("Name (PSK31, RTTY, Olivia, Hell say it)", name, clean = { it.take(31) }) { Station.setName(it) } }
             Column(Modifier.weight(1f)) { SpotField("Place", qth, clean = { it.take(31) }) { Station.setQth(it) } }
         }
         Text("The callsign is the same one Spots uses. A grid that isn't 4 or 6 characters (two letters, two digits, two letters) isn't kept.",

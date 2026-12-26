@@ -32,7 +32,10 @@ def split(n):
     if m: return 'FND_OTHER',f'RTTYM {m[1]}/{m[2]}'
     n=n.replace('OFDM7F0F','OFDM750F').replace('PACKET_','Packet ').replace('_MICRO',' micro').replace('DOMINOEX','DominoEX').replace('DOMINOF','DominoF').replace('PACTOR','Pactor')
     if n=='CW': return 'FND_CW',''
-    if n=='HELL_80' or n=='HELL_FELD' or n=='FELD_HELL': return 'FND_HELL',''
+    if n in ('HELL_FELD','FELD_HELL'): return 'FND_HELL',''
+    if n=='HELL_80': return 'FND_HELL','80'
+    if n=='PSK_HELL': return 'FND_HELL','PSK'
+    if n.startswith('FM_HELL_'): return 'FND_HELL','FM '+n[8:]
     return 'FND_OTHER',n.replace('_',' ')[:19]
 SKIP={'NONE','NONE2','EOT','ESCAPE','ESCAPE2','VOICE','CALL_ID','DTMF','SSTV'}       # SSTV: its line sync is what says where its dial is
 print('''/*

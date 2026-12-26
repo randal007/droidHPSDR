@@ -528,6 +528,8 @@ every step, then report. Nothing may live only in this conversation.
 - **Log, Channels, Recorder:** Kotlin only (`LogScreen.kt`, `Channels.kt`, `Recorder.kt`) but for `app/recorder.c`, fed by app_tap.c (Direct) and remote_sound.c (Remote).
 - **PSK31, RTTY, Olivia:** native `apps/text/` (commands and lines: `text_app.h`), Kotlin `TextQso.kt` (no Android in it), `TextApp.kt`, `TextScreen.kt`. Tests:
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
+- **Hell:** native `apps/text/hell*.c` (commands and lines: `hell_mode.c`'s head), a kind of the keyboard modes with paper for text: Kotlin `HellText.kt` (no Android in it: columns, line ends, kinds, settings), `HellScreen.kt`. Tests:
+  `tools/hell/build.sh` (`fldigi`: against fldigi's way), host test `hell`, `./gradlew hellTest`; a band to look at: `hell_test make` + `APPBAND_HZ` (tools/apps/band.c).
 - **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),
   `Sstv.kt`, `SstvScreen.kt`. The only app that may send in LSB-D (`droid_app.lsb`). Tests: `tools/sstv/build.sh`, host test `sstv`, `./gradlew sstvTest`.
 - **JTTY:** native `apps/jtty/` (commands and lines: `jtty_app.h`; `jtty_hear.c` what the receiver lacked, put between `jtty_rx.c` and `jtty_demod.c` by renaming calls in all

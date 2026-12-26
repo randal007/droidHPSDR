@@ -8,6 +8,7 @@ internal data class Heard(val name: String, val kind: String, val sure: Boolean,
     /** What the bubble says. */
     val label: String get() = when {
         name == "Olivia" && kind.isNotEmpty() -> "Olivia $kind"
+        name == "Hell" && kind.isNotEmpty() -> "Hell $kind"
         name == "MFSK" -> "MFSK$kind"
         name == "RADE" -> "RADE $kind"
         else -> name
@@ -40,6 +41,7 @@ internal object FinderText {
         "JTTY" -> "jtty"
         "SSTV" -> "sstv"
         "RTTY" -> "rtty"
+        "Hell" -> "hell"
         "Olivia" -> if (h.kind in OLIVIA) "oli" else null
         else -> null
     }

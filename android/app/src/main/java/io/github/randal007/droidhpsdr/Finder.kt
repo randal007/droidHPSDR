@@ -92,7 +92,7 @@ internal object Finder {
         val dials = when (app) {
             "ft8" -> { val m = Ft8Mode.valueOf(h.name); Ft8.setMode(m); m.freqs.map { it.second } }
             "js8" -> Js8.FREQS.map { it.hz } + Js8.GHOSTNET.map { it.hz }
-            "psk", "rtty", "oli" -> TextKind.entries.first { it.id == app }.bands(Radio.region.value).map { it.second }
+            "psk", "rtty", "oli", "hell" -> TextKind.entries.first { it.id == app }.bands(Radio.region.value).map { it.second }
             "jtty" -> JttyText.BANDS.map { it.second }
             "sstv" -> SstvText.bands(Radio.region.value).map { it.second }
             else -> emptyList()
@@ -105,6 +105,7 @@ internal object Finder {
                 var o = m.opts.value.copy(hz = a.audio)
                 if (k == TextKind.RTTY) FinderText.rtty(h.kind)?.let { (rate, shift, rev) -> o = o.copy(rate = rate, shift = shift, reverse = rev) }
                 if (k == TextKind.OLIVIA) o = o.copy(olivia = h.kind)
+                if (k == TextKind.HELL) o = o.copy(hell = o.hell.copy(kind = HellKinds.heard(h.kind), bw = 0, reverse = false))
                 m.aim(o)
             }
             AppRadio.goTo = a.dial

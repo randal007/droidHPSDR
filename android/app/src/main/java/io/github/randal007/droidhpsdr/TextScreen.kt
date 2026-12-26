@@ -81,9 +81,9 @@ import kotlin.math.roundToInt
 
 private enum class TextBox { NONE, BAND, QSO, MACROS, MORE, LOG }
 private val Panel = Color(0xFF080D17)
-private fun TextKind.color() = when (this) { TextKind.PSK -> Color(0xFF9B6BFF); TextKind.RTTY -> Color(0xFFFF9A3D); TextKind.OLIVIA -> Color(0xFFB6C93A) }
+private fun TextKind.color() = when (this) { TextKind.PSK -> Color(0xFF9B6BFF); TextKind.RTTY -> Color(0xFFFF9A3D); TextKind.OLIVIA -> Color(0xFFB6C93A); TextKind.HELL -> Color(0xFFFF7A4A) }
 
-/** The screen of PSK31, RTTY and Olivia, full size over the radio screen: the waterfall, the text as it's heard and sent, the
+/** The screen of PSK31, RTTY, Olivia and Hell (its paper and settings: HellScreen.kt), full size over the radio screen: the waterfall, the text as it's heard and sent, the
  *  contact, your macros, and a line to type on. */
 @Composable
 internal fun TextScreen(kind: TextKind, close: () -> Unit) {
@@ -107,9 +107,9 @@ internal fun TextScreen(kind: TextKind, close: () -> Unit) {
             if (!typing) {
                 TopBar(m, o, close) { box = it }
                 AudioWaterfall(AudioWaterfallState.shared, Modifier.fillMaxWidth().height(104.dp), rxHz = o.hz - half, width = 2 * half, slot = 0.0,
-                    edges = if (kind == TextKind.RTTY) listOf(o.hz - o.shift / 2, o.hz + o.shift / 2) else emptyList(), onTap = { m.tap(it) })
+                    edges = (if (kind == TextKind.RTTY) o.shift else if (kind == TextKind.HELL) HellKinds.of(o.hell.kind).shift else 0).let { if (it > 0) listOf(o.hz - it / 2, o.hz + it / 2) else emptyList() }, onTap = { m.tap(it) })
             }
-            Words(m, Modifier.weight(1f).fillMaxWidth().background(Panel))
+            if (kind == TextKind.HELL) HellPaperView(m, o, Modifier.weight(1f).fillMaxWidth()) else Words(m, Modifier.weight(1f).fillMaxWidth().background(Panel))
             Strip(m, o, now) { box = it }
             if (!typing) Macros(m) { box = TextBox.MACROS }
             Entry(m) { box = it }
@@ -119,14 +119,14 @@ internal fun TextScreen(kind: TextKind, close: () -> Unit) {
             TextBox.BAND -> BandBox(m) { box = TextBox.NONE }
             TextBox.QSO -> QsoBox(m) { box = TextBox.NONE }
             TextBox.MACROS -> MacroBox(m) { box = TextBox.NONE }
-            TextBox.MORE -> MoreBox(m, o) { box = TextBox.NONE }
+            TextBox.MORE -> if (kind == TextKind.HELL) HellBox(m, o, { box = TextBox.LOG }) { box = TextBox.NONE } else MoreBox(m, o) { box = TextBox.NONE }
             TextBox.LOG -> LogBox { box = TextBox.NONE }
         }
         AppAsk()
     } }
 }
 
-private fun widthOf(k: TextKind, o: TextMode.Opts) = when (k) { TextKind.PSK -> 62; TextKind.RTTY -> o.shift + (o.rate * 1.5).roundToInt(); TextKind.OLIVIA -> o.olivia.substringAfter('/').toIntOrNull() ?: 1000 }
+private fun widthOf(k: TextKind, o: TextMode.Opts) = when (k) { TextKind.PSK -> 62; TextKind.RTTY -> o.shift + (o.rate * 1.5).roundToInt(); TextKind.OLIVIA -> o.olivia.substringAfter('/').toIntOrNull() ?: 1000; TextKind.HELL -> HellKinds.of(o.hell.kind).width }
 
 @Composable
 private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (TextBox) -> Unit) {
@@ -139,7 +139,7 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = close).padding(horizontal = 6.dp))
-        AppIcon(when (m.kind) { TextKind.PSK -> "psk"; TextKind.RTTY -> "rtty"; TextKind.OLIVIA -> "oli" })
+        AppIcon(when (m.kind) { TextKind.PSK -> "psk"; TextKind.RTTY -> "rtty"; TextKind.OLIVIA -> "oli"; TextKind.HELL -> "hell" })
         Text(m.kind.title, color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val on = near != null && abs(near.second - freq) < 20
         Tag("${Adif.bandName(freq).let { if (it.isEmpty()) "" else "$it · " }}${"%.4f".format(Locale.US, freq / 1e6)}", if (on) Acc else Txt, Modifier.clickable { open(TextBox.BAND) })
@@ -150,6 +150,11 @@ private fun TopBar(m: TextMode, o: TextMode.Opts, close: () -> Unit, open: (Text
         if (st.phase == Phase.RUNNING && st.mode != Modes.DIGU) Tag(Modes.name(st.mode), Amb)
         if (m.kind == TextKind.RTTY) Tag("${rate(o.rate)} / ${o.shift}${if (o.reverse) " REV" else ""}", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
         if (m.kind == TextKind.OLIVIA) Tag(o.olivia + if (o.reverse) " REV" else "", if (o.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
+        if (m.kind == TextKind.HELL) {
+            Tag(HellKinds.of(o.hell.kind).name + (if (o.hell.reverse) " REV" else "") + " ▾", if (o.hell.reverse) Amb else Txt, Modifier.clickable { open(TextBox.MORE) })
+            m.version.intValue
+            if (m.paper.reversed && s.tx == 0) Tag("Black and white swapped?", Amb, Modifier.clickable { m.set(o.copy(hell = o.hell.copy(reverse = !o.hell.reverse))) })
+        }
         Spacer(Modifier.weight(1f))
         when {
             st.phase != Phase.RUNNING -> Text("the radio isn't running", color = Amb, fontSize = 11.5.sp, maxLines = 1)
@@ -197,6 +202,7 @@ private fun Words(m: TextMode, modifier: Modifier) {
             TextKind.PSK -> "Tap a signal on the waterfall: two thin lines close together. What it says shows here."
             TextKind.RTTY -> "Tap between a station's two lines on the waterfall. What it says shows here."
             TextKind.OLIVIA -> "Tap the middle of a signal on the waterfall. It takes a few seconds to find it; then what it says shows here, even under the noise."
+            TextKind.HELL -> ""
         }, color = Dim, fontSize = 12.5.sp, modifier = Modifier.padding(16.dp))
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = list) {
             items(lines) { l ->
@@ -240,7 +246,7 @@ private fun Strip(m: TextMode, o: TextMode.Opts, now: Long, open: (TextBox) -> U
             Text("%.1f W · SWR %.1f".format(Locale.US, tx[Tx.FWD], tx[Tx.SWR]), color = if (tx[Tx.HIGH_SWR] != 0.0) Red else Txt, fontSize = 11.5.sp, maxLines = 1)
         }
         if (now - note.second < 6000 && note.first.isNotEmpty()) Text(note.first, color = Amb, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        else Text(if (q.dx.isEmpty()) "Nobody yet: tap a callsign in the text, or it's taken after \"de\"" else listOf(q.dx, q.name, q.qth, "sent ${q.rstSent}${if (q.serialSent > 0) " %03d".format(q.serialSent) else ""}",
+        else Text(if (q.dx.isEmpty()) "Nobody yet: tap a callsign ${if (m.kind == TextKind.HELL) "on the paper" else "in the text"}, or it's taken after \"de\"" else listOf(q.dx, q.name, q.qth, "sent ${q.rstSent}${if (q.serialSent > 0) " %03d".format(q.serialSent) else ""}",
             "got ${q.rstRcvd} ${q.serialRcvd}".trim(), if (q.logged) "logged ✓" else if (Digi.waiting(q.dx)) "will be logged" else "").filter { it.isNotEmpty() }.joinToString("  ·  "),
             color = if (q.dx.isEmpty()) Dim else Txt, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (q.dx.isNotEmpty()) Text(if (Ft8Log.isWorked(q.dx, Adif.band(Radio.freq.value))) "worked on this band" else if (Ft8Log.isWorked(q.dx)) "worked before" else "", color = Dim, fontSize = 11.sp, maxLines = 1)
@@ -282,7 +288,7 @@ private fun Entry(m: TextMode, open: (TextBox) -> Unit) {
         Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(19.dp)).background(Color(0xFF1B202B)).clickable { focus.requestFocus() }.padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
             if (t.isEmpty()) Text(if (s.tx != 0) "type on: it joins what's going out" else "text to send", color = Dim.copy(alpha = 0.6f), fontSize = 13.sp)
             BasicTextField(
-                value = t, onValueChange = { v -> t = v.filter { it in ' '..'~' }.let { if (m.kind == TextKind.RTTY) it.uppercase() else it }.take(500) }, singleLine = true,
+                value = t, onValueChange = { v -> t = v.filter { it in ' '..'~' || (m.kind == TextKind.HELL && it > '~' && !it.isSurrogate() && !it.isISOControl()) }.let { if (m.kind == TextKind.RTTY) it.uppercase() else it }.take(500) }, singleLine = true,
                 textStyle = TextStyle(color = Txt, fontSize = 15.sp, fontWeight = FontWeight.Medium), cursorBrush = SolidColor(m.kind.color()),
                 keyboardOptions = KeyboardOptions(capitalization = if (m.kind == TextKind.RTTY) KeyboardCapitalization.Characters else KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }), modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -311,6 +317,7 @@ private fun BandBox(m: TextMode, close: () -> Unit) = Page("Bands", close, 640) 
         TextKind.PSK -> "Where PSK31 is usually found, in the 3 kHz above the dial. −1k and +1k at the top move the dial."
         TextKind.RTTY -> "Where RTTY is usually found; in a contest it spreads far up the band: −1k and +1k at the top move the dial."
         TextKind.OLIVIA -> "The Olivia calling channels, with the signal in the middle of the waterfall, at 1500 Hz. 20 m wide is for 32/1000."
+        TextKind.HELL -> "Where the Feld Hell Club meets, with the signal at 1000 Hz on the waterfall. Most of it is on 20 m, and up to 7 kHz above."
     })
 }
 
@@ -376,7 +383,7 @@ private fun MacroBox(m: TextMode, close: () -> Unit) {
         }) {
             MacroField("Name", name, 23) { name = it }
             MacroField("Text", text, 300) { text = it }
-            Chips { TextQso.TOKENS.forEach { (t, what) -> Column(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x12FFFFFF)).clickable { text = (text.trimEnd() + " " + t).trim() }.padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Chips { TextQso.TOKENS.filter { m.kind == TextKind.HELL || it.first != "<FHC>" }.forEach { (t, what) -> Column(Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x12FFFFFF)).clickable { text = (text.trimEnd() + " " + t).trim() }.padding(horizontal = 10.dp, vertical = 4.dp)) {
                 Text(t, color = Acc, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold); Text(what, color = Dim, fontSize = 9.5.sp) } } }
             Digi.changed.intValue
             Note("Now it would say: " + Digi.fill(TextMacro(name, text)).first)
