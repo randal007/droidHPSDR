@@ -81,6 +81,7 @@ static void aim(void) {                        /* the mixers on the two tones; m
 
 static void rtty_tune(int hz) {
   (void)hz;
+  snap_ticks = 0;                   /* moved by hand: a tap's search that is still going on is over */
   bit = FS / rate;
   len = (int)lround(bit);
   aim();

@@ -274,8 +274,8 @@ fun AudioWaterfall(
                     true
                 } == true
                 if (up) { if (!strayed && currentEvent.changes.none { it.isConsumed }) tap?.invoke(hz(p)); return@awaitEachGesture }
+                if (strayed) return@awaitEachGesture
                 if (!moved) {
-                    if (strayed && !near) return@awaitEachGesture
                     val h = hold
                     if (h != null) { h(hz(p)); while (next(down.id) != null) Unit; return@awaitEachGesture }
                     if (!can) return@awaitEachGesture

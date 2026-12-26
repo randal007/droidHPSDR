@@ -165,8 +165,8 @@ internal object Ft8Tx {
     fun enable() {
         val s = state.value
         when {
-            Ft8Full.mode.value != AutoMode.OFF -> Ft8Full.stop("TX is off. Full auto waits for Enable TX")
-            s.armed -> cmd("off")
+            Ft8Full.mode.value != AutoMode.OFF -> { Ft8Full.paused(s); Ft8Full.stop("TX is off. Full auto waits for Enable TX") }
+            s.armed -> { Ft8Full.paused(s); cmd("off") }
             Ft8Full.on.value -> Ft8Full.enable()
             picked.value != null -> call()
             s.step == NONE -> say("Tap a station to answer, or CQ")
@@ -256,7 +256,7 @@ internal fun Ft8Strip(now: Long, see: Boolean, open: () -> Unit) {
                     s.armed && s.hold -> "${s.dx} is answering someone else: waiting"
                     s.armed && s.next.isEmpty() -> "waiting for ${s.dx.ifEmpty { "an answer" }}"
                     s.armed -> "next: ${neat(s.next)}"
-                    full == AutoMode.OFF && chosen -> if (s.busy) "ready: ${neat(s.next)}, then full auto. Enable TX starts it" else "full auto, ${kind.label}: Enable TX starts it"
+                    full == AutoMode.OFF && chosen -> if (Ft8Full.resumes(s)) "ready: ${neat(s.next)}, then full auto. Enable TX starts it" else "full auto, ${kind.label}: Enable TX starts it"
                     s.next.isNotEmpty() -> "ready: ${neat(s.next)}"
                     full != AutoMode.OFF -> "full auto: listening for someone to call" + Ft8Full.rules.value.continents.let { if (it.isEmpty()) "" else " · only from " + it.joinToString(", ") }
                     else -> "tap a station to answer it, or CQ"

@@ -485,7 +485,8 @@ private fun BottomRow(view: Ft8.View, see: Boolean, kinds: () -> Unit, log: () -
         val o by Ft8Tx.opts.collectAsState()
         SmallButton("Hold TX", on = Ft8Tx.placeOf(o, Ft8Full.more.collectAsState().value) == Ft8Tx.Place.HOLD) { Ft8Tx.toggleHold() }
         val contact = tx.armed && tx.busy && tx.dx.isNotEmpty()      // they send in the other half
-        SmallButton(if ((if (contact) tx.seq else o.seq) == 0) "Even" else "Odd") { if (contact) Ft8Tx.say("${tx.dx} sends in the other half: this one is yours until the contact is over") else Ft8Tx.half(1 - o.seq) }
+        val half = if ((if (contact) tx.seq else o.seq) == 0) "Even" else "Odd"
+        SmallButton(if (tx.busy && !contact) "CQ: $half" else half) { if (contact) Ft8Tx.say("${tx.dx} sends in the other half: this one is yours until the contact is over") else Ft8Tx.half(1 - o.seq) }
         if (view != Ft8.View.MAP) SmallButton("CQ only", on = Ft8.cqOnly.collectAsState().value) { Ft8.setCqOnly(!Ft8.cqOnly.value) }
         Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

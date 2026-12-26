@@ -666,12 +666,12 @@ Choose **FT8**, **FT4** or **FT2** at the top. Green lines are CQs. Red lines ar
 
 | Button | What it does |
 |---|---|
-| **Enable TX** | Allows the next message to go out, and starts full auto when **Auto** is on. Red with **TX on** while it may send; the next tap takes it off |
+| **Enable TX** | Allows the next message to go out, and starts full auto when **Auto** is on. A contact you stopped here less than three minutes ago goes on first. Red with **TX on** while it may send; the next tap takes it off |
 | **CQ** | Calls CQ |
 | **Halt** | Stops at once |
 | **Auto: Hunt** (or **CQ**, **Both**) | Full auto: a tap selects it (amber), then **Enable TX** starts it (red). The next tap on **Auto** ends it. Hold it to change the kind |
 | **Hold TX** | Your transmit frequency stays where it is. Off: it goes to the station you call |
-| **Even** / **Odd** | The half of the minute your CQ goes out in: even starts at :00 and :30, odd at :15 and :45. During a contact it shows the half you send in, which the other station decides |
+| **Even** / **Odd** | The half of the minute your CQ goes out in: even starts at :00 and :30, odd at :15 and :45. During a contact it shows the half you send in, which the other station decides. **CQ: Even**: a contact is stopped, and this is only for your next CQ |
 | **Log** | Logs the contact now |
 | **CQ only** | Shows only CQs |
 

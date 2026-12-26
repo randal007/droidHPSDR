@@ -128,6 +128,14 @@ internal object Ft8Full {
     /** Not by your tap. */
     fun ended(why: String) { if (mode.value != AutoMode.OFF) endedAt = SystemClock.elapsedRealtime(); stop(why) }
 
+    private var paused = "" to 0L
+    /** TX off, by your tap: in this contact. */
+    fun paused(s: Ft8Tx.State) { paused = s.dx to SystemClock.elapsedRealtime() }
+    /** Enable TX goes on with what the core still holds, before full auto: a free text, or the contact you stopped yourself a moment ago. Not a station it was only
+     *  calling, one that's gone or in the log, or one that wants the half you closed. */
+    fun resumes(s: Ft8Tx.State): Boolean = s.busy && !s.armed && (s.step == Ft8Tx.TEXT || s.step != Ft8Tx.CALL && s.dx == paused.first &&
+        SystemClock.elapsedRealtime() - paused.second < 180_000 && (!more.value.lock || s.seq == Ft8Tx.opts.value.seq))
+
     /** Another kind. It only starts with Enable TX; while it runs it goes on as that one. */
     fun choose(m: AutoMode) {
         if (m == AutoMode.OFF) return
@@ -158,8 +166,8 @@ internal object Ft8Full {
             if (a == null) when {
                 core.armed && core.busy -> Ft8Tx.picked.value = first
                 first != null -> { Ft8Tx.picked.value = first; Ft8Tx.call() }
-                core.busy -> { asked(core.dx); Ft8Tx.on() }
-            }
+                resumes(core) -> { asked(core.dx); Ft8Tx.on() }
+            } else Ft8Tx.picked.value = first
         }
     }
 
@@ -184,7 +192,7 @@ internal object Ft8Full {
         if (run == null) { run = Ft8Auto(AutoMode.OFF, System.currentTimeMillis(), Ft8Tx.state.value.stops); dial = Radio.freq.value }
     }
 
-    fun logged(call: String) { if (call == finish) finish = ""; run?.logged(call, System.currentTimeMillis()) }
+    fun logged(call: String) { if (call == finish) finish = ""; if (call == paused.first) paused = "" to 0L; run?.logged(call, System.currentTimeMillis()) }
     fun asked(call: String) { run?.asked(call, System.currentTimeMillis()) }
     fun dropped(call: String) { run?.leaveAlone(call, System.currentTimeMillis()) }
 

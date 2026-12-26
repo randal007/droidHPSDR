@@ -139,6 +139,8 @@ internal class TextMode(val kind: TextKind) {
         if (kind == TextKind.PSK) { movedAt = android.os.SystemClock.elapsedRealtime(); opts.value = opts.value.copy(hz = hz); cmd("hz", hz, "snap") } else { set(opts.value.copy(hz = hz)); if (kind == TextKind.RTTY || (kind == TextKind.HELL && HellKinds.of(opts.value.hell.kind).group != HellKinds.MORE)) snap() }
     }
     private var movedAt = 0L
+        set(v) { field = v; if (v != 0L) told = false }
+    private var told = false                       // the core has said where it is since then
     /** The bar dragged there: exactly there, no looking for a signal. */
     fun place(hz: Int) { if (state.tx != 0) Digi.say("Stop sending first") else set(opts.value.copy(hz = hz)) }
     fun resync() { if (state.tx != 0) Digi.say("Stop sending first") else cmd("resync") }
@@ -181,17 +183,18 @@ internal class TextMode(val kind: TextKind) {
             when (f[0]) {
                 "r" -> { val t = plain(f.getOrElse(1) { "" }); add(t, false); Digi.received(t) }
                 "o" -> { val t = signs.out(plain(f.getOrElse(1) { "" })); add(t, true); Digi.sent(t) }
-                "q" -> { if (f.getOrNull(1) == "snap" && n(2) > 0) { movedAt = 0; state = state.copy(hz = n(2)) }; Digi.say(when (f.getOrNull(1)) { "full" -> "Not sent: too much is waiting already"; "snap" -> "On the station at ${n(2)} Hz"; "nosnap" -> "No station found near here"; else -> continue }) }
+                "q" -> { if (f.getOrNull(1) == "snap" && n(2) > 0) { movedAt = 0; told = true; state = state.copy(hz = n(2)) }; Digi.say(when (f.getOrNull(1)) { "full" -> "Not sent: too much is waiting already"; "snap" -> "On the station at ${n(2)} Hz"; "nosnap" -> "No station found near here"; else -> continue }) }
                 "e" -> { endLine(); Digi.ended(n(1)) }
                 "m", "b", "p", "a", "t", "k", "l" -> if (kind == TextKind.HELL && paper.take(f)) version.intValue++
                 "s" -> {
                     state = State(n(1), n(2), n(3), n(4) == 1, n(5), n(6), f.getOrNull(7)?.toDoubleOrNull() ?: 0.0, n(8), n(9) == 1)
+                    told = true
                 }
             }
         }
         // the core moves it too: onto a signal, and after one that drifts
         // (just moved here: its next lines still tell the old place, and the bar would jump back and forth)
-        if (state.hz > 0 && state.hz != opts.value.hz && android.os.SystemClock.elapsedRealtime() - movedAt > 1200) opts.value = opts.value.copy(hz = state.hz)
+        if (told && state.hz > 0 && state.hz != opts.value.hz && android.os.SystemClock.elapsedRealtime() - movedAt > 1200) opts.value = opts.value.copy(hz = state.hz)
     }
     private fun plain(t: String): String {
         val b = StringBuilder()

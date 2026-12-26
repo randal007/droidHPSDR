@@ -276,7 +276,7 @@ static void hell_line(const float *l, int n, float hz0, float df) {
 static void say_kind(void) { app_say("m\t%s\t%d\t%.3f\t%d", k->id, hell_two(k), k->wide, hell_picture(k)); }
 static void hell_open(void) { col = phase = 0; dn = 0; breaking = 1; dsent = 0; lines = snap = 0; deaf = 0; say_kind(); start(); }
 static void hell_close(void) { dn = 0; }
-static void hell_tune(int hz) { (void)hz; lines = 0; breaking = 1; start(); }
+static void hell_tune(int hz) { (void)hz; lines = snap = 0; breaking = 1; start(); }
 static void hell_audio(const float *x, int n) { hell_rx(x, n, column); }
 static int hell_width(void) { return k->width; }
 static void hell_state(int *quality, int *lock, float *error) { (void)error; *quality = sure; *lock = reads ? sure >= 60 && heard > 0.03f : -1; }
