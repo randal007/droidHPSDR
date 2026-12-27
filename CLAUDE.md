@@ -419,6 +419,9 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
   A recording snapshots and restores deskHPSDR's VFO/filter/per-mode state:
   nothing from the demo may reach the radio's props. Don't launch it while Randal is using
   the phone: it restarts the app on his screen.
+- **`adb shell input tap` isn't a finger**: it has no movement, a finger always has a little. A page whose content sat inside a Box that consumes every touch worked in the lab and was dead on the S26 (2026-12-27). Try a new page also with
+  `input swipe x y x+3 y+3 120`, and type with the keyboard's own keys (`input text` goes round the keyboard). The touch-blocking Box is an empty one behind the content, never round it.
+- **Before a picture of Randal's phone** see what's in front (`dumpsys activity activities | grep topResumed`): only our app, and only when it stays in front.
 - Screenshots: `adb exec-out screencap -p`; screen video:
   `adb shell screenrecord --time-limit 40 /sdcard/Download/x.mp4`.
   Randal on Remote Control: send pictures with SendUserFile as JPEG.
