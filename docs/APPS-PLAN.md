@@ -19,6 +19,31 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
+## Winlink (2026-12-26): the pages are picked, the modems are being measured, nothing built
+
+Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then" (before the measurements below).
+**Pages picked:** WL1 for the mail (folders, list, message), **WL22 for the link**: two stations, you at the left in orange, the other at the right in
+blue, the waterfall between them with every signal named beside it (DATA, ACK ...), the message's progress under it. `tools/mockups/layouts33.js` (WL1),
+`layouts34.js` (WL22), `winlink-pictures.sh`. He wants all the readings VerityRF's own page has: PTT / BUSY / CONNECTED / TX / RX, the seven signal
+lights, S/N (now, lowest, average, highest, a curve), the speed level each way, bytes sent, received, waiting and a second, spectrum, waterfall, noise
+floor, input level, constellation, events; and ours: W, SWR, ALC, drive. A message comes packed: only its title and size are known until it's all there.
+**Pat** (MIT, Go): `/api/connect`, `/api/disconnect`, `/api/mailbox/...`, `/api/rmslist`, `/api/status`, `/ws` for what goes on; it talks to the modem over VARA's ports.
+
+**The modems against VARA HF 4.9.0**, 230 links of 150 s over a simulated channel on the PC, nothing on the air; every byte that came was right. 2300 Hz, the 16
+hard ones for each pair (noise of 3 and -4 dB in 3 kHz, good, moderate and poor fading): links that held and carried data, average bits a second:
+
+| | with itself | calling VARA | called by VARA |
+|---|---|---|---|
+| VARA | 16 of 16, 323 | | |
+| VerityRF 0.1.28 | **9 of 16**, 266 | **6 of 16**, 127 | 12 of 16, 181 |
+| Skipwave 1.5.0 | 16 of 16, 412 | 16 of 16, 366 | 16 of 16, 313 |
+| xara-streisand 0.2.0 | 16 of 16, 434 | 16 of 16, 379 | 16 of 16, 331 |
+
+On a clean path all four are alike (4 600 to 5 300 bits a second). **VerityRF's row isn't fair:** these ran six at a time, and three of its failed calls to VARA
+held when run alone (587, 207 and 118 bits a second); being measured again two at a time. Its -4 dB failure was the same alone.
+Skipwave's web port gives nearly all WL22 shows (S/N, level, constellation, input level, passband, buffer); the names of the signals (ACK, NACK ...) not checked.
+**Open, Randal's to decide:** which modem after this; adding it and Pat (new dependencies: Rust, Go); VARA's paid speeds in a public app.
+
 ## Hellschreiber (2026-12-26): built, his pick HE1 (like the PSK31 page)
 
 Randal: "make a digital app for hell ... do a ton of research ... all the features that you need to the UI", and: about six pictures first, as for
