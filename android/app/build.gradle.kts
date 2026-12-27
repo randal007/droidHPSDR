@@ -68,7 +68,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
+    // Winlink's mail part (Pat) is a program, not a library: unpacked on the phone, so that it can be run (native/apps/winlink/wl_mail.c)
+    packaging { jniLibs { useLegacyPackaging = true } }
+    sourceSets["main"].jniLibs.directories.add("../../build-android/winlink/jni")
 }
+// Go looks each time whether anything changed (tools/winlink/build.sh)
+val winlinkMail = tasks.register<Exec>("winlinkMail") { commandLine("../../tools/winlink/build.sh", "mail-android") }
+tasks.named("preBuild") { dependsOn(winlinkMail) }
 
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2026.11.01")

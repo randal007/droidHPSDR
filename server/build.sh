@@ -20,4 +20,6 @@ gcc ${CF/ -w / } -Wall -Wextra -c android/native/app/remote_sound.c -o "$OUT/ser
 # p1_wrap.c: stop our side without sending the radio a stop (when another program took it)
 gcc -o "$OUT/droidhpsdr-server" "$OUT"/o/*.o "$OUT/server-main.o" "$OUT/server-p1_wrap.o" "$OUT/server-link.o" "$OUT/server-rows.o" "$OUT/server-audio_net.o" "$OUT/server-mic_net.o" "$OUT/server-web.o" "$OUT/server-computer.o" "$OUT/server-tray.o" "$OUT/server-logcap.o" "$OUT/server-ps_frame.o" "$OUT/server-remote_sound.o" "${LIBS[@]}" -lz -lopus -lcrypto -lsystemd ${LDFLAGS:-} \
   -Wl,--wrap=sendto
+tools/winlink/build.sh mail   # Winlink's mail part, a program of its own: beside the server (Go: nothing to do when nothing changed)
+cp -u build-android/winlink/droidhpsdr-mail "$OUT/"
 echo "built $OUT/droidhpsdr-server"

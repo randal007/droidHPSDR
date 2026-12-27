@@ -1,6 +1,6 @@
 #!/bin/bash
 # Put droidhpsdr-server on this computer for everyday use (remote section 8c), for this user only (no root):
-#   ~/.local/bin/droidhpsdr-server, ~/.local/bin/droidhpsdr-server-open (the icon's script)
+#   ~/.local/bin/droidhpsdr-server, ~/.local/bin/droidhpsdr-server-open (the icon's script), ~/.local/bin/droidhpsdr-mail (Winlink's mail part)
 #   ~/.config/systemd/user/droidhpsdr-server.service   (started by the icon; "Start by itself" on the page enables it)
 #   ~/.local/share/applications/droidhpsdr-server.desktop, the icon
 # Run again after each build to update the program (the service is restarted if it runs; a phone connected is let go).
@@ -15,7 +15,7 @@ apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
 if [ "$1" = --remove ]; then
   systemctl --user disable --now droidhpsdr-server.service 2>/dev/null || true
-  rm -f "$bin/droidhpsdr-server" "$bin/droidhpsdr-server-open" "$units/droidhpsdr-server.service" \
+  rm -f "$bin/droidhpsdr-server" "$bin/droidhpsdr-server-open" "$bin/droidhpsdr-mail" "$units/droidhpsdr-server.service" \
         "$units/default.target.wants/droidhpsdr-server.service" "$apps/droidhpsdr-server.desktop" "$icons/droidhpsdr-server.svg"
   systemctl --user daemon-reload 2>/dev/null || true
   echo "removed (settings and key kept in ~/.config/droidhpsdr-server and ~/.local/share/droidhpsdr-server)"
@@ -35,6 +35,8 @@ else
 fi
 mkdir -p "$bin" "$units" "$apps" "$icons"
 install -m 755 "$built" "$bin/droidhpsdr-server.new" && mv -f "$bin/droidhpsdr-server.new" "$bin/droidhpsdr-server"
+mail=$(dirname "$built")/droidhpsdr-mail   # Winlink's
+[ ! -f "$mail" ] || { install -m 755 "$mail" "$bin/droidhpsdr-mail.new" && mv -f "$bin/droidhpsdr-mail.new" "$bin/droidhpsdr-mail"; }
 install -m 755 droidhpsdr-server-open "$bin/droidhpsdr-server-open"
 install -m 644 icon.svg "$icons/droidhpsdr-server.svg"
 cat > "$units/droidhpsdr-server.service" <<UNIT

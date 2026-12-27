@@ -404,7 +404,7 @@ worked out when we get there; only that idea is decided.
 
 Ideas, not decided:
 
-- Whether Pat can also run on the phone (Direct): not tried.
+- Whether Pat can also run on the phone (Direct): built in (2026-12-27), runs on the virtual phone's Android, not tried on the S26.
 
 Open questions:
 

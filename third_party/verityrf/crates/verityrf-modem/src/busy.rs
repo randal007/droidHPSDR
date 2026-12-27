@@ -79,12 +79,14 @@ pub struct SpectralBusy {
     shape: Vec<f64>,
     shaped: usize,
     curve: Vec<f64>,
+    /// droidHPSDR: hits in a row by the curve alone, not by a flat floor.
+    doubt: usize,
 }
 
 impl SpectralBusy {
     pub fn new(bw: u32) -> SpectralBusy {
         SpectralBusy { bw, fft: FftPlanner::new().plan_fft_forward(BLOCK), pos: None, hold: 0, on: false,
-                       shape: Vec::new(), shaped: 0, curve: Vec::new() }
+                       shape: Vec::new(), shaped: 0, curve: Vec::new(), doubt: 0 }
     }
 
     /// The mode whose passband is looked at from now on (its noise shape learnt again).
@@ -107,6 +109,17 @@ impl SpectralBusy {
             p.clone()
         };
         let r = ratio_of(rel, self.bw);
+        // droidHPSDR: a data signal fills the passband evenly, so its blocks are no hits and are learnt as the noise's
+        // shape (the other station's, through a whole link); the noise after it is then a hit for ever, and hits aren't
+        // learnt. So when only the curve says so for this long, it is forgotten and learnt again.
+        self.doubt = if r > RATIO && ratio_of(p.clone(), self.bw) <= RATIO { self.doubt + 1 } else { 0 };
+        if self.doubt >= SHAPE_BLOCKS {
+            self.doubt = 0;
+            self.shape.clear();
+            self.curve.clear();
+            self.shaped = 0;
+            return false;
+        }
         if r > 0.0 && r <= RATIO {
             if self.shape.len() != p.len() {
                 self.shape = p;

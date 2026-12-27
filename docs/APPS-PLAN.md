@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## Winlink (2026-12-26): VerityRF and Pat; the modem works in our core, Pat and the pages come next
+## Winlink (2026-12-27): VerityRF and Pat, both work without a screen; the pages WL1 and WL22 come next
 
 Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then", and after the measurements: "Lets use verityRF". **Decided: VerityRF and Pat.**
 **Pages picked:** WL1 for the mail (folders, list, message), **WL22 for the link**: two stations, you at the left in orange, the other at the right in
@@ -27,7 +27,7 @@ blue, the waterfall between them with every signal named beside it (DATA, ACK ..
 `layouts34.js` (WL22), `winlink-pictures.sh`. Randal wants all the readings VerityRF's own page has: PTT / BUSY / CONNECTED / TX / RX, the seven signal
 lights, S/N (now, lowest, average, highest, a curve), the speed level each way, bytes sent, received, waiting and a second, spectrum, waterfall, noise
 floor, input level, constellation, events; and ours: W, SWR, ALC, drive. A message comes packed: only its title and size are known until it's all there.
-**Pat** (MIT, Go): `/api/connect`, `/api/disconnect`, `/api/mailbox/...`, `/api/rmslist`, `/api/status`, `/ws` for what goes on; it talks to the modem over VARA's ports.
+**Pat** (MIT, Go, v1.1.0) is used as a library in a program of our own, `apps/winlink/mail/main.go`: no web page, no open port; it talks to the modem over VARA's ports.
 
 **The modem in our core (2026-12-26), built, not installed:** `third_party/verityrf` (Rust, GPL 3), our bridge to C `apps/winlink/bridge`, `wl_radio.c` (the radio's side;
 its header says why it doesn't go the other apps' way) and `wl_app.c` (the app's commands: `may`, `width`, `abort`). Programs find it on VARA's ports, 8410 and 8411, on
@@ -50,9 +50,31 @@ Our answer starts 0.25 s after the other's last sound (0.1 to 0.12 s is VerityRF
 | 10 dB, poor fading | 2 of 4 linked, 419, 482 | 540 to 730 | 98 to 374 | 462 to 635 |
 | 4 dB, moderate fading | 1 of 3 linked, no data | 201 to 386 | 172 to 217 | 188 to 262 |
 
-- **Open:** links with real VARA again with these two changes (only heard differently, so no harm expected); very weak signals (-4 dB); on the air: `OUT_LATE` in wl_radio.c (0.15 s
-  to the air) is measured with the simulated radio only.
-- **Next:** Pat beside it (server first), a message station to station with nothing on the air, then WL1 and WL22. For the server's download (`server/package.sh`): Rust in its container.
+
+**The mail part (2026-12-27), built, not installed.** A program beside the core (`droidhpsdr-mail` by the server, `libdroidmail.so` in the app; 16 MB): if it falls over, the link ends, not the radio.
+`wl_mail.c` starts it with the first `mail` command and passes JSON lines both ways (all of them at the top of main.go; in pieces, because a phone's line is 8000 characters at most). **The mail lives on the phone:**
+the program only holds what waits to go out and what has come in, until the phone says "got"; the phone gives the messages their numbers, so saying a thing twice does no harm, and a phone that comes back finds its link still going.
+The Winlink password is only in memory, never in a file or a log.
+- **With real VARA 4.9.0 (both ends with our Pat, simulated path, nothing on the air), 10 kB there and 5 kB back, all intact.** One run each:
+
+| Path | Who calls | There after | Back after | Ended |
+|---|---|---|---|---|
+| 20 dB, steady | we | 62 s | 95 s | well, 110 s |
+| 20 dB, steady | VARA | 61 s | 96 s | well, 110 s |
+| 20 dB, steady, Pat's own way of filling the modem | we | 133 s | 202 s | well, 216 s |
+| 10 dB, moderate fading | we | 175 s | 261 s | well, 285 s |
+| 10 dB, poor fading | VARA | 150 s | 763 s | both messages there, the goodbye lost, 832 s |
+| 3 dB, steady, 5 kB there | we | 114 s | 202 s | well, 221 s |
+| 3 dB, steady, 5 kB there | VARA | 148 s | 216 s | well, 230 s |
+
+- **VARA as a Winlink station takes an answer up to 0.53 s after its own last sound, and not at 0.8 s** (nothing tried between). Ours starts at about 0.27 s in this test. With P2P SESSION it waits 0.55 s longer. So a delay on the way to the air matters here.
+- **Two things changed in what we took over:** Pat filled the modem so sparsely that most turns went out half empty (`third_party/pat-vara/README.md`), and VerityRF could say BUSY for ever after a link with a strong signal, so Pat never
+  called again (`third_party/verityrf/README.md`; 40 dB: 3 of 3 links before, 0 of 3 after). Not reported to their makers yet: ask Randal first.
+- **Tests:** host test `wlmail` (27: password in no file, wrong numbers refused, mail both ways over two simulated radios, both sides calling). The bench with real VARA is outside the repository (it holds a VARA licence).
+- **On Android:** the source, built for the virtual phone's own processor, runs there. The phone's own build can't: the virtual phone crashes on any Go program for ARM, even one of three lines. **First to look at on the S26: does the app start it?**
+- **Open:** the password goes from the phone to the server over the link, which is signed but not encrypted (Tailscale is); very weak signals (-4 dB); on the air: `OUT_LATE` in wl_radio.c (0.15 s
+  to the air) is measured with the simulated radio only; what happens when the phone drops out in the middle of a link; Rust and Go in `server/package.sh`'s container, and the licences of Pat and its parts in About.
+- **Next:** WL1 and WL22.
 - **Randal's to decide before a public release:** VARA's paid speeds (VerityRF always says it's registered).
 
 **The modems against VARA HF 4.9.0**, before that: 230 links of 150 s over a simulated channel on the PC, nothing on the air; every byte that came was right. 2300 Hz, the 16

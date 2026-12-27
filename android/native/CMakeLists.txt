@@ -147,6 +147,7 @@ add_library(droidhpsdr SHARED
   apps/text/text_app.c           # PSK31, RTTY, Olivia and Hellschreiber: what they share
   apps/text/psk_mode.c apps/text/rtty_mode.c apps/text/olivia_mode.c apps/text/olivia_level.c apps/text/olivia_sync.c
   apps/winlink/wl_app.c apps/winlink/wl_radio.c   # Winlink: its commands; its modem (apps/winlink/bridge, third_party/verityrf) and the radio
+  apps/winlink/wl_mail.c         #     its mail: Pat, a program of its own (apps/winlink/mail; build.gradle.kts builds it)
   apps/text/hell_mode.c apps/text/hell_kinds.c apps/text/hell_rx.c apps/text/hell_read.c apps/text/hell_tx.c
   ${OXTEXT}                      # third_party/openx6100-text, untouched
   apps/jtty/jtty_app.c apps/jtty/jtty_hear.c   # JTTY: its commands and the sound sent; what the receiver lacked
