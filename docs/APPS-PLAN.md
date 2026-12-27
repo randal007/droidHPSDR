@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; reviewed twice, not installed
+## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; reviewed twice, installed 2026-12-27
 
 Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then", and after the measurements: "Lets use verityRF". **Decided: VerityRF and Pat.**
 **Pages picked:** WL1 for the mail (folders, list, message), **WL22 for the link**: two stations, you at the left in orange, the other at the right in

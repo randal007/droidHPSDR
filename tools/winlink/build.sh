@@ -12,7 +12,7 @@ case "$1" in mail*)
   if [ "$1" = mail ]; then CGO_ENABLED=0 nice go build -trimpath -ldflags "-s -w" -o "$out/droidhpsdr-mail" .
   else   # with C: Android's own way to look up names. The name: only lib*.so is put on the phone where it may be run
     mkdir -p "$out/jni/arm64-v8a"
-    GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC=$ndk/aarch64-linux-android31-clang nice go build -trimpath -ldflags "-s -w" -o "$out/jni/arm64-v8a/libdroidmail.so" .
+    GOOS=android GOARCH=arm64 CGO_ENABLED=1 CC=$ndk/aarch64-linux-android31-clang nice go build -trimpath -ldflags "-s -w -extldflags=-Wl,-z,max-page-size=16384" -o "$out/jni/arm64-v8a/libdroidmail.so" .
   fi; exit;;
 esac
 cd "$root/android/native/apps/winlink/bridge"
