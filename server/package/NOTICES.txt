@@ -32,7 +32,8 @@ Digital modes
   RADE's callsign      freedv-backend, Mooneer Salem. BSD-2-Clause (freedv-text.txt)
   CW networks          DeepCW by e04, MIT (deepcw-engine.txt). https://github.com/e04/deepcw-engine
                        Modern CW Decoder by SP9EPS, Apache-2.0 (modern-cw-decoder.txt). https://github.com/SP9EPS/modern-cw-decoder
-  Winlink              the modem: VerityRF, GPL-3.0-or-later (verityrf-GPL-3.txt; the Rust libraries in it: winlink-modem-parts.txt).
+  Winlink              the modem: VerityRF, GPL-3.0-or-later (verityrf-GPL-3.txt; the Rust libraries in it: winlink-modem-parts.txt,
+                       Rust's own: rust-library.html).
                        https://verityrf.com. The mail (droidhpsdr-mail): Pat by Martin Hebnes Pedersen LA5NTA, MIT,
                        https://getpat.io, its VARA part by Jeremy Bush, MIT (pat-vara.txt), from https://github.com/n8jja/Pat-Vara,
                        and the Go modules and library in it (winlink-mail-parts.txt)

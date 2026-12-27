@@ -369,7 +369,7 @@ internal object Winlink {
             }
             "sent" -> {
                 val x = mails.firstOrNull { it.mid == m.s("mid") }
-                if (x != null && x.box == WlBox.OUT) { event('✓', "Sent ${x.subject.ifEmpty { "a message" }}"); keep(x.copy(box = WlBox.SENT, trouble = "", date = System.currentTimeMillis() / 1000)) { tell("do" to "got", "mid" to x.mid) } }
+                if (x != null && (x.box == WlBox.OUT || x.mid in unsaved)) { if (x.box == WlBox.OUT) event('✓', "Sent ${x.subject.ifEmpty { "a message" }}"); keep(x.copy(box = WlBox.SENT, trouble = "", date = System.currentTimeMillis() / 1000)) { tell("do" to "got", "mid" to x.mid) } }
                 else tell("do" to "got", "mid" to m.s("mid"))
             }
             "out" -> if (loaded && !synced) {      // after a start: what it hasn't got, and what isn't to go any more
@@ -454,7 +454,7 @@ internal object Winlink {
             if (!isOpen || busy) return@ready
             fun there() = s.dial <= 0 || abs(Radio.freq.value - s.dial) <= 5
             if (!there()) Radio.tune(s.dial.toDouble(), exact = true)
-            if (!there()) { say(if (Radio.status.value.locked) "The dial is locked: it can't go to ${s.call}'s frequency" else "The radio can't go to ${s.call}'s frequency"); return@ready }
+            if (!there()) { say(if (Radio.status.value.locked) "The dial is locked: unlock it first" else "The radio can't go there"); return@ready }
             called = s to p2p
             fresh(s.call, true, p2p)
             calling = true

@@ -219,3 +219,10 @@ If it bites: skip a wide signal only when the group's stations were heard betwee
 - A log that can't be written while an app is open: the warning is drawn under the app's screen and gone after 8 s (Log itself shows it).
 - Back (the edge swipe) still closes the contact box with what was typed; a tap beside it no longer does.
 - AmpView in Remote: a dot whose x is nearly 0 (below 1/65534 of the largest) lands in the corner; it is at the graph's bottom edge anyway.
+
+## 32. Winlink (review, round 2, 2026-12-27)
+
+- A station that called us and faded out: the link's list and the log say "Done" and then "the link was lost" (Pat tells why after the end).
+- Call, Disconnect and call another station, all within 0.6 s: the first call's timer can refuse the second ("Not called: the dial moved"),
+  or send it before the radio has settled. A call's number, looked at in the timer, would mend it (`Winlink.kt`, `call`).
+- A VerityRF CQ heard while idle leaves its S/N and speed: the next link shows them until its first real frame (`bridge/src/lib.rs`, `fresh`).

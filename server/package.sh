@@ -39,11 +39,13 @@ if [ "$1" != --inside ]; then
   model=$(git -C "$src/rnnoise" show "$RNNOISE_COMMIT:model_version")   # its sha256 is its name (checked by autogen.sh)
   tarball "rnnoise/rnnoise_data-$model.tar.gz" "https://media.xiph.org/rnnoise/models/rnnoise_data-$model.tar.gz"
   commit=$(git rev-parse --short=8 HEAD)   # "+": the server's sources have changed since
-  [ -z "$(git status --porcelain -- server src android/native third_party wdsp-2.20 tools/host-test)" ] || commit=$commit+
+  [ -z "$(git status --porcelain -- server src android/native third_party wdsp-2.20 tools/host-test tools/winlink)" ] || commit=$commit+
   # Winlink's two parts: this PC's Rust and Go and the sources they fetched, read-only (both run on an older glibc than ours)
   rust=$(RUSTUP_TOOLCHAIN=stable rustc --print sysroot) go=$(go env GOROOT) mods=$(go env GOMODCACHE)
   RUSTUP_TOOLCHAIN=stable cargo fetch -q --locked --manifest-path android/native/apps/winlink/bridge/Cargo.toml
   (cd android/native/apps/winlink/mail && go mod download)
+  for l in "$go/LICENSE" /usr/share/licenses/go/LICENSE /usr/share/doc/golang*/copyright; do [ ! -f "$l" ] || { cp "$l" "$src/go-LICENSE"; break; }; done
+  [ -s "$src/go-LICENSE" ] || { echo "Go's own licence isn't on this PC" >&2; exit 1; }
   export FFTW_VERSION OPUS_VERSION LWS_COMMIT RADE_COMMIT RNNOISE_COMMIT SPECBLEACH_COMMIT
   podman build -q -t droidhpsdr-build - <<'IMAGE' >/dev/null
 FROM docker.io/library/ubuntu:22.04
@@ -163,7 +165,8 @@ lic third_party/pat-vara/LICENSE pat-vara
     printf '\n==== %s %s (%s)\n\n' "$1" "$2" "$l"; cat "$d"/LICENSE* "$d"/COPYING* "$d"/license* 2>/dev/null || true; done; } > "$P/licenses/winlink-modem-parts.txt"
 { cd /build/android/native/apps/winlink/mail
   go list -deps -f '{{with .Module}}{{if .Dir}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' . | sort -u | while IFS='|' read -r m d; do
-    case $d in /gomods/*) printf '\n==== %s\n\n' "$m"; cat "$d"/LICENSE* "$d"/COPYING* "$d"/License* 2>/dev/null || true ;; esac; done; cat /go/LICENSE 2>/dev/null || true; } > "$P/licenses/winlink-mail-parts.txt"
+    case $d in /gomods/*) printf '\n==== %s\n\n' "$m"; cat "$d"/LICENSE* "$d"/COPYING* "$d"/License* 2>/dev/null || true ;; esac; done; printf '\n==== Go itself\n\n'; cat "$S/go-LICENSE"; } > "$P/licenses/winlink-mail-parts.txt"
+install -m 644 /rust/share/doc/rust/COPYRIGHT-library.html "$P/licenses/rust-library.html"
 cd /build
 grep -c ==== "$P"/licenses/winlink-*-parts.txt
 tar -C /package --owner=0 --group=0 --numeric-owner --sort=name -czf "/out/$NAME.tar.gz" "$NAME"

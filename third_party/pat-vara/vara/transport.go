@@ -55,6 +55,10 @@ func (m *Modem) DialURLContext(ctx context.Context, url *transport.URL) (net.Con
 		}
 	}
 
+	if ctx.Err() != nil { // droidHPSDR: stopped already: nobody is asked about a busy channel
+		return nil, ctx.Err()
+	}
+
 	// Handle busy channel with BusyFunc if provided.
 	if m.busyFunc != nil {
 		if abort := m.waitIfBusy(ctx, m.busyFunc); abort {

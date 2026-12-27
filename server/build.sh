@@ -11,7 +11,7 @@ tools/host-test/build.sh
 # --version's commit; "+" when what the server is made of has changed since (COMMIT= where there's no git)
 if [ -z "$COMMIT" ]; then
   COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo unknown)
-  [ -z "$(git status --porcelain -- server src android/native third_party wdsp-2.20 tools/host-test 2>/dev/null)" ] || COMMIT=$COMMIT+
+  [ -z "$(git status --porcelain -- server src android/native third_party wdsp-2.20 tools/host-test tools/winlink 2>/dev/null)" ] || COMMIT=$COMMIT+
 fi
 CF="$CF -DSERVER_COMMIT=\"$COMMIT\""
 for f in main p1_wrap link rows audio_net mic_net web computer tray logcap ps_frame; do gcc ${CF/ -w / } -Wall -Wextra -Wno-unused-parameter -c server/$f.c -o "$OUT/server-$f.o"; done

@@ -126,13 +126,24 @@ type hub struct {
 	auto atomic.Bool // a link station to station: no Winlink account is needed
 	used atomic.Bool
 	halt atomic.Bool  // "stop" came: also when Pat is still asking about the account, before it calls
-	open atomic.Value // the question that waits for an answer, its ID
+	open atomic.Pointer[app.Prompt] // the question that waits for an answer
+}
+
+// the answer that lets nothing go on
+func no(p *app.Prompt) string {
+	if p.Kind == types.PromptKindBusyChannel {
+		return "abort" // anything else is "call anyway"
+	}
+	return ""
 }
 
 func (h *hub) stop(now bool) {
 	h.halt.Store(true)
-	if id, _ := h.open.Load().(string); id != "" && linking.Load() {
-		h.a.PromptHub().Respond(id, "", nil)
+	if p := h.open.Load(); p != nil && linking.Load() {
+		h.a.PromptHub().Respond(p.ID, no(p), nil)
+	}
+	if now && h.a.GetStatus().Dialing { // Pat's hard way leaves a call that hasn't begun alone
+		h.a.AbortActiveConnection(false)
 	}
 	h.a.AbortActiveConnection(now)
 }
@@ -166,9 +177,14 @@ func (h *hub) Prompt(p app.Prompt) {
 		p.Respond(h.pass, nil)
 		return
 	}
-	h.open.Store(p.ID)
+	h.open.Store(&p)
+	if h.halt.Load() && linking.Load() { // stopped already: nobody is asked any more
+		h.open.CompareAndSwap(&p, nil)
+		p.Respond(no(&p), nil)
+		return
+	}
 	say("ask", fields{"id": p.ID, "kind": p.Kind, "text": p.Message, "options": p.Options})
-	go func() { <-p.Done(); h.open.CompareAndSwap(p.ID, ""); say("asked", fields{"id": p.ID}) }()
+	go func() { <-p.Done(); h.open.CompareAndSwap(&p, nil); say("asked", fields{"id": p.ID}) }()
 }
 func (h *hub) NumClients() int       { return 0 }
 func (h *hub) ClientAddrs() []string { return []string{} }
@@ -438,7 +454,9 @@ func run(first order, in <-chan order) *order {
 					a.Unlisten(app.MethodVaraHF)
 				}
 			case "answer":
-				a.PromptHub().Respond(o.ID, o.Value, nil)
+				if p := h.open.Load(); p != nil && p.ID == o.ID { // a late one would be taken for the next question's
+					a.PromptHub().Respond(o.ID, o.Value, nil)
+				}
 			case "stations":
 				go stations(ctx, a, o.Fresh)
 			case "state":

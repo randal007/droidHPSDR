@@ -6,9 +6,10 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-27, not installed, not reviewed:* **Winlink has its pages: WL1 (the mail) and WL22 (the link).** Looked at on the virtual phone with a simulated station: mail and pictures both ways, being called, no answer,
+*2026-12-27, reviewed twice, not installed:* **Winlink has its pages: WL1 (the mail) and WL22 (the link).** Looked at on the virtual phone with a simulated station: mail and pictures both ways, being called, no answer,
 Disconnect, Abort, the server restarted in the middle, the mail part killed. VerityRF in our core (4723e3ba) and Pat beside it: messages with attachments both ways with real VARA, on the PC, nothing on the air; 10 kB there and 5 kB
-back in under two minutes on a good path. Two flaws in what we took over were found and fixed. APPS-PLAN.md "Winlink". Next: the review (starts after ae865d41), then the phone: whether the app starts the mail part is only known there.
+back in under two minutes on a good path. Two flaws in what we took over were found and fixed. APPS-PLAN.md "Winlink". Reviewed twice (ae865d41..e4f985f4: 10 findings, all fixed; ..9930bb70: 9, the five that matter fixed, one label too, three small ones in REVIEW-TODO.md 32); link version 20, so the app and the server go
+together. The server's package has the mail part and its licences. **The next review starts after 9930bb70** (round 3 only if Randal wants it). Next: the phone (whether the app starts the mail part is only known there), then a real gateway with Randal at the radio.
 Host tests: all pass but one that comes and goes, `ps` "no data" (the simulator doesn't always send again after being frozen; 3 of 5 passed).
 
 *2026-12-26, midday:* **FT8 and the bars on the waterfall** (Randal: "The full auto button overrides the TX enable button ... it has to wait for the TX enable button before it starts"; "the blue bar, it doesn't work properly"; "the TX bar should follow the contact"; TX hold

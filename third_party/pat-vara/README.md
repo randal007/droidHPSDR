@@ -7,5 +7,5 @@
      every now and then nothing went into the modem until all before it had been sent and answered: most turns went out nearly empty.
      Now 1 to 8 kB, after what the modem takes at a time.
   2. 4 minutes without progress before it gives up, it was 1: the modem ends a link itself when it's lost.
-  3. A call that was stopped before it began isn't made: it sent CONNECT and only then DISCONNECT.
+  3. A call that was stopped before it began isn't made, and nobody is asked about a busy channel for it: it sent CONNECT and only then DISCONNECT.
 - **To update:** copy again, make the three changes, run host test `wlmail` (it says how long the message took).

@@ -63,6 +63,9 @@ try:
     O.clear(); us('connect',to='K1ABC',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),30); ck('a link before we may send: nothing goes out, and it ends',r and not r['ok'] and not overs() and E,(r,overs(),E)); w(2)
     # --- stopped at once, before Pat has begun to call; a call it can't call
     O.clear(); E.clear(); cmd('ac 0 0 wl may|1'); w(.3); us('connect',to='K1ABC',bw=2300,p2p=True); us('stop',now=True); r=until(lambda: said(O,'ended'),30); w(5); ck('stopped straight after the call: nothing goes out',r and not r['ok'] and not overs(),(r,overs()))
+    O.clear(); us('connect',to='K1ABC',bw=2300,p2p=False); us('stop',now=True); r=until(lambda: said(O,'ended'),40); ck("the same to a gateway without internet: it ends, and asks nothing",r and not r['ok'] and not said(O,'ask') and not overs(),(r,said(O,'ask'),overs()))
+    O.clear(); us('connect',to='K1ABC',bw=2300,p2p=False); q=until(lambda: said(O,'ask'),40); us('stop',now=False); r=until(lambda: said(O,'ended'),10); us('answer',id=(q or {}).get('id',''),value='confirmed'); w(3)
+    ck("stopped while it asks: it ends, and a late answer does nothing",q and r and not r['ok'] and not overs(),(q,r,overs()))
     O.clear(); us('connect',to='W1AW/VE7',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),30); ck("a call with a / isn't cut in two: refused",r and not r['ok'] and not overs(),(r,overs())); cmd('ac 0 0 wl may|0'); w(1)
     # --- the link
     O.clear(); E.clear(); cmd('ac 0 0 wl may|1'); w(.3); t=time.time(); us('connect',to='K1ABC',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),200); t=time.time()-t
