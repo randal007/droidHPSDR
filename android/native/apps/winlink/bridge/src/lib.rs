@@ -6,7 +6,7 @@
 use std::ffi::{c_char, c_int, c_void};
 use std::collections::VecDeque;
 use std::fmt::Write;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use verityrf_audio::output::{OutputShared, CHUNK};
@@ -83,6 +83,8 @@ struct View {
     sent: AtomicU64,
     got: AtomicU64,
     since: Mutex<Option<f64>>,
+    /// S/N, the speed sent, the speed received: said since the last link ended (the hub keeps the old ones)
+    fresh: [AtomicBool; 3],
 }
 
 /// More than this waiting: nobody looks, the oldest goes.
@@ -113,7 +115,12 @@ impl View {
                     v.got.store(0, Ordering::Relaxed);
                     *v.since.lock().unwrap() = Some(l.t);
                 }
-                "<" if l.text == "DISCONNECTED" => *v.since.lock().unwrap() = None,
+                "<" if l.text == "DISCONNECTED" => {
+                    *v.since.lock().unwrap() = None;
+                    v.fresh.iter().for_each(|f| f.store(false, Ordering::Relaxed));
+                }
+                "<" if l.text.starts_with("SN ") => v.fresh[0].store(true, Ordering::Relaxed),
+                "<" if l.text.starts_with("BITRATE ") => v.fresh[if l.text.ends_with("TX") { 1 } else { 2 }].store(true, Ordering::Relaxed),
                 _ => {}
             }
         });
@@ -152,10 +159,11 @@ fn state(d: &Dv) -> String {
         let g = d.input.lock();
         (g.level_db(), 20.0 * g.floor.max(1e-10).log10())
     };
+    let fresh = |i: usize| d.view.fresh[i].load(Ordering::Relaxed);
     let t0 = d.view.since.lock().unwrap().unwrap_or(0.0);
     format!("v\t{:.2}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.0}\t{}\t{}\t{}\t{:.0}\t{:.0}\t{:.0}",
-            now(), st.state, words(&st.peer), st.ptt as u8, st.busy as u8, words(&st.bitrate_tx), words(&st.bitrate_rx),
-            st.snr.map(|x| format!("{x:.1}")).unwrap_or_default(), st.buffer.unwrap_or(0),
+            now(), st.state, words(&st.peer), st.ptt as u8, st.busy as u8, if fresh(1) { words(&st.bitrate_tx) } else { "" }, if fresh(2) { words(&st.bitrate_rx) } else { "" },
+            st.snr.filter(|_| fresh(0)).map(|x| format!("{x:.1}")).unwrap_or_default(), st.buffer.unwrap_or(0),
             d.view.sent.load(Ordering::Relaxed), d.view.got.load(Ordering::Relaxed), t0, bw, comp, listen as u8,
             level, floor, status::peak_db(&d.input, 0.25))
 }

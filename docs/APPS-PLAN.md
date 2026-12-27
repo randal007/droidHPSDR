@@ -73,7 +73,7 @@ The Winlink password is only in memory, never in a file or a log.
 - **Tests:** host test `wlmail` (27: password in no file, wrong numbers refused, mail both ways over two simulated radios, both sides calling). The bench with real VARA is outside the repository (it holds a VARA licence).
 - **On Android:** the source, built for the virtual phone's own processor, runs there. The phone's own build can't: the virtual phone crashes on any Go program for ARM, even one of three lines. **First to look at on the S26: does the app start it?**
 - **Open:** the password goes from the phone to the server over the link, which is signed but not encrypted (Tailscale is); very weak signals (-4 dB); on the air: `OUT_LATE` in wl_radio.c (0.15 s
-  to the air) is measured with the simulated radio only; what happens when the phone drops out in the middle of a link; Rust and Go in `server/package.sh`'s container, and the licences of Pat and its parts in About.
+  to the air) is measured with the simulated radio only; the licences of the parts of Pat and VerityRF in the app's own Licences page (the server's package has them, `server/package.sh`).
 - **The pages (2026-12-27):** Kotlin `WinlinkText.kt` (no Android in it: messages, JSON, the core's lines; `./gradlew winlinkTest`), `Winlink.kt` (the mail on the phone, a file each; the password locked with a key of the
   phone's own; the talk with the core), `WinlinkScreen.kt` (WL1 with Write, Gateways, another station, Settings), `WinlinkLink.kt` (WL22). Look at them: `SIMAPP=$PWD/build-android/winlink/stationsim STATION_HZ=14105000
   tools/emulator/lab.sh start`, then `tools/winlink/lab_station.py` in the lab's network (`call`: it calls us).

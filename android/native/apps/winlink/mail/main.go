@@ -125,10 +125,24 @@ type hub struct {
 	pass string      // asked for when Winlink wants it: its settings file has none
 	auto atomic.Bool // a link station to station: no Winlink account is needed
 	used atomic.Bool
+	halt atomic.Bool  // "stop" came: also when Pat is still asking about the account, before it calls
+	open atomic.Value // the question that waits for an answer, its ID
+}
+
+func (h *hub) stop(now bool) {
+	h.halt.Store(true)
+	if id, _ := h.open.Load().(string); id != "" && linking.Load() {
+		h.a.PromptHub().Respond(id, "", nil)
+	}
+	h.a.AbortActiveConnection(now)
 }
 
 func (h *hub) UpdateStatus() {
 	s := h.a.GetStatus()
+	if s.Dialing && h.halt.Load() { // Pat is about to call: it looks at this before anything goes out (third_party/pat-vara)
+		h.a.AbortActiveConnection(false)
+		time.Sleep(20 * time.Millisecond)
+	}
 	r := s.RemoteAddr
 	if i := strings.IndexByte(r, ':'); i >= 0 {
 		r = r[i+1:]
@@ -152,8 +166,9 @@ func (h *hub) Prompt(p app.Prompt) {
 		p.Respond(h.pass, nil)
 		return
 	}
+	h.open.Store(p.ID)
 	say("ask", fields{"id": p.ID, "kind": p.Kind, "text": p.Message, "options": p.Options})
-	go func() { <-p.Done(); say("asked", fields{"id": p.ID}) }()
+	go func() { <-p.Done(); h.open.CompareAndSwap(p.ID, ""); say("asked", fields{"id": p.ID}) }()
 }
 func (h *hub) NumClients() int       { return 0 }
 func (h *hub) ClientAddrs() []string { return []string{} }
@@ -303,7 +318,7 @@ func connect(a *app.App, h *hub, o order) {
 	}
 	defer linking.Store(false)
 	to, _ := o.To.(string)
-	if !regexp.MustCompile(`^[A-Za-z0-9/-]{3,15}$`).MatchString(to) {
+	if !regexp.MustCompile(`^[A-Za-z0-9-]{3,15}$`).MatchString(to) {
 		say("ended", fields{"ok": false, "why": "not a callsign"})
 		return
 	}
@@ -410,9 +425,12 @@ func run(first order, in <-chan order) *order {
 					waiting(a)
 				}
 			case "connect":
+				if !linking.Load() {
+					h.halt.Store(false)
+				}
 				go connect(a, h, o)
 			case "stop":
-				a.AbortActiveConnection(o.Now)
+				h.stop(o.Now)
 			case "listen":
 				if o.On {
 					a.Listen(app.MethodVaraHF)

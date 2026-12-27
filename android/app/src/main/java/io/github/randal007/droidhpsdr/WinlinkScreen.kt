@@ -402,9 +402,9 @@ private fun ColumnScope.Peer(close: () -> Unit) {
     var width by remember { mutableStateOf(1) }
     Note("Mail straight to another station with VARA or VerityRF, on a frequency you agreed on: no Winlink, no internet, no password. Only messages marked \"station to station\" go this way.")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Field("Callsign", call, Modifier.weight(1f), caps = true) { t -> call = t.uppercase().filter { it.isLetterOrDigit() || it in "/-" }.take(15) }
+        Field("Callsign", call, Modifier.weight(1f), caps = true) { t -> call = t.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(15) }
         Box(Modifier.weight(1f)) { Seg(listOf("500 Hz", "2300 Hz", "2750 Hz"), width) { width = it } }
-        Btn("Call", Grn, true) { if (!WlText.isCall(call)) Winlink.say("That isn't a callsign") else { close(); Winlink.call(WlStation(call, "", 0, 0, 0L, listOf(500, 2300, 2750)[width]), true) } }
+        Btn("Call", Grn, true) { if (!WlText.isCall(call)) Winlink.say("That isn't a callsign (Winlink has none with a / in them)") else { close(); Winlink.call(WlStation(call, "", 0, 0, 0L, listOf(500, 2300, 2750)[width]), true) } }
     }
     Toggle("Listen for calls", Winlink.listening, Modifier.fillMaxWidth(), sub = "A station that calls you is answered: your radio transmits by itself. Off again when Winlink closes.") { Winlink.listen(it) }
 }

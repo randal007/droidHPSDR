@@ -61,6 +61,9 @@ try:
     it('post',mid='BBBBBBBBBBB1',to=['VE7XYZ'],subject='Weather',body='Snow above 900 m.',p2p=True); until(lambda: said(I,'out',mids=['BBBBBBBBBBB1']),5)
     # --- not allowed yet
     O.clear(); us('connect',to='K1ABC',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),30); ck('a link before we may send: nothing goes out, and it ends',r and not r['ok'] and not overs() and E,(r,overs(),E)); w(2)
+    # --- stopped at once, before Pat has begun to call; a call it can't call
+    O.clear(); E.clear(); cmd('ac 0 0 wl may|1'); w(.3); us('connect',to='K1ABC',bw=2300,p2p=True); us('stop',now=True); r=until(lambda: said(O,'ended'),30); w(5); ck('stopped straight after the call: nothing goes out',r and not r['ok'] and not overs(),(r,overs()))
+    O.clear(); us('connect',to='W1AW/VE7',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),30); ck("a call with a / isn't cut in two: refused",r and not r['ok'] and not overs(),(r,overs())); cmd('ac 0 0 wl may|0'); w(1)
     # --- the link
     O.clear(); E.clear(); cmd('ac 0 0 wl may|1'); w(.3); t=time.time(); us('connect',to='K1ABC',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),200); t=time.time()-t
     ck('a link, the mail exchanged, and goodbye',r and r['ok'],(r,f'{t:.0f} s'))

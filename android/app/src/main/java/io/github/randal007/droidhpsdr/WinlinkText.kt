@@ -215,7 +215,7 @@ internal object WlText {
 
     fun width(t: String) = t.filter { it.isDigit() }.toIntOrNull().let { if (it == 500 || it == 2750) it else 2300 }
 
-    private val CALL = Regex("[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](/[A-Z0-9]+)?(-[0-9A-Z]{1,2})?")
+    private val CALL = Regex("[A-Z0-9]{1,3}[0-9][A-Z0-9]*[A-Z](-[0-9A-Z]{1,2})?")
     private val MAIL = Regex("[^@\\s,;:<>]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+")
     private val TACTICAL = Regex("[A-Z]+(-[A-Z0-9]+)*")
     fun isCall(t: String) = CALL.matches(t) && t.length <= 15

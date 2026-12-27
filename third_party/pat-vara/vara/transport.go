@@ -62,6 +62,10 @@ func (m *Modem) DialURLContext(ctx context.Context, url *transport.URL) (net.Con
 		}
 	}
 
+	if ctx.Err() != nil { // droidHPSDR: stopped before anything went out
+		return nil, ctx.Err()
+	}
+
 	// Start connecting
 	m.connectedState = connecting
 	cmds, cancel := m.cmds.Subscribe("CONNECTED", "DISCONNECTED")

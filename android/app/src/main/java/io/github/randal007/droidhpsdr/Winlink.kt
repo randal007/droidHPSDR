@@ -168,20 +168,22 @@ internal object Winlink {
     }
     private var loaded = false                     // before that the outbox isn't the whole one
 
-    private fun write(name: String, t: String) {
+    /** then: only once it's there. */
+    private fun write(name: String, t: String, then: () -> Unit = {}) {
         val d = dir ?: return
         disk.execute {
-            try { File(d, "$name.new").let { it.writeText(t); if (!it.renameTo(File(d, name))) throw IOException("can't be renamed") } }
+            try { File(d, "$name.new").let { it.writeText(t); if (!it.renameTo(File(d, name))) throw IOException("can't be renamed") }; main.post(then) }
             catch (e: IOException) { Log.e("droidHPSDR", "$name: $e"); main.post { say("The message couldn't be kept: ${e.message}") } }
         }
     }
     /** then: once it's safely in the phone's memory. */
     private fun keep(m: WlMail, then: () -> Unit = {}) {
         mails = mails.filter { it.mid != m.mid } + m
-        write("${m.mid}.msg", m.text())
-        disk.execute { main.post(then) }
+        unsaved.add(m.mid)
+        write("${m.mid}.msg", m.text()) { unsaved.remove(m.mid); then() }
         changed()
     }
+    private val unsaved = HashSet<String>()        // shown, but not kept yet (or it couldn't be): the mail part still has them
     private fun gone(m: WlMail) {
         mails = mails.filter { it.mid != m.mid }
         dir?.let { d -> disk.execute { File(d, "${m.mid}.msg").delete() } }
@@ -313,6 +315,7 @@ internal object Winlink {
             }
         }
     }
+    private var lost = ""                          // what Pat said about the end of one that called us
     private var stopped = ""                       // why the radio stopped sending, for the end of the link
     private var snrAt = 0L
 
@@ -347,7 +350,12 @@ internal object Winlink {
                 if (on && !linked && !calling) { fresh(m.s("with"), false, true); show = true }
                 val was = linked
                 linked = on
-                if (was && !on && !calling) over("")
+                if (was && !on && !calling) {      // one that called us: Pat says no "ended"
+                    val why = stopped.ifEmpty { lost }
+                    over(why)
+                    ended = if (why.isEmpty()) "Done" else why.replaceFirstChar { it.uppercase() }
+                    event(if (why.isEmpty()) '✓' else '✕', ended)
+                }
             }
             "progress" -> {
                 val t = SystemClock.elapsedRealtime()
@@ -357,7 +365,7 @@ internal object Winlink {
             }
             "mail" -> WlMail.of(m, WlBox.IN)?.let { x ->
                 // had already, only the "got" was lost: as it is here
-                if (mails.none { it.mid == x.mid }) { event('✓', "Got ${x.subject.ifEmpty { "a message" }}"); keep(x.copy(p2p = direct)) { tell("do" to "got", "mid" to x.mid) } } else tell("do" to "got", "mid" to x.mid)
+                if (mails.none { it.mid == x.mid } || x.mid in unsaved) { if (x.mid !in unsaved) event('✓', "Got ${x.subject.ifEmpty { "a message" }}"); keep(x.copy(p2p = direct)) { tell("do" to "got", "mid" to x.mid) } } else tell("do" to "got", "mid" to x.mid)
             }
             "sent" -> {
                 val x = mails.firstOrNull { it.mid == m.s("mid") }
@@ -373,6 +381,7 @@ internal object Winlink {
             } else if (!loaded) tell("do" to "state")
             "ended" -> {
                 calling = false
+                if (listening) cmd("width\t2300")      // the call may have been to a narrow one
                 val ok = m.b("ok")
                 val why = if (ok) "" else stopped.ifEmpty { WlText.why(m.s("why"), last.linked) }
                 over(why)
@@ -387,7 +396,15 @@ internal object Winlink {
                 stations = m.l("rows").mapNotNull(WlStation::of)
                 write("stations.json", WlJson.write(stations.map { listOf(it.call, it.grid, it.km, it.deg, it.dial, "${it.width}") }))
             }
-            "log" -> { val t = m.s("text"); val n = WlText.news(t); if (n != null) event('·', n) else keepLog(Event(System.currentTimeMillis() / 1000, '·', t)) }
+            "log" -> {
+                val t = m.s("text")
+                if (t.startsWith("Exchange failed") && !weCalled && !calling) {     // it may come before or after "state"
+                    lost = WlText.why(t, last.linked)
+                    if (!linked && ended == "Done") { ended = lost.replaceFirstChar { it.uppercase() }; event('✕', ended) }
+                }
+                val n = WlText.news(t)
+                if (n != null) event('·', n) else keepLog(Event(System.currentTimeMillis() / 1000, '·', t))
+            }
             "error" -> {
                 val x = mails.firstOrNull { it.mid == m.s("mid") }
                 fetching = false
@@ -409,7 +426,7 @@ internal object Winlink {
     }
 
     private fun fresh(call: String, ours: Boolean, p2p: Boolean) {
-        with = call; weCalled = ours; direct = p2p; ended = ""; stopped = ""; progress = null; points = null; last = WlNow()
+        with = call; weCalled = ours; direct = p2p; ended = ""; stopped = ""; lost = ""; progress = null; points = null; last = WlNow()
         snr.clear(); events.clear(); watts = 0.0; swr = 0.0; alc = -100.0
     }
     private fun over(why: String) {
@@ -435,14 +452,19 @@ internal object Winlink {
         }
         AppTx.ready(::say) {
             if (!isOpen || busy) return@ready
+            fun there() = s.dial <= 0 || abs(Radio.freq.value - s.dial) <= 5
+            if (!there()) Radio.tune(s.dial.toDouble(), exact = true)
+            if (!there()) { say(if (Radio.status.value.locked) "The dial is locked: it can't go to ${s.call}'s frequency" else "The radio can't go to ${s.call}'s frequency"); return@ready }
             called = s to p2p
-            if (s.dial > 0 && abs(Radio.freq.value - s.dial) > 5) Radio.tune(s.dial.toDouble(), exact = true)
             fresh(s.call, true, p2p)
             calling = true
+            begun = false
             show = true
             // the radio is there first: a dial that moves while it's on the air ends the link
             main.postDelayed({
-                if (!isOpen || !calling) return@postDelayed
+                if (!isOpen || !calling || begun) return@postDelayed
+                if (!there()) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@postDelayed }
+                begun = true
                 cmd("width\t${s.width}")
                 allow(true)
                 tell("do" to "connect", "to" to s.call, "bw" to s.width, "p2p" to p2p)
@@ -452,13 +474,16 @@ internal object Winlink {
     /** After trouble: another try, with what you do next. */
     private fun wake() { if (!ready && isOpen) { stops = 0; modem = true; started = ""; trouble = ""; openedAt = SystemClock.elapsedRealtime(); start() } }
 
+    private var begun = false                      // the mail part has been told to call
     private var called: Pair<WlStation, Boolean>? = null
     fun again() { called?.let { (s, p2p) -> call(s, p2p) } }
 
     /** now: without a goodbye. */
     fun stop(now: Boolean) {
+        if (calling && !begun) { calling = false; ended = "You ended it"; return }
         tell("do" to "stop", "now" to now)
         stopped = "you ended it"
+        if (!this.now.linked && !listening) allow(false)      // whatever the mail part is still at: nothing goes out any more
         if (now) cmd("abort") else { ending = true; event('·', if (this.now.linked) "Goodbye when it's our turn" else "Stopping") }
     }
     fun listen(on: Boolean) {

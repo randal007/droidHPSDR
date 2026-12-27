@@ -40,6 +40,10 @@ if [ "$1" != --inside ]; then
   tarball "rnnoise/rnnoise_data-$model.tar.gz" "https://media.xiph.org/rnnoise/models/rnnoise_data-$model.tar.gz"
   commit=$(git rev-parse --short=8 HEAD)   # "+": the server's sources have changed since
   [ -z "$(git status --porcelain -- server src android/native third_party wdsp-2.20 tools/host-test)" ] || commit=$commit+
+  # Winlink's two parts: this PC's Rust and Go and the sources they fetched, read-only (both run on an older glibc than ours)
+  rust=$(RUSTUP_TOOLCHAIN=stable rustc --print sysroot) go=$(go env GOROOT) mods=$(go env GOMODCACHE)
+  RUSTUP_TOOLCHAIN=stable cargo fetch -q --locked --manifest-path android/native/apps/winlink/bridge/Cargo.toml
+  (cd android/native/apps/winlink/mail && go mod download)
   export FFTW_VERSION OPUS_VERSION LWS_COMMIT RADE_COMMIT RNNOISE_COMMIT SPECBLEACH_COMMIT
   podman build -q -t droidhpsdr-build - <<'IMAGE' >/dev/null
 FROM docker.io/library/ubuntu:22.04
@@ -49,6 +53,7 @@ RUN apt-get -q update && DEBIAN_FRONTEND=noninteractive apt-get -qy install --no
 IMAGE
   # everything is there: no network inside, this tree read-only; the archive is made inside too
   podman run --rm --network=none --security-opt label=disable -v "$PWD:/repo:ro" -v "$rel:/out" \
+    -v "$rust:/rust:ro" -v "$go:/go:ro" -v "$mods:/gomods:ro" -v "${CARGO_HOME:-$HOME/.cargo}/registry:/crates:ro" \
     -e NAME="$name" -e VERSION="$version" -e COMMIT="$commit" -e JOBS="${JOBS:-4}" -e FFTW_VERSION -e OPUS_VERSION \
     -e LWS_COMMIT -e RADE_COMMIT -e RNNOISE_COMMIT -e SPECBLEACH_COMMIT droidhpsdr-build bash /repo/server/package.sh --inside
   echo "$rel/$name.tar.gz: $(( $(stat -c %s "$rel/$name.tar.gz") / 1048576 )) MB, built from $commit"
@@ -99,18 +104,21 @@ quiet cmake --build /src/lws-build; quiet cmake --install /src/lws-build
 
 step "the server"
 cd /repo
-tar -c server src wdsp-2.20 android/native android/deps third_party tools/host-test | tar -x -C /build
+tar -c server src wdsp-2.20 android/native android/deps third_party tools/host-test tools/winlink | tar -x -C /build
 mkdir -p /build/build-android/src
 cp -r "$S/rade_c" /build/build-android/src/
 cp "$S/opus-$OPUS_VERSION.tar.gz" /build/build-android/src/
 # only the .a of these beside ours, so the linker takes them from here and not the system's .so
 cp /usr/lib/x86_64-linux-gnu/lib{z,crypto}.a "$(gcc -print-file-name=libstdc++.a)" $D/lib/
 cd /build
+mkdir -p /cargo && cp -r /crates /cargo/registry        # cargo writes beside them
+export PATH=/rust/bin:/go/bin:$PATH CARGO_HOME=/cargo CARGO_NET_OFFLINE=true GOROOT=/go GOMODCACHE=/gomods GOPROXY=off GOFLAGS=-mod=readonly GOCACHE=/tmp/go
 export CPATH=$D/include LIBRARY_PATH=$D/lib LWS=$D/lws WLIBS=$D LWS_NEEDS= OUT=/build/out
 LDFLAGS="-static-libgcc -Wl,--as-needed -s" server/build.sh >/tmp/server.log 2>&1 || { tail -40 /tmp/server.log; exit 1; }
 bin=$OUT/droidhpsdr-server
 
 step "checks"
+[ -x "$OUT/droidhpsdr-mail" ] || { echo "no mail part" >&2; exit 1; }
 "$bin" --version
 needs=$(readelf -d "$bin" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
 echo "needs from the system:" $needs
@@ -118,12 +126,12 @@ extra=$(grep -vE '^(libc|libm|libsystemd|ld-linux-x86-64)\.so\.' <<<"$needs" || 
 [ -z "$extra" ] || { echo "it needs a library that isn't everywhere: $extra" >&2; exit 1; }
 echo "glibc $(objdump -T "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -c7-) or newer"
 # nothing of the maker's: home folders, a callsign, private addresses (one is the example in radio_ip's message)
-private=$(strings -n 6 "$bin" | grep -E '/home/|VE7NHW|\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]+\.[0-9]+' | grep -v 'like 192.168.1.20' || true)
+private=$(strings -n 6 "$bin" "$OUT/droidhpsdr-mail" | grep -E '/home/|VE7NHW|\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01])|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]+\.[0-9]+' | grep -v -e 'like 192.168.1.20' -e 'placeholder="192.168.1.100:4532' || true)
 [ -z "$private" ] || { echo "private things in the program: $private" >&2; exit 1; }
 
 step "the package"
 mkdir -p "$P/licenses"
-install -m 755 "$bin" server/install.sh server/droidhpsdr-server-open "$P/"
+install -m 755 "$bin" "$OUT/droidhpsdr-mail" server/install.sh server/droidhpsdr-server-open "$P/"
 install -m 644 server/icon.svg /repo/COPYING "$P/"
 sed "s/@VERSION@/$VERSION/g" server/package/README.txt > "$P/README.txt"
 sed "s/@VERSION@/$VERSION/g; s/@COMMIT@/${COMMIT%+}/g; s/@FFTW@/$FFTW_VERSION/g; s/@OPUS@/$OPUS_VERSION/g; s/@LWS@/$LWS_COMMIT/g; s/@RADE@/$RADE_COMMIT/g; s/@RNNOISE@/$RNNOISE_COMMIT/g; s/@SPECBLEACH@/$SPECBLEACH_COMMIT/g" \
@@ -146,6 +154,18 @@ lic third_party/ft8-qmx/components/ft8_lib/LICENSE ft8_lib
 lic third_party/freedv-text/LICENSE freedv-text
 lic third_party/deepcw-engine/LICENSE deepcw-engine
 lic third_party/modern-cw-decoder/LICENSE modern-cw-decoder
+lic third_party/verityrf/LICENSE verityrf-GPL-3
+lic third_party/pat-vara/LICENSE pat-vara
+# what the two are made of: every Rust crate's and Go module's own licence, one file each
+{ cd android/native/apps/winlink/bridge
+  cargo tree --offline --locked -e normal --target x86_64-unknown-linux-gnu --prefix none -f '{p}|{l}' | sort -u | while IFS='|' read -r c l; do
+    set -- $c; d=$(ls -d /cargo/registry/src/*/"$1-${2#v}" 2>/dev/null | head -1 || true); [ -n "$d" ] || continue
+    printf '\n==== %s %s (%s)\n\n' "$1" "$2" "$l"; cat "$d"/LICENSE* "$d"/COPYING* "$d"/license* 2>/dev/null || true; done; } > "$P/licenses/winlink-modem-parts.txt"
+{ cd /build/android/native/apps/winlink/mail
+  go list -deps -f '{{with .Module}}{{if .Dir}}{{.Path}} {{.Version}}|{{.Dir}}{{end}}{{end}}' . | sort -u | while IFS='|' read -r m d; do
+    case $d in /gomods/*) printf '\n==== %s\n\n' "$m"; cat "$d"/LICENSE* "$d"/COPYING* "$d"/License* 2>/dev/null || true ;; esac; done; cat /go/LICENSE 2>/dev/null || true; } > "$P/licenses/winlink-mail-parts.txt"
+cd /build
+grep -c ==== "$P"/licenses/winlink-*-parts.txt
 tar -C /package --owner=0 --group=0 --numeric-owner --sort=name -czf "/out/$NAME.tar.gz" "$NAME"
 cd /out
 sha256sum "$NAME.tar.gz" | tee "$NAME.tar.gz.sha256"
