@@ -378,9 +378,10 @@ private fun Stations(version: Int, close: () -> Unit) {
         if (tab == 1) { Peer(close); return@Page }
         when (asked) {
             WlBox.OUT -> Note("The new list is asked for at the next Send / receive (about 10 kB on the air: use a strong gateway).")
-            WlBox.SENT -> Note("The new list was asked for: Send / receive again after a few minutes brings it, and it goes in here by itself.")
-            else -> if (Winlink.unreadable) Note("A list came by radio, but the app couldn't read it: the old one stays. The message is in the Inbox.")
+            WlBox.SENT -> if (!Winlink.unreadable) Note("The new list was asked for: Send / receive again after a few minutes brings it, and it goes in here by itself.")
+            else -> {}
         }
+        if (Winlink.unreadable && asked != WlBox.OUT) Note("A list came by radio, but the app couldn't read it: the old one stays.")
         val all = remember(Winlink.stations) { Winlink.stations.filter { it.dial < 30_000_000 && Adif.bandName(it.dial) != "CB" } }
         val bands = remember(all) { all.map { Adif.bandName(it.dial) }.filter { it.isNotEmpty() }.distinct().sortedBy { b -> all.first { Adif.bandName(it.dial) == b }.dial } }
         if (bands.isNotEmpty()) Chips {

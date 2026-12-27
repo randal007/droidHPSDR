@@ -186,7 +186,7 @@ internal object WlList {
             if (call.isEmpty()) continue
             val width = w.firstNotNullOfOrNull { WIDTH.matchEntire(it)?.groupValues?.get(1)?.toInt() }
             val f = w.mapIndexedNotNull { i, x -> hz(x)?.let { it to i } }.distinctBy { it.first }
-            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, i) }     // both on one line: the dial's
+            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, w.size * 100 + i) }     // both on one line: the dial's
         }
         return l
     }
@@ -202,7 +202,7 @@ internal object WlList {
         val middle = both.count { same(it, MIDDLE).isNotEmpty() }
         val up = if (middle > dial) MIDDLE else 0L
         if (maxOf(dial, middle) < 10 || minOf(dial, middle) * 4 > maxOf(dial, middle)) return null
-        // a distance or an hour can look like a frequency: only the columns where the known ones are
+        // a distance or an hour can look like a frequency: only the columns where the known ones are, for each length of line by itself
         val columns = both.groupBy { it.column }.filterValues { c -> c.count { same(it, up).isNotEmpty() } * 2 >= c.size }.keys
         val l = all.filter { it.column in columns }.map { f ->
             val s = same(f, up).let { o -> o.firstOrNull { it.width == f.width } ?: o.firstOrNull() }

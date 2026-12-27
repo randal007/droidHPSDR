@@ -391,7 +391,7 @@ internal object Winlink {
                 over(why)
                 ended = if (ok) "Done" else why.replaceFirstChar { it.uppercase() }
                 event(if (ok) '✓' else '✕', ended)
-                if (ok && !direct && asked() == WlBox.SENT) event('·', "The gateway list isn't there yet: again in a few minutes")
+                if (ok && !direct && !unreadable && asked() == WlBox.SENT) event('·', "The gateway list isn't there yet: again in a few minutes")
                 say(if (ok) "$with: done" else "$with: $why")
             }
             "ask" -> ask = Ask(m.s("id"), m.s("kind"), m.s("text"), m.l("options").mapNotNull { o -> (o as? Map<*, *>)?.let { Triple("${it["value"]}", "${it["desc"] ?: it["value"]}", it["checked"] == true) } })
@@ -401,7 +401,7 @@ internal object Winlink {
                 list(m.l("rows").mapNotNull(WlStation::of), m.n("at"))
                 if (m.b("fresh")) {                // nobody needs the one by radio any more
                     asking(0)
-                    if (!busy) mails.filter { it.box == WlBox.OUT && WlList.asks(it) }.forEach(::delete)
+                    if (!busy) mails.filter { it.box == WlBox.OUT && WlList.asks(it) && it.body.trim() == WlList.ITEM }.forEach(::delete)
                 }
             }
             "log" -> {
@@ -524,7 +524,7 @@ internal object Winlink {
         if (me.isEmpty()) { say("Your callsign is missing: Apps → My station"); return }
         if (asked() != WlBox.OUT) {
             val m = WlMail(WlText.mid(SecureRandom()), WlBox.OUT, me, listOf(WlList.TO), emptyList(), WlList.SUBJECT, WlList.ITEM + "\n", System.currentTimeMillis() / 1000)
-            asking(0)
+            asking(askedAt)                        // the answer to an earlier one may still come
             keep(m)
             if (synced) post(m)
         }
@@ -534,7 +534,8 @@ internal object Winlink {
     private fun answer(x: WlMail): Boolean {
         if (direct || askedAt == 0L || !WlList.answers(x)) return false
         val l = WlList.read(x, stations, Station.grid.value)
-        if (l == null) { asking(0, bad = true); event('✕', "That gateway list can't be read: the old one stays"); return false }
+        if (l == null) { asking(askedAt, bad = true);       // the real one may come after it
+            event('✕', "That gateway list can't be read: the old one stays"); return false }
         list(l, System.currentTimeMillis() / 1000)
         asking(0)
         event('✓', "The gateway list is new: ${l.size} entries")
@@ -543,7 +544,7 @@ internal object Winlink {
     }
 
     fun fetch() { if (!ready) { wake(); say(trouble.ifEmpty { "Not ready yet" }) } else { fetching = true; tell("do" to "stations", "fresh" to true) } }
-    fun near() { if (ready && stations.isEmpty() && !fetching) { fetching = true; tell("do" to "stations", "fresh" to false) } }
+    fun near() { if (ready && (stations.isEmpty() || listed == 0L) && !fetching) { fetching = true; tell("do" to "stations", "fresh" to false) } }
 
     fun read(m: WlMail) { if (m.unread) keep(m.copy(unread = false)) }
     fun archive(m: WlMail) = keep(m.copy(box = WlBox.ARCHIVE, unread = false))

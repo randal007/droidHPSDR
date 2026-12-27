@@ -226,3 +226,5 @@ If it bites: skip a wide signal only when the group's stations were heard betwee
 - Call, Disconnect and call another station, all within 0.6 s: the first call's timer can refuse the second ("Not called: the dial moved"),
   or send it before the radio has settled. A call's number, looked at in the timer, would mend it (`Winlink.kt`, `call`).
 - A VerityRF CQ heard while idle leaves its S/N and speed: the next link shows them until its first real frame (`bridge/src/lib.rs`, `fresh`).
+- The gateways' list by radio: when the one from the internet arrives during a link, the question by radio stays in the outbox and is still sent; the note
+  "A list came by radio, but the app couldn't read it" stays until the next update, also when that message is gone.
