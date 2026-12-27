@@ -58,7 +58,7 @@ internal object Winlink {
     data class Draft(val to: String = "", val cc: String = "", val subject: String = "", val body: String = "", val files: List<WlFile> = emptyList(), val p2p: Boolean = false) {
         val empty get() = this == Draft()
     }
-    val draft = mutableStateOf(Draft())            // not a flow: its value comes back a moment later, and Samsung's keyboard then loses what was typed
+    val draft = mutableStateOf(Draft())            // not a flow: a letter typed must be in the box at once
 
     // ---- the link
     /** The modem and the mail part are there; why not. */

@@ -7,11 +7,9 @@ next, what's waiting on whom. Session history lives in git and in
 ## Now (in short)
 
 **Next time (Randal, 2026-12-27: "We're gonna have to do this later", "we should do the reviews"), in this order:**
-1. **Winlink's writing page doesn't react to a finger** (S26: no typing, not even its ‹ button; everything else in Winlink works). Read in the code, not tried yet: `Writer` in WinlinkScreen.kt has its content *inside* the Box that consumes every
-   touch; on every other page that Box is empty and lies behind. A finger always moves a little, the Box eats the move, and that cancels the tap. `adb shell input tap` has no move, so the virtual phone never showed it. Fix: close that Box before the
-   Column (an outer Box round both). Try it in the lab with `input swipe x y x+3 y+3 120` for a tap, **before the fix (must fail) and after**. The change in 8ae1cf1c (the draft no longer a flow, blamed on Samsung's keyboard) wasn't the
-   cause: harmless, but correct the comment at `draft` in Winlink.kt. Look whether another page has its content inside such a Box.
-2. **The review:** `/code-review high 9255a64c..HEAD` (756d3827, round 2's fixes of the gateway list; 8ae1cf1c, the PTT lamp and the draft; and the fix above). Then install app and server together, after asking.
+1. **Randal looks at Winlink's writing page and ☰ → Digital drive on the S26:** neither reacted to a finger (their content was inside the Box that eats touches: a finger's small move cancelled every tap). Fixed the same day in WinlinkScreen.kt and
+   AppDrive.kt, seen in the lab before (dead) and after (works) with moving taps; no other page had it. App installed 2026-12-27 afternoon, the server stayed 8ae1cf1c (nothing changed in it).
+2. **The review:** `/code-review high 9255a64c..HEAD` (756d3827, round 2's fixes of the gateway list; 8ae1cf1c, the PTT lamp and the draft; and the fix above). Not started: the PC had to go off. Then fix, install after asking.
 3. **With Randal at the radio:** PTT and TX lamps together (in the lab they are); a real gateway, first in Remote, then in Direct; Gateways → Update: radio with a real answer from Winlink.
 4. **GitHub issue #1** (dSudden, 2026-12-26, tablet, Direct over WiFi, 192 kHz): keying by MIDI (PTT on note 18, CW on note 17) gives "buffer underrun" after a few seconds and the relays buzz; asks for a TX buffer setting. Not looked at, not answered.
 

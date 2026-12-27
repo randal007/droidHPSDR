@@ -333,7 +333,9 @@ private fun Writer(side: Modifier, now: Long, close: () -> Unit) {
     DisposableEffect(Unit) { onDispose { Winlink.saveDraft() } }
     LaunchedEffect(sure) { if (sure) { delay(4000); sure = false } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { if (it != null) Winlink.attach(it) }
-    Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
+    Box(Modifier.fillMaxSize()) {
+        // behind the page, never round it: a finger moves a little, and a move eaten here would cancel every tap
+        Box(Modifier.fillMaxSize().background(Color(0xFF060A12)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
         Column(side.imePadding().padding(horizontal = 10.dp, vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = close).padding(horizontal = 6.dp))
