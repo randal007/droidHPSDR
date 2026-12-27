@@ -307,6 +307,24 @@ func post(a *app.App, o order) error {
 	return nil
 }
 
+var heard = regexp.MustCompile(`"Timestamp"\s*:\s*"\\?/Date\((\d+)\)`)
+
+// how old the list is, s since 1970 (0: unknown): the newest gateway's own time in it. The file's time would say "now" for the list built into Pat
+func listAge() int64 {
+	var most int64
+	l, _ := filepath.Glob(filepath.Join(os.Getenv("XDG_DATA_HOME"), "pat", "rmslist*.json"))
+	for _, f := range l {
+		b, _ := os.ReadFile(f)
+		for _, m := range heard.FindAllSubmatch(b, -1) {
+			var t int64
+			if fmt.Sscan(string(m[1]), &t); t/1000 > most {
+				most = t / 1000
+			}
+		}
+	}
+	return most
+}
+
 func stations(ctx context.Context, a *app.App, fresh bool) {
 	l, err := a.ReadRMSList(ctx, fresh, func(r app.RMS) bool { return r.URL != nil && r.IsMode(app.MethodVaraHF) })
 	if err != nil {
@@ -322,7 +340,7 @@ func stations(ctx context.Context, a *app.App, fresh bool) {
 		}
 		rows = append(rows, []any{r.Callsign, r.Gridsquare, int(r.Distance), int(r.Azimuth), int64(r.Dial), bw, r.Modes})
 	}
-	say("stations", fields{"rows": rows})
+	say("stations", fields{"rows": rows, "at": listAge(), "fresh": fresh})
 }
 
 var linking atomic.Bool

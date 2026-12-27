@@ -159,7 +159,7 @@ internal object WlList {
     private val APART = Regex("[\\s,;|]+")
 
     fun asks(m: WlMail) = m.to.any { it.substringBefore('@').equals("INQUIRY", true) } && ITEM in m.body.uppercase()
-    fun answers(m: WlMail) = ITEM in m.subject.uppercase() || m.from.substringBefore('@').uppercase() in setOf("INQUIRY", "SERVICE") || ITEM in m.body.take(600).uppercase()
+    fun answers(m: WlMail) = (m.subject + "\n" + m.body.take(600)).uppercase().let { ITEM in it || "VARA" in it && m.from.substringBefore('@').uppercase() in setOf("INQUIRY", "SERVICE") }
 
     private fun hz(t: String): Long? {
         val n = NUMBER.matchEntire(t)?.groupValues?.get(1) ?: return null
@@ -173,7 +173,7 @@ internal object WlList {
         return f.takeIf { Adif.bandName(it).isNotEmpty() && Adif.bandName(it) != "CB" }
     }
 
-    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?)
+    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?, val column: Int)
     private fun lines(t: String): List<Found> {
         val l = ArrayList<Found>()
         var call = ""
@@ -185,8 +185,8 @@ internal object WlList {
             if (g != null) grid = g
             if (call.isEmpty()) continue
             val width = w.firstNotNullOfOrNull { WIDTH.matchEntire(it)?.groupValues?.get(1)?.toInt() }
-            val f = w.mapNotNull(::hz).distinct()
-            f.filter { it - MIDDLE !in f }.forEach { l += Found(call, grid, it, width) }     // both on one line: the dial's
+            val f = w.mapIndexedNotNull { i, x -> hz(x)?.let { it to i } }.distinctBy { it.first }
+            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, i) }     // both on one line: the dial's
         }
         return l
     }
@@ -194,20 +194,23 @@ internal object WlList {
     /** The list in a message; null: there is none, or one that doesn't fit what's known. me: my grid. */
     fun read(m: WlMail, known: List<WlStation>, me: String): List<WlStation>? {
         val texts = listOf(m.body) + m.files.mapNotNull { f -> try { String(java.util.Base64.getDecoder().decode(f.data), Charsets.ISO_8859_1) } catch (_: IllegalArgumentException) { null } }
-        val l = texts.map(::lines).maxBy { it.size }
+        val all = texts.flatMap(::lines)
         val by = known.groupBy { it.call }
         fun same(f: Found, up: Long) = by[f.call]?.filter { kotlin.math.abs(it.dial - (f.hz - up)) <= 60 }.orEmpty()
-        val both = l.filter { it.call in by }
+        val both = all.filter { it.call in by }
         val dial = both.count { same(it, 0).isNotEmpty() }
         val middle = both.count { same(it, MIDDLE).isNotEmpty() }
         val up = if (middle > dial) MIDDLE else 0L
-        if (l.size < 20 || maxOf(dial, middle) < 10 || maxOf(dial, middle) * 2 < both.size || minOf(dial, middle) * 4 > maxOf(dial, middle)) return null
-        return l.map { f ->
+        if (maxOf(dial, middle) < 10 || minOf(dial, middle) * 4 > maxOf(dial, middle)) return null
+        // a distance or an hour can look like a frequency: only the columns where the known ones are
+        val columns = both.groupBy { it.column }.filterValues { c -> c.count { same(it, up).isNotEmpty() } * 2 >= c.size }.keys
+        val l = all.filter { it.column in columns }.map { f ->
             val s = same(f, up).let { o -> o.firstOrNull { it.width == f.width } ?: o.firstOrNull() }
             val grid = f.grid.ifEmpty { s?.grid ?: by[f.call]?.first()?.grid ?: "" }
-            val (km, deg) = way(me, grid) ?: ((s?.km ?: 0) to (s?.deg ?: 0))
+            val (km, deg) = way(me, grid) ?: ((s?.km ?: -1) to (s?.deg ?: 0))
             WlStation(f.call, grid, km, deg, s?.dial ?: (f.hz - up), f.width ?: s?.width ?: 2300)
-        }.distinct().sortedBy { it.km }
+        }.distinct().sortedBy { if (it.km < 0) Int.MAX_VALUE else it.km }
+        return l.takeIf { it.size >= 20 && it.size * 2 >= known.size }     // a piece of a list mustn't take the whole one's place
     }
 
     private fun place(g: String): Pair<Double, Double>? {

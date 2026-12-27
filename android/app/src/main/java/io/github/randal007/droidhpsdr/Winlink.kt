@@ -127,7 +127,8 @@ internal object Winlink {
     var ask by mutableStateOf<Ask?>(null)
         private set
     var stations by mutableStateOf<List<WlStation>>(emptyList())
-    var listed by mutableStateOf(0L)               // when that list came, s
+        private set
+    var listed by mutableStateOf(0L)               // how old that list is, s since 1970; 0: unknown
         private set
     var fetching by mutableStateOf(false)
         private set
@@ -151,17 +152,18 @@ internal object Winlink {
         val p = ctx.getSharedPreferences("winlink", Context.MODE_PRIVATE)
         prefs = p
         opts.value = Opts(p.getString("station", null)?.let { t -> try { WlStation.of(WlJson.read(t)) } catch (_: WlJson.Bad) { null } }, p.getString("aux", "") ?: "")
+        askedAt = p.getLong("asked", 0)
+        unreadable = p.getBoolean("unread", false)
         val d = File(ctx.filesDir, "winlink")
         dir = d
         disk.execute {
             d.mkdirs()
             val l = d.listFiles().orEmpty().filter { it.name.endsWith(".msg") }.mapNotNull { f -> try { WlMail.read(f.readText()) } catch (e: IOException) { Log.e("droidHPSDR", "${f.name}: $e"); null } }
-            val since = File(d, "stations.json").lastModified() / 1000
             val near = try { File(d, "stations.json").takeIf { it.exists() }?.readText()?.let { (WlJson.read(it) as? List<*>)?.mapNotNull(WlStation::of) } } catch (_: Exception) { null }
             val open = try { File(d, "draft.json").takeIf { it.exists() }?.readText()?.let(WlJson::obj) } catch (_: IOException) { null }
             main.post {
                 mails = (mails + l).distinctBy { it.mid }
-                if (stations.isEmpty() && near != null) { stations = near; listed = since }
+                if (stations.isEmpty() && near != null) { stations = near; listed = p.getLong("listed", 0) }
                 if (open != null && draft.value.empty) draft.value = Draft(open.s("to"), open.s("cc"), open.s("subject"), open.s("body"), open.l("files").mapNotNull { f -> (f as? Map<*, *>)?.let { WlFile("${it["name"]}", "${it["data"]}") } }, open.b("p2p"))
                 loaded = true
                 changed()
@@ -371,7 +373,7 @@ internal object Winlink {
             }
             "sent" -> {
                 val x = mails.firstOrNull { it.mid == m.s("mid") }
-                if (x != null && (x.box == WlBox.OUT || x.mid in unsaved)) { if (x.box == WlBox.OUT) event('✓', "Sent ${x.subject.ifEmpty { "a message" }}"); keep(x.copy(box = WlBox.SENT, trouble = "", date = System.currentTimeMillis() / 1000)) { tell("do" to "got", "mid" to x.mid) } }
+                if (x != null && (x.box == WlBox.OUT || x.mid in unsaved)) { if (x.box == WlBox.OUT) { event('✓', "Sent ${x.subject.ifEmpty { "a message" }}"); if (WlList.asks(x)) asking(System.currentTimeMillis() / 1000) }; keep(x.copy(box = WlBox.SENT, trouble = "", date = System.currentTimeMillis() / 1000)) { tell("do" to "got", "mid" to x.mid) } }
                 else tell("do" to "got", "mid" to m.s("mid"))
             }
             "out" -> if (loaded && !synced) {      // after a start: what it hasn't got, and what isn't to go any more
@@ -389,14 +391,18 @@ internal object Winlink {
                 over(why)
                 ended = if (ok) "Done" else why.replaceFirstChar { it.uppercase() }
                 event(if (ok) '✓' else '✕', ended)
-                if (ok && asked() == WlBox.SENT) event('·', "The gateway list isn't there yet: again in a few minutes")
+                if (ok && !direct && asked() == WlBox.SENT) event('·', "The gateway list isn't there yet: again in a few minutes")
                 say(if (ok) "$with: done" else "$with: $why")
             }
             "ask" -> ask = Ask(m.s("id"), m.s("kind"), m.s("text"), m.l("options").mapNotNull { o -> (o as? Map<*, *>)?.let { Triple("${it["value"]}", "${it["desc"] ?: it["value"]}", it["checked"] == true) } })
             "asked" -> if (ask?.id == m.s("id")) ask = null
             "stations" -> {
                 fetching = false
-                list(m.l("rows").mapNotNull(WlStation::of))
+                list(m.l("rows").mapNotNull(WlStation::of), m.n("at"))
+                if (m.b("fresh")) {                // nobody needs the one by radio any more
+                    asking(0)
+                    if (!busy) mails.filter { it.box == WlBox.OUT && WlList.asks(it) }.forEach(::delete)
+                }
             }
             "log" -> {
                 val t = m.s("text")
@@ -494,19 +500,31 @@ internal object Winlink {
         AppTx.ready(::say) { if (isOpen) { cmd("width\t2300"); allow(true); tell("do" to "listen", "on" to true); listening = true } }
     }
     fun answer(a: Ask, value: String) { tell("do" to "answer", "id" to a.id, "value" to value); ask = null }
-    private fun list(l: List<WlStation>) {
+    private fun list(l: List<WlStation>, at: Long) {
         stations = l
-        listed = System.currentTimeMillis() / 1000
+        listed = at
+        prefs?.edit()?.putLong("listed", at)?.apply()
         write("stations.json", WlJson.write(l.map { listOf(it.call, it.grid, it.km, it.deg, it.dial, "${it.width}") }))
     }
 
-    /** The list asked for by radio: still in the outbox (OUT), gone and not answered yet (SENT), or neither. */
-    fun asked(): WlBox? = mails.filter { it.date > listed && WlList.asks(it) }.let { l -> if (l.any { it.box == WlBox.OUT }) WlBox.OUT else if (l.any { it.box == WlBox.SENT }) WlBox.SENT else null }
+    /** The list asked for by radio: when the question went out (s; 0: none waits for its answer), and whether one came that couldn't be read. */
+    private var askedAt = 0L
+    var unreadable by mutableStateOf(false)
+        private set
+    private fun asking(at: Long, bad: Boolean = false) {
+        askedAt = at
+        unreadable = bad
+        prefs?.edit()?.putLong("asked", at)?.putBoolean("unread", bad)?.apply()
+        changed()
+    }
+    /** Still in the outbox (OUT), gone and not answered yet (SENT; a week), or neither. */
+    fun asked(): WlBox? = if (mails.any { it.box == WlBox.OUT && WlList.asks(it) }) WlBox.OUT else if (System.currentTimeMillis() / 1000 - askedAt < 7 * 86_400) WlBox.SENT else null
     /** Without the internet: Send / receive takes the question along, and some minutes later the next one brings the list. */
     fun byRadio() {
         if (me.isEmpty()) { say("Your callsign is missing: Apps → My station"); return }
         if (asked() != WlBox.OUT) {
             val m = WlMail(WlText.mid(SecureRandom()), WlBox.OUT, me, listOf(WlList.TO), emptyList(), WlList.SUBJECT, WlList.ITEM + "\n", System.currentTimeMillis() / 1000)
+            asking(0)
             keep(m)
             if (synced) post(m)
         }
@@ -514,10 +532,11 @@ internal object Winlink {
     }
     /** The answer: into the list by itself, and the message into the Archive. */
     private fun answer(x: WlMail): Boolean {
-        if (direct || !WlList.answers(x) || mails.none { it.box == WlBox.SENT && WlList.asks(it) }) return false
+        if (direct || askedAt == 0L || !WlList.answers(x)) return false
         val l = WlList.read(x, stations, Station.grid.value)
-        if (l == null) { event('✕', "That gateway list can't be read: the old one stays"); return false }
-        list(l)
+        if (l == null) { asking(0, bad = true); event('✕', "That gateway list can't be read: the old one stays"); return false }
+        list(l, System.currentTimeMillis() / 1000)
+        asking(0)
         event('✓', "The gateway list is new: ${l.size} entries")
         say("The gateway list is new: ${l.size} entries")
         return true

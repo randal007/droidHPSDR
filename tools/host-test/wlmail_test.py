@@ -67,6 +67,8 @@ try:
     O.clear(); us('connect',to='K1ABC',bw=2300,p2p=False); q=until(lambda: said(O,'ask'),40); us('stop',now=False); r=until(lambda: said(O,'ended'),10); us('answer',id=(q or {}).get('id',''),value='confirmed'); w(3)
     ck("stopped while it asks: it ends, and a late answer does nothing",q and r and not r['ok'] and not overs(),(q,r,overs()))
     O.clear(); us('connect',to='W1AW/VE7',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),30); ck("a call with a / isn't cut in two: refused",r and not r['ok'] and not overs(),(r,overs())); cmd('ac 0 0 wl may|0'); w(1)
+    O.clear(); us('stations',fresh=False); r=until(lambda: said(O,'stations'),30)
+    ck("the gateways without the internet: the list built in, and how old it really is",r and len(r['rows'])>800 and not r['fresh'] and 1.79e9<r['at']<time.time()-86400,(r and (len(r['rows']),r['at'])))
     # --- the link
     O.clear(); E.clear(); cmd('ac 0 0 wl may|1'); w(.3); t=time.time(); us('connect',to='K1ABC',bw=2300,p2p=True); r=until(lambda: said(O,'ended'),200); t=time.time()-t
     ck('a link, the mail exchanged, and goodbye',r and r['ok'],(r,f'{t:.0f} s'))
