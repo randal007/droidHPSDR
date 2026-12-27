@@ -146,6 +146,7 @@ add_library(droidhpsdr SHARED
   apps/common/apps.c apps/common/apps_list.c   # the frame of the newer apps
   apps/text/text_app.c           # PSK31, RTTY, Olivia and Hellschreiber: what they share
   apps/text/psk_mode.c apps/text/rtty_mode.c apps/text/olivia_mode.c apps/text/olivia_level.c apps/text/olivia_sync.c
+  apps/winlink/wl_app.c apps/winlink/wl_radio.c   # Winlink: its commands; its modem (apps/winlink/bridge, third_party/verityrf) and the radio
   apps/text/hell_mode.c apps/text/hell_kinds.c apps/text/hell_rx.c apps/text/hell_read.c apps/text/hell_tx.c
   ${OXTEXT}                      # third_party/openx6100-text, untouched
   apps/jtty/jtty_app.c apps/jtty/jtty_hear.c   # JTTY: its commands and the sound sent; what the receiver lacked
@@ -227,7 +228,11 @@ set_source_files_properties(${UPSTREAM}/rigctl.c ${UPSTREAM}/cw_engine.c ${UPSTR
 set_property(SOURCE ${UPSTREAM}/rigctl.c APPEND PROPERTY COMPILE_OPTIONS -include ${CMAKE_CURRENT_SOURCE_DIR}/app/cat_recv.h)
 target_include_directories(droidhpsdr PRIVATE app apps/ft8 apps/js8 apps/wspr apps/common apps/text apps/jtty ${OXJTTY_DIR} apps/wefax ${OXWEFAX_DIR} apps/navtex apps/dsc apps/cwread apps/finder apps/rade ${FDVTEXT}/pipeline ${DEPS}/rade/include apps/sstv ${OXSSTV_DIR} ${OXTEXT_DIR} ${OXWSPR} ${FT8Q}/main ${FT8Q}/components/ft8_lib ${DEPS}/lws/include ${DEPS}/opus/include)
 target_compile_options(droidhpsdr PRIVATE -Wall -Wno-unused-parameter)
-target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a)
+# Winlink's modem, in Rust: cargo looks each time whether anything changed (tools/winlink/build.sh)
+set(VERITY ${REPO}/build-android/winlink/cargo/aarch64-linux-android/release/libdroid_verity.a)
+add_custom_target(verity COMMAND ${REPO}/tools/winlink/build.sh android BYPRODUCTS ${VERITY})
+add_dependencies(droidhpsdr verity)
+target_link_libraries(droidhpsdr droidjs8 droidcore GLESv3 aaudio ${DEPS}/lws/lib/libwebsockets.a ${DEPS}/opus/lib/libopus.a ${VERITY} z)
 # js8_port.cpp: FFTW's planner has two users now (JS8 and NR4), one lock for both
 foreach(f plan_dft_1d plan_dft_r2c_1d plan_r2r_1d destroy_plan export_wisdom_to_string import_wisdom_from_string forget_wisdom)
   target_link_options(droidhpsdr PRIVATE -Wl,--wrap=fftwf_${f})

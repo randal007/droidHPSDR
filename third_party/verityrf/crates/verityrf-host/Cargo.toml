@@ -1,0 +1,40 @@
+[package]
+name = "verityrf-host"
+version = "0.1.28"
+edition = "2024"
+description = "VerityRF's VARA HF host interface: command/data/KISS ports, the engine loop"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+default = ["pulse", "cpal", "serial", "cm108"]
+pulse = ["verityrf-audio/pulse"]
+cpal = ["verityrf-audio/cpal"]
+serial = ["verityrf-audio/serial"]
+cm108 = ["verityrf-audio/cm108"]
+
+[dependencies]
+verityrf-audio = { path = "../verityrf-audio", default-features = false }
+log = "0.4"
+verityrf-log = { path = "../verityrf-log" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+rustfft = "6"
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+verityrf-modem = { path = "../verityrf-modem" }
+vara-dsp = { path = "../vara-dsp" }
+verityrf-fm = { path = "../verityrf-fm" }
+num-complex = "0.4"
+verityrf-web = { path = "../verityrf-web" }
+claxon = "0.4"
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# the process's and the machine's CPU and memory (system.rs)
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_Storage_FileSystem", "Win32_System_Console"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+miniz_oxide = "0.8"

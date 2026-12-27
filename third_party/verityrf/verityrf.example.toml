@@ -1,0 +1,335 @@
+# VerityRF configuration (verityrf.toml)
+#
+# Every key is optional: a key left out takes the default shown here. A key or section this
+# version does not know (a typo, or a setting of another version) is ignored with a warning in
+# the log naming it; Save from the apps or the web interface keeps it in the file. A key whose
+# value has the wrong type or is out of range is logged as an error and takes its default, so
+# the engine still starts and the setting can be fixed in Settings (a value from the
+# environment or an option that is out of range stops it). Every key is also read from the environment
+# variable VERITYRF_<SECTION>_<KEY> (`[host] kiss_port`: VERITYRF_HOST_KISS_PORT; the list:
+# docs/env-vars.md or `verityrf --print-env-vars`), which overrides the file; command-line
+# options override both (`verityrf --help`). `verityrf --print-config` prints the
+# configuration in effect.
+#
+# Where the file is read from when `--config` is not given (and `--no-config` is not set):
+#   Linux    $XDG_CONFIG_HOME/verityrf/verityrf.toml (else ~/.config/verityrf/verityrf.toml)
+#   Windows  %APPDATA%\verityrf\verityrf.toml
+#   macOS    ~/Library/Application Support/verityrf/verityrf.toml
+# The GUI's Settings view reads and writes the same file.
+
+[station]
+# Calls set at start, as a client's MYCALL would set them (up to five). Clients such as PAT
+# and VarAC send their own MYCALL, so this is usually left empty.
+mycalls = []
+# A CW ID after every link. Off: only US-format calls send one.
+cw_id = false
+
+[host]
+# Address the command, data and KISS ports bind to: 0.0.0.0 (every interface, so a client
+# such as PAT or VarAC on another machine can use this modem) or 127.0.0.1 (this computer
+# only). These ports have no password.
+bind = "0.0.0.0"
+# The VARA HF command port. The data port is the next one (8301).
+cmd_port = 8300
+# The KISS port for broadcasts. 0: off.
+kiss_port = 8100
+# The status port: HTTP with the web interface (http://127.0.0.1:8320/), the apps' WebSocket
+# (/ws), the live feed for scripts (/events: Server-Sent Events, ?format=ndjson for JSON lines)
+# and the interface's /api. 0: off (the apps then cannot attach). The apps pass their own with
+# --status-port when they start the engine.
+status_port = 8320
+# The address the status port binds to, apart from `bind`: 0.0.0.0 (every interface; requests
+# from other machines need status_token) or 127.0.0.1 (this computer only).
+status_bind = "0.0.0.0"
+# The token every status-port request from another machine needs (the page itself excepted;
+# this machine's apps and browsers need none): open http://HOST:8320/?token=TOKEN. "" with a
+# status_bind beyond 127.0.0.1: the engine generates a random one at start and writes it here
+# (it is also in the start log and the web interface's Settings › TCP ports).
+status_token = ""
+# A new client on the command or data port while one is connected: "replace" (the old one is
+# shut and the new one taken) or "reject" (the old one stays; the new connection
+# is closed at once). The KISS port takes any number of clients. --new-client on the command line.
+new_client = "replace"
+# The application gone during a session: the command port's client gone while a call or CQ is
+# under way, an incoming connection is being answered, or a link is up, and no client back
+# within client_gone_wait seconds. "disconnect" ends the session (a link as by DISCONNECT, a
+# call or an unanswered connection as by ABORT) with a line in the activity log; "keep" leaves
+# it running until the other station, a new client or the link timeout ends it. A data client
+# leaving while the command client stays does not count. --on-client-gone on the command line.
+on_client_gone = "disconnect"
+# How long the command client may be gone during a session before on_client_gone acts, s
+# (0-300); a client that connects within it (an application restarting, a WebSocket
+# reconnecting) keeps the session. --client-gone-wait on the command line.
+client_gone_wait = 10.0
+
+[modem]
+# The protocol: "hf" (VARA HF) or "fm" (VARA FM). `--hf BW` / `--fm narrow|wide` choose it on
+# the command line.
+mode = "hf"
+# HF: bandwidth until a client's BW command: 500, 2300 or 2750.
+bandwidth = 2300
+# FM: "narrow" (12.5 kHz channels, levels 1-11) or "wide" (25 kHz channels, levels 1-13; a
+# narrow station answering a wide call gets a narrow link).
+fm_bandwidth = "narrow"
+# FM: the gap from the end of the other station's transmission to this modem's reply, seconds.
+fm_turnaround = 0.1
+# FM: digipeat links that name this call as a via (CONNECT A B VIA THISCALL); "" for none.
+fm_digipeater = ""
+# FM: the drive level at the start, dB (-30 to 0); a client's DRIVELEVEL changes it while running.
+fm_drive = -5
+# FM: how readily heard sound makes the channel busy (BUSY ON): "off" (VARA FM frames only),
+# "low" (a stronger, longer signal), "normal" or "high" (a weaker, shorter one).
+fm_busy = "normal"
+# Compression until a client's COMPRESSION command: "TEXT", "FILES" or "OFF".
+compression = "TEXT"
+# Answer calls before a client says LISTEN ON.
+listen = false
+# Peak level into the sound device (0-1), HF. Set the radio's ALC with the GUI's TUNE. FM
+# transmits at the drive level (DRIVELEVEL / TUNE, -5 dB until a client sets it).
+amp = 0.19
+# The answer gap on the air, seconds.
+turnaround = 0.115
+# KISS p-persistence for broadcasts (0-1).
+persistence = 0.4
+# The signal side: "modem" (VerityRF's own) or "stub" (stand-ins that hear nothing, for
+# testing a client's connection without a radio).
+engine = "modem"
+# The weak-link paths: answers and frames under the noise looked for with no energy onset, and
+# connect requests also while a link is being set up (off by default). Connect requests to
+# this station are always looked for by their tones while it waits for calls.
+weak_links = false
+# HF: connect attempts per CONNECT (1-255), until a client sends RETRIES n; RETRIES 0 returns
+# to this value.
+retries = 15
+# FM: connect requests per CONNECT (1-255), until a client sends RETRIES n; RETRIES 0 returns
+# to this value.
+fm_retries = 2
+
+[audio]
+# "pulse" (Linux: PulseAudio or PipeWire's pulse server, precise timing; the default on
+# Linux), "cpal" (Windows WASAPI, macOS CoreAudio, Linux ALSA; the default elsewhere),
+# "trusdx" (a (tr)uSDX transceiver on its USB serial port `trusdx_port`: receive and transmit
+# audio and PTT over its CAT, with ptt.method = "trusdx"; input/output/monitor/realtime are
+# not used) or "null" (no sound card: silence in, output timed by the clock).
+# backend = "pulse"
+# Input device: "" or "default" for the system default. PulseAudio: a source name (a sink's
+# monitor is SINK.monitor); cpal: the device name. `verityrf --list-devices` lists them.
+input = ""
+# Output device, named the same way.
+output = ""
+# Where the modem's own transmit audio is measured to place PTT exactly: "auto" (PulseAudio: the
+# output sink's monitor; other backends: not measured), a PulseAudio source (SINK.monitor), or
+# "" / "off" (not measured).
+monitor = "auto"
+# Audio queued in front of playback, milliseconds (trusdx: the serial port's queue).
+tlength_ms = 40
+# Real-time scheduling (SCHED_FIFO) for the transmit writer when the system permits it.
+realtime = true
+# Gain applied to the input in software before the receiver, dB (-20 to +20; 0: the samples
+# are taken unchanged). For backends without a device volume here (cpal on Windows/macOS/ALSA,
+# trusdx); with PulseAudio set the source's own volume instead (the GUI's Settings does).
+input_gain_db = 0.0
+# The (tr)uSDX's serial port for backend = "trusdx": /dev/ttyUSB0 (Linux), COM3 (Windows),
+# /dev/cu.usbserial-* (macOS); `verityrf --list-devices` lists the serial ports. The line runs
+# at 115200 baud (fixed: the radio's audio streaming needs it). Receive audio is 8-bit at
+# 7825 S/s (to 3.9 kHz): VARA HF 500, 2300 and 2750 (set the radio's receive filter to its
+# widest for 2750) and VARA FM narrow; FM wide does not fit. Transmit audio is 8-bit at
+# 11520 S/s; modem.amp sets its peak (the radio's power follows the audio's amplitude:
+# ~0.9 for full power, which also keeps the fastest levels clear of the 8-bit floor).
+trusdx_port = ""
+# The radio's own speaker on while it streams receive audio (UA1; off: UA2).
+trusdx_speaker = false
+# A Digirig (a CM108-family USB sound card and a CP210x USB serial port on one USB hub), found
+# at every start (`--digirig [auto|N|PORT]`): "" = off; "auto" = the only one; its number (1, 2,
+# ... in `verityrf --list-devices` order); or its serial port. Its sound card replaces backend,
+# input and output (Linux: its PulseAudio source and sink when the sound server has them,
+# else ALSA plughw:CARD=...); with ptt.method = "serial" its serial port is the PTT port (RTS by
+# default: serial_line), with "cm108" its GPIO is the PTT (cm108_device).
+digirig = ""
+# Set a Digirig's sound card mixer at every start: the Digirig `digirig` names, or the one whose
+# sound card is `input` / `output`. Output ("Speaker") -20 dB, microphone capture +9 dB (each the
+# card's step closest to it), "Auto Gain Control" off, microphone monitor muted. Linux: the ALSA
+# mixer; Windows: the output and input endpoints' volumes (no AGC or monitor control there);
+# macOS, Android: not set. With these levels input_gain_db = -16 suits most radios. false: the
+# mixer is left as it is (levels set by hand). A failure is a warning; the engine runs on. The
+# transmit level is modem.amp (HF) and modem.fm_drive (FM), set per radio.
+digirig_levels = true
+
+[ptt]
+# How the transmitter is keyed. The PTT ON / PTT OFF lines always go to the client too.
+#   "host"     the client keys the radio on the PTT lines (PAT/VarAC with their own rig control)
+#   "vox"      nothing keys the radio: its VOX does, on the transmit audio
+#   "rigctld"  hamlib's rigctld (T 1 / T 0) at `rigctld`
+#   "serial"   a serial port's RTS or DTR line
+#   "cm108"    a GPIO pin of a CM108 / CM119 USB sound card (most USB radio interfaces with a
+#              C-Media chip, and boards that copy its HID interface)
+#   "trusdx"   the (tr)uSDX's CAT (TX0 / RX) on audio.trusdx_port; goes with
+#              audio.backend = "trusdx" (and only with it)
+#   "hamlib"   the radio of [rig] below, through Hamlib (built in: no rigctld needed), by its CAT
+#              PTT command or the RTS / DTR line of its CAT port (hamlib_ptt)
+method = "host"
+# rigctld's address (start it with `rigctld -m MODEL -r PORT`).
+rigctld = "127.0.0.1:4532"
+# Serial port for RTS/DTR keying: /dev/ttyUSB0 (Linux), COM3 (Windows), /dev/cu.usbserial-*
+# (macOS).
+serial_port = ""
+# "rts" or "dtr".
+serial_line = "rts"
+# Key by dropping the line instead of raising it.
+invert = false
+# The CM108 device: "" (the first CM108 / CM119 found), a device path (/dev/hidraw2 on Linux;
+# on Windows and macOS the path `verityrf --list-hid` prints), or the USB id "VID:PID" in hex
+# (e.g. "0d8c:0012"; it stays the same across reboots and replugging, a hidraw number may not).
+cm108_device = ""
+# The GPIO pin wired to PTT, 1-8 (3 on most interfaces).
+cm108_gpio = 3
+# rigctld / serial / cm108 / trusdx / hamlib: keyed this long before the audio, seconds (0-2);
+# rigctld and hamlib add the measured command round trip, trusdx the serial queue (tlength_ms)
+# and the time keying takes (the receive stream stops first).
+lead = 0.05
+# rigctld / serial / cm108 / trusdx / hamlib: released this long after it, seconds (0-2).
+tail = 0.02
+# rigctld / serial / cm108 / trusdx / hamlib: the longest key-down, seconds: a key held longer
+# is released (and logged). 0: no limit; else 1-120.
+max = 30
+# method "hamlib": "cat" (the radio's PTT command), "rts" or "dtr" (that line of the radio's own
+# CAT port, rig.port: e.g. a Digirig's CAT jack and its RTS PTT on one USB port).
+hamlib_ptt = "cat"
+# method "hamlib", CAT PTT on radios whose PTT command picks the audio input (Kenwood TX0 /
+# TX1): "data" (the rear / data input) or "mic".
+hamlib_source = "data"
+
+# The radio, controlled through Hamlib when ptt.method = "hamlib". Opening it talks to the radio
+# (Hamlib reads its frequency, VFOs and mode); nothing else is set on it.
+[rig]
+# Hamlib's model number (0: none); `verityrf --list-rigs [FILTER]` lists them, e.g. 3081 Icom
+# IC-9700, 1023 Yaesu FT-897, 1043 FT-897D, 3073 IC-7300, 2029 Elecraft K3.
+model = 0
+# The radio's CAT port: /dev/serial/by-id/... (Linux; stays the same across reboots, and tells
+# the IC-9700's two ports apart), /dev/ttyUSB0, COM3 (Windows), /dev/cu.usbserial-* (macOS),
+# usb:VVVV:PPPP (a USB serial adapter the Android app drives), or host:port for network rigs.
+port = ""
+# Serial speed, baud; 0 = the model's default. It must match the radio's CAT rate menu.
+baud = 0
+# Icom only: the radio's CI-V address, "0xA2" (hex) or 162; "" = the model's default.
+civaddr = ""
+# Further Hamlib settings by name, for what the above does not cover (advanced): "name=value"
+# items separated by commas, e.g. "filter_fm=2" (IC-9700: the filter FM and PKTFM use),
+# "timeout=500" (ms), "retry=3". `rigctl -m MODEL --list-conf` names them. Its rts_state /
+# dtr_state ("ON", "OFF", "Unset") take the place of rts / dtr below.
+conf = ""
+# The CAT port's DTR line (rts: its RTS line), set at every open of the port: "low" (cleared), "high" (set)
+# or "leave" (as the operating system leaves them: Linux and macOS set both when a port opens,
+# which keys a radio whose interface wires PTT to either line). The line that keys PTT
+# (ptt.hamlib_ptt = "rts" / "dtr") is driven by PTT and released at open; with ptt.method =
+# "serial" the other line of ptt.serial_port takes its setting here. "leave" for a port with no
+# such lines, or an interface powered from one ("high").
+dtr = "low"
+# The CAT port's RTS line: "low", "high" or "leave", as dtr above.
+rts = "low"
+# "full": the frequency and mode are set where set_freq / set_mode below are on; "read": never set
+# (only read, for display). With ptt.method = "rigctld", "read" shows the frequency and mode of
+# the radio another program owns, read through that rigctld.
+control = "full"
+# Read the frequency and mode this often, seconds (0 = never; 0.2-60). Also while keyed, until
+# the slowest read (plus 50 ms) before a known release; not within 0.25 s after a PTT command or
+# 0.5 s before a queued key; in a link only when the slowest read measured is under 50 ms or a gap
+# before the next key holds it (a key or release waits at most for the read in flight).
+poll = 1.0
+# Set the radio's mode at start (and from the Monitor): hf_mode for VARA HF, fm_mode for VARA FM.
+# Off by default: only PTT is sent. Hamlib's names: PKTUSB (Icom USB-D, FT-817/857/897 DIG with
+# DIG MODE USER-U, newer Yaesu DATA-U, Kenwood USB + DATA), USB, PKTLSB, LSB, PKTFM (Icom FM-D,
+# FT-817/857/897 PKT), FM, PKTFMN, FMN, AM, PKTAM.
+set_mode = false
+# The mode set for VARA HF.
+hf_mode = "PKTUSB"
+# The mode set for VARA FM.
+fm_mode = "PKTFM"
+# The passband with hf_mode, Hz; 0 = the radio's normal filter for it (the FT-817/857/897 take
+# only that).
+hf_width = 0
+# The passband with fm_mode, Hz; 0 = the radio's normal filter for it.
+fm_width = 0
+# Set the radio's frequency at start (and from the Monitor): hf_freq_hz for VARA HF, fm_freq_hz
+# for VARA FM. Off by default.
+set_freq = false
+# The dial frequency set for VARA HF, Hz (e.g. 14105000); 0 = left as it is.
+hf_freq_hz = 0
+# The frequency set for VARA FM, Hz (e.g. 145175000); 0 = left as it is.
+fm_freq_hz = 0
+# Split, off by default: "rig" = the radio's own split, set up once at start (the radio changes
+# to the transmit VFO by itself on PTT: no cost per turnaround; preferred); "vfo" = VerityRF
+# retunes one VFO to tx before each transmission (confirmed before keying; a failed or slow
+# retune, over 0.25 s, skips the transmission) and back to rx after it. "vfo" costs a retune
+# at every turnaround: Settings' Test split measures it; over ~50 ms the start of a VARA
+# station's answer is lost (fine between VerityRF stations with a 0.3 s turnaround).
+split = "off"
+# "auto" (rig: VFO B transmits; vfo: the VFO in use is retuned), "A" or "B".
+split_vfo = "auto"
+# Split's receive frequency, Hz (rig: 0 = as the radio is; vfo: needed).
+rx_freq_hz = 0
+# Split's transmit frequency, Hz; 0 = rx_freq_hz + tx_offset_hz.
+tx_freq_hz = 0
+# The transmit frequency's offset from rx_freq_hz, Hz (e.g. -600000), when tx_freq_hz is 0.
+tx_offset_hz = 0
+# Hz added to every frequency set on the radio (VerityRF's own and the rigctld server's clients')
+# and taken off every frequency read from it, so the frequencies shown and entered are the true
+# ones: a radio that is 60 Hz high takes -60 (-100000 to 100000; 0 = none).
+freq_offset_hz = 0
+# Share the radio with other programs (Pat, VarAC, WSJT-X, loggers) while VerityRF owns it
+# (ptt.method = "hamlib"): a rigctld-compatible server (point them at Hamlib's "NET rigctl",
+# model 2, HOST:4532). Their PTT goes through VerityRF's (ptt.max watchdog; released when they
+# disconnect); their frequency and mode changes are refused while VerityRF transmits or is in a
+# link. A port already in use (a real rigctld) is a warning, not an error. Never started with
+# ptt.method = "rigctld".
+serve = true
+# Where the server listens: "0.0.0.0:4532" (every interface, rigctld's port; no password, as
+# rigctld) or "127.0.0.1:4532" (this machine only).
+serve_bind = "0.0.0.0:4532"
+
+[log]
+# The log files' folder by default (`--log DIR`): host.log and verityrf.log go here when
+# host_file / activity_file are "auto". "": no host.log; verityrf.log beside the config file.
+dir = ""
+# The log level (`--log-level`; `--no-log` = "off"): "off", "error", "warn", "info", "debug" or
+# "trace". "off": no log lines on standard error and no host or activity log file. A message
+# that repeats is logged a few times in full (errors and warnings 3, info 10), then as one
+# "... (repeated N times in the last M s)" line a minute. RUST_LOG's filters, when set,
+# replace the level (except "off").
+level = "info"
+# The host log (`--host-log FILE`): every host line, data and KISS frame with times. "auto" =
+# host.log in `dir` when set, else none; "" or "off": none; else a file path.
+host_file = "auto"
+# The activity log (`--activity-log FILE`; one line per connect attempt, link, disconnect and
+# warning, as "YYYY-MM-DD HH:MM:SS    text"): "auto" = verityrf.log in `dir` when set, else
+# beside the config file in use (none when no config file is read); "" or "off": none; else a
+# file path. ("activity" is read as another name for this key.)
+activity_file = "auto"
+# The host and activity logs, and standard error when it is a file, are rotated at this many
+# MB: the file becomes NAME.1 (older ones NAME.2 ...) and a new one starts. 0: no cap.
+max_mb = 5
+# Rotated files kept beside each log (NAME.1 ... NAME.keep; 0-100).
+keep = 2
+# Record what the modem hears and sends (`--record PATH`): "" = off; "auto" = `dir`/recordings
+# when `dir` is set, else the user's data folder's verityrf/recordings (Android: the app's
+# storage); a folder; or a file name ending .flac or .wav (its folder, its stem starting the
+# file names, its format). Files are verityrf-YYYYMMDD-HHMMSS[-CALLER-LISTENER].flac (UTC)
+# with three channels on one clock: 1 received audio, 2 transmitted audio, 3 PTT (full scale
+# while keyed); a .json beside each holds the host lines, activity lines, levels per second
+# and this configuration (without host.status_token).
+record = ""
+# "session": one file per link (10 s before it to 2 s after it); "run": one file for the run.
+record_mode = "session"
+# "flac" (lossless, small) or "wav"; a `record` file name's extension wins.
+record_format = "flac"
+# 12000 (the modem's rate) or 48000 Hz (the sound card's; VARA FM wide uses audio to 5.7 kHz,
+# which 12000 cuts at 5.4 kHz).
+record_rate = 12000
+# The recordings in the folder are kept under this many MB: a file is rotated at a quarter of
+# it and the oldest recordings are removed. 0: no limit (no rotation; WAV files still rotate
+# at 4 GB).
+record_max_mb = 1000
+# Recordings older than this many days are removed. 0: kept.
+record_max_days = 0
+# Recording stops, with an activity warning, when the disk has less than this many MB free.
+record_min_free_mb = 500

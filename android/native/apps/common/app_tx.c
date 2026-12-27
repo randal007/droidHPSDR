@@ -21,6 +21,7 @@
 #include "ft8_tx.h"
 #include "js8_app.h"
 #include "wspr_app.h"
+#include "../winlink/wl_radio.h"
 
 /* ---- what goes out, in the apps' waterfall too (Randal, 2026-12-24: it stood still while transmitting) ----
  * The protocol's thread takes the sound of an over sample by sample (48 kHz): every fourth, after a low-pass, goes into a ring;
@@ -63,14 +64,14 @@ static void show_poll(void) {
   }
 }
 
-void app_tx_poll(void) { show_poll(); droid_ft8_tx_poll(); droid_js8_tx_poll(); droid_wspr_tx_poll(); apps_tx_poll(); }
-void app_tx_end(int why) { droid_ft8_tx_end(why); droid_js8_tx_end(why); droid_wspr_tx_end(why); apps_tx_end(why); }
-void app_tx_stop(void) { droid_ft8_tx_stop(); droid_js8_tx_stop(); droid_wspr_tx_stop(); apps_tx_stop(); }
-void app_tx_operator(void) { droid_ft8_operator(); droid_js8_operator(); droid_wspr_operator(); apps_operator(); }
-int app_tx_keyed(void) { return droid_ft8_keyed() || droid_js8_keyed() || droid_wspr_keyed() || apps_keyed(); }
-int app_tx_which(void) { return droid_ft8_keyed() ? APP_FT8 : droid_js8_keyed() ? APP_JS8 : droid_wspr_keyed() ? APP_WSPR : apps_keyed() ? apps_which() : 0; }
+void app_tx_poll(void) { show_poll(); droid_ft8_tx_poll(); droid_js8_tx_poll(); droid_wspr_tx_poll(); apps_tx_poll(); droid_wl_tx_poll(); }
+void app_tx_end(int why) { droid_ft8_tx_end(why); droid_js8_tx_end(why); droid_wspr_tx_end(why); apps_tx_end(why); droid_wl_tx_end(why); }
+void app_tx_stop(void) { droid_ft8_tx_stop(); droid_js8_tx_stop(); droid_wspr_tx_stop(); apps_tx_stop(); droid_wl_tx_stop(); }
+void app_tx_operator(void) { droid_ft8_operator(); droid_js8_operator(); droid_wspr_operator(); apps_operator(); droid_wl_operator(); }
+int app_tx_keyed(void) { return droid_ft8_keyed() || droid_js8_keyed() || droid_wspr_keyed() || apps_keyed() || droid_wl_keyed(); }
+int app_tx_which(void) { return droid_ft8_keyed() ? APP_FT8 : droid_js8_keyed() ? APP_JS8 : droid_wspr_keyed() ? APP_WSPR : apps_keyed() ? apps_which() : droid_wl_keyed() ? APP_WINLINK : 0; }
 int app_tx_mic(double *sample) {
-  if (!droid_ft8_mic(sample) && !droid_js8_mic(sample) && !droid_wspr_mic(sample) && !apps_mic(sample)) return 0;
+  if (!droid_wl_mic(sample) && !droid_ft8_mic(sample) && !droid_js8_mic(sample) && !droid_wspr_mic(sample) && !apps_mic(sample)) return 0;
   show(*sample);
   return 1;
 }

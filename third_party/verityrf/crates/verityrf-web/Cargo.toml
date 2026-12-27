@@ -1,0 +1,12 @@
+[package]
+name = "verityrf-web"
+version = "0.1.28"
+edition = "2024"
+description = "VerityRF's web layer: a small HTTP/1.1 server on std::net, WebSocket (RFC 6455) and Server-Sent Events, the Host/Origin/token checks, and the web interface bundle embedded"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

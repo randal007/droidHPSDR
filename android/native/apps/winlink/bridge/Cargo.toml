@@ -1,0 +1,23 @@
+[package]
+name = "droid-verity"
+version = "0.1.0"
+edition = "2024"
+description = "VerityRF's modem inside droidHPSDR: sound and transmit switch through C calls"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+verityrf-host = { path = "../../../../../third_party/verityrf/crates/verityrf-host", default-features = false }
+verityrf-audio = { path = "../../../../../third_party/verityrf/crates/verityrf-audio", default-features = false }
+verityrf-modem = { path = "../../../../../third_party/verityrf/crates/verityrf-modem" }
+vara-dsp = { path = "../../../../../third_party/verityrf/crates/vara-dsp" }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "unwind"

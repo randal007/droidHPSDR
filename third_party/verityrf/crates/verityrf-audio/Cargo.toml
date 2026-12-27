@@ -1,0 +1,55 @@
+[package]
+name = "verityrf-audio"
+version = "0.1.28"
+edition = "2024"
+description = "VerityRF's sound-card side: input stream clock, scheduled burst output, PTT"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+default = ["pulse", "cpal", "serial", "cm108"]
+# PulseAudio (Linux): the precise-timing backend
+pulse = ["dep:libpulse-binding", "dep:libpulse-simple-binding"]
+# cpal: Windows (WASAPI), macOS (CoreAudio), ALSA
+cpal = ["dep:cpal", "dep:oboe", "dep:alsa-sys", "dep:alsa"]
+# RTS/DTR PTT on a serial port
+serial = ["dep:serialport"]
+# CM108 / CM119 USB sound-card GPIO PTT on Windows and macOS (hidapi); Linux uses hidraw
+# directly and needs no feature
+cm108 = ["dep:hidapi"]
+
+[dependencies]
+log = "0.4"
+verityrf-log = { path = "../verityrf-log" }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+cpal = { version = "0.15", optional = true }
+serialport = { version = "4", optional = true, default-features = false }
+# Hamlib rig control, linked statically (VERITYRF_NO_HAMLIB=1 builds without it)
+verityrf-hamlib-sys = { path = "../verityrf-hamlib-sys" }
+
+[dev-dependencies]
+# an independent FLAC decoder for the writer's round-trip tests
+claxon = "0.4"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# the platform's audio device list (type, address) for device names by type
+oboe = { version = "0.6", optional = true, features = ["java-interface"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# ALSA's message handler (cpal opens ALSA devices through it)
+alsa-sys = { version = "0.3", optional = true }
+# the sound card's mixer (a Digirig's levels)
+alsa = { version = "0.9", optional = true }
+libpulse-binding = { version = "2.28", optional = true }
+libpulse-simple-binding = { version = "2.28", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+hidapi = { version = "2.6", optional = true, default-features = false, features = ["windows-native"] }
+# the device tree (configuration manager): a Digirig's sound card and COM port
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties"] }
+# the audio endpoints' volume (a Digirig's levels)
+windows = { version = "0.54", features = ["Win32_Foundation", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+hidapi = { version = "2.6", optional = true, default-features = false }

@@ -118,6 +118,7 @@ Please don't send droidHPSDR bugs to the authors of deskHPSDR, piHPSDR or WDSP.
 On Linux, with JDK 21, the Android SDK (platform 37.2, build-tools 37.0.0, CMake 4.1.2), NDK 27.3.13750724 and Ninja:
 
 ```
+rustup target add aarch64-linux-android   # once: Rust, for Winlink's modem (rustup.rs)
 android/deps/build-deps.sh        # once: FFTW, rnnoise, libspecbleach, libwebsockets, Opus, RADE, WDSP
 android/build-app.sh              # the app: android/app/build/outputs/apk/debug/app-debug.apk
 android/build-app.sh install      # the same, and onto the phone (ADB_SERIAL picks one of several)

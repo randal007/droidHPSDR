@@ -1,0 +1,16 @@
+[package]
+name = "verityrf-fm"
+version = "0.1.28"
+edition = "2024"
+description = "VerityRF's VARA FM modem: levels, coding, OFDM transmitter and receiver, control frames, the FM ARQ session"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+vara-dsp = { path = "../vara-dsp" }
+num-complex = "0.4"
+rustfft = "6"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"

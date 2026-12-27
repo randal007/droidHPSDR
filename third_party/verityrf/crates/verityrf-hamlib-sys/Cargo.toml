@@ -1,0 +1,15 @@
+[package]
+name = "verityrf-hamlib-sys"
+version = "0.1.28"
+edition = "2024"
+description = "Hamlib (rig control) linked statically, built from a pinned release by tools/hamlib.sh; a small hand-written FFI that touches no Hamlib struct, and a safe wrapper"
+license = "GPL-3.0-or-later"
+publish = false
+links = "hamlib"
+build = "build.rs"
+
+[dependencies]
+log = "0.4"
+
+[build-dependencies]
+cc = "1"

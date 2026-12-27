@@ -6,6 +6,9 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
+*2026-12-26, night, not installed:* **Winlink: VerityRF ("Lets use verityRF") is in our core and links through our receiver and transmitter** to a simulated station, both ways, 2000 to 2500 bits a second; nothing on
+the screen yet. Two flaws found on the way, one VerityRF's own; weak and fading paths are now as good as VARA's or better, but for the very weakest. APPS-PLAN.md "Winlink". Next: Pat, then the pages WL1 and WL22.
+
 *2026-12-26, midday:* **FT8 and the bars on the waterfall** (Randal: "The full auto button overrides the TX enable button ... it has to wait for the TX enable button before it starts"; "the blue bar, it doesn't work properly"; "the TX bar should follow the contact"; TX hold
 and even/odd settings; the same for Hell's bar). Auto only selects full auto (amber), Enable TX starts it (red), TX on stops it and leaves it selected; Call and CQ by hand never start it. **Bars you can drag**, one gesture in `AudioWaterfall.kt` for all the apps
 (before, there was only a tap and a long press); the keyboard modes' bar no longer jumps back (the core's next lines told the old place). TX follows the contact, stays (Hold TX) or finds a clear spot; the blue bar follows the contact, as WSJT-X's.

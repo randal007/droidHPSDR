@@ -19,30 +19,54 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## Winlink (2026-12-26): the pages are picked, the modems are being measured, nothing built
+## Winlink (2026-12-26): VerityRF and Pat; the modem works in our core, Pat and the pages come next
 
-Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then" (before the measurements below).
+Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then", and after the measurements: "Lets use verityRF". **Decided: VerityRF and Pat.**
 **Pages picked:** WL1 for the mail (folders, list, message), **WL22 for the link**: two stations, you at the left in orange, the other at the right in
 blue, the waterfall between them with every signal named beside it (DATA, ACK ...), the message's progress under it. `tools/mockups/layouts33.js` (WL1),
-`layouts34.js` (WL22), `winlink-pictures.sh`. He wants all the readings VerityRF's own page has: PTT / BUSY / CONNECTED / TX / RX, the seven signal
+`layouts34.js` (WL22), `winlink-pictures.sh`. Randal wants all the readings VerityRF's own page has: PTT / BUSY / CONNECTED / TX / RX, the seven signal
 lights, S/N (now, lowest, average, highest, a curve), the speed level each way, bytes sent, received, waiting and a second, spectrum, waterfall, noise
 floor, input level, constellation, events; and ours: W, SWR, ALC, drive. A message comes packed: only its title and size are known until it's all there.
 **Pat** (MIT, Go): `/api/connect`, `/api/disconnect`, `/api/mailbox/...`, `/api/rmslist`, `/api/status`, `/ws` for what goes on; it talks to the modem over VARA's ports.
 
-**The modems against VARA HF 4.9.0**, 230 links of 150 s over a simulated channel on the PC, nothing on the air; every byte that came was right. 2300 Hz, the 16
+**The modem in our core (2026-12-26), built, not installed:** `third_party/verityrf` (Rust, GPL 3), our bridge to C `apps/winlink/bridge`, `wl_radio.c` (the radio's side;
+its header says why it doesn't go the other apps' way) and `wl_app.c` (the app's commands: `may`, `width`, `abort`). Programs find it on VARA's ports, 8410 and 8411, on
+that machine only; its readings on 8412 (`/events?format=ndjson`). It hears the receiver's raw I and Q, before AGC and volume. **It sends nothing until `may 1`** (whoever asks
+on the ports, or calls), and Transmit off, another frequency, PTT, SWR, the TX timeout or closing the app end the link; the app is told why.
+Our answer starts 0.25 s after the other's last sound (0.1 to 0.12 s is VerityRF's own pause); links with real VARA held with twice 0.16 s more than none.
+- **Tests:** `tools/winlink/build.sh test [ms block dB bytes]` (two of them, no radio), host test `winlink` (16: against a simulated HL2 with a station in it: a link, data both
+  ways, what ends it). Rust needed: rustup, and `rustup target add aarch64-linux-android` for the phone. The app grows by 19 MB.
+- **Two things made it better than VerityRF as it comes,** no change to what's sent: one number (third_party/verityrf/README.md: it took its own long frames for the
+  band's noise and went deaf), and hearing only the signal's own width with a lower threshold (bridge/src/lib.rs, `factor`). Bits a second, 2300 Hz wide, with itself, eight links
+  each now; the others two to four each, from the campaign below. Not the same test program, but the same noise and fading:
+
+| Path | VerityRF as it comes | ours now | VARA | Skipwave |
+|---|---|---|---|---|
+| 10 dB, steady | 195, 1039 | 1335 to 1616 | 556, 1058 | 802, 959 |
+| 3 dB, steady | 35, 163 | 414 to 464 | 265, 310 | 341, 352 |
+| -4 dB, steady | no link | 2 of 8 linked, no data | 82, 107 | 112, 114 |
+| -4 dB, steady, 500 Hz | no link | all linked, 4 of 8 carried 86 to 121 | 63 | 70 |
+| 12 dB, moderate fading | 398 to 1112 | 783 to 993 | 360 to 800 | 406 to 964 |
+| 10 dB, poor fading | 2 of 4 linked, 419, 482 | 540 to 730 | 98 to 374 | 462 to 635 |
+| 4 dB, moderate fading | 1 of 3 linked, no data | 201 to 386 | 172 to 217 | 188 to 262 |
+
+- **Open:** links with real VARA again with these two changes (only heard differently, so no harm expected); very weak signals (-4 dB); on the air: `OUT_LATE` in wl_radio.c (0.15 s
+  to the air) is measured with the simulated radio only.
+- **Next:** Pat beside it (server first), a message station to station with nothing on the air, then WL1 and WL22. For the server's download (`server/package.sh`): Rust in its container.
+- **Randal's to decide before a public release:** VARA's paid speeds (VerityRF always says it's registered).
+
+**The modems against VARA HF 4.9.0**, before that: 230 links of 150 s over a simulated channel on the PC, nothing on the air; every byte that came was right. 2300 Hz, the 16
 hard ones for each pair (noise of 3 and -4 dB in 3 kHz, good, moderate and poor fading): links that held and carried data, average bits a second:
 
 | | with itself | calling VARA | called by VARA |
 |---|---|---|---|
 | VARA | 16 of 16, 323 | | |
-| VerityRF 0.1.28 | **9 of 16**, 266 | **6 of 16**, 127 | 12 of 16, 181 |
+| VerityRF 0.1.28 | 9 of 16, 266 | 6 of 16, 127 | 12 of 16, 181 |
 | Skipwave 1.5.0 | 16 of 16, 412 | 16 of 16, 366 | 16 of 16, 313 |
 | xara-streisand 0.2.0 | 16 of 16, 434 | 16 of 16, 379 | 16 of 16, 331 |
 
-On a clean path all four are alike (4 600 to 5 300 bits a second). **VerityRF's row isn't fair:** these ran six at a time, and three of its failed calls to VARA
-held when run alone (587, 207 and 118 bits a second); being measured again two at a time. Its -4 dB failure was the same alone.
-Skipwave's web port gives nearly all WL22 shows (S/N, level, constellation, input level, passband, buffer); the names of the signals (ACK, NACK ...) not checked.
-**Open, Randal's to decide:** which modem after this; adding it and Pat (new dependencies: Rust, Go); VARA's paid speeds in a public app.
+On a clean path all four are alike (4 600 to 5 300 bits a second). Six ran at a time, which cost VerityRF some: three of its failed calls to VARA held when run alone. With two at a
+time it still didn't link on a poorly fading 10 dB path in two of three tries: that was the deafness above.
 
 ## Hellschreiber (2026-12-26): built, his pick HE1 (like the PSK31 page)
 

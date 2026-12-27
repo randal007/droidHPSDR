@@ -397,27 +397,20 @@ worked out when we get there; only that idea is decided.
 - **Built-in apps (FT8, JS8...):** already planned so (APPS-PLAN.md "How").
   The phone sends what to do and gets decodes and messages back; the audio
   never crosses the internet.
-- **Winlink = XARA + Pat** (Randal: not VARA). Both run natively on Linux, so
-  no Wine; a Pi should do. XARA is an ARQ modem, so it needs the delay super
-  low: the X6100's full-speed failures were late keying and replies missing
-  XARA's window.
+- **Winlink = VerityRF + Pat** (Randal, 2026-12-26; before: XARA). VerityRF is
+  built into the engine, so it runs on the server in Remote and on the phone in
+  Direct (APPS-PLAN.md "Winlink"); Pat runs beside it. The modem needs the delay
+  low: it is part of the core, and nothing of it crosses the internet.
 
 Ideas, not decided:
 
-- XARA installed separately on the server, reached over VARA's TCP ports:
-  its paid speeds stay out of our repo and APK, and real VARA would fit too.
-- PTT from XARA straight into the engine, not through rigctld. Design the
-  server's audio and PTT for a low-delay local program from the start.
-- Pat's own web page in the Apps box first, our own screen later.
-- Whether XARA and Pat can also run on the phone (Direct): not tried.
+- Whether Pat can also run on the phone (Direct): not tried.
 
 Open questions:
 
 - **The phone drops out during a digital session.** The 1 s check below would
   kill a good link. Suggested: about 10 s, then disconnect and stop
   transmitting; the TX time limit and STOP TRANSMIT still apply.
-- **XARA's future:** x0rro discontinued it on 2026-11-08 (we have a copy, MIT),
-  and Randal froze the OpenX6100 PRs until we know why.
 
 ## Where it plugs into our code
 

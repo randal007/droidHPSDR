@@ -1,0 +1,42 @@
+/*
+ * wl_radio.h: Winlink's modem (VerityRF, bridge/) and this radio: what the receiver hears goes to it, what it sends goes out.
+ *
+ * It has a way of its own, not the apps' (common/apps.h), because it answers the other station within a tenth of a second:
+ *  - Hearing: the receiver's I and Q before WDSP (apps/finder/finder_app.c hands them on), made into USB sound here. So the
+ *    volume, AGC, noise reduction and the filter on the screen don't touch it; AGC would hide a signal's start from the modem,
+ *    which goes by the level.
+ *  - Sending: the modem is asked for each next 64 samples, and keys through transmit.c like the apps: Transmit enabled, band edges,
+ *    TX inhibit, the TX timeout, SWR and the remote link's watch all hold.
+ * Nothing goes out unless wl_may_send(1) was said: what it's asked by its ports, or a station calling, isn't enough.
+ * GPL v3 or later.
+ */
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define WL_CMD_PORT 8410                       /* VARA's commands, and the data at + 1, on this machine only (VARA's own are 8300) */
+#define WL_STATUS_PORT 8412                    /* its readings */
+
+/* the app's thread */
+int wl_start(char *err, int len);              /* 1 = it's there */
+void wl_stop(void);                            /* lets go of the transmitter first */
+void wl_may_send(int on);
+void wl_width(int hz);                         /* 500, 2300, 2750: only so much of the band is heard */
+void wl_abort(void);                           /* the link ends now, without a goodbye */
+int wl_trouble(void);                          /* why it couldn't send, or was stopped, since the last time asked (app_tx.h); 0 = nothing */
+
+/* finder_app.c; the receiver's thread */
+struct _receiver;
+void droid_wl_iq(struct _receiver *rx, const double *iq, unsigned frames, double hz);
+
+/* app_tx.c */
+void droid_wl_tx_poll(void);
+void droid_wl_tx_end(int why);
+void droid_wl_tx_stop(void);
+void droid_wl_operator(void);
+int droid_wl_keyed(void);
+int droid_wl_mic(double *sample);
+#ifdef __cplusplus
+}
+#endif

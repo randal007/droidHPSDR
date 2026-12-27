@@ -531,6 +531,8 @@ every step, then report. Nothing may live only in this conversation.
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 - **Hell:** native `apps/text/hell*.c` (commands and lines: `hell_mode.c`'s head), a kind of the keyboard modes with paper for text: Kotlin `HellText.kt` (no Android in it: columns, line ends, kinds, settings), `HellScreen.kt`. Tests:
   `tools/hell/build.sh` (`fldigi`: against fldigi's way), host test `hell`, `./gradlew hellTest`; a band to look at: `hell_test make` + `APPBAND_HZ` (tools/apps/band.c).
+- **Winlink:** so far its modem: native `apps/winlink/` (`wl_radio.h` how it hears and keys, `wl_app.c` commands and lines, `bridge/` Rust to C), `third_party/verityrf`. Needs Rust.
+  Tests: `tools/winlink/build.sh test`, host test `winlink`. Never through live Winlink stations from a test.
 - **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),
   `Sstv.kt`, `SstvScreen.kt`. The only app that may send in LSB-D (`droid_app.lsb`). Tests: `tools/sstv/build.sh`, host test `sstv`, `./gradlew sstvTest`.
 - **JTTY:** native `apps/jtty/` (commands and lines: `jtty_app.h`; `jtty_hear.c` what the receiver lacked, put between `jtty_rx.c` and `jtty_demod.c` by renaming calls in all
@@ -569,7 +571,7 @@ every step, then report. Nothing may live only in this conversation.
 
 - **SDR++ / SDR++ Brown** (GPLv3) — Android bootstrap and the GL texture-scroll
   waterfall. Take the renderer, not the UI layout.
-- **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update):
+- **The apps' engines** are untouched copies in `third_party/`, each with a README (where from, what, how to update; `verityrf` has one number changed):
   `ft8-qmx` (FT8), `js8core` + `openx6100-js8` (JS8), `openx6100-wspr` (WSPR), `openx6100-text` (PSK31, Olivia, RTTY's station finder), `openx6100-sstv` (SSTV), `openx6100-wefax` (WeFax's cleaning network, station list), `openx6100-dsc` (what a DSC call says, country numbers, the ship list's script), `openx6100-map` (the map), `freedv-text` (the callsign in RADE V2). RADE's own code (freedv/rade_c, BSD) and its Opus are fetched by `build-rade.sh`.
 - **SDRoxide** (GPLv3) — only for keyboard modes with no clean upstream library
   (Olivia, THOR, FSQ).

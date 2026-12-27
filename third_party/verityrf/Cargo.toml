@@ -1,0 +1,4 @@
+# droidHPSDR's: only the parts we use (VerityRF's own lists its programs too)
+[workspace]
+resolver = "2"
+members = ["crates/*"]

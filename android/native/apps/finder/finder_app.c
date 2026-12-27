@@ -23,6 +23,7 @@
 
 #include "droid_app.h"
 #include "finder.h"
+#include "../winlink/wl_radio.h"
 #include "radio.h"
 #include "receiver.h"
 #include "tci_audio.h"
@@ -47,8 +48,10 @@ extern void tci_rx_iq_block(RECEIVER *rx, const double *iq, guint frames);
 
 void droid_rx_iq(RECEIVER *rx, const double *iq, guint frames) {
   tci_rx_iq_block(rx, iq, frames);
-  if (!atomic_load(&want) || rx == NULL || rx->id != 0 || rx->sample_rate <= 0 || radio_is_transmitting()) return;
+  if (rx == NULL || rx->id != 0 || rx->sample_rate <= 0 || radio_is_transmitting()) return;
   double hz = (double)droid_freq_ago(30000) - droid_cw_shift();      /* the radio is about that much behind the dial */
+  droid_wl_iq(rx, iq, frames, hz);                                   /* Winlink's modem hears here too */
+  if (!atomic_load(&want)) return;
   if (pthread_mutex_trylock(&q_lock)) return;
   if (q) for (guint at = 0; at < frames;) {
     unsigned h = atomic_load(&head);

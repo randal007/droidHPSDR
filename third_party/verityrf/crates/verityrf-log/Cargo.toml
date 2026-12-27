@@ -1,0 +1,23 @@
+[package]
+name = "verityrf-log"
+version = "0.1.28"
+edition = "2024"
+description = "VerityRF's logging: repeating messages rate-limited, log files capped and rotated, the level setting"
+license = "GPL-3.0-or-later"
+publish = false
+
+[features]
+default = []
+# `init`: the logger to standard error (env_logger's format and RUST_LOG filters)
+init = ["dep:env_logger"]
+
+[dependencies]
+log = { version = "0.4", features = ["std"] }
+env_logger = { version = "0.11", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[[test]]
+name = "flood"
+required-features = ["init"]
