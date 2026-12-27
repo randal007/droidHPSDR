@@ -323,7 +323,7 @@ private fun Field(label: String, value: String, modifier: Modifier = Modifier, c
 /** Writing: the whole screen, so there's room above the keyboard. */
 @Composable
 private fun Writer(side: Modifier, now: Long, close: () -> Unit) {
-    val d by Winlink.draft.collectAsState()
+    val d by Winlink.draft
     var why by remember { mutableStateOf("") }
     var copy by remember { mutableStateOf(d.cc.isNotEmpty()) }
     var sure by remember { mutableStateOf(false) }

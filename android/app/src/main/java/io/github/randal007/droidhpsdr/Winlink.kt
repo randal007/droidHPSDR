@@ -58,7 +58,7 @@ internal object Winlink {
     data class Draft(val to: String = "", val cc: String = "", val subject: String = "", val body: String = "", val files: List<WlFile> = emptyList(), val p2p: Boolean = false) {
         val empty get() = this == Draft()
     }
-    val draft = MutableStateFlow(Draft())
+    val draft = mutableStateOf(Draft())            // not a flow: its value comes back a moment later, and Samsung's keyboard then loses what was typed
 
     // ---- the link
     /** The modem and the mail part are there; why not. */
@@ -118,6 +118,9 @@ internal object Winlink {
         private set
     var alc by mutableStateOf(-100.0)
         private set
+    var ptt by mutableStateOf(false)               // for the lamp: the modem's word for it comes later than the radio's, and it must not light after TX
+        private set
+    private var airOff = 0L
     var onAir by mutableStateOf(false)
         private set
     private var airSince = 0L
@@ -285,7 +288,9 @@ internal object Winlink {
         val v = Tx.v.value
         val air = v[Tx.ON_AIR] != 0.0
         if (air && !onAir) { airSince = t; if (now.ptt) { watts = 0.0; alc = -100.0 } }
+        if (!air && onAir) airOff = t
         onAir = air
+        ptt = air || now.ptt && t - airOff > 400
         if (air) {
             watts = maxOf(watts, v[Tx.FWD]); swr = v[Tx.SWR]
             if (v[Tx.ALC] > -90 && (v[Tx.ALC] > -3 || t - airSince > 1000)) alc = maxOf(alc, v[Tx.ALC])      // the over is only beginning

@@ -74,7 +74,7 @@ internal fun WinlinkLink(version: Int, now: Long, modifier: Modifier, back: () -
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("You", color = Amb, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(Winlink.me, color = Dim, fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
-                    Lamp("PTT", Winlink.now.ptt, Red); Lamp("TX", Winlink.onAir, Red)
+                    Lamp("PTT", Winlink.ptt, Red); Lamp("TX", Winlink.onAir, Red)
                 }
                 Level("Sending level", n.txLevel, n.txBps, Amb)
                 Pair2("Sent", WlText.size(n.sent))

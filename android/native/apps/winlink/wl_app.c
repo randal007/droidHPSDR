@@ -61,11 +61,13 @@ static void close_(void) {
   forget();
 }
 static void tick(void) {
-  static int round;
+  static int round, was;
   char line[DV_LINE];
   wl_mail_poll(said);
   while (wl_news(line, sizeof line)) app_say("%s", line);
-  if (++round % 2 == 0 && wl_state(line, sizeof line)) app_say("%s", line);
+  int keyed = droid_wl_keyed();                 /* at once, for the PTT lamp */
+  if ((++round % 2 == 0 || keyed != was) && wl_state(line, sizeof line)) app_say("%s", line);
+  was = keyed;
   int why = wl_trouble();
   if (!why) return;
   wl_may_send(0);
