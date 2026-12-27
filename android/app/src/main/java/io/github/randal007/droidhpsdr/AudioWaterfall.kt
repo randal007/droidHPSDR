@@ -175,6 +175,16 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
     internal fun lineOf(row: Long) = keep - 1 - (row % keep).toInt()
     internal fun timeOf(row: Long): Double? = if (row < 0 || row >= count || row < count - keep) null else times[(row % keep).toInt()]
 
+    /** How strong it is at audio frequency [hz] now, 0..1 of the colours (the last few rows together). */
+    internal fun strength(hz: Float): Float {
+        val n = minOf(count, 5L).toInt()
+        if (n == 0) return 0f
+        val k = ((hz - low) / (high - low) * bins).toInt().coerceIn(0, bins - 1)
+        var s = 0
+        for (i in 1..n) s += levels[((count - i) % keep).toInt() * bins + k].toInt() and 0xff
+        return s / (255f * n)
+    }
+
     /** The row that came at [t], from [top] down, at most [n] of them; -1: none, it's in a gap (nothing comes while transmitting).
      *  What was decoded just after the last row before a gap goes there. */
     internal fun rowAt(t: Double, top: Long, n: Int): Long {
@@ -191,7 +201,9 @@ class AudioWaterfallState(private val keep: Int = 320, val seconds: Double = 15.
         /** JS8's and FT8's: a hundred seconds of them, behind the whole screen. */
         val long by lazy { AudioWaterfallState(1450) }
         /** Each picture takes what's its: another app shows what was heard before it opened. */
-        fun push(rows: ByteArray) { shared.push(rows); long.push(rows); wspr.push(rows) }
+        fun push(rows: ByteArray) { shared.push(rows); long.push(rows); wspr.push(rows); link.push(rows) }
+        /** Winlink's link page: 31 seconds, what both stations said. */
+        val link by lazy { AudioWaterfallState(560, 31.0) }
         /** WSPR's 375 Hz, half a minute of them. */
         val wspr by lazy { AudioWaterfallState(460, 30.0, true) }
     }

@@ -9,6 +9,7 @@
  *   m 1 | m 0 WHY  the modem is there; it couldn't start
  *   e WHY          it couldn't send, or was stopped (app_tx.h's numbers): the link has been ended, and it may not send any more
  *   p JSON         what the mail part says
+ *   v ...  l ...  a ...  g ...   the modem's own: how things are, five times a second; a signal began; an event; the points (bridge/src/lib.rs)
  *
  * GPL v3 or later.
  */
@@ -19,6 +20,7 @@
 
 #include "wl_mail.h"
 #include "wl_radio.h"
+#include "bridge/droid_verity.h"
 
 #define LONGEST (8u << 20)                     /* a message with its files, as text: Winlink takes 120 kB */
 static char *order;                            /* the pieces so far */
@@ -59,7 +61,11 @@ static void close_(void) {
   forget();
 }
 static void tick(void) {
+  static int round;
+  char line[DV_LINE];
   wl_mail_poll(said);
+  while (wl_news(line, sizeof line)) app_say("%s", line);
+  if (++round % 2 == 0 && wl_state(line, sizeof line)) app_say("%s", line);
   int why = wl_trouble();
   if (!why) return;
   wl_may_send(0);

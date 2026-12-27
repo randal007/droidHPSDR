@@ -817,6 +817,26 @@ Pictures start by themselves and are kept. The busiest frequency is 14.230 MHz.
 
 An SSTV picture is up to two minutes of full power. Turn the drive down, and make sure the TX timeout is long enough. The app tells you if it isn't.
 
+### Winlink
+
+![A Winlink link](manual/winlink.jpg)
+*A link: you at the left in orange, the other station at the right in blue, and what each one sends between them.*
+
+E-mail over the radio, without internet at your place. A gateway far away takes your mail and hands you what's waiting. It works with stations that use VARA HF. This hasn't been on the air yet.
+
+1. Fill in your callsign and grid under **My station**, and your Winlink password under **Settings**. Without an account Winlink makes one at your first link and sends you its password.
+2. **Gateways** lists the nearest first. Tap one.
+3. **Write** a message, then **Into the outbox**.
+4. **Send / receive** goes to the gateway's frequency, calls it, sends your mail and brings yours.
+
+- **Keep attachments small.** Pictures are made smaller by themselves (about 40 kB). On a good link 10 kB takes about a minute, on a poor one several.
+- **Disconnect** says goodbye when it's your turn to send. **Abort** stops at once.
+- **Another station** (under Gateways) sends mail straight to somebody else, without Winlink. Mark such a message **Station to station only**.
+- **Listen for calls** answers a station that calls you: your radio transmits by itself. It's off again when Winlink closes.
+- Winlink mail isn't secret: anybody can read it on the air. Many countries don't allow business mail on amateur radio.
+
+A link sends at full power, half the time or more. Start with low drive.
+
 ## 22. Apps for listening
 
 These never transmit.
@@ -1116,6 +1136,7 @@ This app stands on other people's work.
 - **RADE:** David Rowe VK5DGR, Jean-Marc Valin and the FreeDV project.
 - **Olivia** by Pawel Jalocha SP9VRC, **PSK31** by Peter Martinez G3PLX, **WSPR** after Andy Talbot G4JNT's description, **SSTV**'s line finding after QSSTV by Johan Maes ON4QZ.
 - **Hell:** after Murray Greenman ZL1BPU's descriptions of the modes, by him, Nino Porcino IZ8BLY and Con Wassilieff ZL2AFP; fonts and RSID from **[fldigi](https://www.w1hkj.org/)** by Dave Freese W1HKJ; frequencies from the **[Feld Hell Club](https://sites.google.com/site/feldhellclub/)**; invented by Rudolf Hell
+- **Winlink:** the mail part is **[Pat](https://getpat.io)** by Martin Hebnes Pedersen LA5NTA, its VARA part by Jeremy Bush; the modem is **[VerityRF](https://verityrf.com)**.
 - **CW reader:** the networks of DeepCW by e04 and of Modern CW Decoder by SP9EPS.
 - **Maps, lists and data:** NASA, Natural Earth, AD1C's country file, the World NAVTEX Database, the ship lists named in the app, PSK Reporter, WSPRnet and wspr.live.
 

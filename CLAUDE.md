@@ -531,7 +531,7 @@ every step, then report. Nothing may live only in this conversation.
   `tools/text/build.sh`, host test `text`, `./gradlew textTest`.
 - **Hell:** native `apps/text/hell*.c` (commands and lines: `hell_mode.c`'s head), a kind of the keyboard modes with paper for text: Kotlin `HellText.kt` (no Android in it: columns, line ends, kinds, settings), `HellScreen.kt`. Tests:
   `tools/hell/build.sh` (`fldigi`: against fldigi's way), host test `hell`, `./gradlew hellTest`; a band to look at: `hell_test make` + `APPBAND_HZ` (tools/apps/band.c).
-- **Winlink:** so far its modem and its mail, no screen. Native `apps/winlink/` (`wl_radio.h` how it hears and keys, `wl_app.c` commands and lines, `bridge/` Rust to C), `third_party/verityrf`. Needs Rust.
+- **Winlink:** Kotlin `WinlinkText.kt` (no Android in it), `Winlink.kt` (the mail lives on the phone), `WinlinkScreen.kt`, `WinlinkLink.kt`; `./gradlew winlinkTest`; the other station in the lab: `tools/winlink/lab_station.py`. Native `apps/winlink/` (`wl_radio.h` how it hears and keys, `wl_app.c` commands and lines, `bridge/` Rust to C), `third_party/verityrf`. Needs Rust.
   The mail is Pat, as a program of its own (`mail/main.go`, Go: what it's told and says is at its top; `wl_mail.c` runs it; `third_party/pat-vara`): `droidhpsdr-mail` beside the server, `libdroidmail.so` in the app. No open port; the mail lives on the phone.
   Tests: `tools/winlink/build.sh test`, host tests `winlink`, `wlmail`. Never through live Winlink stations from a test.
 - **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),

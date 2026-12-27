@@ -16,13 +16,14 @@ def line(t=60):
 def cmd(*s): app.stdin.write('\n'.join(s)+'\n'); app.stdin.flush()
 def tx(): cmd('txget 0 0'); return dict(x.split('=') for x in line().split() if '=' in x)
 on=lambda: tx()['onair']
-M,E=[],[]
+M,E,V,L,G,A=[],[],[],[],[],[]
 def get():
     cmd('aget 0 0 wl')
     for x in line().split('~'):
         f=x.split('|')
         if f[0]=='m': M.append(f[1:])
         elif f[0]=='e': E.append(f[1])
+        elif f[0] and f[0] in 'vlga': {'v':V,'l':L,'g':G,'a':A}[f[0]].append(f[1:])
 def w(t=.4): time.sleep(t)
 def until(f,t):
     e=time.time()+t
@@ -62,6 +63,9 @@ try:
     if not res[-1]: raise SystemExit(1)
     a,b=os.urandom(12000),os.urandom(9000); t=time.time(); us.d.sendall(a); ok=until(lambda: len(it.got)>=len(a),90); ck('12 kB to the other station, as sent',it.got==a,f'{len(it.got)} in {time.time()-t:.0f} s')
     t=time.time(); it.d.sendall(b); until(lambda: len(us.got)>=len(b),90); ck('9 kB from it, as sent',us.got==b,f'{len(us.got)} in {time.time()-t:.0f} s')
+    w(.8); get(); v=V[-1]; ck("the screen's line: linked, with whom, both levels, S/N, the bytes, since when",v[1:3]==['linked','K1ABC'] and 'bps' in v[5]+v[6] and 5<float(v[7])<40 and int(v[9])>=len(a)*.9 and int(v[10])>=len(b)*.9 and 0<float(v[0])-float(v[11])<300 and v[12]=='2300',v)
+    ck('the signals as they go, ours and its, with their time and length',{(x[1],x[2]) for x in L}>={('1','DATA'),('0','DATA'),('1','ACK'),('0','ACK')} and all(0<float(x[3])<9 for x in L) and abs(time.time()-float(L[-1][0]))<20,L[-6:])
+    ck('the points of its frames',len(G)>1 and G[-1][1] in ('PSK','OFDM','FSK') and 100<=len(G[-1][3])<=800 and any('0'<c for c in G[-1][3]),G[-1:]); ck('its events in words',len(A)>1,A)
     us.say('DISCONNECT'); ck('said goodbye',until(lambda: 'DISCONNECTED' in us.said and 'DISCONNECTED' in it.said,30)); w(2); ck('in receive',on()=='0')
     o=overs(); g=[x[5] for x in o if 0<x[5]<2]; pre=[x[2] for x in o]; post=[x[3] for x in o]
     print(f'     {len(o)} overs; our answer after its last sound: {min(g):.3f}..{max(g):.3f} s; keyed before the sound {min(pre):.3f}..{max(pre):.3f}, after it {min(post):.3f}..{max(post):.3f}; peak {max(x[4] for x in o):.2f}')

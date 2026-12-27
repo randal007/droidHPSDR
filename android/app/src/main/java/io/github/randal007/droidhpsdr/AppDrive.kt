@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
 
 /** The apps that send, by app_tx.h's numbers (1 = FT8...). WSPR isn't here: it has a power of its own, in watts. */
 internal enum class DriveApp(val n: Int, val title: String) {
-    FT8(1, "FT8"), JS8(2, "JS8"), PSK(4, "PSK31"), RTTY(5, "RTTY"), OLIVIA(6, "Olivia"), HELL(7, "Hell"), JTTY(8, "JTTY"), SSTV(9, "SSTV")
+    FT8(1, "FT8"), JS8(2, "JS8"), PSK(4, "PSK31"), RTTY(5, "RTTY"), OLIVIA(6, "Olivia"), HELL(7, "Hell"), JTTY(8, "JTTY"), SSTV(9, "SSTV"), WINLINK(10, "Winlink")
 }
 
 /**
@@ -64,7 +64,7 @@ internal enum class DriveApp(val n: Int, val title: String) {
  * only while that mode's over or TUNE goes out (transmit.c TX_APP_DRIVE); the radio's own stays as it is.
  */
 internal object AppDrive {
-    private const val NUMBERS = 10                    // app_tx.h APP_NUMBERS
+    private const val NUMBERS = 11                    // app_tx.h APP_NUMBERS
     const val TUNE_S = 10                             // transmit.c ends it by itself
     private lateinit var prefs: SharedPreferences
     /** by number: the drive by hand, 1..100 (0: never set), and whether it's used */

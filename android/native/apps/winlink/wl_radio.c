@@ -241,7 +241,7 @@ int wl_start(char *err, int len) {
   atomic_store(&trouble, 0);
   atomic_store(&told, 0);
   atomic_store(&width, 2300);
-  dv_config c = { 2300, WL_CMD_PORT, WL_STATUS_PORT, OUT_LATE, OUT_LATE + KEY_EARLY, KEY_LATE, MAX_KEY, AMP, key, NULL };
+  dv_config c = { 2300, WL_CMD_PORT, OUT_LATE, OUT_LATE + KEY_EARLY, KEY_LATE, MAX_KEY, AMP, key, NULL };
   dv *m = dv_start(&c, err, (size_t)len);
   if (!m) return 0;
   pthread_mutex_lock(&life);
@@ -270,6 +270,8 @@ void wl_may_send(int on) {
 }
 void wl_width(int hz) { if (hz == 500 || hz == 2300 || hz == 2750) atomic_store(&width, hz); }
 void wl_abort(void) { if (modem) dv_abort(modem); }   /* the app's thread, which alone starts and stops it */
+int wl_news(char *line, int len) { return modem ? (int)dv_news(modem, line, (size_t)len) : 0; }
+int wl_state(char *line, int len) { return modem ? (int)dv_state(modem, line, (size_t)len) : 0; }
 int wl_trouble(void) {
   int why = atomic_exchange(&trouble, 0);
   if (why) atomic_store(&told, 1);

@@ -16,7 +16,6 @@ extern "C" {
 #endif
 
 #define WL_CMD_PORT 8410                       /* VARA's commands, and the data at + 1, on this machine only (VARA's own are 8300) */
-#define WL_STATUS_PORT 8412                    /* its readings */
 
 /* the app's thread */
 int wl_start(char *err, int len);              /* 1 = it's there */
@@ -24,6 +23,8 @@ void wl_stop(void);                            /* lets go of the transmitter fir
 void wl_may_send(int on);
 void wl_width(int hz);                         /* 500, 2300, 2750: only so much of the band is heard */
 void wl_abort(void);                           /* the link ends now, without a goodbye */
+int wl_news(char *line, int len);              /* the modem's lines, for the screen (droid_verity.h); 0 = no more */
+int wl_state(char *line, int len);
 int wl_trouble(void);                          /* why it couldn't send, or was stopped, since the last time asked (app_tx.h); 0 = nothing */
 
 /* finder_app.c; the receiver's thread */

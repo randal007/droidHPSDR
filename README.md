@@ -136,7 +136,7 @@ droidHPSDR stands on other people's work:
 
 - **[deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr)** by Heiko Amft DL1BZ: the radio itself, its protocol, settings and HL2 support
 - **[piHPSDR](https://github.com/dl1ycf/pihpsdr)** by John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF, which deskHPSDR comes from
-- **[Pat](https://getpat.io)** by Martin Hebnes Pedersen LA5NTA, with its [VARA part](https://github.com/n8jja/Pat-Vara) by Jeremy Bush (N8JJA's copy), and **[VerityRF](https://verityrf.com)**: Winlink (being built)
+- **[Pat](https://getpat.io)** by Martin Hebnes Pedersen LA5NTA, with its [VARA part](https://github.com/n8jja/Pat-Vara) by Jeremy Bush (N8JJA's copy), and **[VerityRF](https://verityrf.com)**: Winlink
 - **WDSP** by Warren Pratt NR0V: all the signal processing
 - **[OpenX6100](https://github.com/OpenX6100/x6100_gui)**, where most of the apps come from: Hany El Imam 1KO125 (SSTV, WeFax, NAVTEX, DSC), Kris SP2KMO (PSK31, RTTY, Olivia, JTTY, WSPR), Oleg Belousov R1CBU, and Randal Warren VE7NHW (JS8, the map)
 - **FT8 and FT4:** the decoders of WSJT-X by Joe Taylor K1JT, Steven Franke K9AN, Bill Somerville G4WJS, Uwe Risse DG2YCB and the WSJT team; the FT8 one in C from [qmx-panadapter](https://github.com/SteffenLav/qmx-panadapter) by Steffen Lav OZ1LAV; [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba YL3JG. FT2 is a mode by Martino Merola IU8LMC

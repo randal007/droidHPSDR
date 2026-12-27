@@ -1535,6 +1535,10 @@ private fun AboutSheet(licences: () -> Unit) {
         color = Dim, fontSize = 10.5.sp,
     )
     Text(
+        "Winlink: the mail is Pat by Martin Hebnes Pedersen LA5NTA, MIT, its VARA part by Jeremy Bush, MIT, from N8JJA's copy; the modem is VerityRF (verityrf.com), GPLv3.",
+        color = Dim, fontSize = 10.5.sp,
+    )
+    Text(
         "The mode finder is ours; RSID's list of modes is from fldigi by Dave Freese W1HKJ, Stelios Bounanos M0GLD and John Douyere VK2ETA, GPLv3; RSID is by Patrick Lindecker F6CTE.",
         color = Dim, fontSize = 10.5.sp,
     )

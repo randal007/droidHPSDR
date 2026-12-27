@@ -125,6 +125,7 @@ private val APPS = mapOf(
         "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M7.5 16.5a6.4 6.4 0 0 1 0-9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 19.4a10.5 10.5 0 0 1 0-14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8", built = true),
     "sstv" to AppCard("SSTV", "send and get pictures", 0xFFFF5F7A, 0xFFB3213F,
         "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M6.9 10a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0 M4 18l5.5-5 3.5 3 3-2.5 4 4", built = true),
+    "wl" to AppCard("Winlink", "e-mail over the radio", 0xFFFF9D3F, 0xFFB3400F, "M4 6h16v12H4z M4 6.5l8 6 8-6", built = true),
     "fax" to AppCard("WeFax", "weather maps", 0xFF5C9DFF, 0xFF2B4FA8, "M7 17a4 4 0 0 1 .6-7.9 5.2 5.2 0 0 1 10 1.4A3.4 3.4 0 0 1 17.4 17z", built = true),
     "nav" to AppCard("NAVTEX", "sea warnings", 0xFF2FB5A6, 0xFF136A66, "M10 5a2 2 0 1 0 4 0a2 2 0 1 0-4 0 M12 7v13M8 11h8M4 14c0 4 4 6 8 6s8-2 8-6", built = true),
     "dsc" to AppCard("DSC", "ship calls", 0xFF7F93B5, 0xFF3F506F, "M3 16h18l-2.5 4h-13z M6 16v-5h9l3 5M9 11V6h3v5", built = true),
@@ -136,7 +137,7 @@ private val APPS = mapOf(
     "web" to AppCard("Web page", "", 0xFF5B6B85, 0xFF2C374B,
         "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18", built = true),
 )
-private val TALK = listOf("ft8", "js8", "psk", "rtty", "oli", "hell", "jtty", "wspr", "sstv")
+private val TALK = listOf("ft8", "js8", "psk", "rtty", "oli", "hell", "jtty", "wspr", "sstv", "wl")
 private val LISTEN = listOf("fax", "nav", "dsc", "cw")
 private val TOOLS = listOf("rec", "chan", "log")
 private val SOON_C = Color(0xFFFFB341)
@@ -196,9 +197,9 @@ private fun AppCardView(key: String, modifier: Modifier = Modifier, onTap: (Stri
 private fun Section(t: String) = Text(t, color = Acc, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
     letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 7.dp))
 
-private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, HELL, JTTY, SSTV, FAX, NAVTEX, DSC, CW, LOG, CHANNELS, RECORDER }
+private enum class AppsView { GRID, STATION, WEB, FT8, JS8, WSPR, PSK, RTTY, OLIVIA, HELL, JTTY, SSTV, WINLINK, FAX, NAVTEX, DSC, CW, LOG, CHANNELS, RECORDER }
 
-private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" to AppsView.WSPR, "psk" to AppsView.PSK, "rtty" to AppsView.RTTY, "oli" to AppsView.OLIVIA, "hell" to AppsView.HELL, "jtty" to AppsView.JTTY, "sstv" to AppsView.SSTV, "dsc" to AppsView.DSC, "fax" to AppsView.FAX, "cw" to AppsView.CW, "nav" to AppsView.NAVTEX, "log" to AppsView.LOG, "rec" to AppsView.RECORDER, "chan" to AppsView.CHANNELS)
+private val VIEWS = mapOf("ft8" to AppsView.FT8, "js8" to AppsView.JS8, "wspr" to AppsView.WSPR, "psk" to AppsView.PSK, "rtty" to AppsView.RTTY, "oli" to AppsView.OLIVIA, "hell" to AppsView.HELL, "jtty" to AppsView.JTTY, "sstv" to AppsView.SSTV, "wl" to AppsView.WINLINK, "dsc" to AppsView.DSC, "fax" to AppsView.FAX, "cw" to AppsView.CW, "nav" to AppsView.NAVTEX, "log" to AppsView.LOG, "rec" to AppsView.RECORDER, "chan" to AppsView.CHANNELS)
 
 /** ☰ → Apps: the box (A2 / AP4), My station, and the web page. */
 @Composable
@@ -221,6 +222,7 @@ internal fun AppsBox(close: () -> Unit, done: () -> Unit) {
     if (view == AppsView.HELL) { TextScreen(TextKind.HELL, back); return }
     if (view == AppsView.JTTY) { JttyScreen(back); return }
     if (view == AppsView.SSTV) { SstvScreen(back); return }
+    if (view == AppsView.WINLINK) { WinlinkScreen(back); return }
     if (view == AppsView.DSC) { DscScreen(back); return }
     if (view == AppsView.FAX) { WefaxScreen(back); return }
     if (view == AppsView.CW) { CwReaderScreen(back); return }

@@ -33,7 +33,7 @@ __attribute__((constructor)) static void start(void) {
   amp = pow(10, (getenv("STATION_DB") ? atof(getenv("STATION_DB")) : 20) / 20);
   if (getenv("STATION_LOG")) { lg = fopen(getenv("STATION_LOG"), "w"); setvbuf(lg, NULL, _IOLBF, 0); }
   char e[200] = "";
-  dv_config c = { 2300, 8310, 0, 0.020, 0.030, 0.010, 20, 0.19, key, NULL };
+  dv_config c = { 2300, 8310, 0.020, 0.030, 0.010, 20, 0.19, key, NULL };
   it = dv_start(&c, e, sizeof e);
   if (!it) { fprintf(stderr, "station: %s\n", e); exit(1); }
 }

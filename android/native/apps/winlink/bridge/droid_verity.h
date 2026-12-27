@@ -6,7 +6,7 @@ extern "C" {
 #endif
 typedef struct dv dv;
 typedef struct {
-  int bandwidth, cmd_port, status_port;   /* 500, 2300, 2750; the data port is cmd_port + 1; 0 = no readings */
+  int bandwidth, cmd_port;                /* 500, 2300, 2750; the data port is cmd_port + 1 */
   double ahead, lead, tail, max_key, amp;
   int (*ptt)(void *ctx, int on);          /* 0 = done */
   void *ctx;
@@ -14,6 +14,9 @@ typedef struct {
 dv *dv_start(const dv_config *c, char *err, size_t len);
 void dv_feed(const dv *d, const float *x, size_t n);
 void dv_render(const dv *d, float *x, size_t n, double queued);
+size_t dv_news(const dv *d, char *buf, size_t len);    /* the next line of what happened, its length; 0 = nothing. DV_LINE is enough */
+size_t dv_state(const dv *d, char *buf, size_t len);   /* the line of how things are; both: bridge/src/lib.rs */
+#define DV_LINE 1200
 void dv_abort(const dv *d);
 void dv_stop(dv *d);
 #ifdef __cplusplus

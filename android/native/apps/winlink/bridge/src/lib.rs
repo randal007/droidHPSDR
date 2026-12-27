@@ -4,13 +4,16 @@
 //! only. GPL v3 or later, as VerityRF.
 
 use std::ffi::{c_char, c_int, c_void};
-use std::sync::Arc;
+use std::collections::VecDeque;
+use std::fmt::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 
 use verityrf_audio::output::{OutputShared, CHUNK};
 use verityrf_audio::ptt::{Guarded, Ptt};
 use verityrf_audio::{now, Input, Output};
 use verityrf_host::engine::{Engine, EngineConfig, HostEngine};
-use verityrf_host::hub::Hub;
+use verityrf_host::hub::{Hub, HubEvent};
 use verityrf_host::modem_dsp::{ModemDsp, ModemMonitor};
 use verityrf_host::runner::RealLinks;
 use verityrf_host::server::{self, Halt, Ports};
@@ -25,8 +28,6 @@ pub type PttFn = extern "C" fn(ctx: *mut c_void, on: c_int) -> c_int;
 pub struct DvConfig {
     pub bandwidth: c_int,
     pub cmd_port: c_int,
-    /// readings as JSON, on this machine only; 0 = none
-    pub status_port: c_int,
     /// sound asked for this long before it is on the air, s
     pub ahead: f64,
     /// keyed this long before the sound, let go this long after, s
@@ -72,7 +73,91 @@ pub struct Dv {
     output: Arc<Output>,
     engine: Arc<Engine>,
     halt: Arc<Halt>,
-    status: Option<status::StatusServer>,
+    view: Arc<View>,
+}
+
+/// What the screen shows of a link, as lines of words with tabs between them ([`dv_news`], [`dv_state`]).
+#[derive(Default)]
+struct View {
+    news: Mutex<VecDeque<String>>,
+    sent: AtomicU64,
+    got: AtomicU64,
+    since: Mutex<Option<f64>>,
+}
+
+/// More than this waiting: nobody looks, the oldest goes.
+const NEWS: usize = 400;
+
+impl View {
+    fn say(&self, l: String) {
+        let mut q = self.news.lock().unwrap();
+        if q.len() >= NEWS {
+            q.pop_front();
+        }
+        q.push_back(l);
+    }
+
+    fn follow(self: &Arc<Self>, hub: &Hub) {
+        let v = self.clone();
+        hub.subscribe(move |l| {
+            let len = || l.text.split(' ').next().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0);
+            match l.dir.as_str() {
+                "D>" => {
+                    v.sent.fetch_add(len(), Ordering::Relaxed);
+                }
+                "D<" => {
+                    v.got.fetch_add(len(), Ordering::Relaxed);
+                }
+                "<" if l.text.starts_with("CONNECTED ") => {
+                    v.sent.store(0, Ordering::Relaxed);
+                    v.got.store(0, Ordering::Relaxed);
+                    *v.since.lock().unwrap() = Some(l.t);
+                }
+                "<" if l.text == "DISCONNECTED" => *v.since.lock().unwrap() = None,
+                _ => {}
+            }
+        });
+        let v = self.clone();
+        hub.subscribe_events(move |e| match e {
+            HubEvent::Light(l) => v.say(format!("l\t{:.2}\t{}\t{}\t{:.2}\t{}", l.t + l.lit.at, l.tx as u8, l.lit.light, l.lit.secs, l.lit.red as u8)),
+            HubEvent::Activity(a) => v.say(format!("a\t{:.0}\t{}\t{}", a.t, a.kind, a.text.replace(['\t', '\n', '\r'], " "))),
+            HubEvent::Constellation(c) => {
+                // up to 200 points, two numbers of two hex digits each: 128 = 0, 1/64 a step
+                let mut s = format!("g\t{}\t{}\t{}\t", c.level, c.family, c.bits);
+                for p in c.points.iter().step_by(c.points.len().div_ceil(200).max(1)) {
+                    for x in p {
+                        let _ = write!(s, "{:02x}", (x * 64.0 + 128.0).round().clamp(0.0, 255.0) as u8);
+                    }
+                }
+                v.say(s);
+            }
+            _ => {}
+        });
+    }
+}
+
+fn words(s: &Option<String>) -> &str {
+    s.as_deref().unwrap_or("")
+}
+
+/// The line of now: v, the time, idle | connecting | linked, with whom, PTT, BUSY, the level and speed sent and received as VARA says
+/// them, S/N (or nothing), bytes waiting, sent, received, the link's start (0: none), width, compression, listening, level, noise, peak (dB).
+fn state(d: &Dv) -> String {
+    let st = d.hub.status();
+    let (listen, bw, comp) = {
+        let h = d.hub.host();
+        (h.listen, h.bw, h.compression.clone())
+    };
+    let (level, floor) = {
+        let g = d.input.lock();
+        (g.level_db(), 20.0 * g.floor.max(1e-10).log10())
+    };
+    let t0 = d.view.since.lock().unwrap().unwrap_or(0.0);
+    format!("v\t{:.2}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{:.0}\t{}\t{}\t{}\t{:.0}\t{:.0}\t{:.0}",
+            now(), st.state, words(&st.peer), st.ptt as u8, st.busy as u8, words(&st.bitrate_tx), words(&st.bitrate_rx),
+            st.snr.map(|x| format!("{x:.1}")).unwrap_or_default(), st.buffer.unwrap_or(0),
+            d.view.sent.load(Ordering::Relaxed), d.view.got.load(Ordering::Relaxed), t0, bw, comp, listen as u8,
+            level, floor, status::peak_db(&d.input, 0.25))
 }
 
 fn start(c: &DvConfig) -> Result<Box<Dv>, String> {
@@ -115,16 +200,10 @@ fn start(c: &DvConfig) -> Result<Box<Dv>, String> {
     let halt = Arc::new(Halt::default());
     let ports = Ports { bind: "127.0.0.1".into(), cmd: c.cmd_port as u16, kiss: None };
     let (ca, _, _) = server::serve(&ports, hub.clone(), e.clone(), halt.clone()).map_err(|e| e.to_string())?;
+    let view = Arc::new(View::default());
+    view.follow(&hub);
     hub.start_activity(ca.port(), None);
-    let status = if c.status_port > 0 {
-        let so = status::StatusOptions { bind: "127.0.0.1".into(), port: c.status_port as u16, token: None, config_path: String::new(),
-                                         cmd_port: ca.port(), restart: None, recording: None,
-                                         logs: Arc::new(verityrf_host::logfiles::LogFiles::new(Vec::new(), true)), kiss: false };
-        Some(status::serve(&so, hub.clone(), e.clone())?)
-    } else {
-        None
-    };
-    Ok(Box::new(Dv { hub, input, shared, output, engine, halt, status }))
+    Ok(Box::new(Dv { hub, input, shared, output, engine, halt, view }))
 }
 
 /// Start; NULL when it can't (why goes to `err`, up to `len` bytes).
@@ -171,6 +250,36 @@ pub unsafe extern "C" fn dv_render(d: *const Dv, x: *mut f32, n: usize, queued: 
     d.shared.report(d.shared.rendered(), now(), queued);
 }
 
+fn give(s: &str, buf: *mut c_char, len: usize) -> usize {
+    let n = s.len().min(len.saturating_sub(1));
+    unsafe {
+        std::ptr::copy_nonoverlapping(s.as_ptr(), buf as *mut u8, n);
+        *buf.add(n) = 0;
+    }
+    n
+}
+
+/// The next thing that happened, as a line: its length, 0 = nothing (more). l: a signal began (time, ours, which, seconds, red);
+/// a: an event (time, kind, text); g: how the last frame's points lay (level, FSK | PSK | OFDM, bits, the points).
+///
+/// # Safety
+/// `d` from [`dv_start`]; `buf` has room for `len` bytes, `len` > 0.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dv_news(d: *const Dv, buf: *mut c_char, len: usize) -> usize {
+    let d = unsafe { &*d };
+    let l = d.view.news.lock().unwrap().pop_front();
+    l.map_or(0, |l| give(&l, buf, len))
+}
+
+/// How things are now, as a line ([`state`]).
+///
+/// # Safety
+/// As [`dv_news`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dv_state(d: *const Dv, buf: *mut c_char, len: usize) -> usize {
+    give(&state(unsafe { &*d }), buf, len)
+}
+
 /// End the link or the call now, without a goodbye.
 ///
 /// # Safety
@@ -191,9 +300,6 @@ pub unsafe extern "C" fn dv_stop(d: *mut Dv) {
     d.halt.stop();
     d.hub.close_clients();
     d.engine.halt();
-    if let Some(s) = &d.status {
-        s.stop();
-    }
     d.output.stop();
     d.output.close_ptt();
 }

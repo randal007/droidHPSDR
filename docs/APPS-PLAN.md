@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## Winlink (2026-12-27): VerityRF and Pat, both work without a screen; the pages WL1 and WL22 come next
+## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; not reviewed, not installed
 
 Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then", and after the measurements: "Lets use verityRF". **Decided: VerityRF and Pat.**
 **Pages picked:** WL1 for the mail (folders, list, message), **WL22 for the link**: two stations, you at the left in orange, the other at the right in
@@ -31,10 +31,10 @@ floor, input level, constellation, events; and ours: W, SWR, ALC, drive. A messa
 
 **The modem in our core (2026-12-26), built, not installed:** `third_party/verityrf` (Rust, GPL 3), our bridge to C `apps/winlink/bridge`, `wl_radio.c` (the radio's side;
 its header says why it doesn't go the other apps' way) and `wl_app.c` (the app's commands: `may`, `width`, `abort`). Programs find it on VARA's ports, 8410 and 8411, on
-that machine only; its readings on 8412 (`/events?format=ndjson`). It hears the receiver's raw I and Q, before AGC and volume. **It sends nothing until `may 1`** (whoever asks
+that machine only. Its readings come as the app's lines (`v` how it is now, `l` each signal, `g` the points, `a` what happened: bridge/src/lib.rs). It hears the receiver's raw I and Q, before AGC and volume. **It sends nothing until `may 1`** (whoever asks
 on the ports, or calls), and Transmit off, another frequency, PTT, SWR, the TX timeout or closing the app end the link; the app is told why.
 Our answer starts 0.25 s after the other's last sound (0.1 to 0.12 s is VerityRF's own pause); links with real VARA held with twice 0.16 s more than none.
-- **Tests:** `tools/winlink/build.sh test [ms block dB bytes]` (two of them, no radio), host test `winlink` (16: against a simulated HL2 with a station in it: a link, data both
+- **Tests:** `tools/winlink/build.sh test [ms block dB bytes]` (two of them, no radio), host test `winlink` (20: against a simulated HL2 with a station in it: a link, data both
   ways, what ends it). Rust needed: rustup, and `rustup target add aarch64-linux-android` for the phone. The app grows by 19 MB.
 - **Two things made it better than VerityRF as it comes,** no change to what's sent: one number (third_party/verityrf/README.md: it took its own long frames for the
   band's noise and went deaf), and hearing only the signal's own width with a lower threshold (bridge/src/lib.rs, `factor`). Bits a second, 2300 Hz wide, with itself, eight links
@@ -74,7 +74,12 @@ The Winlink password is only in memory, never in a file or a log.
 - **On Android:** the source, built for the virtual phone's own processor, runs there. The phone's own build can't: the virtual phone crashes on any Go program for ARM, even one of three lines. **First to look at on the S26: does the app start it?**
 - **Open:** the password goes from the phone to the server over the link, which is signed but not encrypted (Tailscale is); very weak signals (-4 dB); on the air: `OUT_LATE` in wl_radio.c (0.15 s
   to the air) is measured with the simulated radio only; what happens when the phone drops out in the middle of a link; Rust and Go in `server/package.sh`'s container, and the licences of Pat and its parts in About.
-- **Next:** WL1 and WL22.
+- **The pages (2026-12-27):** Kotlin `WinlinkText.kt` (no Android in it: messages, JSON, the core's lines; `./gradlew winlinkTest`), `Winlink.kt` (the mail on the phone, a file each; the password locked with a key of the
+  phone's own; the talk with the core), `WinlinkScreen.kt` (WL1 with Write, Gateways, another station, Settings), `WinlinkLink.kt` (WL22). Look at them: `SIMAPP=$PWD/build-android/winlink/stationsim STATION_HZ=14105000
+  tools/emulator/lab.sh start`, then `tools/winlink/lab_station.py` in the lab's network (`call`: it calls us).
+- **How it behaves:** opening sends nothing. A call allows transmitting until the link is over; Listen allows it until it's switched off or the app closes. Leaving the link's page keeps the link, closing Winlink ends it (it asks first).
+  Disconnect while the other station sends waits until that message is over: the modem can't break in, Abort is the way to stop at once. Messages marked "station to station" never go into Winlink, the others only there.
+- **Not seen yet:** a real gateway (never from a test), so Winlink's own questions (password, new account, big messages) are built but have never been seen.
 - **Randal's to decide before a public release:** VARA's paid speeds (VerityRF always says it's registered).
 
 **The modems against VARA HF 4.9.0**, before that: 230 links of 150 s over a simulated channel on the PC, nothing on the air; every byte that came was right. 2300 Hz, the 16

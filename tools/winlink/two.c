@@ -63,7 +63,7 @@ int main(int c, char **v) {
   for (int k = 0; k < 2; k++) { band(&nf[k], 100, 3100); if (cut) band(&rf[k], atof(v[7]), atof(v[8])); }
   srand(getenv("SEED") ? atoi(getenv("SEED")) : time(0)); sig = 0.094 / pow(10, snr / 20) * sqrt(24000 / 3000.0);
   for (int k = 0; k < 2; k++) {
-    char e[200] = ""; dv_config f = { bw, 8300 + 10 * k, 8320 + 10 * k, told / 1000, 0.030, 0.010, 20, 0.19, ptt, &s[k] };
+    char e[200] = ""; dv_config f = { bw, 8300 + 10 * k, told / 1000, 0.030, 0.010, 20, 0.19, ptt, &s[k] };
     double t = now(); s[k].m = dv_start(&f, e, sizeof e); if (!s[k].m) { printf("start: %s\n", e); return 1; } printf("started in %.2f s\n", now() - t);
   }
   pthread_t t, h; pthread_create(&t, 0, radio, 0); sleep(3);

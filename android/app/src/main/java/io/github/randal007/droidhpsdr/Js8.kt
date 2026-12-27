@@ -374,6 +374,7 @@ internal fun appsEngineChanged() {
     Navtex.engineChanged()
     Dsc.engineChanged()
     CwReader.engineChanged()
+    Winlink.engineChanged()
     android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.long.clear(); AudioWaterfallState.wspr.clear(); AppRadio.engineChanged() }
 }
 

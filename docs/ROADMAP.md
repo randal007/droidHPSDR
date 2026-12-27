@@ -6,8 +6,9 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-27, not installed, not reviewed:* **Winlink's mail works, without a screen yet.** VerityRF in our core (4723e3ba) and Pat beside it: messages with attachments both ways with real VARA, on the PC, nothing on the air; 10 kB there and 5 kB
-back in under two minutes on a good path. Two flaws in what we took over were found and fixed. APPS-PLAN.md "Winlink". Next: the pages WL1 and WL22, then the review (starts after ae865d41), then the phone: whether the app starts the mail part is only known there.
+*2026-12-27, not installed, not reviewed:* **Winlink has its pages: WL1 (the mail) and WL22 (the link).** Looked at on the virtual phone with a simulated station: mail and pictures both ways, being called, no answer,
+Disconnect, Abort, the server restarted in the middle, the mail part killed. VerityRF in our core (4723e3ba) and Pat beside it: messages with attachments both ways with real VARA, on the PC, nothing on the air; 10 kB there and 5 kB
+back in under two minutes on a good path. Two flaws in what we took over were found and fixed. APPS-PLAN.md "Winlink". Next: the review (starts after ae865d41), then the phone: whether the app starts the mail part is only known there.
 Host tests: all pass but one that comes and goes, `ps` "no data" (the simulator doesn't always send again after being frozen; 3 of 5 passed).
 
 *2026-12-26, midday:* **FT8 and the bars on the waterfall** (Randal: "The full auto button overrides the TX enable button ... it has to wait for the TX enable button before it starts"; "the blue bar, it doesn't work properly"; "the TX bar should follow the contact"; TX hold
