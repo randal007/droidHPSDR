@@ -142,6 +142,91 @@ internal data class WlStation(val call: String, val grid: String, val km: Int, v
     }
 }
 
+/**
+ * The gateways' list without the internet, as Winlink Express does it: a message to INQUIRY asks for the catalogue's PUB_VARA, and some
+ * minutes later the list waits as a message. How its lines are laid out isn't written down anywhere, so any layout is read (a call, perhaps a
+ * grid, frequencies in Hz, kHz or MHz) and then checked against the list we have: most of the stations in both must be where they were, and
+ * that also says whether the frequencies are the dial's or the signal's middle, 1500 Hz up. Otherwise it isn't used: a wrong list would call on a wrong frequency.
+ */
+internal object WlList {
+    const val TO = "INQUIRY@winlink.org"
+    const val SUBJECT = "REQUEST"
+    const val ITEM = "PUB_VARA"
+    private const val MIDDLE = 1500L
+    private val GRID = Regex("[A-R]{2}[0-9]{2}([A-X]{2})?")
+    private val NUMBER = Regex("([0-9]{1,8}(?:\\.[0-9]{1,6})?)(?:K?HZ|MHZ|#)?")
+    private val WIDTH = Regex("(?:VARA)?-?(500|2300|2750)(?:HZ)?")
+    private val APART = Regex("[\\s,;|]+")
+
+    fun asks(m: WlMail) = m.to.any { it.substringBefore('@').equals("INQUIRY", true) } && ITEM in m.body.uppercase()
+    fun answers(m: WlMail) = ITEM in m.subject.uppercase() || m.from.substringBefore('@').uppercase() in setOf("INQUIRY", "SERVICE") || ITEM in m.body.take(600).uppercase()
+
+    private fun hz(t: String): Long? {
+        val n = NUMBER.matchEntire(t)?.groupValues?.get(1) ?: return null
+        val v = n.toDoubleOrNull() ?: return null
+        val f = when {
+            v < 30 && n.substringAfter('.', "").length >= 3 -> v * 1e6
+            v in 1800.0..30_000.0 -> v * 1e3
+            v in 1.8e6..30e6 -> v
+            else -> return null
+        }.let { Math.round(it) }
+        return f.takeIf { Adif.bandName(it).isNotEmpty() && Adif.bandName(it) != "CB" }
+    }
+
+    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?)
+    private fun lines(t: String): List<Found> {
+        val l = ArrayList<Found>()
+        var call = ""
+        var grid = ""
+        for (line in t.uppercase().lineSequence()) {
+            val w = line.split(APART).filter { it.isNotEmpty() }
+            val g = w.firstOrNull(GRID::matches)
+            w.firstOrNull { !GRID.matches(it) && !WIDTH.matches(it) && WlText.isCall(it) && it.length >= 4 && hz(it) == null }?.let { call = it; grid = "" }      // a line without one goes on with the last
+            if (g != null) grid = g
+            if (call.isEmpty()) continue
+            val width = w.firstNotNullOfOrNull { WIDTH.matchEntire(it)?.groupValues?.get(1)?.toInt() }
+            val f = w.mapNotNull(::hz).distinct()
+            f.filter { it - MIDDLE !in f }.forEach { l += Found(call, grid, it, width) }     // both on one line: the dial's
+        }
+        return l
+    }
+
+    /** The list in a message; null: there is none, or one that doesn't fit what's known. me: my grid. */
+    fun read(m: WlMail, known: List<WlStation>, me: String): List<WlStation>? {
+        val texts = listOf(m.body) + m.files.mapNotNull { f -> try { String(java.util.Base64.getDecoder().decode(f.data), Charsets.ISO_8859_1) } catch (_: IllegalArgumentException) { null } }
+        val l = texts.map(::lines).maxBy { it.size }
+        val by = known.groupBy { it.call }
+        fun same(f: Found, up: Long) = by[f.call]?.filter { kotlin.math.abs(it.dial - (f.hz - up)) <= 60 }.orEmpty()
+        val both = l.filter { it.call in by }
+        val dial = both.count { same(it, 0).isNotEmpty() }
+        val middle = both.count { same(it, MIDDLE).isNotEmpty() }
+        val up = if (middle > dial) MIDDLE else 0L
+        if (l.size < 20 || maxOf(dial, middle) < 10 || maxOf(dial, middle) * 2 < both.size || minOf(dial, middle) * 4 > maxOf(dial, middle)) return null
+        return l.map { f ->
+            val s = same(f, up).let { o -> o.firstOrNull { it.width == f.width } ?: o.firstOrNull() }
+            val grid = f.grid.ifEmpty { s?.grid ?: by[f.call]?.first()?.grid ?: "" }
+            val (km, deg) = way(me, grid) ?: ((s?.km ?: 0) to (s?.deg ?: 0))
+            WlStation(f.call, grid, km, deg, s?.dial ?: (f.hz - up), f.width ?: s?.width ?: 2300)
+        }.distinct().sortedBy { it.km }
+    }
+
+    private fun place(g: String): Pair<Double, Double>? {
+        val t = g.uppercase()
+        if (!GRID.matches(t.take(6)) && !GRID.matches(t.take(4))) return null
+        val six = t.length >= 6
+        return ((t[1] - 'A') * 10 + (t[3] - '0') + (if (six) ((t[5] - 'A') + 0.5) / 24 else 0.5) - 90) to ((t[0] - 'A') * 20 + (t[2] - '0') * 2 + (if (six) ((t[4] - 'A') + 0.5) / 12 else 1.0) - 180)
+    }
+    /** From one grid to another: km and degrees. */
+    fun way(a: String, b: String): Pair<Int, Int>? {
+        val (la, lo) = place(a) ?: return null
+        val (lb, lp) = place(b) ?: return null
+        val x = Math.toRadians(la); val y = Math.toRadians(lb); val d = Math.toRadians(lp - lo)
+        val h = Math.sin((y - x) / 2).let { it * it } + Math.cos(x) * Math.cos(y) * Math.sin(d / 2).let { it * it }
+        val deg = Math.toDegrees(Math.atan2(Math.sin(d) * Math.cos(y), Math.cos(x) * Math.sin(y) - Math.sin(x) * Math.cos(y) * Math.cos(d)))
+        return (6371 * 2 * Math.asin(Math.sqrt(h.coerceIn(0.0, 1.0)))).toInt() to ((deg + 360) % 360).toInt()
+    }
+}
+
 /** The modem's line of now (bridge/src/lib.rs state()). */
 internal data class WlNow(val t: Double = 0.0, val state: String = "idle", val peer: String = "", val ptt: Boolean = false, val busy: Boolean = false, val txLevel: Int = 0, val txBps: Int = 0, val rxLevel: Int = 0, val rxBps: Int = 0,
                           val snr: Double? = null, val waiting: Long = 0, val sent: Long = 0, val got: Long = 0, val since: Double = 0.0, val width: Int = 2300, val packed: String = "", val level: Int = -200, val floor: Int = -200, val peak: Int = -200) {

@@ -371,16 +371,23 @@ private fun Stations(version: Int, close: () -> Unit) {
     var tab by remember { mutableStateOf(0) }
     var band by remember { mutableStateOf("") }
     LaunchedEffect(Winlink.ready) { Winlink.near() }
-    Page("Whom to call", close, 760, sub = if (Winlink.fetching) "Getting the list…" else "", buttons = { if (tab == 0) SmallButton("Newest list", enabled = !Winlink.fetching) { Winlink.fetch() } }) {
+    val asked = remember(version, Winlink.listed) { Winlink.asked() }
+    Page("Whom to call", close, 760, sub = if (Winlink.fetching) "Getting the list…" else if (tab == 0 && Winlink.listed > 0) "List of ${WlText.day(Winlink.listed, System.currentTimeMillis() / 1000)}" else "",
+        buttons = { if (tab == 0) { SmallButton("Update: internet", enabled = !Winlink.fetching) { Winlink.fetch() }; SmallButton("Update: radio", on = asked != null) { Winlink.byRadio() } } }) {
         Seg(listOf("Winlink gateways", "Another station"), tab) { tab = it }
         if (tab == 1) { Peer(close); return@Page }
+        when (asked) {
+            WlBox.OUT -> Note("The new list is asked for at the next Send / receive (about 10 kB on the air: use a strong gateway).")
+            WlBox.SENT -> Note("The new list was asked for: Send / receive again after a few minutes brings it, and it goes in here by itself.")
+            else -> {}
+        }
         val all = remember(Winlink.stations) { Winlink.stations.filter { it.dial < 30_000_000 && Adif.bandName(it.dial) != "CB" } }
         val bands = remember(all) { all.map { Adif.bandName(it.dial) }.filter { it.isNotEmpty() }.distinct().sortedBy { b -> all.first { Adif.bandName(it.dial) == b }.dial } }
         if (bands.isNotEmpty()) Chips {
             SmallButton("All", on = band.isEmpty()) { band = "" }
             bands.forEach { b -> SmallButton(b, on = band == b) { band = b } }
         }
-        if (all.isEmpty()) Note(if (Winlink.fetching) "The list comes from Winlink over the internet; without it, the one that came with the app." else if (Station.grid.value.isEmpty()) "Your grid is missing (Apps → My station): with it the nearest come first." else "No list yet: Newest list gets it.")
+        if (all.isEmpty()) Note(if (Winlink.fetching) "The list comes from Winlink over the internet; without it, the one that came with the app." else if (Station.grid.value.isEmpty()) "Your grid is missing (Apps → My station): with it the nearest come first." else "No list yet: Update gets it.")
         val shown = remember(all, band) { all.filter { band.isEmpty() || Adif.bandName(it.dial) == band }.sortedBy { it.km }.take(120) }
         shown.forEach { s ->
             val on = o.station?.let { it.call == s.call && it.dial == s.dial } == true

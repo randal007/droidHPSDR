@@ -10,6 +10,7 @@ fun main() {
     var n = 0
     fun ck(what: String, ok: Boolean, info: Any? = "") { n++; if (!ok) bad++; println("${if (ok) "PASS" else "FAIL"} $what${if (ok) "" else "   [$info]"}") }
 
+    val now0 = 1_798_388_938L
     // JSON, both ways
     val odd = "a \"quote\" \\ back\nnew\tline é 雪 \uD83D\uDE00 \u0001"
     val j = WlJson.write(mapOf("t" to odd, "n" to 12L, "l" to listOf("x", 1.5, null, true), "m" to emptyMap<String, Any>()))
@@ -62,6 +63,31 @@ fun main() {
     ck("their names", listOf("PSK" to 1, "PSK" to 3, "OFDM" to 4, "FSK" to 1).map { (f, b) -> WlPoints.of(listOf("g", "1", f, "$b", ""))?.name } == listOf("BPSK", "8PSK", "16QAM", "FSK"))
     ck("a gateway", WlStation.of(WlJson.read("""["W7ABC-10","CN87",412,170,14103500,"2300","VARA"]""")) == WlStation("W7ABC-10", "CN87", 412, 170, 14_103_500, 2300))
     ck("...its width", WlText.width("500") == 500 && WlText.width("2750") == 2750 && WlText.width("") == 2300)
+
+    // the gateways' list by radio
+    val calls = (0 until 60).map { "W${it % 10}${'A' + it / 10}${'A' + it % 26}Q" + if (it % 3 == 0) "-10" else "" }
+    val known = calls.flatMapIndexed { i, c -> listOf(WlStation(c, "CN87", 100 + i, 10, 7_100_000L + i * 1000, 2300), WlStation(c, "CN87", 100 + i, 10, 14_100_000L + i * 1000, if (i % 2 == 0) 500 else 2750)) }
+    fun mail(b: String, f: List<WlFile> = emptyList()) = WlMail("M1", WlBox.IN, "SERVICE", listOf("VE7XYZ"), emptyList(), "INQUIRY - PUB_VARA", b, now0, f)
+    fun khz(h: Long) = "%.1f".format(java.util.Locale.US, h / 1e3)
+    fun mhz(h: Long) = "%.4f".format(java.util.Locale.US, h / 1e6)
+    val head = "VARA Public Gateways Frequency List\n27 Dec 2026 16:28 UTC, 1282 records\n\n"
+    val new = WlStation("K7NEW-10", "DN17", 0, 0, 10_145_000, 500)
+    val shapes = mapOf(
+        "a line each, kHz, the middle" to (known + new).joinToString("\n") { "${it.call.padEnd(10)} ${it.grid}  ${khz(it.dial + 1500)}  VARA ${it.width}  00-23" },
+        "a line each, MHz, the dial" to (known + new).joinToString("\r\n") { "${mhz(it.dial)} MHz | ${it.call} | ${it.grid}QX | ${it.width} Hz" },
+        "Hz with bars" to (known + new).joinToString("\n") { "${it.call}|${it.grid}|${it.dial + 1500}|${it.width}|00-23|PUBLIC" },
+        "the middle and the dial" to (known + new).joinToString("\n") { "${it.call} ${it.grid} ${khz(it.dial + 1500)} ${khz(it.dial)} ${it.width}" },
+        "the call once, its frequencies under it" to (known + new).groupBy { it.call }.entries.joinToString("\n") { (c, l) -> "$c ${l[0].grid}\n" + l.joinToString("\n") { "    ${khz(it.dial + 1500)} VARA ${it.width}" } })
+    for ((what, t) in shapes) {
+        val l = WlList.read(mail(head + t), known, "CN89")
+        ck("a list by radio: $what", l != null && l.size == 121 && known.all { k -> l.any { it.call == k.call && it.dial == k.dial && it.width == k.width } } && l.any { it.call == new.call && it.dial == new.dial && it.width == 500 && it.grid.startsWith("DN17") && it.km in 440..560 }, l?.size to l?.take(2))
+    }
+    val good = head + shapes.values.first()
+    ck("...as an attachment", WlList.read(mail("See the file", listOf(WlFile("PUB_VARA.txt", java.util.Base64.getEncoder().encodeToString(good.toByteArray())))), known, "CN89")?.size == 121)
+    ck("...one moved by 3 kHz isn't used", WlList.read(mail(head + known.joinToString("\n") { "${it.call} ${khz(it.dial + 3000)}" }), known, "CN89") == null)
+    ck("...nor half a one, nor a letter, nor when nothing's known", WlList.read(mail(head + known.take(9).joinToString("\n") { "${it.call} ${khz(it.dial)}" }), known, "CN89") == null && WlList.read(mail("Hi, 7103.5 tonight? 73 W1AAQ"), known, "CN89") == null && WlList.read(mail(good), emptyList(), "CN89") == null)
+    ck("the question and the answer", WlList.asks(WlMail("M2", WlBox.OUT, "VE7XYZ", listOf(WlList.TO), emptyList(), WlList.SUBJECT, WlList.ITEM + "\n", now0)) && WlList.asks(WlMail("M2", WlBox.SENT, "VE7XYZ", listOf("INQUIRY"), emptyList(), "REQUEST", "pub_vara", now0)) && WlList.answers(mail("")) && !WlList.answers(m) && !WlList.asks(m))
+    ck("how far, which way", WlList.way("CN89", "CN87")?.let { it.first in 215..230 && it.second == 180 } == true && WlList.way("CN89", "") == null && WlList.way("CN89KG", "IO91WM")?.let { it.first in 7500..7650 && it.second in 25..40 } == true, WlList.way("CN89KG", "IO91WM"))
 
     // words
     val z = ZoneId.of("UTC")
