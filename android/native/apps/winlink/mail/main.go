@@ -139,7 +139,7 @@ func no(p *app.Prompt) string {
 
 func (h *hub) stop(now bool) {
 	h.halt.Store(true)
-	if p := h.open.Load(); p != nil && linking.Load() {
+	if p := h.open.Load(); p != nil && linking.Load() && h.open.CompareAndSwap(p, nil) { // only one answer each: Pat takes a second one for the next question's and drops that question
 		h.a.PromptHub().Respond(p.ID, no(p), nil)
 	}
 	if now && h.a.GetStatus().Dialing { // Pat's hard way leaves a call that hasn't begun alone
@@ -179,8 +179,9 @@ func (h *hub) Prompt(p app.Prompt) {
 	}
 	h.open.Store(&p)
 	if h.halt.Load() && linking.Load() { // stopped already: nobody is asked any more
-		h.open.CompareAndSwap(&p, nil)
-		p.Respond(no(&p), nil)
+		if h.open.CompareAndSwap(&p, nil) { // a stop at the same moment may have answered it
+			p.Respond(no(&p), nil)
+		}
 		return
 	}
 	say("ask", fields{"id": p.ID, "kind": p.Kind, "text": p.Message, "options": p.Options})
@@ -472,7 +473,7 @@ func run(first order, in <-chan order) *order {
 					a.Unlisten(app.MethodVaraHF)
 				}
 			case "answer":
-				if p := h.open.Load(); p != nil && p.ID == o.ID { // a late one would be taken for the next question's
+				if p := h.open.Load(); p != nil && p.ID == o.ID && h.open.CompareAndSwap(p, nil) { // a late one would be taken for the next question's
 					a.PromptHub().Respond(o.ID, o.Value, nil)
 				}
 			case "stations":

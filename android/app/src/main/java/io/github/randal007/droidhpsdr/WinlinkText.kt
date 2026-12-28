@@ -173,7 +173,10 @@ internal object WlList {
         return f.takeIf { Adif.bandName(it).isNotEmpty() && Adif.bandName(it) != "CB" }
     }
 
-    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?, val column: Int)
+    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?, val words: Int, val at: Int) {
+        val column get() = words * 100 + at
+        val fromEnd get() = words - 1 - at
+    }
     private fun lines(t: String): List<Found> {
         val l = ArrayList<Found>()
         var call = ""
@@ -186,7 +189,7 @@ internal object WlList {
             if (call.isEmpty()) continue
             val width = w.firstNotNullOfOrNull { WIDTH.matchEntire(it)?.groupValues?.get(1)?.toInt() }
             val f = w.mapIndexedNotNull { i, x -> hz(x)?.let { it to i } }.distinctBy { it.first }
-            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, w.size * 100 + i) }     // both on one line: the dial's
+            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, w.size, i) }     // both on one line: the dial's
         }
         return l
     }
@@ -203,8 +206,13 @@ internal object WlList {
         val up = if (middle > dial) MIDDLE else 0L
         if (maxOf(dial, middle) < 10 || minOf(dial, middle) * 4 > maxOf(dial, middle)) return null
         // a distance or an hour can look like a frequency: only the columns where the known ones are, for each length of line by itself
-        val columns = both.groupBy { it.column }.filterValues { c -> c.count { same(it, up).isNotEmpty() } * 2 >= c.size }.keys
-        val l = all.filter { it.column in columns }.map { f ->
+        fun <K> fits(key: (Found) -> K) = both.groupBy(key).filterValues { c -> c.count { same(it, up).isNotEmpty() } * 2 >= c.size }.keys
+        val columns = fits { it.column }
+        val lengths = both.mapTo(HashSet()) { it.words }
+        // a line as long as no known one's (a place in several words, one more frequency): where the known ones have theirs, counted from the start or from the end
+        val starts = fits { it.at }
+        val ends = fits { it.fromEnd }
+        val l = all.filter { it.column in columns || it.words !in lengths && (it.at in starts || it.fromEnd in ends) }.map { f ->
             val s = same(f, up).let { o -> o.firstOrNull { it.width == f.width } ?: o.firstOrNull() }
             val grid = f.grid.ifEmpty { s?.grid ?: by[f.call]?.first()?.grid ?: "" }
             val (km, deg) = way(me, grid) ?: ((s?.km ?: -1) to (s?.deg ?: 0))
