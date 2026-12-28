@@ -244,7 +244,7 @@ static void cmd(int n, char **w) {
     else if (!strcmp(w[1], "clean")) clean = v < 0 ? 0 : v > 2 ? 2 : v;
     sstv_rx_set(restart, joining);
   } else if (!strcmp(c, "now")) sstv_rx_now(sstv_kind_by(w[1])->mode);
-  else if (!strcmp(c, "keep")) sstv_rx_end(1);
+  else if (!strcmp(c, "keep")) sstv_rx_end(SSTV_KEEP_ASKED);
   else if (!strcmp(c, "drop")) sstv_rx_end(0);
   else if (!strcmp(c, "up")) {
     if (app_sending()) return;

@@ -271,6 +271,12 @@ int main(int c, char **v) {
     fresh(); feed(x, 30 * SR); sstv_rx_end(0); feed(x + 30 * SR, na - 30 * SR); feed(y, nb);
     snprintf(I, sizeof I, "%d finished, %d dropped", ngot, gones);
     ck("dropped half way: gone, and the next one is received", ngot == 1 && gones == 1 && got[0].p->kind == b, I);
+    fresh(); feed(x, 8 * SR); sstv_rx_end(SSTV_KEEP_ASKED); r = ngot ? got[0].p->rows : 0;
+    snprintf(I, sizeof I, "%d finished, %d lines", ngot, r);
+    ck("a few lines, Keep tapped: kept", ngot == 1 && r >= 4 && r < 256 / 8, I);
+    fresh(); feed(x, 8 * SR); sstv_rx_end(1);
+    snprintf(I, sizeof I, "%d finished, %d dropped", ngot, gones);
+    ck("...ended by itself (on the air, the app closed): not kept, a black picture among the others", ngot == 0 && gones == 1, I);
     free(x); free(y);
   }
   { /* what isn't a picture */

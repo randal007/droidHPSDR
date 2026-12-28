@@ -81,7 +81,8 @@ void sstv_rx_reset(void);                      /* the sound has stopped: nothing
 void sstv_rx_feed(const float *x, int n, double utc);
 void sstv_rx_set(int restart, int join);
 void sstv_rx_now(sstv_mode_t m);               /* UNKNOWN: find it */
-void sstv_rx_end(int keep);                    /* the one coming in: keep what's here, or not */
+void sstv_rx_end(int keep);                    /* the one coming in: keep what's here (if an eighth of it came), or not */
+#define SSTV_KEEP_ASKED 3                      /* sstv_rx_end: the user's Keep, kept from 4 rows on */
 typedef struct { int state; const sstv_kind *kind; double part, off, ppm, syncs; const sstv_pic *pic; } sstv_rx_state;
 void sstv_rx_status(sstv_rx_state *s);
 
