@@ -597,6 +597,9 @@ object Radio {
     @Volatile var liveStatus = 0
         private set
 
+    /** Remote connected or gone: what came so far was the other engine's, so no app takes it for this one's (code review). */
+    fun engineSwitched() { liveStatus = 0 }
+
     fun setPhase(p: Phase, msg: String = "", network: String? = null) {
         liveStatus = 0
         if (p != Phase.DEMO && status.value.phase == Phase.DEMO) Native.demoStop()

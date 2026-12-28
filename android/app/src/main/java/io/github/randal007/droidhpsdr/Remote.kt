@@ -160,6 +160,7 @@ object Remote {
                 if (shackSpeaker.value) e.shackSpeaker(true)
                 Tx.remoteMic(e)   // link 8: the server starts on the phone's mic; the HL2+ jack if that's picked (code review)
                 Engines.current = e
+                Radio.engineSwitched()
                 Tx.engineChanged(true)
                 Hl2.engineChanged(true)
                 appsEngineChanged()
@@ -211,6 +212,7 @@ object Remote {
         relinking.value = false
         engine?.stop()
         Engines.current = Native
+        Radio.engineSwitched()
         Tx.engineChanged(false)
         Hl2.engineChanged(false)
         appsEngineChanged()

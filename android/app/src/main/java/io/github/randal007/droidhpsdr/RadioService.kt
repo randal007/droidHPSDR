@@ -171,7 +171,11 @@ class RadioService : Service() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "droidHPSDR:radio").apply { acquire() }
         thread(name = "radio-start") {
             try {
-                if (Remote.selected.value) { while (startRemote()) Thread.sleep(2000); return@thread }
+                if (Remote.selected.value) {
+                    while (startRemote()) { Thread.sleep(2000); if (!Remote.selected.value) break }
+                    // Direct picked while it waited (code review): a Start pressed meanwhile found this thread still here
+                    if (Remote.selected.value || !wanted) return@thread
+                }
                 val net = bindNetwork()
                 if (net == "WiFi" && wifiLock?.isHeld != true) {
                     wifiLock = getSystemService(WifiManager::class.java)
