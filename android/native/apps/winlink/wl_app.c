@@ -15,9 +15,11 @@
  */
 #include "wl_app.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "droid_app.h"
 #include "wl_mail.h"
 #include "wl_radio.h"
 #include "bridge/droid_verity.h"
@@ -60,13 +62,48 @@ static void close_(void) {
   wl_mail_stop();
   forget();
 }
+/* What the modem did, into the log as well (the server's journal, the phone's logcat): why a call paused, what was
+ * heard, when the channel was busy. Its activity lines, the bursts heard from the other station, and the state line's
+ * link state and BUSY when they change, with the level heard. */
+static void journal(const char *l) {
+  if (!strncmp(l, "a\t", 2)) {               /* a, time, kind, text */
+    const char *t = strchr(l + 2, '\t');
+    const char *x = t ? strchr(t + 1, '\t') : NULL;
+    droid_log("winlink: %s", x ? x + 1 : l + 2);
+  } else if (!strncmp(l, "l\t", 2)) {        /* l, time, sent, light, secs, red */
+    double t, secs;
+    int tx, red;
+    char light[16];
+    if (sscanf(l, "l\t%lf\t%d\t%15s\t%lf\t%d", &t, &tx, light, &secs, &red) == 5 && !tx)
+      droid_log("winlink: heard %s%s, %.1f s", light, red ? " (red)" : "", secs);
+  } else if (!strncmp(l, "v\t", 2)) {        /* v, time, state, with, PTT, BUSY, ... the level and the floor 16th and 17th */
+    static char last[64];
+    char f[20][48] = { { 0 } };
+    int n = 0;
+    for (const char *p = l; n < 20; n++) {
+      const char *e = strchr(p, '\t');
+      size_t k = e ? (size_t)(e - p) : strlen(p);
+      snprintf(f[n], sizeof f[n], "%.*s", (int)(k < sizeof f[n] ? k : sizeof f[n] - 1), p);
+      if (!e) { n++; break; }
+      p = e + 1;
+    }
+    if (n < 6) return;
+    char now[64];
+    snprintf(now, sizeof now, "%s %s busy %s", f[2], f[3], f[5]);
+    if (strcmp(now, last)) {
+      snprintf(last, sizeof last, "%s", now);
+      droid_log("winlink: %s %s, BUSY %s, level %s dB, floor %s dB", f[2], f[3], f[5][0] == '1' ? "on" : "off", n > 16 ? f[16] : "?", n > 17 ? f[17] : "?");
+    }
+  }
+}
+
 static void tick(void) {
   static int round, was;
   char line[DV_LINE];
   wl_mail_poll(said);
-  while (wl_news(line, sizeof line)) app_say("%s", line);
+  while (wl_news(line, sizeof line)) { journal(line); app_say("%s", line); }
   int keyed = droid_wl_keyed();                 /* at once, for the PTT lamp */
-  if ((++round % 2 == 0 || keyed != was) && wl_state(line, sizeof line)) app_say("%s", line);
+  if ((++round % 2 == 0 || keyed != was) && wl_state(line, sizeof line)) { journal(line); app_say("%s", line); }
   was = keyed;
   int why = wl_trouble();
   if (!why) return;
