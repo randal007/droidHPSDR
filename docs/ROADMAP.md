@@ -6,7 +6,8 @@ next, what's waiting on whom. Session history lives in git and in
 
 ## Now (in short)
 
-*2026-12-29:* **APRS for APRSdroid: built with its page (AR2 + AR6's details), tried with his APRSdroid 2.0 RC1.1 on the virtual phone, not installed** (APPS-PLAN.md "APRS"). Next: the review (from 4d94e3ee), the install (app and server together), on the air.
+*2026-12-29:* **APRS for APRSdroid: built with its page (AR2 + AR6's details), tried with his APRSdroid 2.0 RC1.1 on the virtual phone, not installed** (APPS-PLAN.md "APRS"). Reviewed twice (4d94e3ee..63e3e81e: 10 findings, ..b11a2ae8: 6), all fixed; round 2's fixes are in the commit after b11a2ae8, not reviewed (a round 3 only if Randal wants it). Link 22: app and server together. Next: the install, on the air.
+**Found in the lab, not fixed:** an app started again while the server is still stopping the radio for it (about 8 s) says it isn't connected and doesn't try again by itself; Start does it.
 VerityRF's stuck BUSY is fixed with it, for Winlink too. **Installed:** server 4d94e3ee on the PC (2026-12-27 22:08, writes the modem's events to its log; the way back: the lab's `before-4d94e3ee`). The app 4d94e3ee was offered to Randal as a download on 2026-12-29; whether he has installed it isn't known yet.
 
 **Next time (Randal, 2026-12-27: "We're gonna have to do this later", "we should do the reviews"), in this order:**

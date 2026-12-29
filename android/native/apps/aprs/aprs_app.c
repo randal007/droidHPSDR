@@ -106,7 +106,7 @@ static void tick(void) {
   char line[DV_LINE];
   int why = wl_trouble();
   if (why == FTS_BUSY && theirs) { again = 1; wl_may_send(1); }
-  else if (why) {
+  else if (why && !(why == FTS_ENDED && with_modem && !theirs)) {   /* that was one dropped here: Stop, then Allow at once */
     app_say("e\t%d", why);
     allow(0);
   }

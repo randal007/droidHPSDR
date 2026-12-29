@@ -49,6 +49,8 @@ fun main() {
     s(")AID #2!4903.50N/07201.75WA").let { ck("an item", it.kind == AprsKind.OBJECT && it.text == "AID #2", it.text) }
     ck("a status, with and without a time", s(">On the air").text == "On the air" && s(">092345zNet Control").text == "Net Control")
     s("}W1AW>APRS,TCPIP*:!4916.45N/12307.12W-Relayed").let { ck("passed on for another", it.kind == AprsKind.POSITION && it.text == "W1AW: Relayed" && it.lat != null && it.by == "W1AW", it.text) }
+    s("}W1AW>APRS,TCPIP*:;LEADER   *092345z4903.50N/07201.75W>").let { ck("...an object passed on has its own name", it.name == "LEADER" && it.by == "W1AW", listOf(it.name, it.by)) }
+    s("}note:!4916.45N/12307.12W-").let { ck("...not everything with a brace is passed on", it.by == "" && it.kind == AprsKind.OTHER, it.by) }
     ck("Mic-E is a position", s("`(_fn\"Oj/").kind == AprsKind.POSITION)
     for (t in listOf("", "!", ":", ":x", ";", ")", "@", "/", "}", "}:", "}a:}b:c", "!9999.99N/99999.99W-", "\u0000\u0007x", "T#005,199", "=/zzzzzzzz>   ")) ck("no harm from ${t.filter { it >= ' ' }}", s(t).let { it.text.none { c -> c < ' ' } })
     ck("a grid square", AprsText.grid("CN89")?.let { abs(it.first - 49.5) < .001 && abs(it.second + 123) < .001 } == true && AprsText.grid("jo62qm")?.let { abs(it.first - 52.5208) < .001 && abs(it.second - 13.375) < .001 } == true, AprsText.grid("jo62qm"))

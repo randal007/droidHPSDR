@@ -71,6 +71,7 @@ try:
     until(lambda: get() or done('x11'),5); ck('twelve at once: the ones too many are refused',done('x11')=='0' and done('x9')=='0' and done('x5') is None,got['s'][-6:])
     until(lambda: on()=='1',20); may(0); w(1); a=on(); get(); early=done('x0'); may(1); k=len(overs()); w(22); get(); ck('stopped in the middle: receive at once, the rest never goes out',a=='0' and len(overs())==k and all(done(f'x{i}')=='0' for i in range(1,12)),(a,len(overs())-k,got['s'][-12:]))
     ck('... the one cut off does not count as sent, and that is said at once; allowed again meanwhile it does not come back',early=='0',early)
+    may(1); w(3); send('qk',msg); ok=until(lambda: on()=='1',30); got['e'].clear(); cmd('ac 0 0 aprs may|0','ac 0 0 aprs may|1'); w(.5); a=on(); send('qk2',msg); z=wait('qk2',60); ck('Stop and Allow at once while it sends: it stops, and sending is allowed for the next one',ok and a=='0' and done('qk')=='0' and z=='1' and not got['e'],(ok,a,done('qk'),z,got['e'])); w(2)
     # --- what else ends it: said, and nothing more until it's allowed again
     for what,do,undo,y in (('Transmit enabled off',['txen 0 0'],['txen 0 1'],'1'),('another frequency',['freq 0 10145000'],['freq 0 10148200'],'27'),('PTT',['ptt 0 1'],['ptt 0 0'],'29')):
         got['e'].clear(); may(1); w(.3); send(what,msg); ok=until(lambda: on()=='1',40); cmd(*do); w(.6); a=on(); cmd(*undo); w(.6); get(); k=len(overs()); send(what+'2',msg); w(8); get()

@@ -225,7 +225,7 @@ void droid_wl_tx_poll(void) {
   double t = mono();
   if (s == S_WANT) {
     int half = atomic_load(&width) / 2;
-    if (atomic_load(&packets)) droid_wl_narrow(1);
+    if (atomic_load(&packets) && !radio_is_transmitting()) droid_wl_narrow(1);   /* else it's the operator's voice */
     int why = atomic_load(&release) || !atomic_load(&may) ? FTS_ENDED : app_tx_why_not(1500 - half, 1500 + half);
     if (!why && transmitter->drive <= 0) why = FTS_DRIVE;
     if (why) { refuse(why); atomic_compare_exchange_strong(&state, &s, S_IDLE); return; }
