@@ -338,6 +338,15 @@ pub unsafe extern "C" fn dv_kiss(d: *const Dv, x: *const u8, n: usize) -> c_int 
     1
 }
 
+/// The packets that still wait for a clear channel are dropped, without a "z". 1 = they were; 0 = there was none, or it's going out.
+///
+/// # Safety
+/// `d` from [`dv_start`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dv_kiss_back(d: *const Dv) -> c_int {
+    unsafe { (*d).engine.take_back() as c_int }
+}
+
 /// End the link or the call now, without a goodbye.
 ///
 /// # Safety

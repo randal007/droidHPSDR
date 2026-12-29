@@ -19,6 +19,7 @@ size_t dv_news(const dv *d, char *buf, size_t len);    /* the next line of what 
 size_t dv_state(const dv *d, char *buf, size_t len);   /* the line of how things are; both: bridge/src/lib.rs */
 #define DV_LINE 1200
 int dv_kiss(const dv *d, const unsigned char *x, size_t n);   /* a packet to send: KISS type, AX.25 frame. 0 = it can't be */
+int dv_kiss_back(const dv *d);            /* take back what still waits for a clear channel; 0 = nothing, or it's going out */
 void dv_abort(const dv *d);
 void dv_stop(dv *d);
 #ifdef __cplusplus

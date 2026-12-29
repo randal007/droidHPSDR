@@ -75,6 +75,16 @@ try:
     for what,do,undo,y in (('Transmit enabled off',['txen 0 0'],['txen 0 1'],'1'),('another frequency',['freq 0 10145000'],['freq 0 10148200'],'27'),('PTT',['ptt 0 1'],['ptt 0 0'],'29')):
         got['e'].clear(); may(1); w(.3); send(what,msg); ok=until(lambda: on()=='1',40); cmd(*do); w(.6); a=on(); cmd(*undo); w(.6); get(); k=len(overs()); send(what+'2',msg); w(8); get()
         ck(f'{what} while it sends: it stops, says why, and nothing goes out later',ok and a==('1' if what=='PTT' else '0') and got['e'][:1]==[[y]] and done(what)=='0' and done(what+'2')=='0' and len(overs())==k,(ok,a,got['e'],done(what),done(what+'2'),len(overs())-k))
+    # --- a channel that's in use: what waits there can be taken back, and PTT meanwhile doesn't lose it
+    long=ax('K1ABC-9','APDR20',['WIDE1-1'],b'!4237.14N/07105.90W>To work'); busy=lambda: until(lambda: get() or (got['v'] and got['v'][-1][4]=='1'),25)
+    got['e'].clear(); may(1); w(3); got['v'].clear(); it.send(long); b=busy(); send('old',pos); w(2); may(0); w(.6); get(); d=done('old'); may(1); send('new',msg); n=len(it.f); k=len(overs()); ok=wait('new',60); until(lambda: len(it.f)>n,5); w(20); get()
+    ck('stopped and allowed again while one waits: that one never goes out, the next one does, sending stays on',b and d=='0' and ok=='1' and len(overs())==k+1 and not got['e'] and it.f[-1:]==[b'\0'+msg],(b,d,ok,len(overs())-k,got['e'],it.f[n:]))
+    w(3); got['v'].clear(); it.send(long); b=busy(); send('held',msg); w(11); cmd('tx 71 111500'); w(8); a=on(); get(); d=done('held'); cmd('tx 71 0'); ok=wait('held',60); ck('TUNE while one waits: it goes out after it, sending stays on',b and a=='1' and d is None and ok=='1' and not got['e'],(b,a,d,ok,got['e']))
+    w(3); cmd('tx 71 111500'); w(1.5); a=on(); cmd('tx 71 0'); w(1); send('aft',msg); ck("TUNE at APRS's place near the end of the band, and a packet after it",a=='1' and on()=='0' and wait('aft',60)=='1',(a,done('aft')))
+    threads=lambda: int(next(l for l in open(f'/proc/{app.pid}/status') if l.startswith('Threads')).split()[1]); w(3); cmd('app 0 0 aprs'); w(3); t0=threads()
+    for i in range(3):
+        got['m'].clear(); cmd('app 1 0 aprs'); until(lambda: get() or got['m'],10); may(1); w(3); got['v'].clear(); it.send(long); busy(); send(f'cl{i}',msg); w(1); cmd('app 0 0 aprs'); w(20)
+    t=threads(); ck('closed while one waits, three times: nothing of it stays behind',t<=t0,(t0,t)); got['m'].clear(); cmd('app 1 0 aprs'); until(lambda: get() or got['m'],10); w(1)
     may(1); send('c',msg); ok=until(lambda: on()=='1',30); cmd('app 0 0 aprs'); w(1); a=on(); k=len(overs()); w(5); ck('closed while it sends: receive at once',ok and a=='0' and len(overs())==k,(ok,a))
     got['m'].clear(); cmd('app 1 0 aprs'); ck('opened again: the modem is there, nothing on the air',until(lambda: get() or got['m'],10) and got['m'][0]==['1'] and on()=='0')
     got['k'].clear(); w(2); it.send(pos); ck('... and it hears',until(lambda: get() or got['k'],60),got['k'])

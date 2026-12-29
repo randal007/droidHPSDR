@@ -379,6 +379,7 @@ void droid_cw_get(double *out);
 int droid_tx_blocked(void);                    /* transmit.c: Transmit enabled off, demo band, or no transmitter */
 /* why the last PTT / TUNE did not transmit */
 enum { TXR_NONE, TXR_DISABLED, TXR_INHIBIT, TXR_CW, TXR_BAND, TXR_TIMEOUT, TXR_KEY, TXR_MOVED, TXR_LINK, TXR_SWR /* an app's TUNE only */ };
+int droid_app_tuning(void);                    /* whose TUNE is on the air (app_tx.h's numbers); 0 = none of theirs */
 int droid_app_tune_ok(double v);               /* TX_APP_TUNE would start: asked before the apps give up the radio */
 void droid_tx_set(int field, double value);    /* queued to the loop thread */
 void droid_tx_apply(int field, double value);  /* on the loop thread */

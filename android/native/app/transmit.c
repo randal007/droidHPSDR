@@ -76,6 +76,7 @@
 #include "droid_app.h"
 #include "xvtr_band.h"
 #include "app_tx.h"
+#include "../apps/winlink/wl_radio.h"
 #include "rade_mode.h"
 #undef get_band_from_frequency
 
@@ -1312,8 +1313,10 @@ int droid_app_tune_ok(double v) {
   int a = (int)v / 10000;
   if (!can_transmit || a <= 0 || a >= APP_NUMBERS) return 0;
   if (radio_is_transmitting()) { atomic_store(&refused, TXR_NONE); return 0; }
+  droid_wl_narrow(a == APP_APRS);              /* near a band's end only its own narrow filter fits; back at the next round, or when TUNE is over */
   return droid_tx_refuse_reason() == TXR_NONE && transmitter->drive > 0;
 }
+int droid_app_tuning(void) { return tune ? app_tune : 0; }
 
 void droid_tx_apply(int field, double v) {
   if (field == TX_ENABLED) {

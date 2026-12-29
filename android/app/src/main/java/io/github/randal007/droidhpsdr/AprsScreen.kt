@@ -90,7 +90,7 @@ private fun words(l: AprsTnc.Line): String {
 /** km and degrees from here, by what it or the station's last position says. */
 private fun far(l: AprsTnc.Line, grid: String): Pair<Int, Int>? {
     if (l.mine) return null
-    val to = if (l.says.lat != null && l.says.lon != null) l.says.lat to l.says.lon else if (l.says.kind == AprsKind.OBJECT) return null else AprsTnc.places[l.ax.from] ?: return null
+    val to = if (l.says.lat != null && l.says.lon != null) l.says.lat to l.says.lon else if (l.says.kind == AprsKind.OBJECT) return null else AprsTnc.places[l.who] ?: return null
     return AprsText.way(AprsText.grid(grid) ?: return null, to)
 }
 
@@ -190,11 +190,11 @@ private fun Chain(now: Long, open: (AprsPage) -> Unit) {
         Step("Modem", if (AprsTnc.ready) "✓" else if (AprsTnc.trouble.isNotEmpty()) "✕" else "…", when {
             AprsTnc.trouble.isNotEmpty() -> "Not there"
             !AprsTnc.ready -> "Starting"
-            n.ptt -> "Sending" + if (AprsTnc.waiting > 1) " · ${AprsTnc.waiting - 1} more to go" else ""
+            AprsTnc.onAir -> "Sending" + if (AprsTnc.waiting > 1) " · ${AprsTnc.waiting - 1} more to go" else ""
             AprsTnc.waiting > 0 -> if (n.busy) "Channel busy · ${AprsTnc.waiting} to go" else "${AprsTnc.waiting} to go"
             n.busy -> "Hears a signal"
             else -> "VARA HF, 500 Hz · listening"
-        }, if (AprsTnc.ready) (if (n.busy && !n.ptt) Acc else Grn) else if (AprsTnc.trouble.isNotEmpty()) Red else Dim, Modifier.weight(1f))
+        }, if (AprsTnc.ready) (if (n.busy && !AprsTnc.onAir) Acc else Grn) else if (AprsTnc.trouble.isNotEmpty()) Red else Dim, Modifier.weight(1f))
         Between("${AprsTnc.heard} heard", AprsTnc.ready && AppRadio.live())
         val there = AprsText.DIALS.any { abs(it - freq) < 20 } || OwnFreqs.of("aprs").collectAsState().value.any { abs(it - freq) < 20 }
         Step(listOf(Adif.bandName(freq), "%.4f".format(Locale.US, freq / 1e6)).filter { it.isNotEmpty() }.joinToString(" · ") + " ▾", if (air) "TX" else if (AprsTnc.may) "ON" else "OFF", when {
@@ -229,7 +229,7 @@ private fun Packets(version: Int, shown: AprsTnc.Line?, modifier: Modifier, tap:
         val list = rememberLazyListState()
         LaunchedEffect(l.firstOrNull()) { if (list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }      // it stays where you read
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
-            items(l) { e ->
+            items(l, key = { it.id }) { e ->
                 val s = e.says
                 Row(Modifier.fillMaxWidth().height(31.dp).background(if (e === shown) Acc.copy(alpha = 0.16f) else if (e.mine) WlC.copy(alpha = 0.07f) else Color.Transparent).clickable { tap(e) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -276,6 +276,7 @@ private fun Whole(l: AprsTnc.Line, version: Int, modifier: Modifier, answer: () 
                     l.snr?.let { Fact("Signal to noise", "%.1f dB".format(Locale.US, it).replace('-', '−'), if (it > 0) Grn else Amb) }
                     far(l, grid)?.let { (km, deg) -> Fact("Distance", "${km(km.toDouble())}, ${WlText.way(deg)}") }
                     val by = l.ax.via.filter { it.endsWith("*") }.map { it.dropLast(1) }
+                    if (l.who != l.ax.from) Fact("Passed on by", l.ax.from)
                     Fact("Came", if (by.isEmpty()) "directly" else "through ${by.joinToString(", ")}")
                 }
                 AprsTnc.Went.WAITS -> if (AprsTnc.onAir(l)) Fact("Sent", "going out now", Red) else Fact("Sent", "waits for a clear channel", Amb)
@@ -286,11 +287,11 @@ private fun Whole(l: AprsTnc.Line, version: Int, modifier: Modifier, answer: () 
             Head("THE PACKET")
             SelectionContainer { Text(AprsText.plain(l.ax), color = Color(0xFFA9B6CC), fontSize = 11.sp, lineHeight = 15.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF05080F)).padding(horizontal = 9.dp, vertical = 6.dp)) }
         }
-        val p = if (s.lat != null && s.lon != null) s.lat to s.lon else if (l.mine || s.kind == AprsKind.OBJECT) null else AprsTnc.places[l.ax.from]
+        val p = if (s.lat != null && s.lon != null) s.lat to s.lon else if (l.mine || s.kind == AprsKind.OBJECT) null else AprsTnc.places[l.who]
         if (p != null || !l.mine) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (p != null) SmallButton("On the map", Modifier.weight(1f)) {
                 val at = "%.5f,%.5f".format(Locale.US, p.first, p.second)
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(l.ax.from)})"))) } catch (_: android.content.ActivityNotFoundException) { AprsTnc.say("There's no map app on this phone") }
+                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(if (s.kind == AprsKind.OBJECT) s.text.substringBefore(':') else l.who)})"))) } catch (_: android.content.ActivityNotFoundException) { AprsTnc.say("There's no map app on this phone") }
             }
             if (!l.mine) SmallButton("Answer in APRSdroid", Modifier.weight(1.4f), on = true, onClick = answer)
         }

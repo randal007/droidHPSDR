@@ -9,11 +9,12 @@
  *   k TIME SNR HEX a packet heard: KISS type and frame
  *   s ID 1 | 0     that one went out; it didn't
  *   q N            so many wait
+ *   t 1 | 0        one is on the air, or not (any more)
  *   e WHY          it couldn't send, or was stopped (app_tx.h's numbers): it may not send any more, what waited is dropped
  *   v ...          how things are, as Winlink's (bridge/src/lib.rs)
  *
- * One packet at a time is with the modem, the others wait here: only here can they be dropped. The modem goes on to the end of one that was
- * cut off, silently, and until then nothing new may be keyed: it could be that one.
+ * One packet at a time is with the modem, the others wait here: only here can they be dropped. One that still waits for a
+ * clear channel is taken back from it; one that was cut off goes on in it to its end, silently, and the next has to wait for that.
  * GPL v3 or later.
  */
 #include "aprs_app.h"
@@ -24,6 +25,7 @@
 #include <time.h>
 
 #include "droid_app.h"
+#include "../common/app_tx.h"
 #include "../winlink/wl_radio.h"
 #include "../winlink/bridge/droid_verity.h"
 
@@ -35,6 +37,7 @@ typedef struct { char id[24]; double at; int n; unsigned char x[LONGEST + 1]; } 
 static packet waits[MOST];
 static int count, may;
 static int with_modem, theirs;                 /* the modem has one; it's the first here (or it was dropped) */
+static int again;                              /* PTT or TUNE was in its way: once more after it */
 static unsigned overs;                         /* on the air so often before it */
 
 static double mono(void) {
@@ -54,6 +57,7 @@ static void allow(int on) {
   may = on;
   if (on) { if (!with_modem) wl_may_send(1); return; }   /* else when the modem is done with the old one: tick() */
   wl_may_send(0);
+  if (with_modem && wl_packet_back()) with_modem = 0;
   while (count) first_is(0);
 }
 
@@ -83,7 +87,7 @@ static void send_(const char *id, const char *hex) {
 
 static void open_(void) {
   char e[300] = "";
-  count = may = with_modem = theirs = 0;
+  count = may = with_modem = theirs = again = 0;
   if (wl_start(1, e, sizeof e)) app_say("m\t1");
   else app_say("m\t0\t%s", e);
 }
@@ -94,32 +98,37 @@ static void cmd(int n, char **w) {
 }
 static void close_(void) {
   wl_stop();
-  count = may = with_modem = theirs = 0;
+  count = may = with_modem = theirs = again = 0;
 }
 
 static void tick(void) {
   static int round, was;
   char line[DV_LINE];
   int why = wl_trouble();
-  if (why) {
+  if (why == FTS_BUSY && theirs) { again = 1; wl_may_send(1); }
+  else if (why) {
     app_say("e\t%d", why);
     allow(0);
   }
   while (wl_news(line, sizeof line)) {
     if (line[0] == 'z') {
-      if (theirs) first_is(wl_overs() != overs);
-      with_modem = 0;
+      if (theirs && !again) first_is(wl_overs() != overs);
+      with_modem = theirs = again = 0;
       if (may) wl_may_send(1);
     }
     else if (line[0] == 'k') { app_say("%s", line); droid_log("aprs: heard a packet"); }
   }
-  while (count && !theirs && mono() - waits[0].at > OLD) first_is(0);
+  while (count && mono() - waits[0].at > OLD) {   /* also the one that waits in the modem, unless it's going out by now */
+    if (theirs) { if (!wl_packet_back()) break; with_modem = 0; }
+    first_is(0);
+  }
   if (count && !with_modem && may) {
     overs = wl_overs();
     with_modem = theirs = wl_packet(waits[0].x, waits[0].n);
     if (!with_modem) first_is(0);
   }
   int keyed = droid_wl_keyed();
+  if (keyed != was) app_say("t\t%d", keyed);
   if ((++round % 4 == 0 || keyed != was) && wl_state(line, sizeof line)) app_say("%s", line);
   was = keyed;
 }

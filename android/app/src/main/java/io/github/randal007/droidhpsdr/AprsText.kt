@@ -74,8 +74,8 @@ internal class Ax(val from: String, val to: String, val via: List<String>, val i
 }
 
 internal enum class AprsKind { POSITION, MESSAGE, ACK, BULLETIN, OBJECT, STATUS, WEATHER, OTHER }
-/** What a packet says. to: a message's; lat, lon: where, if it says so. */
-internal class AprsSays(val kind: AprsKind, val text: String, val to: String = "", val lat: Double? = null, val lon: Double? = null)
+/** What a packet says. to: a message's; lat, lon: where, if it says so. by: whose it is, when another station passes it on. */
+internal class AprsSays(val kind: AprsKind, val text: String, val to: String = "", val lat: Double? = null, val lon: Double? = null, val by: String = "")
 
 internal object AprsText {
     /** VARA HF's places for it, USB. 30 m first. */
@@ -114,7 +114,7 @@ internal object AprsText {
             '>' -> AprsSays(AprsKind.STATUS, clean(i.substring(1).let { if (Regex("""\d{6}z.*""").matches(it)) it.substring(7) else it }))
             '_' -> AprsSays(AprsKind.WEATHER, clean(i.substring(1)))
             '`', '\'' -> AprsSays(AprsKind.POSITION, "")                                 // Mic-E: APRSdroid reads it, here it's only a line
-            '}' -> if (deep == 0 && ':' in i) says(i.substringAfter(':'), 1).let { AprsSays(it.kind, "${i.substring(1).substringBefore('>')}: ${it.text}", it.to, it.lat, it.lon) } else other(i)      // passed on by another station
+            '}' -> if (deep == 0 && ':' in i) says(i.substringAfter(':'), 1).let { AprsSays(it.kind, "${i.substring(1).substringBefore('>')}: ${it.text}", it.to, it.lat, it.lon, i.substring(1).substringBefore('>').trim().uppercase()) } else other(i)      // passed on by another station
             else -> other(i)
         }
     }

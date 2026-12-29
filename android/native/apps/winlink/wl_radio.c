@@ -195,7 +195,8 @@ int droid_wl_mic(double *sample) {
 /* Packets: APRS's place on 30 m, 10.1482, is so near the end of the band that the usual TX filter reaches over it, and transmit.c goes
  * by the filter. The packet is 500 Hz wide: for its over only the filter is too, a little more (1800 Hz there is 10.1500). The loop's. */
 static int narrowed;
-static void narrow(int on) {
+void droid_wl_narrow(int on) {
+  if (vfo_get_tx_mode() != modeDIGU) on = 0;
   if (on == narrowed) return;
   narrowed = on;
   if (on) { transmitter->filter_low = 1200; transmitter->filter_high = 1800; tx_set_bandpass(transmitter); }
@@ -210,7 +211,7 @@ void droid_wl_tx_end(int why) {
 void droid_wl_tx_stop(void) {
   droid_wl_tx_end(FTS_ENDED);
   atomic_store(&state, S_IDLE);
-  narrow(0);
+  droid_wl_narrow(0);
 }
 void droid_wl_operator(void) {                 /* the microphone is theirs */
   int s = atomic_exchange(&state, S_IDLE);
@@ -219,12 +220,12 @@ void droid_wl_operator(void) {                 /* the microphone is theirs */
 
 void droid_wl_tx_poll(void) {
   int s = atomic_load(&state);
-  if (s == S_IDLE) { narrow(0); return; }
+  if (s == S_IDLE) { droid_wl_narrow(droid_app_tuning() == APP_APRS); return; }
   if (s == S_TAIL) { if (!radio_is_transmitting()) atomic_store(&state, S_IDLE); return; }
   double t = mono();
   if (s == S_WANT) {
     int half = atomic_load(&width) / 2;
-    if (atomic_load(&packets) && vfo_get_tx_mode() == modeDIGU) narrow(1);
+    if (atomic_load(&packets)) droid_wl_narrow(1);
     int why = atomic_load(&release) || !atomic_load(&may) ? FTS_ENDED : app_tx_why_not(1500 - half, 1500 + half);
     if (!why && transmitter->drive <= 0) why = FTS_DRIVE;
     if (why) { refuse(why); atomic_compare_exchange_strong(&state, &s, S_IDLE); return; }
@@ -289,6 +290,7 @@ void wl_may_send(int on) {
 }
 void wl_width(int hz) { if (hz == 500 || hz == 2300 || hz == 2750) atomic_store(&width, hz); }
 int wl_packet(const unsigned char *x, int n) { return modem && n > 0 && dv_kiss(modem, x, (size_t)n); }
+int wl_packet_back(void) { return modem ? dv_kiss_back(modem) : 0; }
 unsigned wl_overs(void) { return atomic_load(&overs); }
 int wl_for_packets(void) { return atomic_load(&packets); }
 void wl_abort(void) { if (modem) dv_abort(modem); }   /* the app's thread, which alone starts and stops it */

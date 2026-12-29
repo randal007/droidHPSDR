@@ -839,6 +839,26 @@ E-mail over the radio, without internet at your place. A gateway far away takes 
 
 A link sends at full power, half the time or more. Start with low drive.
 
+### APRS, with APRSdroid
+
+**☰ → Apps → APRS** (under Log) is the radio for **APRSdroid**, a separate Android app with the map, the messages, groups and objects. Packets go as VARA HF has them, so you reach stations that use VARA HF for APRS: 10.1482 and 7.0835 MHz. Stations with 300 or 1200 baud packet can't be read. It has been tried only with a simulated radio so far.
+
+Set up APRSdroid 2.0 once:
+
+1. **Settings** (at the bottom) → **Connection Preferences**.
+2. **Connection Protocol: TNC (KISS)**. Not *VARA HF*: that one uses the phone's own sound.
+3. **Connection Type: TCP/IP**, and **Server: 127.0.0.1:8001**.
+4. The callsign must be the one under **My station** here. An SSID, like -7, is fine.
+5. In its **Log**, tap the pin at the top → **Start Tracking**.
+
+The top of the APRS page shows the way from APRSdroid through the modem to the radio, and what is missing. A tap on the frequency changes it, a tap on a packet shows all of it.
+
+- **Nothing is sent until you tap Allow sending**, each time the page is opened. Only packets with your own callsign go out.
+- Keep the page open. It goes on while APRSdroid is in front, and stops when you leave the page.
+- **Packets are slow.** As APRSdroid comes, a position takes about 20 seconds on the air. With **Compressed Beacon Settings → Normal** and an empty **Comment field** it takes 12, without the altitude (**Position privacy**) 6. The longest message takes 32.
+- Send your position seldom: under **Location Settings** take periodic with a long time, or manual, instead of SmartBeaconing.
+- A packet that can't go out within 3 minutes because the channel is busy isn't sent. APRSdroid sends messages again by itself.
+
 ## 22. Apps for listening
 
 These never transmit.

@@ -20,6 +20,7 @@ extern "C" {
 /* the app's thread */
 int wl_start(int packets, char *err, int len); /* 1 = it's there. packets: for APRS (apps/aprs): no links, no ports, 500 Hz */
 int wl_packet(const unsigned char *x, int n);  /* one to send; 0 = it can't be */
+int wl_packet_back(void);                      /* the one that waits for a clear channel isn't to go; 0 = none, or it's going out */
 unsigned wl_overs(void);                       /* how often it has been on the air */
 int wl_for_packets(void);
 void wl_stop(void);                            /* lets go of the transmitter first */
@@ -40,6 +41,7 @@ void droid_wl_tx_end(int why);
 void droid_wl_tx_stop(void);
 void droid_wl_operator(void);
 int droid_wl_keyed(void);
+void droid_wl_narrow(int on);                  /* the loop: APRS's TX filter, for its TUNE too (transmit.c) */
 int droid_wl_mic(double *sample);
 #ifdef __cplusplus
 }

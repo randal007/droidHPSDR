@@ -1,6 +1,6 @@
 # verityrf: the modem for Winlink (third-party code, kept as it came)
 
-**Don't edit these files.** They are a copy with three small changes (below); droidHPSDR's own code around them is `android/native/apps/winlink/bridge/`.
+**Don't edit these files.** They are a copy with a few small changes (below); droidHPSDR's own code around them is `android/native/apps/winlink/bridge/`.
 
 - **From:** https://verityrf.com, `https://modem.verityrf.com/latest/verityrf-source.tar.gz`, version **0.1.28**, copied 2026-12-26
   (sha256 of the archive e8390d010ef9812feb0e29fcb36bb212b73aad8d3fbd53cd2dcbacd14fd812f1). Its makers don't say who they are; there is no repository.
@@ -16,6 +16,7 @@
   the other station's data signals during a link; the noise after the link then stood out for ever, so BUSY stayed on and Pat waited for a clear channel without end.
   Now a shape that alone keeps BUSY on for 2.7 s, against the plain test, is forgotten and learnt again; and since 2026-12-29 (a strong APRS packet did it too, with only
   a block now and then standing out) blocks 6 dB over the noise aren't learnt at all, and one 6 dB under it starts afresh (test `not_busy_for_ever_after_a_strong_packet`). Its own tests pass. Not reported to its makers yet.
+- **Changed, packets can be taken back:** `take_back()`, `bcast_waits`, `bcast_drop` in `verityrf-host/src/engine.rs`, 2026-12-29: one that waited for a clear channel couldn't be dropped, and its thread stayed for ever when the engine was stopped meanwhile.
 - **Left out:** the programs (`verityrf`, `verityrf-gui`, `vara-observer`, `linkproof`). `Cargo.toml` here is ours.
 - **Licence:** GPL-3.0-or-later (`LICENSE`; each crate's `Cargo.toml`).
 - **To update:** copy the same crates again, change the version above, run `tools/winlink/build.sh`.

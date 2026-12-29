@@ -114,6 +114,9 @@ struct St {
     audio_told: bool,
     audio_gone_sent: bool,
     bcast_q: VecDeque<Vec<u8>>,
+    /// droidHPSDR: a broadcast waits for a clear channel; it's to be dropped ([`Engine::take_back`]).
+    bcast_waits: bool,
+    bcast_drop: bool,
     /// Data written with no link (dropped when a call starts).
     stream: Vec<u8>,
     host_data: VecDeque<Vec<u8>>,
@@ -316,6 +319,16 @@ impl Engine {
         self.wake_all();
     }
 
+    /// droidHPSDR: the broadcasts that wait for a clear channel are dropped. True: nothing goes out any more, and nothing is
+    /// said about them; false: there was none, or it's going out already.
+    pub fn take_back(&self) -> bool {
+        let mut s = self.st();
+        let any = s.bcast_waits && !s.bcast_drop || !s.bcast_q.is_empty();
+        s.bcast_q.clear();
+        s.bcast_drop = s.bcast_waits;
+        any
+    }
+
     pub fn disconnect(&self) {
         let mut s = self.st();
         if s.linked || (s.listening && !s.machine_at_rest) {
@@ -512,7 +525,7 @@ impl Engine {
             }
             let bcast = {
                 let mut s = self.st();
-                if !s.bcast_q.is_empty() && !s.linked && s.req.is_none() { s.bcast_q.pop_front() } else { None }
+                if !s.bcast_q.is_empty() && !s.linked && s.req.is_none() { s.bcast_waits = true; s.bcast_q.pop_front() } else { None }
             };
             if let Some(c) = bcast {
                 self.send_broadcast(c);
@@ -1181,9 +1194,17 @@ impl Engine {
     /// `BITRATE (L)  N bps TX` as each frame starts (the DSP's marks); PTT OFF; CANCELPENDING
     /// 0.08 s after it; BUSY OFF 0.03 s after that.
     fn send_broadcast(&self, content: Vec<u8>) {
-        if !self.persist() {
-            self.st().bcast_q.push_front(content);   // a link or a call came first: later
-            return;
+        let clear = self.persist();
+        {
+            let mut s = self.st();
+            s.bcast_waits = false;
+            if std::mem::take(&mut s.bcast_drop) || self.is_halted() {
+                return;
+            }
+            if !clear {
+                s.bcast_q.push_front(content);   // a link or a call came first: later
+                return;
+            }
         }
         let b = BurstSpec::Broadcast { content };
         let r = lock(&self.dsp).render(&b, self.amp());
@@ -1215,11 +1236,11 @@ impl Engine {
         let mut was_held = true;
         loop {
             thread::sleep(Duration::from_millis(10));
-            let (linked, req, busy, cleared) = {
+            let (linked, req, busy, cleared, drop) = {
                 let s = self.st();
-                (s.linked, s.req.is_some(), s.busy, s.busy_cleared)
+                (s.linked, s.req.is_some(), s.busy, s.busy_cleared, s.bcast_drop)
             };
-            if linked || req {
+            if linked || req || drop || self.is_halted() {
                 return false;
             }
             let (ignore, bw) = {

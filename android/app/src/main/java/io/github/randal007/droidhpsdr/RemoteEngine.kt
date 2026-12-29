@@ -47,7 +47,7 @@ class RemoteEngine private constructor(
 
     companion object {
         const val DROPPED = "The link to the server dropped"
-        const val PROTO = 21   // server/link.h LINK_PROTO
+        const val PROTO = 22   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000

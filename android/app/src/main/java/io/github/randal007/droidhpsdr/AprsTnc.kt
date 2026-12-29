@@ -32,11 +32,14 @@ internal object AprsTnc {
     enum class Went { HEARD, WAITS, SENT, NOT }
     class Line(val at: Long, val ax: Ax, val snr: Double?, went: Went) {
         val says = AprsText.says(ax)
+        /** Whose it is; ax.from only passed it on, if that's another. */
+        val who = says.by.ifEmpty { ax.from }
+        val id = ++made
         var went by mutableStateOf(went)            // a row in the list follows it
             internal set
     }
     /** That one is going out now. */
-    fun onAir(l: Line) = now.ptt && l.went == Went.WAITS && lines.firstOrNull { it.went == Went.WAITS } === l
+    fun onAir(l: Line) = onAir && l.went == Went.WAITS && lines.firstOrNull { it.went == Went.WAITS } === l
     /** Heard and sent, the newest last. */
     val lines = ArrayList<Line>()
     /** Where a station said it is, the last time. */
@@ -69,10 +72,14 @@ internal object AprsTnc {
         private set
     var now by mutableStateOf(WlNow())
         private set
+    /** A packet is on the air: the core's word. The modem's own PTT stays on to the end of one that was cut off. */
+    var onAir by mutableStateOf(false)
+        private set
 
     private var isOpen = false
     private var openedAt = 0L
     private var next = 0
+    private var made = 0L
     private val out = HashMap<String, Line>()      // what the core hasn't told the end of
     private val main = Handler(Looper.getMainLooper())
     private fun changed() { version.intValue++ }
@@ -88,7 +95,7 @@ internal object AprsTnc {
         main.post(clock)
     }
     private fun begin() {
-        ready = false; trouble = ""; may = false; waiting = 0; now = WlNow()
+        ready = false; trouble = ""; may = false; waiting = 0; now = WlNow(); onAir = false
         overs.clear()
         out.values.forEach { it.went = Went.NOT }
         out.clear()
@@ -102,7 +109,7 @@ internal object AprsTnc {
         main.removeCallbacks(clock)
         port.stop()
         engine.appOn(ID, false)                    // off the air at once
-        may = false; ready = false; programs = 0; waiting = 0
+        may = false; ready = false; programs = 0; waiting = 0; onAir = false
         out.values.forEach { it.went = Went.NOT }
         out.clear()
         AppTx.ask = null
@@ -140,10 +147,12 @@ internal object AprsTnc {
         when (f[0]) {
             "m" -> { ready = f.getOrNull(1) == "1"; trouble = if (ready) "" else "The modem couldn't start: ${f.getOrElse(2) { "" }}" }
             "v" -> WlNow.of(f)?.let { n ->
-                if (n.ptt && !now.ptt) { overs.add(doubleArrayOf(n.t, 0.0)); while (overs.size > 20) overs.removeAt(0) }
-                if (!n.ptt) overs.lastOrNull()?.let { if (it[1] == 0.0) it[1] = n.t }
+                val last = overs.lastOrNull()?.takeIf { it[1] == 0.0 }
+                if (onAir && last == null) { overs.add(doubleArrayOf(n.t, 0.0)); while (overs.size > 20) overs.removeAt(0) }
+                if (!onAir && last != null) last[1] = n.t
                 now = n
             }
+            "t" -> onAir = f.getOrNull(1) == "1"       // its "v" comes right behind it
             "q" -> waiting = f.getOrNull(1)?.toIntOrNull() ?: 0
             "k" -> {
                 val x = f.getOrNull(3)?.let(Kiss::unhex) ?: return
@@ -161,7 +170,7 @@ internal object AprsTnc {
     }
     private fun keep(l: Line) {
         lines.add(l)
-        if (l.says.lat != null && l.says.lon != null && l.says.kind != AprsKind.OBJECT) places[l.ax.from] = l.says.lat to l.says.lon      // an object is somewhere else than who tells of it
+        if (l.says.lat != null && l.says.lon != null && l.says.kind != AprsKind.OBJECT) places[l.who] = l.says.lat to l.says.lon      // an object is somewhere else than who tells of it
         while (lines.size > MOST) lines.removeAt(0)
         changed()
     }
