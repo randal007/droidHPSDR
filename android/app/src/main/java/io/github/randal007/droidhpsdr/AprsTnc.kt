@@ -32,11 +32,24 @@ internal object AprsTnc {
     enum class Went { HEARD, WAITS, SENT, NOT }
     class Line(val at: Long, val ax: Ax, val snr: Double?, went: Went) {
         val says = AprsText.says(ax)
-        var went = went
+        var went by mutableStateOf(went)            // a row in the list follows it
             internal set
     }
+    /** That one is going out now. */
+    fun onAir(l: Line) = now.ptt && l.went == Went.WAITS && lines.firstOrNull { it.went == Went.WAITS } === l
     /** Heard and sent, the newest last. */
     val lines = ArrayList<Line>()
+    /** Where a station said it is, the last time. */
+    val places = HashMap<String, Pair<Double, Double>>()
+    /** Our overs, seconds of the radio's side, for the waterfall; an end of 0: it's going on. */
+    val overs = ArrayList<DoubleArray>()
+    var heard by mutableIntStateOf(0)
+        private set
+    var sent by mutableIntStateOf(0)
+        private set
+    /** When APRSdroid's last packet came. */
+    var lastFrom by mutableStateOf(0L)
+        private set
     /** Something changed: the screen follows. */
     val version = mutableIntStateOf(0)
     val note = MutableStateFlow("" to 0L)
@@ -76,6 +89,7 @@ internal object AprsTnc {
     }
     private fun begin() {
         ready = false; trouble = ""; may = false; waiting = 0; now = WlNow()
+        overs.clear()
         out.values.forEach { it.went = Went.NOT }
         out.clear()
         openedAt = SystemClock.elapsedRealtime()
@@ -125,16 +139,20 @@ internal object AprsTnc {
     private fun line(f: List<String>) {
         when (f[0]) {
             "m" -> { ready = f.getOrNull(1) == "1"; trouble = if (ready) "" else "The modem couldn't start: ${f.getOrElse(2) { "" }}" }
-            "v" -> WlNow.of(f)?.let { now = it }
+            "v" -> WlNow.of(f)?.let { n ->
+                if (n.ptt && !now.ptt) { overs.add(doubleArrayOf(n.t, 0.0)); while (overs.size > 20) overs.removeAt(0) }
+                if (!n.ptt) overs.lastOrNull()?.let { if (it[1] == 0.0) it[1] = n.t }
+                now = n
+            }
             "q" -> waiting = f.getOrNull(1)?.toIntOrNull() ?: 0
             "k" -> {
                 val x = f.getOrNull(3)?.let(Kiss::unhex) ?: return
                 if (x.size < 2 || x[0].toInt() != 0) return        // VARA's own other kinds: no APRS program reads them
                 val p = x.copyOfRange(1, x.size)
                 port.give(Kiss.frame(p))
-                Ax.of(p)?.let { keep(Line((f[1].toDoubleOrNull() ?: 0.0).toLong(), it, f[2].toDoubleOrNull(), Went.HEARD)) }
+                Ax.of(p)?.let { keep(Line((f[1].toDoubleOrNull() ?: 0.0).toLong(), it, f[2].toDoubleOrNull(), Went.HEARD)); heard++ }
             }
-            "s" -> { out.remove(f.getOrNull(1))?.went = if (f.getOrNull(2) == "1") Went.SENT else Went.NOT; changed() }
+            "s" -> { out.remove(f.getOrNull(1))?.went = if (f.getOrNull(2) == "1") { sent++; Went.SENT } else Went.NOT; changed() }
             "e" -> {
                 may = false
                 AppTx.why(f.getOrNull(1)?.toIntOrNull() ?: 0, 1500, "APRS").let { if (it.isNotEmpty()) say("$it. Sending is off") }
@@ -143,6 +161,7 @@ internal object AprsTnc {
     }
     private fun keep(l: Line) {
         lines.add(l)
+        if (l.says.lat != null && l.says.lon != null && l.says.kind != AprsKind.OBJECT) places[l.ax.from] = l.says.lat to l.says.lon      // an object is somewhere else than who tells of it
         while (lines.size > MOST) lines.removeAt(0)
         changed()
     }
@@ -151,6 +170,7 @@ internal object AprsTnc {
     private fun from(x: ByteArray) {
         if (!isOpen) return
         val p = Ax.of(x) ?: return
+        lastFrom = System.currentTimeMillis()
         val l = Line(System.currentTimeMillis() / 1000, p, null, Went.NOT)
         keep(l)
         when {

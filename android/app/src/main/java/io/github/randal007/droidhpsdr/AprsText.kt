@@ -2,7 +2,13 @@
 package io.github.randal007.droidhpsdr
 
 import java.io.ByteArrayOutputStream
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /* APRS's packets without Android in them (aprsTest): the KISS port's frames, and what a packet says, for the list. */
 
@@ -75,6 +81,27 @@ internal object AprsText {
     /** VARA HF's places for it, USB. 30 m first. */
     val DIALS = listOf(10_148_200L, 7_083_500L)
 
+    /** The middle of a grid square, 4 or 6 letters. */
+    fun grid(t: String): Pair<Double, Double>? {
+        val g = t.trim().uppercase()
+        if (!Regex("[A-R]{2}[0-9]{2}([A-X]{2}.*)?").matches(g)) return null
+        val six = g.length >= 6
+        val lo = (g[0] - 'A') * 20.0 + (g[2] - '0') * 2 + if (six) (g[4] - 'A' + 0.5) / 12 else 1.0
+        val la = (g[1] - 'A') * 10.0 + (g[3] - '0') + if (six) (g[5] - 'A' + 0.5) / 24 else 0.5
+        return la - 90 to lo - 180
+    }
+    /** How far and which way from a to b: km, degrees. */
+    fun way(a: Pair<Double, Double>, b: Pair<Double, Double>): Pair<Int, Int> {
+        val (p, l) = Math.toRadians(a.first) to Math.toRadians(a.second)
+        val (q, m) = Math.toRadians(b.first) to Math.toRadians(b.second)
+        val h = sin((q - p) / 2).pow(2) + cos(p) * cos(q) * sin((m - l) / 2).pow(2)
+        val deg = Math.toDegrees(atan2(sin(m - l) * cos(q), cos(p) * sin(q) - sin(p) * cos(q) * cos(m - l)))
+        return (12742 * asin(sqrt(h.coerceAtMost(1.0)))).roundToInt() to (deg.roundToInt() + 360) % 360
+    }
+
+    /** The packet as programs write it: FROM>TO,VIA:what it says. */
+    fun plain(p: Ax) = "${p.from}>${(listOf(p.to) + p.via).joinToString(",")}:${p.info.map { if (it < ' ' || it == '\u007f') '·' else it }.joinToString("")}"
+
     fun says(p: Ax): AprsSays = says(p.info, 0)
     private fun says(i: String, deep: Int): AprsSays {
         if (i.isEmpty()) return AprsSays(AprsKind.OTHER, "")
@@ -93,6 +120,9 @@ internal object AprsText {
     }
     private fun other(i: String) = AprsSays(AprsKind.OTHER, clean(i))
     private fun clean(t: String) = t.filter { it >= ' ' && it != '\u007f' }.trim()
+
+    /** What somebody wrote after a position, without the speed, direction and height programs put there. */
+    private fun words(t: String) = clean(t.replace(Regex("^[0-9]{3}/[0-9]{3}"), "").replace(Regex("/A=-?[0-9]{5,6}"), " "))
 
     private val ID = Regex("""\{[A-Za-z0-9]{1,5}(\}[A-Za-z0-9]{0,5})?$""")
     private fun message(i: String): AprsSays? {
@@ -113,7 +143,7 @@ internal object AprsText {
             fun deg(d: String, min: String) = min.replace(' ', '0').toDouble().takeIf { it < 60 }?.let { d.toInt() + it / 60 }
             val la = deg(g[1], g[2])?.takeIf { it <= 90 } ?: return null
             val lo = deg(g[4], g[5])?.takeIf { it <= 180 } ?: return null
-            return AprsSays(if (g[7] == "_") AprsKind.WEATHER else AprsKind.POSITION, clean(g[8]), "", if (g[3] in "Ss") -la else la, if (g[6] in "Ww") -lo else lo)
+            return AprsSays(if (g[7] == "_") AprsKind.WEATHER else AprsKind.POSITION, if (g[7] == "_") clean(g[8]) else words(g[8]), "", if (g[3] in "Ss") -la else la, if (g[6] in "Ww") -lo else lo)
         }
         // squeezed: the table, four letters for each, the symbol, three more
         if (t.length < 13 || t[0] !in '/'..'z' || t.substring(1, 9).any { it !in '!'..'{' }) return null
@@ -121,6 +151,6 @@ internal object AprsText {
         val la = 90 - n(1) / 380926
         val lo = -180 + n(5) / 190463
         if (la !in -90.0..90.0 || lo !in -180.0..180.0) return null
-        return AprsSays(if (t[9] == '_') AprsKind.WEATHER else AprsKind.POSITION, clean(t.substring(13)), "", la, lo)
+        return AprsSays(if (t[9] == '_') AprsKind.WEATHER else AprsKind.POSITION, words(t.substring(13)), "", la, lo)
     }
 }

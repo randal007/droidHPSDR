@@ -37,6 +37,7 @@ fun main() {
     s("@092345z4237.14S\\07105.90E>To work").let { ck("...with a time, south and east", it.kind == AprsKind.POSITION && it.text == "To work" && near(it, -42.619, 71.09833), listOf(it.lat, it.lon)) }
     s("=49  .  N/123  .  W-").let { ck("...hidden on purpose", it.kind == AprsKind.POSITION && near(it, 49.0, -123.0), listOf(it.kind, it.lat)) }
     s("=/5L!!<*e7>7P[Hi").let { ck("...squeezed", it.kind == AprsKind.POSITION && it.text == "Hi" && near(it, 49.5, -72.75), listOf(it.kind, it.text, it.lat, it.lon)) }
+    ck("...without the speed and height a program adds", s("=4916.45N/12307.12W$000/000/A=000000 https://aprsdroid.org/").text == "https://aprsdroid.org/" && s("!4916.45N/12307.12W>088/036/A=001234").text == "" && s("!4916.45N/12307.12W-12/24 V").text == "12/24 V", s("=4916.45N/12307.12W$000/000/A=000000 x").text)
     s("!4903.50N/07201.75W_220/004g005t077").let { ck("a weather station", it.kind == AprsKind.WEATHER) }
     s(":K1ABC-9  :Hello there{12").let { ck("a message, without its number", it.kind == AprsKind.MESSAGE && it.to == "K1ABC-9" && it.text == "Hello there", it.text) }
     s(":K1ABC-9  :Hi{A1}B2").let { ck("...with a reply's number", it.text == "Hi", it.text) }
@@ -50,6 +51,10 @@ fun main() {
     s("}W1AW>APRS,TCPIP*:!4916.45N/12307.12W-Relayed").let { ck("passed on for another", it.kind == AprsKind.POSITION && it.text == "W1AW: Relayed" && it.lat != null, it.text) }
     ck("Mic-E is a position", s("`(_fn\"Oj/").kind == AprsKind.POSITION)
     for (t in listOf("", "!", ":", ":x", ";", ")", "@", "/", "}", "}:", "}a:}b:c", "!9999.99N/99999.99W-", "\u0000\u0007x", "T#005,199", "=/zzzzzzzz>   ")) ck("no harm from ${t.filter { it >= ' ' }}", s(t).let { it.text.none { c -> c < ' ' } })
+    ck("a grid square", AprsText.grid("CN89")?.let { abs(it.first - 49.5) < .001 && abs(it.second + 123) < .001 } == true && AprsText.grid("jo62qm")?.let { abs(it.first - 52.5208) < .001 && abs(it.second - 13.375) < .001 } == true, AprsText.grid("jo62qm"))
+    ck("...or not one", listOf("", "CN", "CN8", "ZZ99", "CN89ZZ").all { AprsText.grid(it) == null })
+    AprsText.way(49.5 to -123.0, 42.6190 to -71.0983).let { ck("how far, and which way", it.first in 3985..4005 && it.second in 75..85, it) }
+    ck("as programs write it", AprsText.plain(Ax("K1ABC-9", "APDR20", listOf("W1AW*", "WIDE2-1"), "!x\u0001y")) == "K1ABC-9>APDR20,W1AW*,WIDE2-1:!x·y")
     println("APRS TEXT: ${n - bad}/$n")
     if (bad > 0) exitProcess(1)
 }

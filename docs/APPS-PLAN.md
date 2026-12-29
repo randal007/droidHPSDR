@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## APRS (2026-12-29): the radio and modem for APRSdroid; the engine is built, the page waits for his pick (AR1-AR6)
+## APRS (2026-12-29): the radio and modem for APRSdroid; built, tried with APRSdroid 2.0 RC1.1 on the virtual phone, not installed
 
 Randal: "how hard or in what way could we connect to an android app aprsdroid", NA7Q's APRSdroid 2.0; "let's build it and the page". APRSdroid has the map, messages, groups and objects; we're its TNC.
 - **On the phone** (`AprsTnc.kt`): KISS over TCP on 127.0.0.1:8001, this phone only. In APRSdroid: Connection protocol "TNC (KISS)", connection type "TCP/IP", server `127.0.0.1:8001`; not "VARA HF" (that one uses the phone's own sound).
@@ -30,7 +30,11 @@ Randal: "how hard or in what way could we connect to an android app aprsdroid", 
 - Time on the air: a position with a few words 18 s, an ack 12 s, the longest message 32 s (own key limit 40 s). VARA's form sends `=` positions as `!`.
 - **Three faults found by `tools/host-test/aprs_test.py`** (a station in the simulator, `STATION_KISS`), all in the copy of VerityRF, its README has them: BUSY for ever after a strong packet (Winlink had it too); a packet over 15 s taken for the noise, it and the next ones lost
   (15 of 45 heard, now 45; on the simulated radio 81 of 81 at 5 to 30 dB).
-- **Open:** the page; a try with APRSdroid itself on the virtual phone; the review; on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
+- **The page** (`AprsScreen.kt`, his pick AR2 "and details of AR6"): APRSdroid, modem, radio at the top, each says what's missing; the packets, ours too; the waterfall 1000-2000 Hz, ours orange; a tap on a packet shows all of it in the waterfall's place.
+  Its card is under Log: a sixth row of TALK would need scrolling. The page must stay open, it goes on behind APRSdroid. "Settings for APRSdroid" has the steps, checked against RC1.1's own menus.
+- **Seen in the lab (Remote):** APRSdroid connected, held back while sending was off, a position and an automatic receipt sent and read by the other station, a message with a map position received, all while APRSdroid was in front; connected again by itself after our app restarted, and still there after two quiet minutes.
+  As it comes its position takes 20 s on the air; compressed and without a comment 12, without the altitude 6.
+- **Open:** the review; on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
 
 ## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; reviewed twice, installed 2026-12-27
 
