@@ -21,6 +21,8 @@
 #include "radio.h"
 #include "receiver.h"
 #include "transmitter.h"
+#include "mode.h"
+#include "vfo.h"
 
 #include "ext.h"
 #include "app_tx.h"
@@ -33,6 +35,7 @@
 #define KEY_EARLY 0.04                         /* s: the loop's next round, the receiver off, the relays */
 #define KEY_LATE 0.025                         /* s after the last sound has gone out */
 #define MAX_KEY 20.0                           /* s: its longest over is 7.4 */
+#define MAX_KEY_PACKET 40.0                    /* the longest packet, 256 letters: 32 s */
 #define GAIN 100.0f                            /* the radio's numbers are small; the modem takes anything under -85 dBFS for silence */
 #define SWR_MAX 3.0
 #define SWR_FOR 0.5
@@ -45,7 +48,8 @@ static double mono(void) {
 
 static pthread_mutex_t life = PTHREAD_MUTEX_INITIALIZER;   /* the modem is there while it's held; with it the counters below */
 static dv *modem;
-static atomic_int running, may, trouble, told, width;   /* told: why it was stopped has been asked for; trying again meanwhile is no news */
+static atomic_int running, may, trouble, told, width, packets;
+static atomic_uint overs;   /* told: why it was stopped has been asked for; trying again meanwhile is no news */
 static long clock_n, fed_n, lag;               /* 48 kHz samples: passed, given to the modem; how far that is behind */
 static int have_lag, last_n;
 
@@ -188,6 +192,16 @@ int droid_wl_mic(double *sample) {
   return 1;
 }
 
+/* Packets: APRS's place on 30 m, 10.1482, is so near the end of the band that the usual TX filter reaches over it, and transmit.c goes
+ * by the filter. The packet is 500 Hz wide: for its over only the filter is too, a little more (1800 Hz there is 10.1500). The loop's. */
+static int narrowed;
+static void narrow(int on) {
+  if (on == narrowed) return;
+  narrowed = on;
+  if (on) { transmitter->filter_low = 1200; transmitter->filter_high = 1800; tx_set_bandpass(transmitter); }
+  else tx_set_filter(transmitter);             /* the user's again */
+}
+
 void droid_wl_tx_end(int why) {
   int s = atomic_load(&state);
   if (s == S_WANT) { refuse(why); atomic_compare_exchange_strong(&state, &s, S_IDLE); }
@@ -196,6 +210,7 @@ void droid_wl_tx_end(int why) {
 void droid_wl_tx_stop(void) {
   droid_wl_tx_end(FTS_ENDED);
   atomic_store(&state, S_IDLE);
+  narrow(0);
 }
 void droid_wl_operator(void) {                 /* the microphone is theirs */
   int s = atomic_exchange(&state, S_IDLE);
@@ -204,11 +219,12 @@ void droid_wl_operator(void) {                 /* the microphone is theirs */
 
 void droid_wl_tx_poll(void) {
   int s = atomic_load(&state);
-  if (s == S_IDLE) return;
+  if (s == S_IDLE) { narrow(0); return; }
   if (s == S_TAIL) { if (!radio_is_transmitting()) atomic_store(&state, S_IDLE); return; }
   double t = mono();
   if (s == S_WANT) {
     int half = atomic_load(&width) / 2;
+    if (atomic_load(&packets) && vfo_get_tx_mode() == modeDIGU) narrow(1);
     int why = atomic_load(&release) || !atomic_load(&may) ? FTS_ENDED : app_tx_why_not(1500 - half, 1500 + half);
     if (!why && transmitter->drive <= 0) why = FTS_DRIVE;
     if (why) { refuse(why); atomic_compare_exchange_strong(&state, &s, S_IDLE); return; }
@@ -217,6 +233,7 @@ void droid_wl_tx_poll(void) {
     if (!atomic_compare_exchange_strong(&state, &s, S_ON)) return;   /* before MOX: not one sample of the microphone */
     droid_mox_request(GINT_TO_POINTER(1));
     if (!radio_is_transmitting()) { refuse(FTS_ENDED); atomic_store(&state, S_IDLE); }
+    else atomic_fetch_add(&overs, 1);
     return;
   }
   double swr = transmitter->fwd > 0.5 ? transmitter->swr : 1.0;
@@ -232,7 +249,7 @@ void droid_wl_tx_poll(void) {
 
 /* ---- the app's ---- */
 
-int wl_start(char *err, int len) {
+int wl_start(int pk, char *err, int len) {
   pthread_mutex_lock(&life);
   int have = modem != NULL;
   pthread_mutex_unlock(&life);
@@ -240,8 +257,10 @@ int wl_start(char *err, int len) {
   atomic_store(&may, 0);
   atomic_store(&trouble, 0);
   atomic_store(&told, 0);
-  atomic_store(&width, 2300);
-  dv_config c = { 2300, WL_CMD_PORT, OUT_LATE, OUT_LATE + KEY_EARLY, KEY_LATE, MAX_KEY, AMP, key, NULL };
+  int hz = pk ? 500 : 2300;
+  atomic_store(&width, hz);
+  atomic_store(&packets, pk);
+  dv_config c = { hz, WL_CMD_PORT, OUT_LATE, OUT_LATE + KEY_EARLY, KEY_LATE, pk ? MAX_KEY_PACKET : MAX_KEY, AMP, key, NULL, pk ? -1 : 0 };
   dv *m = dv_start(&c, err, (size_t)len);
   if (!m) return 0;
   pthread_mutex_lock(&life);
@@ -269,6 +288,9 @@ void wl_may_send(int on) {
   atomic_store(&may, on != 0);
 }
 void wl_width(int hz) { if (hz == 500 || hz == 2300 || hz == 2750) atomic_store(&width, hz); }
+int wl_packet(const unsigned char *x, int n) { return modem && n > 0 && dv_kiss(modem, x, (size_t)n); }
+unsigned wl_overs(void) { return atomic_load(&overs); }
+int wl_for_packets(void) { return atomic_load(&packets); }
 void wl_abort(void) { if (modem) dv_abort(modem); }   /* the app's thread, which alone starts and stops it */
 int wl_news(char *line, int len) { return modem ? (int)dv_news(modem, line, (size_t)len) : 0; }
 int wl_state(char *line, int len) { return modem ? (int)dv_state(modem, line, (size_t)len) : 0; }

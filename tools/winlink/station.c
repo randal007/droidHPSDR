@@ -4,7 +4,8 @@
  * transmitter sends goes to it through the HL2's buffer (40 ms), what it sends comes back as a USB signal on STATION_HZ, with noise.
  * STATION_DB: over the noise in 3 kHz (default 20). STATION_LOG: a file, a line for each time the transmitter is keyed: when (s), how long, the
  * silence before its first sound and after its last, the peak; and how long it was from the other station's last sound to our first.
- * Run it in its own network (unshare -rn). GPL v3 or later.
+ * STATION_KISS: a port; it's an APRS station then, a program on that port sends and gets its packets (KISS).
+ * STATION_NEWS: its modem's lines on stdout. Run it in its own network (unshare -rn). GPL v3 or later.
  */
 #include <math.h>
 #include <stdatomic.h>
@@ -33,7 +34,8 @@ __attribute__((constructor)) static void start(void) {
   amp = pow(10, (getenv("STATION_DB") ? atof(getenv("STATION_DB")) : 20) / 20);
   if (getenv("STATION_LOG")) { lg = fopen(getenv("STATION_LOG"), "w"); setvbuf(lg, NULL, _IOLBF, 0); }
   char e[200] = "";
-  dv_config c = { 2300, 8310, 0.020, 0.030, 0.010, 20, 0.19, key, NULL };
+  int kiss = getenv("STATION_KISS") ? atoi(getenv("STATION_KISS")) : 0;
+  dv_config c = { kiss ? 500 : 2300, 8310, 0.020, 0.030, 0.010, 20, 0.19, key, NULL, kiss };
   it = dv_start(&c, e, sizeof e);
   if (!it) { fprintf(stderr, "station: %s\n", e); exit(1); }
 }
@@ -70,6 +72,7 @@ ssize_t __wrap_sendto(int s, const void *b, size_t n, int f, const struct sockad
   uint8_t *p = (uint8_t *)b;
   if (n != 1032 || p[0] != 0xEF || p[1] != 0xFE || p[3] != 6) return __real_sendto(s, b, n, f, a, l);
   if (fabs(wall() - t) > 0.1) t = wall();
+  if (getenv("STATION_NEWS")) { char l[DV_LINE]; while (dv_news(it, l, sizeof l)) if (*l != 'g') { printf("news %.2f %s\n", wall(), l); fflush(stdout); } }
   for (int fr = 0; fr < 2; fr++) { uint8_t *c = p + 8 + 512 * fr + 3; if ((c[0] & 0xF8) == 0x10) { int w = (c[1] << 8 | c[2]) / 8; c[1] = (uint8_t)(w >> 8); c[2] = (uint8_t)w; } }   /* a matched antenna, as in band.c */
   int sz = 6 * nrx + 2;
   for (int fr = 0; fr < 2; fr++) for (int i = 0; i < 504 / sz; i++, t += 1.0 / rate) {

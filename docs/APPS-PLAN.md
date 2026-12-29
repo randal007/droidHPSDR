@@ -19,6 +19,19 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
+## APRS (2026-12-29): the radio and modem for APRSdroid; the engine is built, the page waits for his pick (AR1-AR6)
+
+Randal: "how hard or in what way could we connect to an android app aprsdroid", NA7Q's APRSdroid 2.0; "let's build it and the page". APRSdroid has the map, messages, groups and objects; we're its TNC.
+- **On the phone** (`AprsTnc.kt`): KISS over TCP on 127.0.0.1:8001, this phone only. In APRSdroid: Connection protocol "TNC (KISS)", connection type "TCP/IP", server `127.0.0.1:8001`; not "VARA HF" (that one uses the phone's own sound).
+  Its poll is a clock of its own, because the screen's stops while APRSdroid is in front. An empty frame every 30 s, or APRSdroid hangs up after 120 s of silence. `AprsText.kt`: KISS, AX.25 and what a packet says (`aprsTest`, 41).
+- **In the core** (`apps/aprs/aprs_app.c`): packets as app lines, so Direct and Remote are the same and the PC needs no new port. Winlink's modem and `wl_radio.c`, started for packets: 500 Hz, no VARA ports. One packet at a time with the modem, up to 8 wait.
+- **Never by itself:** sending is off each time it opens and after anything that stopped it or a changed connection; only packets from your own callsign go out (APRSdroid can relay others').
+- Places: 10.1482 and 7.0835 USB. 10.1482 with the usual TX filter reaches past 10.150 and was refused: for a packet's over the filter is 1200-1800 Hz, then the user's again.
+- Time on the air: a position with a few words 18 s, an ack 12 s, the longest message 32 s (own key limit 40 s). VARA's form sends `=` positions as `!`.
+- **Three faults found by `tools/host-test/aprs_test.py`** (a station in the simulator, `STATION_KISS`), all in the copy of VerityRF, its README has them: BUSY for ever after a strong packet (Winlink had it too); a packet over 15 s taken for the noise, it and the next ones lost
+  (15 of 45 heard, now 45; on the simulated radio 81 of 81 at 5 to 30 dB).
+- **Open:** the page; a try with APRSdroid itself on the virtual phone; the review; on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
+
 ## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; reviewed twice, installed 2026-12-27
 
 Randal: "Let's look into xara", "I guess for this we will be using Pat as well", "Lets do verity then", and after the measurements: "Lets use verityRF". **Decided: VerityRF and Pat.**

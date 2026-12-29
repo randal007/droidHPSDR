@@ -18,7 +18,8 @@ use verityrf_host::modem_dsp::{ModemDsp, ModemMonitor};
 use verityrf_host::runner::RealLinks;
 use verityrf_host::server::{self, Halt, Ports};
 use verityrf_host::{status, Host};
-use verityrf_modem::rx::FrameRx;
+use verityrf_host::kiss;
+use verityrf_modem::{kiss_bcast, rx::FrameRx};
 
 /// Asked to key (1) or let go (0); 0 = done, anything else = it wasn't allowed.
 pub type PttFn = extern "C" fn(ctx: *mut c_void, on: c_int) -> c_int;
@@ -38,6 +39,9 @@ pub struct DvConfig {
     pub amp: f64,
     pub ptt: Option<PttFn>,
     pub ctx: *mut c_void,
+    /// packets without a link (KISS; APRS): 0 no; -1 by [`dv_kiss`] and the news only, and then nobody gets a port;
+    /// anything else: that port as well
+    pub kiss: c_int,
 }
 
 struct Key {
@@ -85,6 +89,8 @@ struct View {
     since: Mutex<Option<f64>>,
     /// S/N, the speed sent, the speed received: said since the last link ended (the hub keeps the old ones)
     fresh: [AtomicBool; 3],
+    /// the S/N the hub said last: a packet's comes just before it
+    sn: Mutex<String>,
 }
 
 /// More than this waiting: nobody looks, the oldest goes.
@@ -119,7 +125,19 @@ impl View {
                     *v.since.lock().unwrap() = None;
                     v.fresh.iter().for_each(|f| f.store(false, Ordering::Relaxed));
                 }
-                "<" if l.text.starts_with("SN ") => v.fresh[0].store(true, Ordering::Relaxed),
+                "<" if l.text.starts_with("SN ") => {
+                    v.fresh[0].store(true, Ordering::Relaxed);
+                    *v.sn.lock().unwrap() = l.text[3..].trim().to_string();
+                }
+                // a packet heard: its length and the KISS frame, in hex
+                "K<" => {
+                    let sn = std::mem::take(&mut *v.sn.lock().unwrap());
+                    if let Some(c) = l.text.split(' ').nth(1).and_then(unhex).and_then(|b| kiss::KissReader::default().feed(&b).pop()) {
+                        v.say(format!("k\t{:.2}\t{}\t{}", l.t, sn, hex(&c)));
+                    }
+                }
+                // a packet's turn is over; whether it went out, the transmitter knows
+                "<" if l.text == "CANCELPENDING" => v.say("z".into()),
                 "<" if l.text.starts_with("BITRATE ") => v.fresh[if l.text.ends_with("TX") { 1 } else { 2 }].store(true, Ordering::Relaxed),
                 _ => {}
             }
@@ -141,6 +159,17 @@ impl View {
             _ => {}
         });
     }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().fold(String::new(), |mut s, x| {
+        let _ = write!(s, "{x:02x}");
+        s
+    })
+}
+
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    (0..s.len()).step_by(2).map(|i| s.get(i..i + 2).and_then(|x| u8::from_str_radix(x, 16).ok())).collect()
 }
 
 fn words(s: &Option<String>) -> &str {
@@ -188,6 +217,9 @@ fn start(c: &DvConfig) -> Result<Box<Dv>, String> {
     // a signal starts where the level is this many times the noise. VerityRF's 1.7 (4.6 dB) misses weak ones; ours can be nearer
     // the noise because wl_radio.c lets through no more than the signal's own width. Noise alone never passed it (tools/winlink/two.c, IDLE)
     input.lock().factor = 1.25;
+    if c.kiss != 0 {
+        input.lock().steady_up = 4000; // 40 s: a packet lasts up to 32 and would be taken for the noise
+    }
     let shared = OutputShared::new(c.ahead, CHUNK, Some(input.clone()));
     let ptt: Option<Box<dyn Ptt>> = c.ptt.map(|f| {
         let h = Arc::downgrade(&hub);
@@ -199,18 +231,21 @@ fn start(c: &DvConfig) -> Result<Box<Dv>, String> {
         })))) as Box<dyn Ptt>
     });
     let output = Arc::new(Output::new(shared.clone(), ptt));
-    let cfg = EngineConfig { amp: c.amp as f32, turnaround: Some(0.115), kiss: false, ..EngineConfig::default() };
+    let cfg = EngineConfig { amp: c.amp as f32, turnaround: Some(0.115), kiss: c.kiss != 0, ..EngineConfig::default() };
     use verityrf_host::iface::Dsp;
     let engine = Engine::new(hub.clone(), input.clone(), output.clone(), cfg, Box::new(d),
-                             Box::new(ModemMonitor::new(frx, false, set)), Box::new(RealLinks));
+                             Box::new(ModemMonitor::new(frx, c.kiss != 0, set)), Box::new(RealLinks));
     engine.start();
     let e: Arc<dyn HostEngine> = engine.clone();
     let halt = Arc::new(Halt::default());
-    let ports = Ports { bind: "127.0.0.1".into(), cmd: c.cmd_port as u16, kiss: None };
-    let (ca, _, _) = server::serve(&ports, hub.clone(), e.clone(), halt.clone()).map_err(|e| e.to_string())?;
+    let mut port = 0;
+    if c.kiss >= 0 {
+        let ports = Ports { bind: "127.0.0.1".into(), cmd: c.cmd_port as u16, kiss: Some(c.kiss as u16).filter(|&p| p > 0) };
+        port = server::serve(&ports, hub.clone(), e.clone(), halt.clone()).map_err(|e| e.to_string())?.0.port();
+    }
     let view = Arc::new(View::default());
     view.follow(&hub);
-    hub.start_activity(ca.port(), None);
+    hub.start_activity(port, None);
     Ok(Box::new(Dv { hub, input, shared, output, engine, halt, view }))
 }
 
@@ -286,6 +321,21 @@ pub unsafe extern "C" fn dv_news(d: *const Dv, buf: *mut c_char, len: usize) -> 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn dv_state(d: *const Dv, buf: *mut c_char, len: usize) -> usize {
     give(&state(unsafe { &*d }), buf, len)
+}
+
+/// A packet to send, as a KISS client gives it (its type, then the frame): it goes when the channel is clear, and "z" is the news
+/// when its turn is over. 1 = it waits; 0 = it can't be sent.
+///
+/// # Safety
+/// `d` from [`dv_start`]; `x` points to `n` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dv_kiss(d: *const Dv, x: *const u8, n: usize) -> c_int {
+    let (d, x) = unsafe { (&*d, std::slice::from_raw_parts(x, n)) };
+    if !kiss::accepted(x) || kiss_bcast::plan(x).is_err() {
+        return 0;
+    }
+    d.engine.broadcast(x.to_vec());
+    1
 }
 
 /// End the link or the call now, without a goodbye.

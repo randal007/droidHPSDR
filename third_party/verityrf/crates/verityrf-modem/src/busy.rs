@@ -33,6 +33,9 @@ pub const HOLD: usize = 34;
 pub const SHAPE_BLOCKS: usize = 64;
 /// Blocks of noise before its shape is used (1.4 s).
 pub const SHAPE_WARM: usize = 32;
+/// droidHPSDR: a block this many times stronger than the noise learnt isn't noise, one this many times weaker says that
+/// what was learnt wasn't (6 dB; noise's own blocks differ by 1 dB).
+pub const LEVEL: f64 = 4.0;
 
 /// The passband's bins (first, last) and which weakest bin is the reference (N, from 1).
 pub fn band(bw: u32) -> (usize, usize, usize) {
@@ -79,7 +82,7 @@ pub struct SpectralBusy {
     shape: Vec<f64>,
     shaped: usize,
     curve: Vec<f64>,
-    /// droidHPSDR: hits in a row by the curve alone, not by a flat floor.
+    /// droidHPSDR: blocks with BUSY on since the last one that is a hit on a flat floor too.
     doubt: usize,
 }
 
@@ -92,35 +95,47 @@ impl SpectralBusy {
     /// The mode whose passband is looked at from now on (its noise shape learnt again).
     pub fn set_bw(&mut self, bw: u32) {
         if bw != self.bw {
-            self.shape.clear();
-            self.curve.clear();
-            self.shaped = 0;
+            self.forget();
         }
         self.bw = bw;
+    }
+
+    fn forget(&mut self) {
+        self.shape.clear();
+        self.curve.clear();
+        self.shaped = 0;
+        self.doubt = 0;
     }
 
     /// Whether one block is a hit, its bins taken relative to the noise's curve once it is
     /// known; a block that is not a hit goes into the shape.
     fn block_hit(&mut self, x: &[f64]) -> bool {
         let p = passband(&self.fft, x, self.bw);
+        // droidHPSDR: a strong station's data signal fills the passband evenly, so its blocks are no hits; learnt as the
+        // noise's shape they made the noise after it a hit for ever.
+        let (power, learnt): (f64, f64) = (p.iter().sum(), self.shape.iter().sum());
+        if self.shaped > 0 && power > 0.0 && power * LEVEL < learnt {
+            self.forget();
+        }
+        let loud = self.shaped > 0 && power > learnt * LEVEL;
         let rel = if self.shaped >= SHAPE_WARM && self.curve.len() == p.len() {
             p.iter().zip(&self.curve).map(|(v, s)| v / s).collect()
         } else {
             p.clone()
         };
         let r = ratio_of(rel, self.bw);
-        // droidHPSDR: a data signal fills the passband evenly, so its blocks are no hits and are learnt as the noise's
-        // shape (the other station's, through a whole link); the noise after it is then a hit for ever, and hits aren't
-        // learnt. So when only the curve says so for this long, it is forgotten and learnt again.
-        self.doubt = if r > RATIO && ratio_of(p.clone(), self.bw) <= RATIO { self.doubt + 1 } else { 0 };
-        if self.doubt >= SHAPE_BLOCKS {
+        // Fainter ones, over a whole link, can do it too: when only the curve has said BUSY for this long, never a flat
+        // floor, it is forgotten and learnt again.
+        if ratio_of(p.clone(), self.bw) > RATIO {
             self.doubt = 0;
-            self.shape.clear();
-            self.curve.clear();
-            self.shaped = 0;
+        } else if r > RATIO || self.on {
+            self.doubt += 1;
+        }
+        if self.doubt >= SHAPE_BLOCKS {
+            self.forget();
             return false;
         }
-        if r > 0.0 && r <= RATIO {
+        if r > 0.0 && r <= RATIO && !loud {
             if self.shape.len() != p.len() {
                 self.shape = p;
             } else {
@@ -348,5 +363,40 @@ mod tests {
         let audio = |a: i64, b: i64| x[a as usize..b as usize].to_vec();
         assert_eq!(d.update(x.len() as i64, i64::MAX, &audio, &|_, _| true), None);
         assert!(!d.is_on());
+    }
+
+    /// droidHPSDR: APRS packets of a strong station, then only the receiver's noise again.
+    #[test]
+    fn not_busy_for_ever_after_a_strong_packet() {
+        let mut f = vec![0u8];
+        for (c, l) in [("APDR20", 0u8), ("VE7XYZ", 1)] {
+            f.extend(c.bytes().map(|b| b << 1));
+            f.push(0x60 | l);
+        }
+        f.extend([0x03, 0xF0]);
+        for (text, amp) in [(&b"!4916.45N/12307.12W$Testing"[..], 1.0), (b"!4916.45N/12307.12W$Testing", 0.1), (b":K1ABC    :Hello from droidHPSDR{12", 1.0), (b":K1ABC    :Hello from droidHPSDR{12", 0.03), (b">\xc0\xdb\xc3\xa9 and more", 0.3)] {
+            let mut c = f.clone();
+            c.extend(text);
+            let (sig, _, _) = crate::kiss_bcast::broadcast_audio(&c, 48000, amp, vara_dsp::table_set::TableSet::Pre2027).unwrap();
+            for seed in 1..6u64 {
+                let mut seed = seed * 77;
+                let mut x = noise(48000 * 4, 0.001, &mut seed);
+                x.extend(noise(sig.len(), 0.001, &mut seed).iter().zip(&sig).map(|(a, b)| a + b));
+                let end = x.len() as i64;
+                x.extend(noise(48000 * 40, 0.001, &mut seed));
+                let mut d = SpectralBusy::new(500);
+                let audio = |a: i64, b: i64| x[a as usize..b as usize].to_vec();
+                let (mut n, mut last) = (0, 0);
+                while n + 4800 <= x.len() as i64 {
+                    n += 4800;
+                    d.update(n, i64::MAX, &audio, &|_, _| false);
+                    if d.is_on() {
+                        last = n;
+                    }
+                }
+                let after = (last - end) as f64 / 48000.0;
+                assert!(after < 8.0, "{} letters at {amp}: still busy {after:.1} s after it", text.len());
+            }
+        }
     }
 }

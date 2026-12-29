@@ -44,7 +44,7 @@ static void said(const char *line) { app_say_long("p\t", line); }
 
 static void open_(void) {
   char e[300] = "";
-  if (wl_start(e, sizeof e)) app_say("m\t1");
+  if (wl_start(0, e, sizeof e)) app_say("m\t1");
   else app_say("m\t0\t%s", e);
 }
 static void cmd(int n, char **w) {

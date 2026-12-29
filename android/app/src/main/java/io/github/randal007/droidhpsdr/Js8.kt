@@ -375,6 +375,7 @@ internal fun appsEngineChanged() {
     Dsc.engineChanged()
     CwReader.engineChanged()
     Winlink.engineChanged()
+    AprsTnc.engineChanged()
     android.os.Handler(android.os.Looper.getMainLooper()).post { AudioWaterfallState.shared.clear(); AudioWaterfallState.long.clear(); AudioWaterfallState.wspr.clear(); AudioWaterfallState.link.clear(); AppRadio.engineChanged() }
 }
 

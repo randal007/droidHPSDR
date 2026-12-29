@@ -18,7 +18,10 @@ extern "C" {
 #define WL_CMD_PORT 8410                       /* VARA's commands, and the data at + 1, on this machine only (VARA's own are 8300) */
 
 /* the app's thread */
-int wl_start(char *err, int len);              /* 1 = it's there */
+int wl_start(int packets, char *err, int len); /* 1 = it's there. packets: for APRS (apps/aprs): no links, no ports, 500 Hz */
+int wl_packet(const unsigned char *x, int n);  /* one to send; 0 = it can't be */
+unsigned wl_overs(void);                       /* how often it has been on the air */
+int wl_for_packets(void);
 void wl_stop(void);                            /* lets go of the transmitter first */
 void wl_may_send(int on);
 void wl_width(int hz);                         /* 500, 2300, 2750: only so much of the band is heard */

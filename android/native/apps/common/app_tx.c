@@ -69,7 +69,7 @@ void app_tx_end(int why) { droid_ft8_tx_end(why); droid_js8_tx_end(why); droid_w
 void app_tx_stop(void) { droid_ft8_tx_stop(); droid_js8_tx_stop(); droid_wspr_tx_stop(); apps_tx_stop(); droid_wl_tx_stop(); }
 void app_tx_operator(void) { droid_ft8_operator(); droid_js8_operator(); droid_wspr_operator(); apps_operator(); droid_wl_operator(); }
 int app_tx_keyed(void) { return droid_ft8_keyed() || droid_js8_keyed() || droid_wspr_keyed() || apps_keyed() || droid_wl_keyed(); }
-int app_tx_which(void) { return droid_ft8_keyed() ? APP_FT8 : droid_js8_keyed() ? APP_JS8 : droid_wspr_keyed() ? APP_WSPR : apps_keyed() ? apps_which() : droid_wl_keyed() ? APP_WINLINK : 0; }
+int app_tx_which(void) { return droid_ft8_keyed() ? APP_FT8 : droid_js8_keyed() ? APP_JS8 : droid_wspr_keyed() ? APP_WSPR : apps_keyed() ? apps_which() : droid_wl_keyed() ? wl_for_packets() ? APP_APRS : APP_WINLINK : 0; }
 int app_tx_mic(double *sample) {
   if (!droid_wl_mic(sample) && !droid_ft8_mic(sample) && !droid_js8_mic(sample) && !droid_wspr_mic(sample) && !apps_mic(sample)) return 0;
   show(*sample);

@@ -346,6 +346,10 @@ pub struct InputCore {
     pub on_rms: f64,
     /// A block this many times the noise RMS is signal.
     pub factor: f64,
+    /// droidHPSDR: how many blocks a level must stay before the noise rises to it: `NOISE_STEADY_UP`, or more where a signal
+    /// can last longer (packets without a link, 32 s). `rising`: since which block it has looked that way.
+    pub steady_up: usize,
+    rising: Option<i64>,
     pub floor: f64,
     /// The onset level follows the input's noise (`noise_level`; the link input), its block
     /// levels always through the level filter.
@@ -393,6 +397,8 @@ impl InputCore {
             on_rms,
             factor,
             floor: 0.0,
+            steady_up: NOISE_STEADY_UP,
+            rising: None,
             by_noise: false,
             noise: 0.0,
             noise_own: false,
@@ -543,6 +549,12 @@ impl InputCore {
         self.noise_from = self.rms.len() as i64;
     }
 
+    /// droidHPSDR: a level has looked like the risen noise (`NOISE_STEADY_UP` blocks of it); has it for `steady_up`? `n`: the
+    /// blocks so far.
+    fn risen(&mut self, n: i64) -> bool {
+        n - *self.rising.get_or_insert(n) >= self.steady_up as i64 - NOISE_STEADY_UP as i64
+    }
+
     /// The link input's noise over the floor window from block `lo`, the station's own
     /// transmissions left out.
     fn update_noise(&mut self, lo: i64) {
@@ -590,6 +602,7 @@ impl InputCore {
             // noise held before
             n = self.kept;
         }
+        let mut up_seen = false;
         if n > 0.0 && counted
             && (snd.iter().filter(|&&v| v >= n / k && v <= n * k).count() as f64) < NOISE_SEEN * snd.len() as f64
         {
@@ -603,7 +616,8 @@ impl InputCore {
                     run = 0;
                 }
             }
-            if best >= if e < n { NOISE_STEADY } else { NOISE_STEADY_UP } {
+            up_seen = e >= n && best >= NOISE_STEADY_UP;
+            if if e < n { best >= NOISE_STEADY } else { up_seen && self.risen(lo + lv.len() as i64) } {
                 self.noises.clear();
                 self.noises.push_back(e);
                 n = held(&self.noises);
@@ -622,7 +636,9 @@ impl InputCore {
             }
         }
         if n > 0.0 {
-            if let Some(up) = steady_tail(&lv, &heard, 0.0, NOISE_STEADY_UP, STEADY_SHARE).filter(|&up| up > n * 10f64.powf(NOISE_RISE_DB / 20.0)) {
+            let up = steady_tail(&lv, &heard, 0.0, NOISE_STEADY_UP, STEADY_SHARE).filter(|&up| up > n * 10f64.powf(NOISE_RISE_DB / 20.0));
+            up_seen |= up.is_some();
+            if let Some(up) = up.filter(|_| self.risen(lo + lv.len() as i64)) {
                 // the last NOISE_STEADY_UP blocks are one steady level more than NOISE_RISE_DB
                 // over the noise held: the noise has risen (it was taken from a quiet stretch,
                 // such as the receiver muted by a transmission keyed elsewhere, or the
@@ -633,6 +649,9 @@ impl InputCore {
                 self.noise_from = lo + (lv.len() - NOISE_STEADY_UP) as i64;
                 n = up;
             }
+        }
+        if !up_seen {
+            self.rising = None;
         }
         if self.noise > 0.0 && n > 0.0 && n < self.noise / k {
             self.prior = self.prior.max(self.noise);
@@ -1804,5 +1823,37 @@ mod tests {
         assert!(c.buf.base() as i64 >= c.n - 2 * KEEP_IN as i64);
         assert_eq!(c.audio(0, 10), vec![0.0; 10]); // gone: silence
         assert_eq!(c.audio(c.n - 5, c.n + 5), vec![0.1; 5]);
+    }
+
+    /// droidHPSDR: a packet of 32 s isn't the noise; a noise that has risen is, after `steady_up`.
+    #[test]
+    fn a_long_packet_is_not_the_noise() {
+        for (over, secs) in [(6.0, 18), (6.0, 32), (9.0, 18), (9.0, 32), (12.0, 32), (20.0, 32)] {
+            let (n, mut seed, mut t) = (0.001f32, 7u64, 0.0);
+            let mut noise = |len: usize, rms: f32| -> Vec<f32> {
+                (0..len).map(|_| {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                    ((seed >> 33) as f32 / (1u64 << 31) as f32 - 0.5) * 2.0 * 3f32.sqrt() * rms
+                }).collect()
+            };
+            let input = Input::link();
+            input.lock().steady_up = 4000;
+            let mut feed = |secs: usize, rms: f32| for _ in 0..secs * 10 {
+                input.feed_at(&noise(4800, rms), t);
+                t += 0.1;
+            };
+            let up = n * 10f32.powf(over / 20.0);
+            let near = |want: f32| (input.lock().noise / want as f64 - 1.0).abs() < 0.35;
+            feed(20, n);
+            assert!(near(n), "the noise at first: {}", input.lock().noise);
+            for _ in 0..3 {
+                feed(secs, up);
+                assert!(near(n), "{over} dB, {secs} s: {}", input.lock().noise);
+                feed(4, n);
+                assert!(near(n), "{over} dB, {secs} s, after it: {}", input.lock().noise);
+            }
+            feed(130, up);
+            assert!(near(up), "{over} dB, the noise has risen: {}", input.lock().noise);
+        }
     }
 }
