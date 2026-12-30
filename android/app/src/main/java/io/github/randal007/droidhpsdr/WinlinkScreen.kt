@@ -133,7 +133,7 @@ internal fun WinlinkScreen(close: () -> Unit) {
             WlPage.STATIONS -> Stations(version, shut)
             WlPage.SETTINGS -> Settings({ page = WlPage.LOG }, shut)
             WlPage.BAND -> Page("Frequency", shut, 520) {
-                Note("Each gateway has its own frequency: Gateways → tap it, and Send / receive goes there. This is only for another one.")
+                Note("Each gateway has its own frequency: Gateways → tap it, and the radio goes there. This is only for another one.")
                 OwnFreqRow("wl", Winlink::say, { Radio.tune(it.toDouble(), exact = true) }, shut)
             }
             WlPage.LOG -> Page("Everything that happened", shut, 760) {
@@ -394,7 +394,7 @@ private fun Stations(version: Int, close: () -> Unit) {
         val shown = remember(all, band) { all.filter { band.isEmpty() || Adif.bandName(it.dial) == band }.sortedBy { if (it.km < 0) Int.MAX_VALUE else it.km }.take(120) }
         shown.forEach { s ->
             val on = o.station?.let { it.call == s.call && it.dial == s.dial } == true
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (on) Acc.copy(alpha = 0.2f) else Color(0x0DFFFFFF)).clickable { Winlink.set(o.copy(station = s)); Winlink.say("${s.call}: Send / receive calls it"); close() }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(if (on) Acc.copy(alpha = 0.2f) else Color(0x0DFFFFFF)).clickable { Winlink.pick(s); close() }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s.call, color = if (on) Acc else Txt, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text(s.grid, color = Dim, fontSize = 12.sp, modifier = Modifier.weight(0.7f))
                 Text(if (s.km > 0) "${s.km} km ${WlText.way(s.deg)}" else "", color = Dim, fontSize = 12.sp, modifier = Modifier.weight(0.9f))

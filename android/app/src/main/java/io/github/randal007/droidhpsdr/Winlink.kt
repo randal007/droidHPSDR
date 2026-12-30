@@ -235,6 +235,9 @@ internal object Winlink {
     fun open() {
         if (isOpen) return
         isOpen = true
+        // on the gateway's frequency from the start, whatever band the radio was on: TUNE comes before the call. Not when it's on one typed here
+        val at = opts.value.station?.dial ?: 0L
+        if (AppRadio.goTo == null && at > 0 && OwnFreqs.of(ID).value.none { abs(it - Radio.freq.value) < 20 }) AppRadio.goTo = at
         AppRadio.open(near = 20, own = ID, ritOff = true) { listOfNotNull(opts.value.station?.dial?.takeIf { it > 0 }) }
         begin()
     }
@@ -457,6 +460,22 @@ internal object Winlink {
 
     // ---- what you do
 
+    private fun there(s: WlStation) = s.dial <= 0 || abs(Radio.freq.value - s.dial) <= 5
+    /** The radio onto its frequency; false: it can't, and that's been said. */
+    private fun go(s: WlStation): Boolean {
+        if (!there(s)) Radio.tune(s.dial.toDouble(), exact = true)
+        return there(s).also { if (!it) say(if (Radio.status.value.locked) "The dial is locked: unlock it first" else "The radio can't go there") }
+    }
+    /** A gateway from the list: the radio goes there at once, so TUNE (and an amplifier's tuner) has the right frequency before the call. */
+    fun pick(s: WlStation) {
+        set(opts.value.copy(station = s))
+        when {
+            busy || onAir -> say("${s.call}: Send / receive goes there when this is over")      // a dial that moves now would end it
+            !AppRadio.live() -> { AppRadio.goTo = s.dial; say("${s.call}: the radio goes there when it runs") }
+            go(s) -> say("On ${s.call}'s frequency: tune if you need to, then Send / receive")
+        }
+    }
+
     /** Calls a station: our mail goes, theirs comes. p2p: a station like ours, not a gateway. */
     fun call(s: WlStation, p2p: Boolean) {
         when {
@@ -465,9 +484,7 @@ internal object Winlink {
         }
         AppTx.ready(::say) {
             if (!isOpen || busy) return@ready
-            fun there() = s.dial <= 0 || abs(Radio.freq.value - s.dial) <= 5
-            if (!there()) Radio.tune(s.dial.toDouble(), exact = true)
-            if (!there()) { say(if (Radio.status.value.locked) "The dial is locked: unlock it first" else "The radio can't go there"); return@ready }
+            if (!go(s)) return@ready
             called = s to p2p
             fresh(s.call, true, p2p)
             calling = true
@@ -476,7 +493,7 @@ internal object Winlink {
             // the radio is there first: a dial that moves while it's on the air ends the link
             main.postDelayed({
                 if (!isOpen || !calling || begun) return@postDelayed
-                if (!there()) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@postDelayed }
+                if (!there(s)) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@postDelayed }
                 begun = true
                 cmd("width\t${s.width}")
                 allow(true)

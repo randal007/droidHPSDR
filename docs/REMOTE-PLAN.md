@@ -244,9 +244,29 @@ with "What happened" under them; Safety, Connect a phone, Addresses, Radio and c
 | 8e | The server in the bar (Randal, 2026-12-14): while it runs, a tray icon (StatusNotifierItem, which Omarchy's `omarchy.tray` shows; pinned so it sits on the bar, not in the drawer); left click or its one menu item "Open the settings page" opens the page. Inside the server with libsystemd's sd-bus (**Randal agreed to the dependency, 2026-12-14**): the icon is there exactly while the server runs. No session bus (a Pi without a screen, the tests' sandbox): no icon, nothing else changes. The launcher: install.sh's "DroidHPSDR server" (capital D since 2026-12-19) (typing "droidhpsdr server" finds it) starts the server and opens the page | **Built** 2026-12-14: `server/tray.c` (StatusNotifierItem + com.canonical.dbusmenu). Host test `tray` 13/13 (a private bus, a stand-in tray); on this PC's real session the Omarchy tray registered it. Pinning: by its Id `droidhpsdr-server` (the tray's pin button, or `shell.json` omarchy.tray `pinned`). Review round 1: 6 fixed: the page opens through the desktop portal (OpenURI), so the browser isn't the server's child (it sat in the service's cgroup, with our blocked signals, sockets and old environment); no portal: xdg-open started clean; the icon registers once the loop can answer (not before the first start's FFT plans); the host tests keep off the real session bus (they had put brief icons on Randal's bar). The tray test's bus has its own config: the stock one started this desktop's real portal and a file chooser (closed). Round 2: the portal shows an "Open with" chooser here and reports failure only later, so it's dropped: the desktop's environment from the user's systemd at each click, then `systemd-run --user --scope xdg-open` from a clean child (plain xdg-open without a user systemd). Tray 17. Round 3 (Randal asked, ce0f71d3..f06b0176): 3 findings, none possible in Randal's setup (his user systemd has the desktop's environment and the bus address; with only that environment `systemd-run --user --scope` works, checked): REVIEW-TODO 17-19 |
 | 8d | Randal at the PC: open the page, change each setting, New key and pair again, STOP during a TUNE on the dummy load | |
 
-### 9 to 11
-- **9:** the phone makes the sidetone itself and sends timed key events; the
-  server plays them back slightly late but evenly. Typed CW is the easy half.
+### 9. CW
+
+Planned 2026-12-29 (Randal: "put that together as a plan for when we start work on that"). **Not started.** After the radio tests of APRS and Winlink. Two parts, each useful alone; **A first, B only when somebody with a MIDI keyer wants it through the server.**
+
+**Today, in Remote:** the paddle in the HL2+'s KEY jack works as always (the radio does the keying). A MIDI keyer on the phone keys on the server the moment its bytes arrive (`midiBytes` in link.c, `CW_KEYER_KEYDOWN` in midi_app.c), so the network's unevenness is in the dits and dahs. No CW from typed text. Issue 1's fix (40 ms of TX buffer) has nothing to do with this: it counts only where the HL2 itself is on WiFi.
+
+**A. Typed CW** (in Direct too)
+1. Six pictures of the page first, Randal picks: the text, speed, saved messages (CQ, 73, his call), Stop, the log.
+2. The core sends: upstream's `cw_engine.c` is built in already (CAT and TCI use it) and counts its dits in samples on the machine that has the radio, so the network can't disturb them. New: a command for text, speed and stop, and what has been sent so far for the page; owner of the over as in the apps (`app_tx.c`), so PTT, TUNE and the TX timeout stop it.
+3. Phone gone: the server stops after what it does for the other apps, not after the whole text.
+4. Tests: a host test that reads the sent signal back (the dits' lengths; stop in the middle; the phone gone in the middle), the page on the virtual phone, then Randal: dummy load, low drive.
+
+**B. A MIDI keyer on the phone, through the server**
+1. The phone puts its own time on every key press (from Android's MIDI timestamp) and sends key events, not MIDI bytes. New link version: app and server together.
+2. The server plays them back late by a fixed time, evenly: start at 60-100 ms at home, more on mobile data, measured from how late they come. An event that comes too late makes that letter wrong, never a longer key-down.
+3. The sidetone comes from the phone, at once: a low-latency output (AAudio), headphones on a cable or the speaker; Bluetooth is too slow. The hardest part.
+4. **A key can't stay down.** Today's only limits are 20 s and the TX timeout. While the key is down the phone says so several times a second; nothing for 0.5-1 s: key up, back to receive. Proven in the simulator (the phone killed, the network cut, with the key down) before it is near the amplifier.
+5. Tests: a host test with made-up delay and loss (the dits' lengths at the radio against those sent), then Randal at home and on mobile data.
+
+**What it can break:** little in voice, digital or receive (code of its own, only in CW); the stuck key (B4) is the real danger. **What it can't do:** break-in as quick as at the radio.
+**Open for Randal:** would he use A; has he a MIDI keyer for B.
+
+### 10 and 11
 - **10:** "Digital modes run on the server" below.
 - **11:** compile for the Pi; check its CPU with PureSignal and noise reduction.
 

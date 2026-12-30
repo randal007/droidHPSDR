@@ -825,11 +825,12 @@ An SSTV picture is up to two minutes of full power. Turn the drive down, and mak
 E-mail over the radio, without internet at your place. A gateway far away takes your mail and hands you what's waiting. It works with stations that use VARA HF. This hasn't been on the air yet.
 
 1. Fill in your callsign and grid under **My station**, and your Winlink password under **Settings**. Without an account Winlink makes one at your first link and sends you its password.
-2. **Gateways** lists the nearest first. Tap one.
+2. **Gateways** lists the nearest first. Tap one: the radio goes to its frequency at once. If your amplifier or tuner has to be tuned, do it now: **Drive**, then **TUNE**.
 3. **Write** a message, then **Into the outbox**.
-4. **Send / receive** goes to the gateway's frequency, calls it, sends your mail and brings yours.
+4. **Send / receive** calls the gateway, sends your mail and brings yours.
 
 - **Keep attachments small.** Pictures are made smaller by themselves (about 40 kB). On a good link 10 kB takes about a minute, on a poor one several.
+- **Winlink opens on the frequency of the gateway you picked last.** When you close it, the radio goes back to where it was.
 - **Disconnect** says goodbye when it's your turn to send. **Abort** stops at once.
 - **The list of gateways** stays on the phone, with its date at the top of the page. **Update: internet** gets a new one at once. **Update: radio** needs no internet: it puts a question in your outbox, **Send / receive** takes it to a gateway, and
   another Send / receive a few minutes later brings the list, which goes in by itself. It's a long message, so use a strong gateway. If the app can't read what came, it says so and keeps the old list.
