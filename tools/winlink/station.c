@@ -5,6 +5,8 @@
  * STATION_DB: over the noise in 3 kHz (default 20). STATION_LOG: a file, a line for each time the transmitter is keyed: when (s), how long, the
  * silence before its first sound and after its last, the peak; and how long it was from the other station's last sound to our first.
  * STATION_KISS: a port; it's an APRS station then, a program on that port sends and gets its packets (KISS).
+ * STATION_40M: "dB,swing,crashes"; below 10 MHz the noise is that much louder, 3 times a second another level (+- swing dB), and so many of a
+ * hundred of these are static crashes (15 dB up, 50 ms).
  * STATION_NEWS: its modem's lines on stdout. Run it in its own network (unshare -rn). GPL v3 or later.
  */
 #include <math.h>
@@ -92,7 +94,11 @@ ssize_t __wrap_sendto(int s, const void *b, size_t n, int f, const struct sockad
     static double ph;
     ph = fmod(ph + 2 * M_PI * (hz - dial) / rate, 2 * M_PI);
     double no = 2e-5, q[2], y = v / 0.19 * amp * no * sqrt(3000.0 / rate) * M_SQRT2 * M_SQRT2;          /* a real sound: half of it is above the dial, and that half against 3 kHz of the noise in both */
-    for (int j = 0; j < 2; j++) q[j] = no * sqrt(-2 * log((rand() + 1.0) / (RAND_MAX + 2.0))) * cos(2 * M_PI * rand() / RAND_MAX);
+    static double loud = -1, now = 1, swing, crash; static long left;
+    if (loud < 0) { double d = 0; if (getenv("STATION_40M")) sscanf(getenv("STATION_40M"), "%lf,%lf,%lf", &d, &swing, &crash); loud = pow(10, d / 20); }
+    if (--left <= 0) { left = rate / 3; now = pow(10, swing * (2.0 * rand() / RAND_MAX - 1) / 20); if (rand() % 100 < crash) { left = rate / 20; now *= 6; } }
+    double band = dial < 10e6 && loud > 1 ? loud * now : 1;
+    for (int j = 0; j < 2; j++) q[j] = band * no * sqrt(-2 * log((rand() + 1.0) / (RAND_MAX + 2.0))) * cos(2 * M_PI * rand() / RAND_MAX);
     q[0] += y * sin(ph); q[1] += y * cos(ph);  /* HPSDR's order: Q, I */
     if (atomic_load(&mox)) q[0] = q[1] = 0;
     for (int j = 0; j < 2; j++) { int x = (int)lrint(q[j] * 8388607); uint8_t *u = p + 8 + 512 * fr + 8 + i * sz + 3 * j; u[0] = (uint8_t)(x >> 16); u[1] = (uint8_t)(x >> 8); u[2] = (uint8_t)x; }

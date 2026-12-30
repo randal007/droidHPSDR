@@ -470,10 +470,11 @@ private fun Question(a: Winlink.Ask) {
                 Btn("OK", Grn, true) { Winlink.answer(a, text) }
             }
             "busy-channel" -> {
-                Note("Somebody else is heard on it. The call goes out by itself as soon as it's free.")
+                Note("Somebody else is heard on it, or noise that looks like it. The call goes out by itself as soon as it's free.")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Btn("Don't call", Red, true) { Winlink.answer(a, "abort") }
                     Btn("Call anyway", Amb, false) { Winlink.answer(a, "continue") }
+                    Btn("Ignore BUSY from now on", Txt, false) { Winlink.ignoreBusy(true) }
                 }
             }
             "multi-select" -> {

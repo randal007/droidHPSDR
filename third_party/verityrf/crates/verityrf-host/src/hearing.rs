@@ -224,6 +224,11 @@ pub trait Ear {
     fn no_key_for(&self, _secs: f64) {}
 }
 
+/// droidHPSDR: how much longer than its window a wait for an answer goes on for sounds without a name, s: after a connect
+/// request (the answer is a short burst that began in the window), and on a link (the longest frame, 7.4 s).
+const UNNAMED_CALL: f64 = 0.6;
+const UNNAMED: f64 = 8.0;
+
 impl Ear for Input {
     type Core<'a> = std::sync::MutexGuard<'a, InputCore>;
     fn core(&self) -> Self::Core<'_> {
@@ -1001,6 +1006,15 @@ impl Hearing {
             // nothing named: slide on past the last matcher's onset
             since = o.max(self.name_slide) + OFF_LAST + 1;
             lim = lim.max(ear.now() + 0.2);
+            // droidHPSDR: on a noisy band there is always something over the onset level that has no name: without an end
+            // here the caller waited on it for ever and never called again.
+            if req.after.is_some() {
+                let last = req.until + if req.blind_deadline.is_some() { UNNAMED_CALL } else { UNNAMED };
+                if ear.now() >= last {
+                    return if self.blind_lv.is_some() { self.blind_name(ear) } else { None };
+                }
+                lim = lim.min(last);
+            }
         }
         let res = self.frame(ear, on, req);
         let good = matches!(&res, Heard::Frame { frame: Some(f), .. } if f.crc_ok);

@@ -14,6 +14,7 @@ typedef struct {
 } dv_config;
 dv *dv_start(const dv_config *c, char *err, size_t len);
 void dv_feed(const dv *d, const float *x, size_t n);
+void dv_retuned(const dv *d);             /* another frequency: its noise is learnt afresh */
 void dv_render(const dv *d, float *x, size_t n, double queued);
 size_t dv_news(const dv *d, char *buf, size_t len);    /* the next line of what happened, its length; 0 = nothing. DV_LINE is enough */
 size_t dv_state(const dv *d, char *buf, size_t len);   /* the line of how things are; both: bridge/src/lib.rs */

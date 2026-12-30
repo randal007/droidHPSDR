@@ -120,6 +120,9 @@ void droid_wl_iq(struct _receiver *rx, const double *iq, unsigned frames, double
   if (!n) return;
   pthread_mutex_lock(&life);
   if (modem) {
+    static long long at;
+    long long here = app_heard_on();
+    if (llabs(here - at) > 200) { at = here; dv_retuned(modem); }   /* 20 m's quiet isn't 40 m's: every sound there was "a signal" */
     feed(out, n);
     long l = clock_n - fed_n;
     if (!have_lag || labs(l - lag) > 4800) lag = l;            /* the first, or a jump */

@@ -293,6 +293,15 @@ pub unsafe extern "C" fn dv_render(d: *const Dv, x: *mut f32, n: usize, queued: 
     d.shared.report(d.shared.rendered(), now(), queued);
 }
 
+/// The receiver went to another frequency: the modem learns the noise there afresh.
+///
+/// # Safety
+/// `d` from [`dv_start`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn dv_retuned(d: *const Dv) {
+    unsafe { (*d).input.retuned() }
+}
+
 fn give(s: &str, buf: *mut c_char, len: usize) -> usize {
     let n = s.len().min(len.saturating_sub(1));
     unsafe {

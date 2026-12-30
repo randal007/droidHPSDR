@@ -39,6 +39,7 @@ import kotlin.math.abs
  */
 internal object Winlink {
     private const val ID = "wl"
+    const val BUSY = "busy-channel"                // what the mail part asks before a call (Pat)
 
     /** What's kept. station: who to call; listen isn't: it's off each time the app opens. */
     data class Opts(val station: WlStation? = null, val aux: String = "")
@@ -238,6 +239,7 @@ internal object Winlink {
         if (isOpen) return
         isOpen = true
         here = 0L
+        ignoreBusy = false
         // on the gateway's frequency from the start, whatever band the radio was on: TUNE comes before the call. Not when it's on one typed here
         AppRadio.open(near = 20, also = { listOfNotNull(here.takeIf { it > 0 }) }, own = ID, ritOff = true, first = { now -> gateway()?.takeIf { OwnFreqs.of(ID).value.none { abs(it - now) < 20 } } }) { listOfNotNull(gateway()) }
         begin()
@@ -404,7 +406,7 @@ internal object Winlink {
                 if (ok && !direct && !unreadable && asked() == WlBox.SENT) event('·', "The gateway list isn't there yet: again in a few minutes")
                 say(if (ok) "$with: done" else "$with: $why")
             }
-            "ask" -> ask = Ask(m.s("id"), m.s("kind"), m.s("text"), m.l("options").mapNotNull { o -> (o as? Map<*, *>)?.let { Triple("${it["value"]}", "${it["desc"] ?: it["value"]}", it["checked"] == true) } })
+            "ask" -> { ask = Ask(m.s("id"), m.s("kind"), m.s("text"), m.l("options").mapNotNull { o -> (o as? Map<*, *>)?.let { Triple("${it["value"]}", "${it["desc"] ?: it["value"]}", it["checked"] == true) } }); ask?.let { if (ignoreBusy && it.kind == BUSY) { event('·', "BUSY ignored"); answer(it, "continue") } } }
             "asked" -> if (ask?.id == m.s("id")) ask = null
             "stations" -> {
                 fetching = false
@@ -529,6 +531,14 @@ internal object Winlink {
         if (!on) { tell("do" to "listen", "on" to false); listening = false; return }
         if (!ready) { wake(); say(trouble.ifEmpty { "Not ready yet" }); return }
         AppTx.ready(::say) { if (isOpen) { cmd("width\t2300"); allow(true); tell("do" to "listen", "on" to true); listening = true } }
+    }
+    /** Calls although the modem hears something on the frequency: a noisy band can look like a station. Until Winlink closes. */
+    var ignoreBusy by mutableStateOf(false)
+        private set
+    fun ignoreBusy(on: Boolean) {
+        ignoreBusy = on
+        ask?.let { if (on && it.kind == BUSY) answer(it, "continue") }
+        say(if (on) "BUSY is ignored until Winlink closes: listen first" else "A call waits for a clear frequency again")
     }
     fun answer(a: Ask, value: String) { tell("do" to "answer", "id" to a.id, "value" to value); ask = null }
     private fun list(l: List<WlStation>, at: Long) {

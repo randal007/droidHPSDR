@@ -873,6 +873,10 @@ impl Input {
             self.lock().reset_noise();
         }
     }
+    /// droidHPSDR: the receiver went to another frequency: the noise there is learnt afresh.
+    pub fn retuned(&self) {
+        self.lock().reset_noise();
+    }
     /// The gain applied to fed samples, dB.
     pub fn gain_db(&self) -> f64 {
         20.0 * (f32::from_bits(self.gain.load(Ordering::Relaxed)) as f64).log10()

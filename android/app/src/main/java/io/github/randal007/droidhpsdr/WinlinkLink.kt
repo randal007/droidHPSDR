@@ -122,7 +122,10 @@ internal fun WinlinkLink(version: Int, now: Long, modifier: Modifier, back: () -
                 Btn("Back to the mail", Acc, true, tap = back)
                 if (Winlink.with.isNotEmpty() && Winlink.weCalled) Btn("Call again", Grn, false) { Winlink.again() }
             }
-            Lamp("BUSY", Winlink.now.busy, Amb, 26); Lamp("CONNECTED", Winlink.now.linked, Grn, 26)
+            // the modem says BUSY for its own call and link too: the lamp is for somebody else's signal, or noise that looks like one
+            Lamp("BUSY", Winlink.now.busy && !Winlink.now.linked && (!Winlink.calling || Winlink.ask?.kind == Winlink.BUSY), Amb, 26)
+            SmallButton("Ignore BUSY", on = Winlink.ignoreBusy) { Winlink.ignoreBusy(!Winlink.ignoreBusy) }
+            Lamp("CONNECTED", Winlink.now.linked, Grn, 26)
             Spacer(Modifier.weight(1f))
             val lit = Winlink.talk.lit(Winlink.now.t)
             for ((k, c) in KINDS) Lamp(k, k == lit && Winlink.now.linked, c, 26)

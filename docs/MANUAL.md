@@ -831,6 +831,7 @@ E-mail over the radio, without internet at your place. A gateway far away takes 
 
 - **Keep attachments small.** Pictures are made smaller by themselves (about 40 kB). On a good link 10 kB takes about a minute, on a poor one several.
 - **Winlink opens on the frequency of the gateway you picked last.** When you close it, the radio goes back to where it was.
+- **BUSY** means the modem hears something on the frequency before a call. The app then asks: wait until it's clear, call anyway, or don't call. A very noisy band can look like a station: **Ignore BUSY**, beside the lamp, stops the asking until you close Winlink. Listen first, so you don't call on top of somebody.
 - **Disconnect** says goodbye when it's your turn to send. **Abort** stops at once.
 - **The list of gateways** stays on the phone, with its date at the top of the page. **Update: internet** gets a new one at once. **Update: radio** needs no internet: it puts a question in your outbox, **Send / receive** takes it to a gateway, and
   another Send / receive a few minutes later brings the list, which goes in by itself. It's a long message, so use a strong gateway. If the app can't read what came, it says so and keeps the old list.
