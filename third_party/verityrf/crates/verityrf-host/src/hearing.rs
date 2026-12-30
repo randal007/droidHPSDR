@@ -230,6 +230,7 @@ const BEGUN_TONES: usize = 8;
 const BEGUN_SCORE: f64 = 0.3;
 /// droidHPSDR: how much longer than its window a wait on a link goes on for sounds without a name, s (the longest frame: 7.4).
 const UNNAMED: f64 = 8.0;
+const UNNAMED_CONTROL: f64 = 1.0;
 
 impl Ear for Input {
     type Core<'a> = std::sync::MutexGuard<'a, InputCore>;
@@ -939,8 +940,8 @@ impl Hearing {
                         share
                     }).sum();
                     let score = sum / k as f64;
-                    // most tones, not a few with all the power: a steady carrier has that
-                    if score >= BEGUN_SCORE && heard * 4 >= k * 3 && best.is_none_or(|b| score > b.1) {
+                    // half the tones at least, not a few with all the power: a steady carrier has that (static takes some of a real one's)
+                    if score >= BEGUN_SCORE && heard * 2 >= k && best.is_none_or(|b| score > b.1) {
                         best = Some((a + (first * STEP) as i64, score));
                     }
                 }
@@ -1083,10 +1084,12 @@ impl Hearing {
             // nothing named: slide on past the last matcher's onset
             since = o.max(self.name_slide) + OFF_LAST + 1;
             // droidHPSDR: where only a control burst can come nothing is added (`answer` decides at the window's end); else there
-            // is always something over the onset level on a noisy band: `UNNAMED` more at the most
+            // is always something over the onset level on a noisy band: `UNNAMED` more at the most, `UNNAMED_CONTROL` where no frame can
+            // come (a listener's); only while waiting for calls, with no link, there's nothing to go on to
             if self.decide_at.is_none() {
                 lim = lim.max(ear.now() + 0.2);
-                if req.after.is_some() && ear.now() >= req.until + UNNAMED {
+                let more = if req.frames { UNNAMED } else { UNNAMED_CONTROL };
+                if (req.after.is_some() || st.is_some_and(|s| s != Listen)) && ear.now() >= req.until + more {
                     lim = f64::NEG_INFINITY;
                 }
             }
