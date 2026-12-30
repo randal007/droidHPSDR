@@ -18,8 +18,10 @@
   a block now and then standing out) blocks 6 dB over the noise aren't learnt at all, and one 6 dB under it starts afresh (test `not_busy_for_ever_after_a_strong_packet`). Its own tests pass. Not reported to its makers yet.
 - **Changed, packets can be taken back:** `take_back()`, `bcast_waits`, `bcast_drop` in `verityrf-host/src/engine.rs`, 2026-12-29: one that waited for a clear channel couldn't be dropped, and its thread stayed for ever when the engine was stopped meanwhile.
 - **Changed, the wait for an answer has an end:** `UNNAMED` in `verityrf-host/src/hearing.rs`, 2026-12-29. Every sound over the onset level that it can't name made the
-  wait 0.2 s longer, without end: on a noisy band the caller sent one call and never another (Randal on 40 m; seen in his log on 2026-12-27 as pauses of 2 to 9 s). Now, after a
-  call, only what began within the window is heard out; on a link 8 s more. And `retuned()` in `input.rs` and `busy.rs`, called for the latter in `verityrf-host/src/modem_dsp.rs` (`retunes`): on another frequency the noise is learnt afresh; 20 m's quiet noise was kept on 40 m, 20 dB louder, for BUSY too. Host test `wlnoise`: before, one call in 26 s
+  wait 0.2 s longer, without end: on a noisy band the caller sent one call and never another (Randal on 40 m; seen in his log on 2026-12-27 as pauses of 2 to 9 s). Now
+  (2026-12-30, `answer()`, `answer_begun()`) this station does as VARA does wherever only a control burst can come: at the window's end it looks for the first tones of
+  an answer (8 at least); one that has begun is heard out, else it goes on at once. Measured with nobody answering, swinging noise: VARA 2.65 s from call to call, always; the
+  XARA versions 2.68; VerityRF as it comes 2.68 with 3 of 14 later (to 4.3); ours 2.68 now (3 to 5 before, `factor` in our bridge made it worse). Where a frame can come, 8 s more. And `retuned()` in `input.rs` and `busy.rs`, called for the latter in `verityrf-host/src/modem_dsp.rs` (`retunes`): on another frequency the noise is learnt afresh; 20 m's quiet noise was kept on 40 m, 20 dB louder, for BUSY too. Host test `wlnoise`: before, one call in 26 s
   and no link in 6 of 6 runs; now 6 to 9 calls and a link in most. Not reported to its makers yet.
 - **Left out:** the programs (`verityrf`, `verityrf-gui`, `vara-observer`, `linkproof`). `Cargo.toml` here is ours.
 - **Licence:** GPL-3.0-or-later (`LICENSE`; each crate's `Cargo.toml`).

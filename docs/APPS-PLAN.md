@@ -67,6 +67,14 @@ Our answer starts 0.25 s after the other's last sound (0.1 to 0.12 s is VerityRF
 | 10 dB, poor fading | 2 of 4 linked, 419, 482 | 540 to 730 | 98 to 374 | 462 to 635 |
 | 4 dB, moderate fading | 1 of 3 linked, no data | 201 to 386 | 172 to 217 | 188 to 262 |
 
+- **As VARA on a noisy band (2026-12-30; Randal: "Why does our VARA not feel like actual VARA?"):** he was right. The real VARA (bench, wine, virtual cables) calls every 2.65 s whatever the noise, 15 times, 40 s.
+  Ours came 3 to 5 s apart in noise that swings and crackles: VerityRF hears out any loud sound first, and our `factor` 1.25 made nearly all of that noise a loud sound (tested with steady noise only).
+  Now: `answer()` in hearing.rs (third_party/verityrf/README.md) and `factor` 1.45. With itself, four links each, bit/s at 1.25 / 1.45 / 1.7: 0 dB 121-197 / 16-102 / 0; 3 dB 393-482 / 360-482 / 357-455;
+  6 dB 637-669 / 545-650 / 513-638; 10 dB 1076-1219 / 1166-1416 / 1278-1416; 4 dB moderate 246-278 / 150-272 / 136-182. Roughest noise (22,5,17): 1.25 links and carries nothing, 1.45 and 1.7 carry both ways.
+  To a real VARA gateway, noise at our side, 16 calls each: 2 dB in the roughest noise 16 linked (middle 12 s; VARA 16, 8.4 s), 0 dB swinging 15 (9.2 s; VARA 16, 8.4 s), 0 dB steady 16 (8.5 s; VARA 16, 8.5 s; before 15 s).
+- **Open: weaker than the noise.** At -4 dB (noise at our side only) VARA links with a VARA gateway 10 of 10, ours 0 of 10. An idea: `answer_begun` finds the answer's tones there easily (23 tones, noise about 0.01 a tone),
+  but the rest of the link must hear as well. Another: `factor` by how much the noise swings. The scripts: the PC's `~/.cache/droidhpsdr-lab/vara-gaps` (gaps.py, catch.py, weak.sh).
+
 
 **The mail part (2026-12-27), built, not installed.** A program beside the core (`droidhpsdr-mail` by the server, `libdroidmail.so` in the app; 16 MB): if it falls over, the link ends, not the radio.
 `wl_mail.c` starts it with the first `mail` command and passes JSON lines both ways (all of them at the top of main.go; in pieces, because a phone's line is 8000 characters at most). **The mail lives on the phone:**

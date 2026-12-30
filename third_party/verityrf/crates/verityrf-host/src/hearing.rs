@@ -224,6 +224,10 @@ pub trait Ear {
     fn no_key_for(&self, _secs: f64) {}
 }
 
+/// droidHPSDR: an answer has begun when this many of its tones are in (0.34 s of its 0.98; at the
+/// window's end one that VARA would take has 16) with this share of the power (a whole one needs [`matcher::THRESHOLD`]).
+const BEGUN_TONES: usize = 8;
+const BEGUN_SCORE: f64 = 0.3;
 /// droidHPSDR: how much longer than its window a wait on a link goes on for sounds without a name, s (the longest frame: 7.4).
 const UNNAMED: f64 = 8.0;
 
@@ -561,6 +565,8 @@ pub struct Hearing {
     ahead: HashMap<Try, Ahead>,
     /// [`Hearing::take_behind`].
     behind: Option<i64>,
+    /// droidHPSDR: while an answer is waited for: when it must have begun ([`Hearing::answer`]).
+    decide_at: Option<f64>,
 }
 
 /// The open end of a kept span of samples: everything from its start on.
@@ -602,7 +608,7 @@ impl Default for Hearing {
                   weak_links: false, weak: false, blind: Blind::None, blind_after: None,
                   gaps: VecDeque::new(), placed_after: None, due_after: None, last_level: None,
                   req_watch: None, blind_lv: None, blind_names: Vec::new(), weak_now: false,
-                  points: false, ahead: HashMap::new(), behind: None }
+                  points: false, ahead: HashMap::new(), behind: None, decide_at: None }
     }
 }
 
@@ -859,7 +865,8 @@ impl Hearing {
     /// burst named, or (with `req.frames`) a frame decoded; None when nothing came or `abort`.
     pub fn hear<E: Ear>(&mut self, ear: &E, req: &HearRequest, abort: &dyn Fn() -> bool) -> Option<Heard> {
         let busy = Busy::new(ear);
-        let got = self.listen(&busy, req, abort);
+        let got = if req.after.is_some() && !req.frames { self.answer(&busy, req, abort) }
+            else { self.listen(&busy, req, abort) };
         self.behind = Some(busy.most());
         got
     }
@@ -868,6 +875,73 @@ impl Hearing {
     /// it worked between two waits), samples.
     pub fn take_behind(&mut self) -> Option<i64> {
         self.behind.take()
+    }
+
+    /// droidHPSDR: the answer to a connect request, or to any burst that only a control burst can answer. As VARA (measured
+    /// 2026-12-30: 2.65 s from call to call, whatever the noise) this station decides at the window's end: an answer that
+    /// has begun is heard out, else it goes on. Before, any sound over the onset level was heard out first: the calls came
+    /// 2.7 to 5 s apart, and a link being set up stood still for up to 12 s.
+    /// A connect request's window is long enough for [`BEGUN_TONES`] of an answer in time; the others end when it must start.
+    fn answer<E: Ear>(&mut self, ear: &E, req: &HearRequest, abort: &dyn Fn() -> bool) -> Option<Heard> {
+        let call = req.blind_deadline.is_some();
+        self.decide_at = Some(req.until + if call { 0.0 } else { (BEGUN_TONES * N + N / 2) as f64 / RATE as f64 });
+        let got = self.listen(ear, req, abort);
+        self.decide_at = None;
+        if got.is_some() || abort() {
+            return got;
+        }
+        let (at, score) = self.answer_begun(ear, req.after?, call)?;
+        log::debug!("an answer has begun at {at}, score {score:.2}");
+        match self.name(ear, at, abort) {
+            Some(Named::Control(h)) => Some(h),
+            _ => None,
+        }
+    }
+
+    /// Where one of the connect responses (`call`), or any control burst of this link, began after sample `after`, by its tones so far ([`BEGUN_TONES`] at least): the
+    /// best start on a grid of an eighth of a tone, and the share of the power in its tones.
+    fn answer_begun<E: Ear>(&mut self, ear: &E, after: i64, call: bool) -> Option<(i64, f64)> {
+        let names = Blind::Responses.names(&self.book, &self.book_names, self.bw);
+        let seqs: Vec<Vec<[usize; 2]>> = self.book.names.iter().zip(&self.book.seqs).filter(|(n, _)| !call || names.contains(n)).map(|(_, t)| t.clone()).collect();
+        const STEP: usize = N / 8;
+        let a = after.max(0);
+        let x: Vec<f64> = {
+            let c = ear.core();
+            c.buf.slice(a, c.n).into_iter().map(|v| v as f64).collect()
+        };
+        if x.len() < BEGUN_TONES * N {
+            return None;
+        }
+        let rows: Vec<Vec<f64>> = (0..=(x.len() - N) / STEP).map(|i| {
+            let mut row = vec![0.0; N / 2 + 1];
+            self.sp.fractions(&x, i * STEP, &mut row);
+            row
+        }).collect();
+        let mut best: Option<(i64, f64)> = None;
+        for first in 0..rows.len() {
+            let tones = (rows.len() - 1 - first) / 8 + 1;
+            if tones < BEGUN_TONES {
+                break;
+            }
+            for t in &seqs {
+                let k = tones.min(t.len());
+                for shift in -matcher::SHIFTS..=matcher::SHIFTS {
+                    let sum: f64 = (0..k).map(|s| {
+                        let row = &rows[first + 8 * s];
+                        t[s].iter().filter(|&&b| b > 0).map(|&b| {
+                            let bb = (b as i64 + shift as i64).clamp(1, (N / 2 - 1) as i64) as usize;
+                            // off frequency a tone lies in two bins, as the matcher takes it
+                            if shift == 0 { row[bb] } else { row[bb] + row[bb + 1] }
+                        }).sum::<f64>()
+                    }).sum();
+                    let score = sum / k as f64;
+                    if score >= BEGUN_SCORE && best.is_none_or(|b| score > b.1) {
+                        best = Some((a + (first * STEP) as i64, score));
+                    }
+                }
+            }
+        }
+        best
     }
 
     fn listen<E: Ear>(&mut self, ear: &E, req: &HearRequest, abort: &dyn Fn() -> bool) -> Option<Heard> {
@@ -1003,17 +1077,11 @@ impl Hearing {
             }
             // nothing named: slide on past the last matcher's onset
             since = o.max(self.name_slide) + OFF_LAST + 1;
-            lim = lim.max(ear.now() + 0.2);
-            // droidHPSDR: on a noisy band there is always something over the onset level that has no name: without an end
-            // here the caller waited on it for ever and never called again. After a connect request (blind_deadline) only
-            // what began in the window is heard out, on a link it's UNNAMED more. Then as when the window ends by itself.
-            if req.after.is_some() {
-                let end = if req.blind_deadline.is_some() {
-                    since > ear.core().sample_at(req.until)
-                } else {
-                    ear.now() >= req.until + UNNAMED
-                };
-                if end {
+            // droidHPSDR: where only a control burst can come nothing is added (`answer` decides at the window's end); else there
+            // is always something over the onset level on a noisy band: `UNNAMED` more at the most
+            if self.decide_at.is_none() {
+                lim = lim.max(ear.now() + 0.2);
+                if req.after.is_some() && ear.now() >= req.until + UNNAMED {
                     lim = f64::NEG_INFINITY;
                 }
             }
@@ -1390,6 +1458,9 @@ impl Hearing {
                         res = None;
                     }
                 }
+            }
+            if res.is_none() && self.decide_at.is_some_and(|t| ear.now() >= t) {
+                return None; // droidHPSDR: `answer` looks whether one has begun
             }
             let last_on = lvs.last().unwrap().lv.onset;
             let n = ear.core().n;

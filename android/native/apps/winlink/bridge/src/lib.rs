@@ -216,7 +216,9 @@ fn start(c: &DvConfig) -> Result<Box<Dv>, String> {
     let input = Arc::new(Input::link());
     // a signal starts where the level is this many times the noise. VerityRF's 1.7 (4.6 dB) misses weak ones; ours can be nearer
     // the noise because wl_radio.c lets through no more than the signal's own width. Noise alone never passed it (tools/winlink/two.c, IDLE)
-    input.lock().factor = 1.25;
+    // 1.45, not 1.25 (until 2026-12-30): a band whose noise swings and crackles (40 m) was a signal nearly all the time then, so the
+    // calls came unevenly and a link in the roughest noise carried nothing; from 3 dB up it's as fast, at 0 dB about half (APPS-PLAN)
+    input.lock().factor = 1.45;
     if c.kiss != 0 {
         input.lock().steady_up = 4000; // 40 s: a packet lasts up to 32 and would be taken for the noise
     }

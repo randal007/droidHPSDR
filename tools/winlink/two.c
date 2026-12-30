@@ -85,6 +85,6 @@ int main(int c, char **v) {
   if (getenv("LOG")) for (int k = 0; k < 2; k++) { for (size_t i = 0; i < ln[k]; i++) if (log_[k][i] == 13) log_[k][i] = 10; printf("--- %d\n%s\n", k, log_[k]); }
   say(s[0].cmd, "DISCONNECT"); sleep(8); printf("%s; keyed now: %d %d\n", strstr(log_[0], "DISCONNECTED") ? "said goodbye" : "NO GOODBYE", s[0].key, s[1].key);
   sleep(6); int busy = 0; for (int k = 0; k < 2; k++) { char *on = NULL, *off = NULL, *q = log_[k]; while ((q = strstr(q, "BUSY O"))) { if (q[6] == 'N') on = q; else off = q; q++; } if (on > off) { busy = 1; printf("BUSY and nobody is there: %d\n", k); } }
-  t0 = now(); dv_stop(s[0].m); run = 0; pthread_join(t, 0); dv_stop(s[1].m); printf("stopped in %.1f s\n", now() - t0);
+  t0 = now(); run = 0; pthread_join(t, 0); dv_stop(s[0].m); dv_stop(s[1].m); printf("stopped in %.1f s\n", now() - t0);
   return !(ok && !busy && !s[0].wrong && !s[1].wrong);
 }
