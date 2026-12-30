@@ -224,9 +224,7 @@ pub trait Ear {
     fn no_key_for(&self, _secs: f64) {}
 }
 
-/// droidHPSDR: how much longer than its window a wait for an answer goes on for sounds without a name, s: after a connect
-/// request (the answer, 1.8 s at the most, began in the window), and on a link (the longest frame, 7.4 s).
-const UNNAMED_CALL: f64 = 2.0;
+/// droidHPSDR: how much longer than its window a wait on a link goes on for sounds without a name, s (the longest frame: 7.4).
 const UNNAMED: f64 = 8.0;
 
 impl Ear for Input {
@@ -1007,22 +1005,17 @@ impl Hearing {
             since = o.max(self.name_slide) + OFF_LAST + 1;
             lim = lim.max(ear.now() + 0.2);
             // droidHPSDR: on a noisy band there is always something over the onset level that has no name: without an end
-            // here the caller waited on it for ever and never called again.
+            // here the caller waited on it for ever and never called again. After a connect request (blind_deadline) only
+            // what began in the window is heard out, on a link it's UNNAMED more. Then as when the window ends by itself.
             if req.after.is_some() {
-                // after a connect request it's the answer's start that must lie in the window: what began in it is heard out
-                let call = req.blind_deadline.is_some();
-                let last = req.until + if call { UNNAMED_CALL } else { UNNAMED };
-                if ear.now() >= last || call && since > ear.core().sample_at(req.until) {
-                    // as a window that ends with nothing heard: a frame under the noise is looked for where it must be
-                    if req.frames && blind_frame_due(self) {
-                        self.blind_after = req.after;
-                        if let Some(h) = self.blind_frame(ear, req.after.unwrap(), req, abort) {
-                            return Some(h);
-                        }
-                    }
-                    return if self.blind_lv.is_some() { self.blind_name(ear) } else { None };
+                let end = if req.blind_deadline.is_some() {
+                    since > ear.core().sample_at(req.until)
+                } else {
+                    ear.now() >= req.until + UNNAMED
+                };
+                if end {
+                    lim = f64::NEG_INFINITY;
                 }
-                lim = lim.min(last);
             }
         }
         let res = self.frame(ear, on, req);

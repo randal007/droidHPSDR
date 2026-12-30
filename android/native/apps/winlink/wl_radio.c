@@ -124,8 +124,8 @@ void droid_wl_iq(struct _receiver *rx, const double *iq, unsigned frames, double
     static int again;
     long long here = app_heard_on();
     /* 20 m's quiet isn't 40 m's: every sound there was "a signal". Again after 0.3 s: the radio and the filters are behind the dial */
-    if (llabs(here - at) > 200) { at = here; again = 14400; dv_retuned(modem); }
-    else if (again > 0 && (again -= n) <= 0) dv_retuned(modem);
+    if (llabs(here - at) > 200) { at = here; again = 14400; dv_retuned(modem, 0); }
+    else if (again > 0 && (again -= n) <= 0) dv_retuned(modem, 1);
     feed(out, n);
     long l = clock_n - fed_n;
     if (!have_lag || labs(l - lag) > 4800) lag = l;            /* the first, or a jump */

@@ -108,9 +108,12 @@ impl SpectralBusy {
     }
 
     /// droidHPSDR: another frequency: nothing of the one before counts, and BUSY from there ends with the next block.
-    pub fn retuned(&mut self) {
+    /// `again`: the same move a little later; BUSY may be from the new one by then and stays.
+    pub fn retuned(&mut self, again: bool) {
         self.forget();
-        self.hold = self.hold.min(1);
+        if !again {
+            self.hold = self.hold.min(1);
+        }
     }
 
     /// Whether one block is a hit, its bins taken relative to the noise's curve once it is

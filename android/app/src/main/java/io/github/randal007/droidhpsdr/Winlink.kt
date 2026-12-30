@@ -495,34 +495,38 @@ internal object Winlink {
         }
         AppTx.ready(::say) {
             if (!isOpen || busy) return@ready
-            val moves = !there(s)
             if (!go(s)) return@ready
             called = s to p2p
             fresh(s.call, true, p2p)
             calling = true
             begun = false
             show = true
-            // the radio is there first: a dial that moves while it's on the air ends the link; and the modem learns the noise there (1.3 s)
-            main.postDelayed({
-                if (!isOpen || !calling || begun) return@postDelayed
-                if (!there(s)) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@postDelayed }
+            // the radio is there first: a dial that moves while it's on the air ends the link; and the modem learns the noise there: 1.5 s after the dial moved, whoever moved it
+            waits?.let(main::removeCallbacks)      // one stopped before it began must not begin now
+            val go = Runnable {
+                waits = null
+                if (!isOpen || !calling || begun) return@Runnable
+                if (!there(s)) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@Runnable }
                 begun = true
                 cmd("width\t${s.width}")
                 allow(true)
                 tell("do" to "connect", "to" to s.call, "bw" to s.width, "p2p" to p2p)
-            }, if (moves) 1500 else 600)
+            }
+            waits = go
+            main.postDelayed(go, (1800 - (System.currentTimeMillis() - Radio.lastTuneMs)).coerceIn(600, 1800))
         }
     }
     /** After trouble: another try, with what you do next. */
     private fun wake() { if (!ready && isOpen) { stops = 0; modem = true; started = ""; trouble = ""; openedAt = SystemClock.elapsedRealtime(); start() } }
 
+    private var waits: Runnable? = null            // a call that waits for the radio
     private var begun = false                      // the mail part has been told to call
     private var called: Pair<WlStation, Boolean>? = null
     fun again() { called?.let { (s, p2p) -> call(s, p2p) } }
 
     /** now: without a goodbye. */
     fun stop(now: Boolean) {
-        if (calling && !begun) { calling = false; ended = "You ended it"; return }
+        if (calling && !begun) { waits?.let(main::removeCallbacks); waits = null; calling = false; ended = "You ended it"; return }
         tell("do" to "stop", "now" to now)
         stopped = "you ended it"
         if (!this.now.linked && !listening) allow(false)      // whatever the mail part is still at: nothing goes out any more

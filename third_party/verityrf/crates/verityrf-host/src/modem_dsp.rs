@@ -326,7 +326,7 @@ pub struct ModemMonitor<D: FrameDecoder + Send> {
     mon: Monitor,
     dec: D,
     busy: SpectralBusy,
-    retunes: u64,
+    retunes: (u64, u64),
 }
 
 /// How far back the busy detector looks at a poll (after a pause in polling), samples.
@@ -336,7 +336,7 @@ impl<D: FrameDecoder + Send> ModemMonitor<D> {
     /// `kiss`: KISS broadcasts are watched for (the KISS port is served); lead-ins of table set
     /// `set` (the decoder's frames must be of the same set).
     pub fn new(dec: D, kiss: bool, set: TableSet) -> Self {
-        ModemMonitor { mon: Monitor::new(None, false, kiss, set), dec, busy: SpectralBusy::new(2300), retunes: 0 }
+        ModemMonitor { mon: Monitor::new(None, false, kiss, set), dec, busy: SpectralBusy::new(2300), retunes: (0, 0) }
     }
 }
 
@@ -349,8 +349,8 @@ impl<D: FrameDecoder + Send> IdleMonitor for ModemMonitor<D> {
             cq::MonitorEvent::Kiss(k) => Some(MonitorEvent::Kiss(k)),
         }).collect();
         if input.retunes() != self.retunes {
-            self.retunes = input.retunes();
-            self.busy.retuned();
+            let was = std::mem::replace(&mut self.retunes, input.retunes());
+            self.busy.retuned(was.0 == self.retunes.0);
         }
         let n = input.n();
         let audio = |a: i64, b: i64| input.audio(a, b).into_iter().map(|v| v as f64).collect();

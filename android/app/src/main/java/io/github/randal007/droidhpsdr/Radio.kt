@@ -346,7 +346,8 @@ object Radio {
 
     val running get() = status.value.phase == Phase.RUNNING
 
-    @Volatile private var lastTuneMs = 0L
+    @Volatile var lastTuneMs = 0L
+        private set
 
     fun tune(hz: Double, exact: Boolean = false) {
         if (status.value.locked) return   // deskHPSDR's Lock: no tuning
