@@ -19,7 +19,7 @@ until XVTR is committed: it changes Screen.kt, Native.kt and jni_bridge.c too.
 3. Pictures: several different FT8 screens (A5 was a first idea); Randal picks.
 4. FT8 receive only, checked against WSJT-X on the same signals.
 
-## APRS (2026-12-29): the radio and modem for APRSdroid; built, tried with APRSdroid 2.0 RC1.1 on the virtual phone, not installed
+## APRS (2026-12-29): the radio and modem for APRSdroid; built, tried with APRSdroid 2.0 RC1.1 on the virtual phone, installed 2026-12-29
 
 Randal: "how hard or in what way could we connect to an android app aprsdroid", NA7Q's APRSdroid 2.0; "let's build it and the page". APRSdroid has the map, messages, groups and objects; we're its TNC.
 - **On the phone** (`AprsTnc.kt`): KISS over TCP on 127.0.0.1:8001, this phone only. In APRSdroid: Connection protocol "TNC (KISS)", connection type "TCP/IP", server `127.0.0.1:8001`; not "VARA HF" (that one uses the phone's own sound).
@@ -34,7 +34,7 @@ Randal: "how hard or in what way could we connect to an android app aprsdroid", 
   Its card is under Log: a sixth row of TALK would need scrolling. The page must stay open, it goes on behind APRSdroid. "Settings for APRSdroid" has the steps, checked against RC1.1's own menus.
 - **Seen in the lab (Remote):** APRSdroid connected, held back while sending was off, a position and an automatic receipt sent and read by the other station, a message with a map position received, all while APRSdroid was in front; connected again by itself after our app restarted, and still there after two quiet minutes.
   As it comes its position takes 20 s on the air; compressed and without a comment 12, without the altitude 6.
-- **Open:** the review; on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
+- **Open:** on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
 
 ## Winlink (2026-12-27): VerityRF and Pat, with the pages WL1 and WL22; reviewed twice, installed 2026-12-27
 
