@@ -5,7 +5,7 @@
 The app and the server have to be updated together (connection version 22).
 
 - **Winlink**, a new app: e-mail over the radio, with VARA-compatible sound and no computer. Folders, attachments, the gateways nearest to you (their list also by radio, without internet), mail straight to another station, and a page that shows the whole link: both speeds, signal to noise, every signal on the waterfall *(not on the air yet)*
-- **APRS**, a new app: the radio and the modem for the **APRSdroid** app, over VARA HF's packets (10.1482 and 7.0835 MHz). Sending is off until you allow it, and only packets with your own callsign go out. In Direct and in Remote
+- **APRS**, a new app: the radio and the modem for the **APRSdroid** app, over VARA HF's packets (10.1482 and 7.0835 MHz). TX is off until you enable it, and only packets with your own callsign go out. In Direct and in Remote
 - CW with the HL2 on WiFi: the radio now keeps 40 ms of transmit signal in store instead of 12, against "TX buffer ran dry" and chattering relays (issue 1, not tried on a radio yet). On a cable nothing changes. For transmitting a cable, or the server, is still the way to go
 - Winlink: the modem no longer takes the channel for busy without end after a strong station
 - **Hell (Hellschreiber)**, a new app: Feld-Hell, FM 105 / 245, PSK 105 / 245, Slow, MSK 31 / 63, Press, Hell 80, X5, X9, Duplo, S/MT, C/MT. The letters are drawn on paper as they come; the phone reads along and finds callsigns. Fifteen fonts, contest buttons, the paper as a picture to share. The mode finder opens it *(not on the air yet)*

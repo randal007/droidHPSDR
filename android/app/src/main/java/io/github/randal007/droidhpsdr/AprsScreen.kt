@@ -75,7 +75,6 @@ import kotlin.math.abs
 private val Card = Color(0xFF0F1521)
 private val Violet = Color(0xFFB58CFF)
 private val Blue = Color(0xFF5C9DFF)
-private const val DROID = "org.aprsdroid.app"
 private val HM = java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.US).withZone(java.time.ZoneId.systemDefault())
 private fun clock(at: Long, f: java.time.format.DateTimeFormatter = HM) = f.format(java.time.Instant.ofEpochSecond(at))
 
@@ -97,13 +96,13 @@ private fun far(l: AprsTnc.Line, grid: String): Pair<Int, Int>? {
 
 /** Another app in front; this one goes on (AprsTnc). */
 private fun openDroid(ctx: Context) {
-    val i = ctx.packageManager.getLaunchIntentForPackage(DROID)
+    val i = ctx.packageManager.getLaunchIntentForPackage("org.aprsdroid.app")
     if (i == null) AprsTnc.say("APRSdroid isn't on this phone") else ctx.startActivity(i)
 }
 
 private enum class AprsPage { NONE, HELP, BAND }
 
-/** The APRS page (picture AR2, with AR6's packet in full; Randal, 2026-12-29): from APRSdroid to the antenna at the top, the packets, the waterfall. */
+/** The APRS page (picture AR2, with AR6's packet in full; Randal, 2026-12-29): from the APRS app to the antenna at the top, the packets, the waterfall. */
 @Composable
 internal fun AprsScreen(close: () -> Unit) {
     DisposableEffect(Unit) {
@@ -138,9 +137,9 @@ internal fun AprsScreen(close: () -> Unit) {
                     if (s == null) Falls(Modifier.width(216.dp).fillMaxHeight()) else Whole(s, version, Modifier.width(300.dp).fillMaxHeight(), { openDroid(ctx) }) { shown = null }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (AprsTnc.may) Btn("■ Stop sending", Red, true) { AprsTnc.send(false) } else Btn("Allow sending", Grn, false) { AprsTnc.send(true) }
+                    if (AprsTnc.may) Btn("■ TX enabled", Red, true) { AprsTnc.send(false) } else Btn("TX enable", Grn, false) { AprsTnc.send(true) }
                     Btn("Open APRSdroid", Acc, true) { openDroid(ctx) }
-                    Btn("Settings for APRSdroid", Txt, false) { page = AprsPage.HELP }
+                    Btn("APRS app settings", Txt, false) { page = AprsPage.HELP }
                     Spacer(Modifier.weight(1f))
                     if (AprsTnc.lines.isNotEmpty()) Btn("Clear", Txt, false) { shown = null; AprsTnc.clear() }
                 }
@@ -174,7 +173,7 @@ private fun Between(t: String, on: Boolean) = Column(Modifier.width(58.dp), hori
     Text("⇄", color = if (on) Grn else Color(0xFF5B667C), fontSize = 17.sp, lineHeight = 19.sp)
 }
 
-/** From APRSdroid to the antenna: what's there, what's missing. */
+/** From the APRS app to the antenna: what's there, what's missing. */
 @Composable
 private fun Chain(now: Long, open: (AprsPage) -> Unit) {
     val freq by Radio.freq.collectAsState()
@@ -182,8 +181,9 @@ private fun Chain(now: Long, open: (AprsPage) -> Unit) {
     val n = AprsTnc.now
     val droid = AprsTnc.programs > 0
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Step("APRSdroid", if (droid) "✓" else "?", when {
+        Step("APRS app", if (droid) "✓" else "?", when {
             !droid -> "Not connected: tap for its settings"
+            AprsTnc.programs > 1 -> "${AprsTnc.programs} are connected: one is enough"
             AprsTnc.lastFrom == 0L -> "Connected"
             else -> "Connected · last packet ${clock(AprsTnc.lastFrom / 1000)}"
         }, if (droid) Grn else Amb, Modifier.weight(1f)) { open(AprsPage.HELP) }
@@ -203,8 +203,8 @@ private fun Chain(now: Long, open: (AprsPage) -> Unit) {
             !Radio.running -> "The radio isn't running"
             air -> "On the air"
             !there -> "Not an APRS frequency: tap to choose"
-            AprsTnc.may -> "Sending is allowed"
-            else -> "Only listening: sending is off"
+            AprsTnc.may -> "TX enabled"
+            else -> "Only listening: TX is off"
         }, if (!Radio.running || !there) Amb else if (air || AprsTnc.may) Red else Grn, Modifier.weight(1f)) { open(AprsPage.BAND) }
     }
 }
@@ -226,10 +226,10 @@ private fun Packets(version: Int, shown: AprsTnc.Line?, modifier: Modifier, tap:
     val grid by Station.grid.collectAsState()
     val l = remember(version) { AprsTnc.lines.reversed() }
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(12.dp))) {
-        if (l.isEmpty()) Text(if (AprsTnc.programs > 0) "Nothing heard yet. Packets show here and in APRSdroid." else "Packets you hear and send show here.\nConnect APRSdroid for the map and the messages: \"Settings for APRSdroid\" says how.",
+        if (l.isEmpty()) Text(if (AprsTnc.programs > 0) "Nothing heard yet. Packets show here and in the APRS app." else "Packets you hear and send show here.\nConnect APRSdroid for the map and the messages: \"APRS app settings\" says how.",
             color = Dim, fontSize = 12.5.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(20.dp))
         val list = rememberLazyListState()
-        // at the top it follows the newest, however many came while APRSdroid was in front; scrolled down it stays where you read
+        // at the top it follows the newest, however many came while the other app was in front; scrolled down it stays where you read
         var follow by remember { mutableStateOf(true) }
         LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) follow = list.firstVisibleItemIndex == 0 } }
         LaunchedEffect(l.firstOrNull()) { if (follow) list.scrollToItem(0) }
@@ -352,15 +352,17 @@ private fun Falls(modifier: Modifier) {
     }
 }
 
+/** How the APRS app is told to use this as its TNC. */
 @Composable
-private fun Help(close: () -> Unit, open: () -> Unit) = Page("Settings for APRSdroid", close, 640) {
+private fun Help(close: () -> Unit, open: () -> Unit) = Page("APRS app settings", close, 640) {
+    val call = Spots.call.collectAsState().value.ifEmpty { "Apps → My station" }
     Note("APRSdroid has the map, the messages and the objects; this page is its radio. Set it up once:")
     listOf(
         "In APRSdroid 2.0: Settings, at the bottom → Connection Preferences",
         "Connection Protocol: TNC (KISS). Not VARA HF: that one uses the phone's own sound",
         "Connection Type: TCP/IP",
         "Server: 127.0.0.1:${AprsTnc.PORT}",
-        "Your callsign there must be yours here too (${Spots.call.collectAsState().value.ifEmpty { "Apps → My station" }}); an SSID like -7 is fine",
+        "Your callsign there must be yours here too ($call); an SSID like -7 is fine",
         "Then, back in its Log, the pin at the top → Start Tracking: the first box here turns green",
     ).forEachIndexed { i, t ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -368,10 +370,11 @@ private fun Help(close: () -> Unit, open: () -> Unit) = Page("Settings for APRSd
             Text(t, color = Txt, fontSize = 13.sp, lineHeight = 18.sp)
         }
     }
-    Note("Leave this page open: it goes on while APRSdroid is in front, and stops when you go back to the spectrum. Sending is off each time it opens.")
+    Note("Leave this page open: it goes on while the other app is in front, and stops when you go back to the spectrum. TX is off each time it opens.")
     Head("SHORT AND SELDOM: PACKETS ARE SLOW, AND EVERYBODY SHARES THE FREQUENCY")
     Note("As APRSdroid comes, a position takes about 20 seconds on the air. In its Settings, turn on Compressed Beacon Settings → Normal, and empty the Comment field: 12 seconds; without the altitude too (Position privacy) 6. " +
         "Under Location Settings, take periodic with a long time, or manual, instead of SmartBeaconing, which sends often while you drive. The longest message takes 32 seconds.")
+    Note("Any other APRS app or program on this phone that knows KISS over TCP works too, at the same address. Connect one at a time.")
     Btn("Open APRSdroid", Acc, true, tap = open)
 }
 

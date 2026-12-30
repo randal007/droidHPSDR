@@ -62,7 +62,7 @@ internal object AprsTnc {
         private set
     var trouble by mutableStateOf("")
         private set
-    /** Programs on the port: APRSdroid is there. */
+    /** Programs on the port: the APRS app is there. */
     var programs by mutableIntStateOf(0)
         private set
     var waiting by mutableIntStateOf(0)
@@ -118,7 +118,7 @@ internal object AprsTnc {
     /** Remote connected or gone (any thread): it may not send any more, until you say so again. */
     fun engineChanged() {
         if (engine !== Native) Native.appOn(null, false)
-        main.post { if (isOpen) { AppTx.ask = null; val was = may; begin(); if (was) say("The connection changed: sending is off") } }
+        main.post { if (isOpen) { AppTx.ask = null; val was = may; begin(); if (was) say("The connection changed: TX is off") } }
     }
 
     /** Lets APRSdroid's packets out, or not. */
@@ -164,7 +164,7 @@ internal object AprsTnc {
             "s" -> { out.remove(f.getOrNull(1))?.went = if (f.getOrNull(2) == "1") { sent++; Went.SENT } else Went.NOT; changed() }
             "e" -> {
                 may = false
-                AppTx.why(f.getOrNull(1)?.toIntOrNull() ?: 0, 1500, "APRS").let { if (it.isNotEmpty()) say("$it. Sending is off") }
+                AppTx.why(f.getOrNull(1)?.toIntOrNull() ?: 0, 1500, "APRS").let { if (it.isNotEmpty()) say("$it. TX is off") }
             }
         }
     }
@@ -185,7 +185,7 @@ internal object AprsTnc {
         when {
             me.isEmpty() -> say("Your callsign is missing: Apps → My station")
             Ax.base(p.from) != me -> say("Not sent: it's from ${p.from}, and you're $me")
-            !may -> say("Not sent: sending is off")
+            !may -> say("Not sent: TX is off, tap TX enable")
             else -> {
                 l.went = Went.WAITS
                 val id = "${++next}"
@@ -216,7 +216,7 @@ internal object AprsTnc {
                     s.bind(InetSocketAddress(InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)), PORT), 4)
                 } catch (e: IOException) {
                     Log.e("droidHPSDR", "aprs: port $PORT: $e")
-                    main.post { if (server === s) say("Another program on this phone has port $PORT: APRSdroid can't connect") }
+                    main.post { if (server === s) say("Another program on this phone has port $PORT: the APRS app can't connect") }
                     return@Thread
                 }
                 while (true) {
