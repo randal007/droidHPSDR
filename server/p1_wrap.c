@@ -29,5 +29,5 @@ ssize_t __wrap_sendto(int fd, const void *buf, size_t len, int flags, const stru
   if (len == 64 && b[0] == 0xEF && b[1] == 0xFE && b[2] == 0x04 && b[3] == 0x00 && atomic_load(&droid_p1_hold_stop))
     return (ssize_t)len;   /* as if sent */
   unsigned char copy[1032];
-  return __real_sendto(fd, droid_tx_buffer(buf, len, copy), len, flags, to, tolen);   /* an HL2 behind a WiFi bridge (tx_buffer.c) */
+  return __real_sendto(fd, droid_tx_buffer(buf, len, copy), len, flags, to, tolen);   /* this PC itself on WiFi (tx_buffer.c); a bridge further on isn't seen */
 }
