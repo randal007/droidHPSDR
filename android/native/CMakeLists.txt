@@ -126,6 +126,7 @@ add_library(droidhpsdr SHARED
   app/jni_bridge.c
   app/engine_text.c              # the status and lists as text, shared with the remote server
   app/hl2.c
+  app/tx_buffer.c                # CW over WiFi: more transmit signal in store in the radio
   app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
   app/playback.c
   app/remote_sound.c             # remote section 4: the server's sound (Opus) on the phone
@@ -245,6 +246,8 @@ target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=SetAnalyzer)
 # netcheck.c: old_protocol.c's packets are timed on their way in (the second is the fortified recvfrom)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=recvfrom -Wl,--wrap=__recvfrom_chk)
+# tx_buffer.c: ... and changed, some of them, on their way out
+target_link_options(droidhpsdr PRIVATE -Wl,--wrap=sendto -Wl,--wrap=__sendto_chk)
 # 16 KB page devices (Android 15+): NDK 27 still links for 4 KB by default.
 target_link_options(droidhpsdr PRIVATE "-Wl,-z,max-page-size=16384")
 # JS8's word list is 500 000 pointers: relocations the short way (Android 11 and up), 12 MB less

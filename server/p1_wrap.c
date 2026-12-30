@@ -10,13 +10,14 @@
  * An HL2 can't be asked who it is streaming to: its discovery answer says
  * "free" even while it streams (gateware 75, 2026-12-10).
  *
- * Every other call goes straight through.
+ * Every other call goes straight through, but for tx_buffer.c's change.
  *
  * GPL v3 or later, like the rest of droidHPSDR.
  */
 #include <stdatomic.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include "droid_app.h"
 
 atomic_int droid_p1_hold_stop;
 
@@ -27,5 +28,6 @@ ssize_t __wrap_sendto(int fd, const void *buf, size_t len, int flags, const stru
   const unsigned char *b = buf;
   if (len == 64 && b[0] == 0xEF && b[1] == 0xFE && b[2] == 0x04 && b[3] == 0x00 && atomic_load(&droid_p1_hold_stop))
     return (ssize_t)len;   /* as if sent */
-  return __real_sendto(fd, buf, len, flags, to, tolen);
+  unsigned char copy[1032];
+  return __real_sendto(fd, droid_tx_buffer(buf, len, copy), len, flags, to, tolen);   /* an HL2 behind a WiFi bridge (tx_buffer.c) */
 }

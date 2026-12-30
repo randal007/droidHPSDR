@@ -77,7 +77,7 @@ The app already knows the HL2's usual address on a direct cable, 169.254.19.221.
 3. In the app, open ☰ → **Discovery**, tap the right-hand address field (**radio's IP on your WiFi**), and type it.
 4. Tap **Start radio**.
 
-Give the HL2 a fixed address in your router, so it doesn't change. If the sound breaks up, move closer to the access point or use the cable. PureSignal doesn't work over WiFi.
+Give the HL2 a fixed address in your router, so it doesn't change. If the sound breaks up, move closer to the access point or use the cable. PureSignal doesn't work over WiFi. **For transmitting use the cable, or the server on a PC that is wired to the radio:** WiFi pauses for a moment now and then, and the transmitted signal breaks off with it.
 
 ### Through a PC (Remote)
 

@@ -262,6 +262,7 @@ int droid_ps_apply(int field, double v);       /* 1 if it was a PS field */
 void droid_ps_get(double *out);
 int droid_ps_disp(float *out, int max);        /* AmpView, PSD_COUNT floats */
 /* PureSignal only over the USB Ethernet link (Randal, 2026-12-13, after DL1BZ's advice): netcheck.c */
+const void *droid_tx_buffer(const void *buf, size_t len, unsigned char copy[1032]);   /* tx_buffer.c: a packet to the radio, with a longer TX buffer in CW when it isn't wired */
 int droid_ps_link_ok(void);                    /* 1: the phone runs the radio over USB Ethernet */
 int droid_ps_link_refused(void);               /* times PS was refused because of the link (puresignal.c) */
 int droid_ps_is_on(void);                      /* transmitter->puresignal, for netcheck.c */

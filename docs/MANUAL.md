@@ -66,7 +66,7 @@ Everything about the connection is in ☰ → **Discovery**. At the top you choo
 There are two address fields: one for the USB Ethernet cable, one for WiFi.
 
 - **USB Ethernet.** The app expects the HL2 at 169.254.19.221. That is the address it takes by itself when there's no router on the cable. The phone's adapter needs the fixed address 169.254.1.1 with netmask 255.255.0.0. The [guide](GUIDE.md#3-connect-to-the-radio) shows how to set it.
-- **WiFi.** The app can't search for the radio on WiFi. Type the HL2's address in the right-hand field.
+- **WiFi.** The app can't search for the radio on WiFi. Type the HL2's address in the right-hand field. Fine for listening; for transmitting use the cable, or the server on a PC wired to the radio.
 
 The app starts the radio by itself when you open it. **Start radio** and **Stop radio** do it by hand.
 

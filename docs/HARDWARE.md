@@ -73,7 +73,7 @@ IO board status. The wire protocol comes with the unchanged file.
 - **The HL2 unkeys by itself when the host goes away**: force-stopping the app
   or pulling the USB Ethernet adapter while transmitting ends the
   transmission (Randal, HL2 → XPA125B → antenna). old_protocol.c sends 20 ms
-  PTT hang and 40 ms TX latency (12 ms in CW) in register 0x2E.
+  PTT hang and 40 ms TX latency (12 ms in CW; 40 too when the HL2 isn't on a cable, `app/tx_buffer.c`, 2026-12-29) in register 0x2E.
 - TUNE with the Pico (XPA125B controller) present also writes IO board
   register 7 = 1 (deskHPSDR's TUNE); TUNE itself was fine on the air.
 - The HL2's own power meter reads the HL2's output (the XPA125B's input):
