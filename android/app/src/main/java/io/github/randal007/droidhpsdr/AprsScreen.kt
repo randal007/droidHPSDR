@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
 
@@ -234,7 +235,10 @@ private fun Packets(version: Int, shown: AprsTnc.Line?, modifier: Modifier, tap:
         var top by remember { mutableStateOf<Any?>(null) }      // the newest as the finger came down: still the first in sight, then others came in under it
         LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { moving ->
             if (moving) top = AprsTnc.lines.lastOrNull()?.id
-            else follow = list.firstVisibleItemIndex == 0 || list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key == top
+            else {
+                follow = list.firstVisibleItemIndex == 0 || list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key == top
+                if (follow && list.firstVisibleItemIndex > 0) launch { list.scrollToItem(0) }      // of its own: a finger that breaks it off doesn't end this
+            }
         } }
         LaunchedEffect(AprsTnc.clears) { follow = true; list.scrollToItem(0) }      // what waits to go out stays in it
         LaunchedEffect(l.firstOrNull()) { if (follow) list.scrollToItem(0) }

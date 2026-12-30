@@ -154,7 +154,8 @@ internal fun WinlinkScreen(close: () -> Unit) {
         AppAsk()
     } }
 }
-private fun mhz(hz: Long) = "%.4f".format(Locale.US, hz / 1e6)
+/** 7.1015, and 7.10153 when it isn't on a round 100 Hz. */
+private fun mhz(hz: Long) = "%.6f".format(Locale.US, hz / 1e6).let { it.dropLast(2) + it.takeLast(2).trimEnd('0') }
 internal val WL_CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US).withZone(java.time.ZoneId.systemDefault())
 
 /** What the app has to say, for a few seconds. */
@@ -174,7 +175,7 @@ private fun TopBar(version: Int, now: Long, close: () -> Unit, link: () -> Unit,
         Text("‹", color = Dim, fontSize = 26.sp, modifier = Modifier.clickable(onClick = close).padding(horizontal = 6.dp))
         AppIcon("wl")
         Text("Winlink", color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Tag(listOf(Adif.bandName(freq), "%.4f".format(Locale.US, freq / 1e6)).filter { it.isNotEmpty() }.joinToString(" · "), Acc, Modifier.clickable { if (!Winlink.busy) open(WlPage.BAND) })
+        Tag(listOf(Adif.bandName(freq), mhz(freq)).filter { it.isNotEmpty() }.joinToString(" · "), Acc, Modifier.clickable { if (!Winlink.busy) open(WlPage.BAND) })
         val s = o.station
         val note by Winlink.note.collectAsState()
         val said = note.first.isNotEmpty() && now - note.second < 6000

@@ -233,11 +233,13 @@ internal object Winlink {
 
     // ---- open and close
     private fun gateway() = opts.value.station?.dial?.takeIf { it > 0 }
+    private var here = 0L                          // where it stands: after a break in the stream it's left there, also between the gateway's and yours
     fun open() {
         if (isOpen) return
         isOpen = true
+        here = 0L
         // on the gateway's frequency from the start, whatever band the radio was on: TUNE comes before the call. Not when it's on one typed here
-        AppRadio.open(near = 20, own = ID, ritOff = true, first = { now -> gateway()?.takeIf { OwnFreqs.of(ID).value.none { abs(it - now) < 20 } } }) { listOfNotNull(gateway()) }
+        AppRadio.open(near = 20, also = { listOfNotNull(here.takeIf { it > 0 }) }, own = ID, ritOff = true, first = { now -> gateway()?.takeIf { OwnFreqs.of(ID).value.none { abs(it - now) < 20 } } }) { listOfNotNull(gateway()) }
         begin()
     }
     private fun begin() {
@@ -283,6 +285,7 @@ internal object Winlink {
     /** Several times a second while it's open. */
     fun poll() {
         AppRadio.setUp()
+        if (AppRadio.live()) here = Radio.freq.value
         engine.awfTake().let { if (it.isNotEmpty()) AudioWaterfallState.push(it) }        // here, so the link's page has them also after you were elsewhere
         val lines = engine.appTake(ID)
         if (lines.isNotEmpty()) for (l in lines.split('\n')) if (l.isNotEmpty()) line(l)
@@ -466,7 +469,11 @@ internal object Winlink {
         return there(s).also { if (!it) say(if (Radio.status.value.locked) "The dial is locked: unlock it first" else "The radio can't go there") }
     }
     /** A frequency of your own; also while the radio is still starting. */
-    fun dial(hz: Long) { if (!AppRadio.live()) AppRadio.goTo = hz; Radio.tune(hz.toDouble(), exact = true) }
+    fun dial(hz: Long) = when {
+        busy || onAir -> say("Not while it's sending or linked")
+        !AppRadio.live() -> { AppRadio.goTo = hz; say("The radio goes there when it runs") }      // what it's on now is what closing puts back
+        else -> Radio.tune(hz.toDouble(), exact = true)
+    }
     /** A gateway from the list: the radio goes there at once, so TUNE (and an amplifier's tuner) has the right frequency before the call. */
     fun pick(s: WlStation) {
         set(opts.value.copy(station = s))
