@@ -59,7 +59,7 @@ try:
     cmd('ac 0 0 wl may|1'); w(.2)
     cmd('freq 0 7104500'); w(.6); us.say('CONNECT VE7XYZ K9NOT'); t=time.time(); w(26); o=overs(); n=len(o)
     gaps=[round(b[0]-a[0]-a[1],2) for a,b in zip(o,o[1:])]
-    ck('nobody answers on the noisy band: it calls again every few seconds',n>=6 and max(gaps)<4.5,(n,gaps)); get(); print('     the state:',V[-1] if V else '')
+    ck('nobody answers on the noisy band: it calls evenly, as VARA does',n>=8 and max(gaps)<1.8,(n,gaps)); get(); print('     the state:',V[-1] if V else '')
     us.say('ABORT'); w(4); us.said=''; n=len(overs())
     cmd('freq 0 14105000'); w(6); cmd('freq 0 7104500'); w(.6); us.say('CONNECT VE7XYZ K1ABC'); t=time.time()
     both=lambda: '\rCONNECTED' in '\r'+us.said and '\rCONNECTED' in '\r'+it.said

@@ -865,7 +865,7 @@ impl Hearing {
     /// burst named, or (with `req.frames`) a frame decoded; None when nothing came or `abort`.
     pub fn hear<E: Ear>(&mut self, ear: &E, req: &HearRequest, abort: &dyn Fn() -> bool) -> Option<Heard> {
         let busy = Busy::new(ear);
-        let got = if req.after.is_some() && !req.frames { self.answer(&busy, req, abort) }
+        let got = if req.reply && req.after.is_some() && !req.frames { self.answer(&busy, req, abort) }
             else { self.listen(&busy, req, abort) };
         self.behind = Some(busy.most());
         got
@@ -877,7 +877,8 @@ impl Hearing {
         self.behind.take()
     }
 
-    /// droidHPSDR: the answer to a connect request, or to any burst that only a control burst can answer. As VARA (measured
+    /// droidHPSDR: the answer to a connect request, or to any of the caller's bursts that only a control burst can answer
+    /// (`HearRequest::reply`; a listener looks in short slices, which end anywhere). As VARA (measured
     /// 2026-12-30: 2.65 s from call to call, whatever the noise) this station decides at the window's end: an answer that
     /// has begun is heard out, else it goes on. Before, any sound over the onset level was heard out first: the calls came
     /// 2.7 to 5 s apart, and a link being set up stood still for up to 12 s.
@@ -926,16 +927,20 @@ impl Hearing {
             for t in &seqs {
                 let k = tones.min(t.len());
                 for shift in -matcher::SHIFTS..=matcher::SHIFTS {
+                    let mut heard = 0;
                     let sum: f64 = (0..k).map(|s| {
                         let row = &rows[first + 8 * s];
-                        t[s].iter().filter(|&&b| b > 0).map(|&b| {
+                        let share = t[s].iter().filter(|&&b| b > 0).map(|&b| {
                             let bb = (b as i64 + shift as i64).clamp(1, (N / 2 - 1) as i64) as usize;
                             // off frequency a tone lies in two bins, as the matcher takes it
                             if shift == 0 { row[bb] } else { row[bb] + row[bb + 1] }
-                        }).sum::<f64>()
+                        }).sum::<f64>();
+                        heard += (share >= BEGUN_SCORE / 2.0) as usize;
+                        share
                     }).sum();
                     let score = sum / k as f64;
-                    if score >= BEGUN_SCORE && best.is_none_or(|b| score > b.1) {
+                    // most tones, not a few with all the power: a steady carrier has that
+                    if score >= BEGUN_SCORE && heard * 4 >= k * 3 && best.is_none_or(|b| score > b.1) {
                         best = Some((a + (first * STEP) as i64, score));
                     }
                 }

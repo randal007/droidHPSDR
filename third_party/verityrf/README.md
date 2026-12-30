@@ -22,7 +22,7 @@
   (2026-12-30, `answer()`, `answer_begun()`) this station does as VARA does wherever only a control burst can come: at the window's end it looks for the first tones of
   an answer (8 at least); one that has begun is heard out, else it goes on at once. Measured with nobody answering, swinging noise: VARA 2.65 s from call to call, always; the
   XARA versions 2.68; VerityRF as it comes 2.68 with 3 of 14 later (to 4.3); ours 2.68 now (3 to 5 before, `factor` in our bridge made it worse). Where a frame can come, 8 s more. And `retuned()` in `input.rs` and `busy.rs`, called for the latter in `verityrf-host/src/modem_dsp.rs` (`retunes`): on another frequency the noise is learnt afresh; 20 m's quiet noise was kept on 40 m, 20 dB louder, for BUSY too. Host test `wlnoise`: before, one call in 26 s
-  and no link in 6 of 6 runs; now 6 to 9 calls and a link in most. Not reported to its makers yet.
+  and no link in 6 of 6 runs; now (2026-12-30) 9 calls, 1.2 to 1.3 s between them, and a link. Not reported to its makers yet.
 - **Left out:** the programs (`verityrf`, `verityrf-gui`, `vara-observer`, `linkproof`). `Cargo.toml` here is ours.
 - **Licence:** GPL-3.0-or-later (`LICENSE`; each crate's `Cargo.toml`).
 - **To update:** copy the same crates again, change the version above, run `tools/winlink/build.sh`.

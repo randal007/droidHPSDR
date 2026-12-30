@@ -168,6 +168,8 @@ pub struct HearRequest {
     pub weak: bool,
     /// Wall-time limit for tones-only searches.
     pub blind_deadline: Option<f64>,
+    /// droidHPSDR: the caller's whole window for the answer to its burst: at its end it's decided whether one has begun.
+    pub reply: bool,
     /// The receive machine's state (the listener's states; a caller's receiver is `Listen`
     /// for control bursts only, else `Data`).
     pub state: Option<ListenerState>,

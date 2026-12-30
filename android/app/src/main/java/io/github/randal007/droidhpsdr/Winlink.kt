@@ -513,7 +513,7 @@ internal object Winlink {
                 tell("do" to "connect", "to" to s.call, "bw" to s.width, "p2p" to p2p)
             }
             waits = go
-            main.postDelayed(go, (1800 - (System.currentTimeMillis() - Radio.lastTuneMs)).coerceIn(600, 1800))
+            main.postDelayed(go, (1800 - (System.currentTimeMillis() - Radio.movedMs)).coerceIn(600, 1800))
         }
     }
     /** After trouble: another try, with what you do next. */

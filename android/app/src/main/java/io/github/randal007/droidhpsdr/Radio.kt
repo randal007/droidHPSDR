@@ -346,8 +346,11 @@ object Radio {
 
     val running get() = status.value.phase == Phase.RUNNING
 
-    @Volatile var lastTuneMs = 0L
+    @Volatile private var lastTuneMs = 0L
+    /** When the frequency last changed, whoever changed it. */
+    @Volatile var movedMs = 0L
         private set
+    private fun now(f: Long) { if (f != freq.value) movedMs = System.currentTimeMillis(); freq.value = f }
 
     fun tune(hz: Double, exact: Boolean = false) {
         if (status.value.locked) return   // deskHPSDR's Lock: no tuning
@@ -355,7 +358,7 @@ object Radio {
         val f = tunable((hz / st).roundToLong() * st, exact)
         if (f == freq.value) return
         lastTuneMs = System.currentTimeMillis()
-        freq.value = f
+        now(f)
         if (running) engine.setFrequency(f)
         if (status.value.phase == Phase.DEMO) Native.demoSetFrequency(f)
         if (!playback.value) prefs.edit().putLong("freq", f).apply()   // tuning inside a recording isn't the radio's frequency
@@ -671,7 +674,7 @@ object Radio {
             pbRows = -1
             pbQuietSince = System.currentTimeMillis()
             lastTuneMs = 0
-            freq.value = centre
+            now(centre)
             val a = DoubleArray(27)
             engine.status(a)   // the recording's own sample rate, before the span is fitted to it
             status.value = status.value.copy(sampleRate = a[5].toInt())
@@ -692,7 +695,7 @@ object Radio {
                 engine.stop()   // also waits for a recording that is still opening (native life lock)
                 playback.value = false
                 // the radio's frequency, span, mode/filter display and PHONE, as before the recording
-                freq.value = freqBeforePlayback
+                now(freqBeforePlayback)
                 askedSpan = spanBeforePlayback
                 span.value = spanBeforePlayback
                 statusBeforePlayback?.let { status.value = it }
@@ -752,7 +755,7 @@ object Radio {
                     // recalls: follow it, unless the user is tuning right now.
                     val nf = a[1].toLong()
                     if (nf != freq.value && System.currentTimeMillis() - lastTuneMs > 400) {
-                        freq.value = nf
+                        now(nf)
                         if (!playback.value) prefs.edit().putLong("freq", nf).apply()   // not a recording's
                     }
                     // phone audio can fail to open, or upstream's watchdog turns it off: the switch follows

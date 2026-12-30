@@ -60,6 +60,8 @@ pub(crate) struct Ear {
     pub blind: Blind,
     pub weak: bool,
     pub blind_deadline: Option<f64>,
+    /// droidHPSDR: the window is a burst's whole reply window (`HearRequest::reply`); for the next one only.
+    pub reply: bool,
     /// The level of the last frame decoded.
     pub last_good_level: Option<i32>,
     /// The listener's hand-back m14 (its end, input samples).
@@ -263,6 +265,7 @@ impl Caller {
             blind: self.ear.blind,
             weak: self.ear.weak,
             blind_deadline: self.ear.blind_deadline,
+            reply: std::mem::take(&mut self.ear.reply),
             state: Some(if self.ear.frames { ListenerState::Data } else { ListenerState::Listen }),
             sending: false,
         };
@@ -564,6 +567,7 @@ impl Caller {
     /// `frames_ok`), until `deadline`.
     fn set_reply_ear(&mut self, st: CallerState, frames_ok: bool, deadline: f64) {
         self.ear.frames = frames_ok;
+        self.ear.reply = true;
         self.ear.candidates = (1..=self.send_top).collect();
         self.ear.prefer = self.sm.expect;
         // the connect responses may be named with no energy onset (and, in the handshake
