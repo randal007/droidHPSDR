@@ -192,8 +192,8 @@ private fun Chain(now: Long, open: (AprsPage) -> Unit) {
             AprsTnc.trouble.isNotEmpty() -> "Not there"
             !AprsTnc.ready -> "Starting"
             AprsTnc.onAir -> "Sending" + if (AprsTnc.waiting > 1) " · ${AprsTnc.waiting - 1} more to go" else ""
-            n.ptt -> "Finishing the last packet, off the air"       // it was cut off: the modem goes on to its end
-            AprsTnc.waiting > 0 -> if (n.busy) "Channel busy · ${AprsTnc.waiting} to go" else "${AprsTnc.waiting} to go"
+            n.ptt && AprsTnc.waiting == 0 -> "Finishing the last packet, off the air"       // it was cut off: the modem goes on to its end
+            AprsTnc.waiting > 0 -> if (n.busy && !n.ptt) "Channel busy · ${AprsTnc.waiting} to go" else "${AprsTnc.waiting} to go"
             n.busy -> "Hears a signal"
             else -> "VARA HF, 500 Hz · listening"
         }, if (AprsTnc.ready) (if (n.busy && !AprsTnc.onAir && !n.ptt) Acc else Grn) else if (AprsTnc.trouble.isNotEmpty()) Red else Dim, Modifier.weight(1f))
@@ -231,8 +231,8 @@ private fun Packets(version: Int, shown: AprsTnc.Line?, modifier: Modifier, tap:
         val list = rememberLazyListState()
         // at the top it follows the newest, however many came while the other app was in front; scrolled down it stays where you read
         var follow by remember { mutableStateOf(true) }
-        LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) follow = list.firstVisibleItemIndex == 0 } }
-        LaunchedEffect(l.firstOrNull()) { if (follow) list.scrollToItem(0) }
+        LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) follow = list.firstVisibleItemIndex <= 1 } }      // 1: one came in under the finger
+        LaunchedEffect(l.firstOrNull()) { if (l.isEmpty()) follow = true else if (follow) list.scrollToItem(0) }
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
             items(l, key = { it.id }) { e ->
                 val s = e.says

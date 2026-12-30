@@ -173,23 +173,25 @@ internal object WlList {
         return f.takeIf { Adif.bandName(it).isNotEmpty() && Adif.bandName(it) != "CB" }
     }
 
-    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?, val words: Int, val at: Int) {
+    private class Found(val call: String, val grid: String, val hz: Long, val width: Int?, val words: Int, val at: Int, val line: Int, val text: Int) {
         val column get() = words * 100 + at
         val fromEnd get() = words - 1 - at
     }
-    private fun lines(t: String): List<Found> {
+    private fun lines(text: Int, t: String): List<Found> {
         val l = ArrayList<Found>()
+        var n = 0
         var call = ""
         var grid = ""
         for (line in t.uppercase().lineSequence()) {
             val w = line.split(APART).filter { it.isNotEmpty() }
+            n++
             val g = w.firstOrNull(GRID::matches)
             w.firstOrNull { !GRID.matches(it) && !WIDTH.matches(it) && WlText.isCall(it) && it.length >= 4 && hz(it) == null }?.let { call = it; grid = "" }      // a line without one goes on with the last
             if (g != null) grid = g
             if (call.isEmpty()) continue
             val width = w.firstNotNullOfOrNull { WIDTH.matchEntire(it)?.groupValues?.get(1)?.toInt() }
             val f = w.mapIndexedNotNull { i, x -> hz(x)?.let { it to i } }.distinctBy { it.first }
-            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, w.size, i) }     // both on one line: the dial's
+            f.filter { (h, _) -> f.none { it.first == h - MIDDLE } }.forEach { (h, i) -> l += Found(call, grid, h, width, w.size, i, n, text) }     // both on one line: the dial's
         }
         return l
     }
@@ -197,7 +199,7 @@ internal object WlList {
     /** The list in a message; null: there is none, or one that doesn't fit what's known. me: my grid. */
     fun read(m: WlMail, known: List<WlStation>, me: String): List<WlStation>? {
         val texts = listOf(m.body) + m.files.mapNotNull { f -> try { String(java.util.Base64.getDecoder().decode(f.data), Charsets.ISO_8859_1) } catch (_: IllegalArgumentException) { null } }
-        val all = texts.flatMap(::lines)
+        val all = texts.withIndex().flatMap { (i, t) -> lines(i, t) }
         val by = known.groupBy { it.call }
         fun same(f: Found, up: Long) = by[f.call]?.filter { kotlin.math.abs(it.dial - (f.hz - up)) <= 60 }.orEmpty()
         val both = all.filter { it.call in by }
@@ -212,7 +214,12 @@ internal object WlList {
         // a line as long as no known one's (a place in several words, one more frequency): where the known ones have theirs, counted from the start or from the end
         val starts = fits { it.at }
         val ends = fits { it.fromEnd }
-        val l = all.filter { it.column in columns || it.words !in lengths && (it.at in starts || it.fromEnd in ends) }.map { f ->
+        // which of the two is settled for the line as a whole, or its distance passes for a frequency: the one by which more of its numbers are
+        // where the known lines have a number (of any kind); both when it's a draw
+        val (numbers, numbersEnd) = both.mapTo(HashSet()) { it.at } to both.mapTo(HashSet()) { it.fromEnd }
+        val way = all.filter { it.words !in lengths }.groupBy { it.text to it.line }.mapValues { (_, l) -> l.count { it.at in numbers } - l.count { it.fromEnd in numbersEnd } }
+        fun odd(f: Found) = (way[f.text to f.line] ?: 0).let { w -> w >= 0 && f.at in starts || w <= 0 && f.fromEnd in ends }
+        val l = all.filter { it.column in columns || it.words !in lengths && odd(it) }.map { f ->
             val s = same(f, up).let { o -> o.firstOrNull { it.width == f.width } ?: o.firstOrNull() }
             val grid = f.grid.ifEmpty { s?.grid ?: by[f.call]?.first()?.grid ?: "" }
             val (km, deg) = way(me, grid) ?: ((s?.km ?: -1) to (s?.deg ?: 0))

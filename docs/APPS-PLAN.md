@@ -31,7 +31,7 @@ Randal: "how hard or in what way could we connect to an android app aprsdroid", 
 - **Three faults found by `tools/host-test/aprs_test.py`** (a station in the simulator, `STATION_KISS`), all in the copy of VerityRF, its README has them: BUSY for ever after a strong packet (Winlink had it too); a packet over 15 s taken for the noise, it and the next ones lost
   (15 of 45 heard, now 45; on the simulated radio 81 of 81 at 5 to 30 dB).
 - **The page** (`AprsScreen.kt`, his pick AR2 "and details of AR6"): APRSdroid, modem, radio at the top, each says what's missing; the packets, ours too; the waterfall 1000-2000 Hz, ours orange; a tap on a packet shows all of it in the waterfall's place.
-  Its card is under Log: a sixth row of TALK would need scrolling. The page must stay open, it goes on behind APRSdroid. "Settings for APRSdroid" has the steps, checked against RC1.1's own menus.
+  Its card is under Log: a sixth row of TALK would need scrolling. The page must stay open, it goes on behind APRSdroid. "APRS app settings" has the steps, checked against RC1.1's own menus.
 - **Seen in the lab (Remote):** APRSdroid connected, held back while sending was off, a position and an automatic receipt sent and read by the other station, a message with a map position received, all while APRSdroid was in front; connected again by itself after our app restarted, and still there after two quiet minutes.
   As it comes its position takes 20 s on the air; compressed and without a comment 12, without the altitude 6.
 - **Open:** on the air. Only stations with VARA HF APRS hear it, not 300 or 1200 baud packet.
