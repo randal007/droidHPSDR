@@ -134,7 +134,7 @@ internal fun WinlinkScreen(close: () -> Unit) {
             WlPage.SETTINGS -> Settings({ page = WlPage.LOG }, shut)
             WlPage.BAND -> Page("Frequency", shut, 520) {
                 Note("Each gateway has its own frequency: Gateways → tap it, and the radio goes there. This is only for another one.")
-                OwnFreqRow("wl", Winlink::say, { Radio.tune(it.toDouble(), exact = true) }, shut)
+                OwnFreqRow("wl", Winlink::say, Winlink::dial, shut)
             }
             WlPage.LOG -> Page("Everything that happened", shut, 760) {
                 Winlink.log.reversed().take(200).forEach { Text("${WL_CLOCK.format(java.time.Instant.ofEpochSecond(it.at))}  ${it.text}", color = if (it.sign == '✕') Red else if (it.sign == '·') Dim else Txt, fontSize = 11.sp) }
@@ -154,6 +154,7 @@ internal fun WinlinkScreen(close: () -> Unit) {
         AppAsk()
     } }
 }
+private fun mhz(hz: Long) = "%.4f".format(Locale.US, hz / 1e6)
 internal val WL_CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US).withZone(java.time.ZoneId.systemDefault())
 
 /** What the app has to say, for a few seconds. */
@@ -184,7 +185,8 @@ private fun TopBar(version: Int, now: Long, close: () -> Unit, link: () -> Unit,
             Winlink.busy -> ""
             Winlink.listening -> "Listening for calls"
             s == null -> "No gateway picked yet"
-            else -> s.call
+            s.dial <= 0 || kotlin.math.abs(freq - s.dial) <= 5 -> s.call
+            else -> "${s.call} is on ${mhz(s.dial)}"             // the dial is locked, or you went elsewhere
         }, color = if (said) Amb else if (Winlink.trouble.isNotEmpty()) Red else if (Winlink.listening && !Winlink.busy) Grn else Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         val n = remember(version) { Winlink.waiting }
         if (n > 0) Text("$n to send", color = Amb, fontSize = 12.5.sp, maxLines = 1)
@@ -408,6 +410,7 @@ private fun Stations(version: Int, close: () -> Unit) {
 
 @Composable
 private fun ColumnScope.Peer(close: () -> Unit) {
+    val freq by Radio.freq.collectAsState()
     var call by remember { mutableStateOf("") }
     var width by remember { mutableStateOf(1) }
     Note("Mail straight to another station with VARA or VerityRF, on a frequency you agreed on: no Winlink, no internet, no password. Only messages marked \"station to station\" go this way.")
@@ -416,6 +419,12 @@ private fun ColumnScope.Peer(close: () -> Unit) {
         Box(Modifier.weight(1f)) { Seg(listOf("500 Hz", "2300 Hz", "2750 Hz"), width) { width = it } }
         Btn("Call", Grn, true) { if (!WlText.isCall(call)) Winlink.say("That isn't a callsign (Winlink has none with a / in them)") else { close(); Winlink.call(WlStation(call, "", 0, 0, 0L, listOf(500, 2300, 2750)[width]), true) } }
     }
+    // Winlink opens on the gateway's frequency: not the one agreed on
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Calls and listens on ${mhz(freq)} MHz", color = Amb, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        AppRadio.found?.takeIf { kotlin.math.abs(it - freq) > 5 && !Winlink.busy }?.let { f -> SmallButton("Back to ${mhz(f)}") { if (Radio.status.value.locked) Winlink.say("The dial is locked") else Winlink.dial(f) } }
+    }
+    if (!Winlink.busy) OwnFreqRow("wl", Winlink::say, Winlink::dial) {}
     Toggle("Listen for calls", Winlink.listening, Modifier.fillMaxWidth(), sub = "A station that calls you is answered: your radio transmits by itself. Off again when Winlink closes.") { Winlink.listen(it) }
 }
 

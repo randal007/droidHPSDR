@@ -231,8 +231,13 @@ private fun Packets(version: Int, shown: AprsTnc.Line?, modifier: Modifier, tap:
         val list = rememberLazyListState()
         // at the top it follows the newest, however many came while the other app was in front; scrolled down it stays where you read
         var follow by remember { mutableStateOf(true) }
-        LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { if (!it) follow = list.firstVisibleItemIndex <= 1 } }      // 1: one came in under the finger
-        LaunchedEffect(l.firstOrNull()) { if (l.isEmpty()) follow = true else if (follow) list.scrollToItem(0) }
+        var top by remember { mutableStateOf<Any?>(null) }      // the newest as the finger came down: still the first in sight, then others came in under it
+        LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { moving ->
+            if (moving) top = AprsTnc.lines.lastOrNull()?.id
+            else follow = list.firstVisibleItemIndex == 0 || list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key == top
+        } }
+        LaunchedEffect(AprsTnc.clears) { follow = true; list.scrollToItem(0) }      // what waits to go out stays in it
+        LaunchedEffect(l.firstOrNull()) { if (follow) list.scrollToItem(0) }
         LazyColumn(state = list, modifier = Modifier.fillMaxSize()) {
             items(l, key = { it.id }) { e ->
                 val s = e.says

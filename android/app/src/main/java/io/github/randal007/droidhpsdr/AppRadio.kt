@@ -46,6 +46,9 @@ internal object AppRadio {
     private var mode: (Long) -> Int = { Modes.DIGU }
     /** The dial for the app about to open (the mode finder), in place of the nearest of its own; once. */
     var goTo: Long? = null
+    private var first: ((Long) -> Long?)? = null  // where it begins, from where the live radio is; once, goTo comes before it
+    /** Where the radio was when the app opened. */
+    val found get() = saved?.freq
     private var ritOff = false                     // the app wants the dial to say where it listens
     private var done = false                       // the running radio is set for it
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -60,7 +63,8 @@ internal object AppRadio {
 
     /** Goes to the nearest of f. near: Hz off one of them that's left as it is; also: more that are left, if it's on one.
      *  mode: which for a frequency: USB-D, but SSTV's is LSB-D below 10 MHz (their filters have the same numbers). */
-    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, ritOff: Boolean = false, own: String = "", f: () -> List<Long>) {
+    fun open(filter: Int = WIDE, near: Int = 3000, also: () -> List<Long> = { emptyList() }, mode: (Long) -> Int = { Modes.DIGU }, ritOff: Boolean = false, own: String = "", first: ((Long) -> Long?)? = null, f: () -> List<Long>) {
+        this.first = first
         // the ones typed (OwnFreqs): left alone too, and gone to where the app has none of its own
         fun mine() = if (own.isEmpty()) emptyList() else OwnFreqs.of(own).value
         freqs = { f().let { l -> l + mine().filter { o -> l.none { abs(it - o) < 1_500_000 } } } }; this.also = { also() + mine() }; this.mode = mode; this.filter = filter; this.near = near; this.ritOff = ritOff; done = false; setUp()
@@ -79,7 +83,7 @@ internal object AppRadio {
             savedOn = engineKey()
         }
         val f = Radio.freq.value
-        val sent = goTo; goTo = null
+        val sent = goTo ?: first?.invoke(f); goTo = null; first = null
         val to = sent ?: if (list.none { abs(f - it) < near } && also().none { abs(f - it) < 300 }) list.minByOrNull { abs(f - it) }?.takeIf { abs(f - it) < 1_500_000 } else null
         val m = mode(to ?: f)
         if (st.shown != m) Radio.setMode(m)
@@ -91,7 +95,7 @@ internal object AppRadio {
 
     /** Puts back what was found, on the engine it was found on, when its radio is live; else it waits for that
      *  (radioLive): a stopped radio's settings aren't all the phone's to write (code review 3). */
-    fun close() { goTo = null; freqs = null; done = false; restore() }
+    fun close() { goTo = null; first = null; freqs = null; done = false; restore() }
 
     private fun restore() {
         val s = saved ?: return

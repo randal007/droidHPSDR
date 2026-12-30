@@ -173,6 +173,7 @@ class RadioService : Service() {
             try {
                 if (Remote.selected.value) {
                     while (startRemote()) { Thread.sleep(2000); if (!Remote.selected.value || !wanted) break }
+                    if (!wanted) Remote.relinking.value = false      // Stop: the card says so no more, and the next Start is a new one
                     // Direct picked while it waited (code review): a Start pressed meanwhile found this thread still here
                     if (Remote.selected.value || !wanted) return@thread
                 }

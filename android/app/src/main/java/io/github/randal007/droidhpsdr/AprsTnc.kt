@@ -127,7 +127,9 @@ internal object AprsTnc {
         if (!ready) { say(trouble.ifEmpty { "Not ready yet" }); return }
         AppTx.ready(::say) { if (isOpen && ready) { may = true; cmd("may\t1") } }
     }
-    fun clear() { lines.removeAll { it.went != Went.WAITS }; changed() }
+    var clears by mutableStateOf(0)
+        private set
+    fun clear() { lines.removeAll { it.went != Went.WAITS }; clears++; changed() }
 
     private val clock = object : Runnable {
         override fun run() {

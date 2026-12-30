@@ -834,7 +834,7 @@ E-mail over the radio, without internet at your place. A gateway far away takes 
 - **Disconnect** says goodbye when it's your turn to send. **Abort** stops at once.
 - **The list of gateways** stays on the phone, with its date at the top of the page. **Update: internet** gets a new one at once. **Update: radio** needs no internet: it puts a question in your outbox, **Send / receive** takes it to a gateway, and
   another Send / receive a few minutes later brings the list, which goes in by itself. It's a long message, so use a strong gateway. If the app can't read what came, it says so and keeps the old list.
-- **Another station** (under Gateways) sends mail straight to somebody else, without Winlink. Mark such a message **Station to station only**.
+- **Another station** (under Gateways) sends mail straight to somebody else, without Winlink. It calls and listens on the frequency shown there: set the one you agreed on. Mark such a message **Station to station only**.
 - **Listen for calls** answers a station that calls you: your radio transmits by itself. It's off again when Winlink closes.
 - Winlink mail isn't secret: anybody can read it on the air. Many countries don't allow business mail on amateur radio.
 
