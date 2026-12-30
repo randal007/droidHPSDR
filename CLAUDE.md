@@ -538,7 +538,7 @@ every step, then report. Nothing may live only in this conversation.
   Native `apps/aprs/aprs_app.c`, through Winlink's modem and `wl_radio.c` started for packets. Host test `aprs`; the station: stationsim with `STATION_KISS`.
 - **Winlink:** Kotlin `WinlinkText.kt` (no Android in it), `Winlink.kt` (the mail lives on the phone), `WinlinkScreen.kt`, `WinlinkLink.kt`; `./gradlew winlinkTest`; the other station in the lab: `tools/winlink/lab_station.py`. Native `apps/winlink/` (`wl_radio.h` how it hears and keys, `wl_app.c` commands and lines, `bridge/` Rust to C), `third_party/verityrf`. Needs Rust.
   The mail is Pat, as a program of its own (`mail/main.go`, Go: what it's told and says is at its top; `wl_mail.c` runs it; `third_party/pat-vara`): `droidhpsdr-mail` beside the server, `libdroidmail.so` in the app. No open port; the mail lives on the phone.
-  Tests: `tools/winlink/build.sh test`, host tests `winlink`, `wlmail`. Never through live Winlink stations from a test.
+  Tests: `tools/winlink/build.sh test`, host tests `winlink`, `wlmail`, `wlnoise` (a simulated noisy 40 m). Never through live Winlink stations from a test.
 - **SSTV:** native `apps/sstv/` (commands and lines: `sstv_app.h`; `sstv_rx.c` the receiver, `sstv_tx.c` the sound sent, `sstv_work.c` the finished picture), Kotlin `SstvText.kt` (no Android in it),
   `Sstv.kt`, `SstvScreen.kt`. The only app that may send in LSB-D (`droid_app.lsb`). Tests: `tools/sstv/build.sh`, host test `sstv`, `./gradlew sstvTest`.
 - **JTTY:** native `apps/jtty/` (commands and lines: `jtty_app.h`; `jtty_hear.c` what the receiver lacked, put between `jtty_rx.c` and `jtty_demod.c` by renaming calls in all
