@@ -107,6 +107,12 @@ impl SpectralBusy {
         self.doubt = 0;
     }
 
+    /// droidHPSDR: another frequency: nothing of the one before counts, and BUSY from there ends with the next block.
+    pub fn retuned(&mut self) {
+        self.forget();
+        self.hold = self.hold.min(1);
+    }
+
     /// Whether one block is a hit, its bins taken relative to the noise's curve once it is
     /// known; a block that is not a hit goes into the shape.
     fn block_hit(&mut self, x: &[f64]) -> bool {

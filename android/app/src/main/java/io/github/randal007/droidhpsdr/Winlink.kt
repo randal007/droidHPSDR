@@ -495,13 +495,14 @@ internal object Winlink {
         }
         AppTx.ready(::say) {
             if (!isOpen || busy) return@ready
+            val moves = !there(s)
             if (!go(s)) return@ready
             called = s to p2p
             fresh(s.call, true, p2p)
             calling = true
             begun = false
             show = true
-            // the radio is there first: a dial that moves while it's on the air ends the link
+            // the radio is there first: a dial that moves while it's on the air ends the link; and the modem learns the noise there (1.3 s)
             main.postDelayed({
                 if (!isOpen || !calling || begun) return@postDelayed
                 if (!there(s)) { calling = false; ended = "The dial moved"; say("Not called: the dial moved"); return@postDelayed }
@@ -509,7 +510,7 @@ internal object Winlink {
                 cmd("width\t${s.width}")
                 allow(true)
                 tell("do" to "connect", "to" to s.call, "bw" to s.width, "p2p" to p2p)
-            }, 600)
+            }, if (moves) 1500 else 600)
         }
     }
     /** After trouble: another try, with what you do next. */

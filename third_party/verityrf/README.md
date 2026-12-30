@@ -18,8 +18,8 @@
   a block now and then standing out) blocks 6 dB over the noise aren't learnt at all, and one 6 dB under it starts afresh (test `not_busy_for_ever_after_a_strong_packet`). Its own tests pass. Not reported to its makers yet.
 - **Changed, packets can be taken back:** `take_back()`, `bcast_waits`, `bcast_drop` in `verityrf-host/src/engine.rs`, 2026-12-29: one that waited for a clear channel couldn't be dropped, and its thread stayed for ever when the engine was stopped meanwhile.
 - **Changed, the wait for an answer has an end:** `UNNAMED_CALL`, `UNNAMED` in `verityrf-host/src/hearing.rs`, 2026-12-29. Every sound over the onset level that it can't name made the
-  wait 0.2 s longer, without end: on a noisy band the caller sent one call and never another (Randal on 40 m; seen in his log on 2026-12-27 as pauses of 2 to 9 s). Now 0.6 s more after a
-  call, 8 s on a link. And `retuned()` in `input.rs`: on another frequency the noise is learnt afresh; 20 m's quiet noise was kept on 40 m, 20 dB louder. Host test `wlnoise`: before, one call in 26 s
+  wait 0.2 s longer, without end: on a noisy band the caller sent one call and never another (Randal on 40 m; seen in his log on 2026-12-27 as pauses of 2 to 9 s). Now, after a
+  call, only what began within the window is heard out; on a link 8 s more. And `retuned()` in `input.rs` and `busy.rs`: on another frequency the noise is learnt afresh; 20 m's quiet noise was kept on 40 m, 20 dB louder, for BUSY too. Host test `wlnoise`: before, one call in 26 s
   and no link in 6 of 6 runs; now 6 to 9 calls and a link in most. Not reported to its makers yet.
 - **Left out:** the programs (`verityrf`, `verityrf-gui`, `vara-observer`, `linkproof`). `Cargo.toml` here is ours.
 - **Licence:** GPL-3.0-or-later (`LICENSE`; each crate's `Cargo.toml`).

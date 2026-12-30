@@ -128,7 +128,7 @@ internal fun WinlinkLink(version: Int, now: Long, modifier: Modifier, back: () -
             Lamp("CONNECTED", Winlink.now.linked, Grn, 26)
             Spacer(Modifier.weight(1f))
             val lit = Winlink.talk.lit(Winlink.now.t)
-            for ((k, c) in KINDS) Lamp(k, k == lit && Winlink.now.linked, c, 26)
+            if (live) for ((k, c) in KINDS) Lamp(k, k == lit && Winlink.now.linked, c, 26)
             Text(if (n.secs >= 1) "%.0f B/s".format(Locale.US, (n.sent + n.got) / n.secs) else "– B/s", color = Txt, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 4.dp))
             Btn("Write", Acc, false, tap = write)
         }
@@ -148,7 +148,7 @@ private fun Top(n: WlNow, live: Boolean, now: Long, back: () -> Unit) {
         Text(if (said) note.first else listOf(if (Winlink.with.isEmpty()) "" else if (Winlink.weCalled) "you called" else "they called", "${n.width} Hz", when (n.packed) { "TEXT" -> "text packed"; "FILES" -> "files packed"; else -> "" }).filter { it.isNotEmpty() }.joinToString(" · "),
             color = if (said) Amb else Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Text(if (Winlink.ready) "Pat ✓" else "Pat ✕", color = if (Winlink.ready) Grn else Red, fontSize = 12.sp)
-        Tag(listOf(Adif.bandName(freq), "%.4f".format(Locale.US, freq / 1e6)).filter { it.isNotEmpty() }.joinToString(" · "), Acc)
+        Tag(listOf(Adif.bandName(freq), wlMhz(freq)).filter { it.isNotEmpty() }.joinToString(" · "), Acc)
         Text(WlText.clock(n.secs), color = Txt, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }

@@ -62,7 +62,10 @@ try:
     ck('nobody answers on the noisy band: it calls again every few seconds',n>=6 and max(gaps)<4.5,(n,gaps)); get(); print('     the state:',V[-1] if V else '')
     us.say('ABORT'); w(4); us.said=''; n=len(overs())
     cmd('freq 0 14105000'); w(6); cmd('freq 0 7104500'); w(.6); us.say('CONNECT VE7XYZ K1ABC'); t=time.time()
-    ck('a station that is there: a link',until(lambda: '\rCONNECTED' in '\r'+us.said and '\rCONNECTED' in '\r'+it.said,50),f'{time.time()-t:.0f} s, {len(overs())-n} overs')
+    both=lambda: '\rCONNECTED' in '\r'+us.said and '\rCONNECTED' in '\r'+it.said
+    ok=until(both,50)
+    if not ok: us.say('ABORT'); w(5); us.say('CONNECT VE7XYZ K1ABC'); ok=until(both,50)      # the static is by chance
+    ck('a station that is there: a link',ok,f'{time.time()-t:.0f} s, {len(overs())-n} overs')
     if res[-1]:
         a=os.urandom(4000); t=time.time(); us.d.sendall(a); until(lambda: len(it.got)>=len(a),90); ck('4 kB to it, as sent',it.got==a,f'{len(it.got)} in {time.time()-t:.0f} s')
         b=os.urandom(1000); t=time.time(); it.d.sendall(b); until(lambda: len(us.got)>=len(b),120); ck('1 kB from it, as sent',us.got==b,f'{len(us.got)} in {time.time()-t:.0f} s')

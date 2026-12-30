@@ -846,6 +846,8 @@ pub struct Input {
     total: AtomicU64,
     /// Times the device was lost (`set_alive(false)` while alive), since the start.
     lost: AtomicU64,
+    /// droidHPSDR: `retuned` calls.
+    retunes: AtomicU64,
 }
 
 /// A sample at least this large (before the gain) is at the sound card's full scale.
@@ -862,7 +864,7 @@ impl Input {
     fn with_core(core: InputCore) -> Self {
         Self { core: Mutex::new(core), cond: Condvar::new(),
                alive: AtomicBool::new(true), alive_m: Mutex::new(()), alive_cv: Condvar::new(), gain: AtomicU32::new(1f32.to_bits()), tap: OnceLock::new(),
-               clipped: AtomicU64::new(0), total: AtomicU64::new(0), lost: AtomicU64::new(0) }
+               clipped: AtomicU64::new(0), total: AtomicU64::new(0), lost: AtomicU64::new(0), retunes: AtomicU64::new(0) }
     }
     /// Set the gain applied to samples fed from now on, dB (clamped to -20..+20; 0: the
     /// samples are fed unchanged).
@@ -876,6 +878,11 @@ impl Input {
     /// droidHPSDR: the receiver went to another frequency: the noise there is learnt afresh.
     pub fn retuned(&self) {
         self.lock().reset_noise();
+        self.retunes.fetch_add(1, Ordering::Relaxed);
+    }
+    /// droidHPSDR: how often it did (the busy detector starts afresh too).
+    pub fn retunes(&self) -> u64 {
+        self.retunes.load(Ordering::Relaxed)
     }
     /// The gain applied to fed samples, dB.
     pub fn gain_db(&self) -> f64 {
