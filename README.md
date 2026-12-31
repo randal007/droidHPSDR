@@ -8,7 +8,7 @@ It is [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) with a screen made for f
 
 **[Download](https://github.com/randal007/droidHPSDR/releases)** · **[Getting started](docs/GUIDE.md)** · **[Manual](docs/MANUAL.md)** · **[What's new](CHANGELOG.md)** · **[Report a bug](https://github.com/randal007/droidHPSDR/issues)**
 
-> **This is the first alpha, 1.0-alpha1.** So far it has run on one radio and one phone. A good part of it has only been tried on a simulated radio so far, and it will have bugs. Start with a dummy load or low power, and stay near the radio the first times you transmit. [What isn't tested yet](#not-tested-on-the-air-yet) is listed below.
+> **This is an alpha, 1.0-alpha2.** I only have one radio and one phone to test it on. A good part of it has only been tried on a simulated radio so far, and it will have bugs. Start with a dummy load or low power, and stay near the radio the first times you transmit. [What isn't tested yet](#not-tested-on-the-air-yet) is listed below.
 
 ## What it does
 
@@ -24,11 +24,13 @@ It is [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) with a screen made for f
 - SSB with the phone's microphone, a Bluetooth headset, or the microphone jack of the HL2+
 - TUNE, speech processor, CFC, TX equalizer, VOX, noise gate, monitor, and a time limit
 - PureSignal, with AmpView
-- CW with a paddle on the HL2+, using its own keyer
+- CW with a paddle on the HL2+, using its own keyer, or with a MIDI keyer on the phone
 - Transmit is off until you switch it on
 
 **Apps, built in**
-- FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, Hell, JTTY, WSPR and SSTV, to send and receive
+- FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, Hell, JTTY, WSPR and SSTV, to send and receive. FT8 has a full auto
+- Winlink: e-mail over the radio, without a computer
+- APRS: the radio and the modem for the APRSdroid app
 - WeFax, NAVTEX, DSC and a CW reader, to receive
 - A log with a map (ADIF in and out, upload to QRZ.com), saved channels, and a recorder
 - A mode finder that puts names on the digital signals in the waterfall. A tap opens the right app
@@ -39,7 +41,7 @@ It is [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) with a screen made for f
 - The N2ADR filter board, the HL2 IO board, the open collector outputs, transverter bands
 
 **Remote**
-- A small server for a Linux PC beside the radio. The phone gets the controls, the waterfall and the sound, at home or away over Tailscale, and can transmit voice
+- A small server for a Linux PC beside the radio. The phone gets the controls, the waterfall and the sound, at home or away over Tailscale, and can transmit voice, the digital modes, and CW from a MIDI keyer
 
 | | |
 |---|---|
@@ -53,7 +55,7 @@ It is [deskHPSDR](https://git.bzsax.de/dl1bz/deskhpsdr) with a screen made for f
 ## What you need
 
 - **A Hermes Lite 2.** It is made for the HL2 with the HL2+ companion board (which needs the HL2+ gateware) and the N2ADR IO board. An HL2 without them should work with sound on the phone, but nobody has tried it yet
-- **An Android phone:** Android 12 or newer, 64-bit ARM. It is made for a big phone held sideways. The only phone it has really run on is a Samsung Galaxy S26 Ultra
+- **An Android phone:** Android 12 or newer, 64-bit ARM. It is made for a big phone held sideways. I use a Samsung Galaxy S26 Ultra; one tester has it running on a Samsung tablet
 - **A way to the radio:**
   - *Direct, by cable:* a USB-C Ethernet adapter between phone and radio. This is the best way, and the only one that allows PureSignal in Direct
   - *Direct, over WiFi:* the radio on your home network. You type its address in the app
@@ -63,7 +65,7 @@ Protocol 2 radios (ANAN and others) are not supported.
 
 ## Install
 
-1. Get `droidHPSDR-1.0-alpha1.apk` from the [releases page](https://github.com/randal007/droidHPSDR/releases), open it on the phone, and allow the install when Android asks.
+1. Get `droidHPSDR-1.0-alpha2.apk` from the [releases page](https://github.com/randal007/droidHPSDR/releases), open it on the phone, and allow the install when Android asks.
 2. If Android asks for *Local network* access at the first start (Android 17 and newer do), allow it. The app can't reach the radio without it. It also takes a while to prepare the DSP the first time.
 3. With the radio on a USB Ethernet adapter, give the phone's Ethernet the fixed address **169.254.1.1**, netmask **255.255.0.0**, once, in Android's settings. On Samsung, switch Ethernet off on that page first, or Save stays grey.
 
@@ -73,7 +75,7 @@ Every step, with pictures, is in [docs/GUIDE.md](docs/GUIDE.md). Everything else
 
 ### The Linux server
 
-Get `droidhpsdr-server-1.0-alpha1-linux-x86_64.tar.gz` from the same page, unpack it, and run `./install.sh` in it. It needs no root and runs as your own user. Then open "DroidHPSDR server" from the launcher: its settings page opens only on that PC. You pair the phone by scanning the code there (install the program `qrencode` to see the code).
+Get `droidhpsdr-server-1.0-alpha2-linux-x86_64.tar.gz` from the same page, unpack it, and run `./install.sh` in it. It needs no root and runs as your own user. Then open "DroidHPSDR server" from the launcher: its settings page opens only on that PC. You pair the phone by scanning the code there (install the program `qrencode` to see the code).
 
 - The phone reaches it on **port 50100, TCP and UDP**. Open that port in the PC's firewall for your home network and for Tailscale
 - **Don't forward that port from the internet.** The link checks a key but isn't encrypted. Use Tailscale when you are away: it encrypts everything
@@ -84,16 +86,17 @@ Get `droidhpsdr-server-1.0-alpha1-linux-x86_64.tar.gz` from the same page, unpac
 
 These are built, and most of them pass their tests on a simulated radio. They still need a real one:
 
-- Sending with the other apps (FT4, FT2, JS8, WSPR, SSTV and the rest). FT8 has made about half a dozen contacts
+- Sending with the other apps (FT4, FT2, JS8, Hell, WSPR, SSTV and the rest). FT8 has made contacts, in full auto too
+- Winlink: it has called real gateways, but no mail has gone through one yet. APRS: a few packets sent, nobody known to have heard them
 - Transmitting in RADE, and the mode finder on a live band
 - WeFax, NAVTEX, DSC and the CW reader in daily use
 - CAT and TCI with other programs
 - The TX speech processor, CFC, VOX, and most of the CW settings
 - The microphone jack of the HL2+
 - An HL2 without the HL2+, and Direct over WiFi
-- **MIDI controllers and transverters: no real one has ever been connected.** If you have one, please tell me how it goes
+- **Transverters: no real one has ever been connected.** A MIDI CW keyer: one tester has connected one, but its new timing has only run on a simulated radio. If you have either, please tell me how it goes
 
-What has been on the air: receive, SSB voice with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 (about half a dozen contacts), RADE receive, and remote voice over home WiFi and over Tailscale.
+What has been on the air: receive, SSB voice with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 contacts, RADE receive, and remote voice over home WiFi and over Tailscale.
 
 ## Known limits
 

@@ -6,7 +6,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The packet, all numbers little-endian: 'K', 1, flags (bit 0 PTT down, bit 1 key down), number (u32, counting up), the
+/* The packet, all numbers little-endian: 'K', 1, flags (bit 0 PTT down, bit 1 key down, the
+ * other six: PTT's presses, counted), number (u32, counting up), the
  * phone's clock now (u64, us), the newest event's number (u32), how many events follow (u8, 12 at most), each: how long
  * before "now" (u32, us), what (u8: bit 0 down, bit 1 PTT, else the key), newest first; then 16 bytes of
  * HMAC(session key, all before them). */

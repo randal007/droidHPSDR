@@ -5,7 +5,7 @@
 # Needs chromium (or CHROMIUM=...) and Python's "markdown" package.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-version=${1:-1.0-alpha1}
+version=${1:-1.0-alpha2}
 out=build-android/release
 chromium=${CHROMIUM:-$(command -v chromium || command -v google-chrome-stable || command -v google-chrome || true)}
 [ -n "$chromium" ] || { echo "chromium isn't installed" >&2; exit 1; }

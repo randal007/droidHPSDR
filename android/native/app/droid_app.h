@@ -349,7 +349,8 @@ int droid_midi_ptt(void);                      /* a controller has the radio tra
 void droid_midi_save(void);                    /* radio_core.c: the props file */
 void droid_midi_restore(void);
 int droid_midi_learning(void);                 /* the page is learning a control: nothing keys */
-void droid_midi_cw_ptt(int down);              /* cw_play.c: the keyer's PTT, to the loop thread */
+void droid_midi_cw_ptt(int down);              /* cw_play.c: the keyer's PTT, to the loop thread; 2: let go, but nothing to end */
+int droid_midi_cw_begins(void);                /* a press of it is still on its way there */
 int droid_midi_cw_on(void);                    /* the keyer's PTT has the radio */
 
 /* ---- a MIDI keyer's key presses at their own time (cw_play.c); times: CLOCK_MONOTONIC, us; any thread ---- */
@@ -357,7 +358,7 @@ enum { CWP_KEY, CWP_PTT };
 long long droid_cwp_now(void);
 void droid_cwp_event(long long due, int kind, int down);
 void droid_cwp_horizon(long long us);          /* what the key did is known up to here; 0: always (Direct) */
-void droid_cwp_drop(void);                     /* all of it, the key up */
+void droid_cwp_drop(int all);                  /* the key up, nothing waits; all 0: but an over just beginning stays */
 void droid_cwp_poll(void);                     /* loop thread, every round */
 int droid_cwp_idle(void);                      /* nothing waits, the key is up */
 /* the phone's own sidetone in Remote (cw_side.c, Android only) */

@@ -21,7 +21,7 @@ body:
     attributes:
       label: Setup
       description: "Version (☰ → About), phone, Android version, Direct (cable or WiFi) or Remote, and which boards the HL2 has."
-      placeholder: "1.0-alpha1, Galaxy S26 Ultra, Android 17, Direct by cable, HL2+ and N2ADR filter board"
+      placeholder: "1.0-alpha2, Galaxy S26 Ultra, Android 17, Direct by cable, HL2+ and N2ADR filter board"
     validations:
       required: true
   - type: textarea

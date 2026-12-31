@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.randal007.droidhpsdr"
         minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0-alpha1"
+        versionCode = 3
+        versionName = "1.0-alpha2"
         // the commit, for bug reports (Report.kt)
         val git = providers.exec { commandLine("git", "rev-parse", "--short=8", "HEAD"); isIgnoreExitValue = true }
             .standardOutput.asText.get().trim().ifEmpty { "?" }

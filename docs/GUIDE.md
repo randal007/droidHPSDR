@@ -1,6 +1,6 @@
 # droidHPSDR: getting started
 
-*For version 1.0-alpha1*
+*For version 1.0-alpha2*
 
 This guide takes you from the download to your first contact. Everything else is in the [manual](MANUAL.md).
 
@@ -33,7 +33,7 @@ Only one program can use the HL2 at a time. Close deskHPSDR, SparkSDR, Quisk and
 
 ## 2. Install the app
 
-1. On the phone, open the [releases page](https://github.com/randal007/droidHPSDR/releases) and download `droidHPSDR-1.0-alpha1.apk`.
+1. On the phone, open the [releases page](https://github.com/randal007/droidHPSDR/releases) and download `droidHPSDR-1.0-alpha2.apk`.
 2. Open the downloaded file. Android says your browser isn't allowed to install apps. Tap **Settings**, switch on **Allow from this source** (some phones call it "Install unknown apps"), and go back.
 3. Tap **Install**. If Google Play Protect asks about an unknown app, that is because the app isn't in the Play Store.
 4. Open the app. It always runs sideways (landscape).
@@ -153,7 +153,7 @@ A small program on a Linux PC talks to the radio. The phone talks to the PC.
 
 ### Install the server
 
-1. Download `droidhpsdr-server-1.0-alpha1-linux-x86_64.tar.gz` from the same [releases page](https://github.com/randal007/droidHPSDR/releases).
+1. Download `droidhpsdr-server-1.0-alpha2-linux-x86_64.tar.gz` from the same [releases page](https://github.com/randal007/droidHPSDR/releases).
 2. Unpack it, open a terminal in the folder, and run:
 
 ```

@@ -12,8 +12,9 @@
  *    a quarter of a second, never inside a letter; and gets shorter by a quarter of that pause at most, or words would
  *    run together.
  *  - A press that comes too late all the same moves itself and all after it, a release too: a pause gets longer, no dit gets lost.
+ *    Up to those 400 ms: what is older than that by the time it comes isn't sent any more, or the rest would stay late.
  *  - PTT is in every packet's flags as well: held up at the start of an over for longer than the 12 last presses, it still
- *    counts.
+ *    counts. The flags count the PTT's presses too: an over ended here doesn't start again, a new one does.
  *  - The key can't stay down: each packet says how far the key is known. A key down 40 ms past that goes up; no packet for
  *    0.5 s, and the radio goes back to receive. Section 6's second without any line is behind that.
  * The sidetone is made on the phone (cw_side.c), at once; upstream's own, which would get there late, isn't sent.
@@ -44,7 +45,7 @@ static uint32_t ev_last;      /* the last event taken */
 static int have_ev;
 static long long ev_at;       /* the phone's time of it */
 static int ptt;               /* the phone holds PTT */
-static int ended_here;        /* stop() ended an over: not again before the phone lets go of PTT */
+static int press = -1, ended_press = -1;   /* the phone's PTT, counted (flags): the newest, and the one stop() ended */
 static int tell;              /* an over is ended but not yet played out: then say how it went */
 static long long heard_at;
 static struct { long long delay, uneven; unsigned pressed, cut, missed, moved; } over;
@@ -101,8 +102,8 @@ void key_net_packet(const uint8_t *b, size_t n) {
   heard_at = now;
   if (!have_ev) { have_ev = 1; ev_last = newest - (uint32_t)k; }   /* the first packet: what it carries is new */
   int gap = (int32_t)(newest - (uint32_t)k - ev_last) > 0, flag = b[2] & 1;   /* gap: presses we'll never hear of */
-  if (!flag) ended_here = 0;
-  if (gap && flag && !ptt && !ended_here) {
+  press = b[2] >> 2;
+  if (gap && flag && !ptt && press != ended_press) {
     ptt_down();
     droid_cwp_event(now, CWP_PTT, 1);
   }
@@ -112,20 +113,26 @@ void key_net_packet(const uint8_t *b, size_t n) {
     ev_last = no;
     const uint8_t *e = b + KEY_HDR + i * KEY_EVENT;
     long long t = phone - u32(e);
-    if (have_base) seen(now, now - t);   /* a press whose packet got lost came with the next one: that counts too */
     int down = e[4] & 1, kind = e[4] & 2 ? CWP_PTT : CWP_KEY;
     int idle = droid_cwp_idle();
-    if (!have_base || (idle && t - ev_at >= PAUSE)) {
+    if (!have_base || t - ev_at >= PAUSE) {   /* what still waits is before that pause: the order holds */
       long long d, u, was = base - (t - ev_at) / 4, want = best(now, &d, &u);
-      if (have_base && want < was) { d += was - want; want = was; }
+      if (have_base && (ptt || !idle) && want < was) { d += was - want; want = was; }
       base = want;
       have_base = 1;
       if (!ptt || d > over.delay) { over.delay = d; over.uneven = u; }
     }
     ev_at = t;
-    long long soonest = now + (down && idle ? 5000 : 0);
-    if (kind == CWP_KEY && t + base < soonest) { base = soonest - t; over.moved++; }
-    if (kind == CWP_PTT) ended_here = 0;
+    long long d, u, most = best(now, &d, &u) - d + DELAY_MAX, soonest = now + (down && idle ? 5000 : 0);
+    if (t + most > now) seen(now, now - t);   /* a press whose packet got lost came with the next one: that counts too */
+    if (kind == CWP_KEY && t + base < soonest) {
+      if (t + most < soonest) {   /* too old; a release still lets go */
+        if (!down) droid_cwp_event(now, kind, 0);
+        continue;
+      }
+      base = soonest - t;
+      over.moved++;
+    }
     if (kind == CWP_PTT && down) ptt_down();
     if (kind == CWP_PTT && !down && ptt) { ptt = 0; tell = 1; }
     droid_cwp_event(t + base, kind, down);
@@ -141,8 +148,8 @@ void key_net_packet(const uint8_t *b, size_t n) {
 static void stop(const char *why) {
   if (!ptt) return;
   ptt = 0;
-  ended_here = 1;
-  droid_cwp_drop();
+  ended_press = press;
+  droid_cwp_drop(1);
   droid_midi_cw_ptt(0);
   ended(why);
   web_event("Back to receive: %s", why);
@@ -156,7 +163,8 @@ void key_net_tick(void) {
 void key_net_reset(const char *why) {
   stop(why);
   win_n = 0;
-  have_base = have_ev = ended_here = 0;
+  have_base = have_ev = 0;
+  press = ended_press = -1;
 }
 
 /* upstream's sidetone (transmitter.c, only while the computer keys) would come back to the phone late, over the phone's own */

@@ -95,7 +95,7 @@
 #include "tray.h"
 
 /* the release (server/package.sh names the download after it), and the commit from server/build.sh ("+": changed since) */
-#define SERVER_VERSION "1.0-alpha1"
+#define SERVER_VERSION "1.0-alpha2"
 #ifndef SERVER_COMMIT
 #define SERVER_COMMIT "unknown"
 #endif

@@ -25,14 +25,15 @@ private fun packets() {
     k.open(0); Thread.sleep(100); ck("a keyer there: packets before the first press", synchronized(out) { out.size } in 1..2)
     val t = System.nanoTime() - 7_000_000
     k.bytes(0, b(0xF8, 0x99, 18), 0, 3, t); k.bytes(0, b(0xFE, 100), 0, 2, t)
-    ck("a note in pieces, a clock tick in it: PTT", number() == 1 && last().get(2).toInt() == 1)
+    ck("a note in pieces, a clock tick in it: PTT, its first press", number() == 1 && last().get(2).toInt() == 5)
     ck("...with the time it came, not the time it's sent", last().getInt(20) in 7000..30000 && last().get(24).toInt() == 3, last().getInt(20))
     k.bytes(0, b(0x99, 17, 100, 17, 0), 0, 5, 0)
-    ck("the status byte left out; velocity 0 is the release; any channel", number() == 3 && last().get(2).toInt() == 1 && heard == listOf("on", "off"), heard)
+    ck("the status byte left out; velocity 0 is the release; any channel", number() == 3 && last().get(2).toInt() == 5 && heard == listOf("on", "off"), heard)
     k.bytes(0, b(0x90, 18, 100, 0x90, 20, 100, 0x90, 99, 9, 0xB1, 5, 0), 0, 12, 0); ck("another channel, another note, another control: nothing", number() == 3)
-    k.bytes(0, b(0xB0, 5, 0), 0, 3, 0); ck("an inverted control: 0 is down", number() == 4 && last().get(2).toInt() == 3)
-    k.pairs = true; k.bytes(0, b(0xB1, 40, 9), 0, 3, 0); ck("\"Ignore controller pairs\": 32-63 don't key", number() == 4); k.pairs = false
-    k.gone(0); ck("it's pulled out: key and PTT up", number() == 6 && last().get(2).toInt() == 0 && heard.last { it != "close" } == "off", number())
+    k.bytes(0, b(0xB0, 5, 0), 0, 3, 0); ck("an inverted control: 0 is down", number() == 4 && last().get(2).toInt() == 7)
+    k.pairs = true; ck("\"Ignore controller pairs\" switched on: what is down is let go", number() == 6 && last().get(2).toInt() == 4 && heard.last() == "off")
+    k.bytes(0, b(0xB1, 40, 9), 0, 3, 0); ck("...and 32-63 don't key", number() == 6); k.pairs = false; k.bytes(0, b(0x99, 18, 9, 17, 9), 0, 5, 0)
+    k.gone(0); ck("it's pulled out: key and PTT up", number() == 10 && last().get(2).toInt() == 8 && heard.last { it != "close" } == "off", number())
     k.open(0); repeat(20) { k.bytes(0, b(0x90, 17, 100, 0x80, 17, 0), 0, 6, 0) }
     ck("the last 12 in every packet", last().get(19).toInt() == 12 && synchronized(out) { out.last().size } == 20 + 60)
     k.learn(true); val c = number(); k.bytes(0, b(0x90, 17, 100), 0, 3, 0); ck("nothing while a control is learnt", number() == c); k.learn(false)

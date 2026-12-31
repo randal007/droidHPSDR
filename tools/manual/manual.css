@@ -1,6 +1,6 @@
 /* The printed look of docs/GUIDE.md and docs/MANUAL.md (make-pdf.sh). */
 @page { size: A4; margin: 15mm 17mm 16mm;
-  @bottom-left { content: "droidHPSDR 1.0-alpha1"; font: 8.5pt Roboto, "DejaVu Sans", sans-serif; color: #7a8494; }
+  @bottom-left { content: "droidHPSDR 1.0-alpha2"; font: 8.5pt Roboto, "DejaVu Sans", sans-serif; color: #7a8494; }
   @bottom-right { content: counter(page); font: 8.5pt Roboto, "DejaVu Sans", sans-serif; color: #7a8494; } }
 @page :first { @bottom-left { content: "" } @bottom-right { content: "" } }
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

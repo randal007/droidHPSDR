@@ -75,7 +75,7 @@ class Phone:
     CLOCK = 5_000_000_000
     def __init__(self, L):
         self.L, self.delay, self.out, self.cv = L, lambda: 0.002, [], threading.Condition()
-        self.ev, self.n, self.ptt, self.key, self.keyer, self.k = [], 0, 0, 0, False, 0
+        self.ev, self.n, self.ptt, self.key, self.keyer, self.k, self.overs = [], 0, 0, 0, False, 0, 0
         for f in (self.net, self.beat): threading.Thread(target=f, daemon=True).start()
     def post(self, what):
         d = self.delay()
@@ -92,7 +92,7 @@ class Phone:
             else: self.L.call('midiBytes', 0, what[0], wait=0)
     def packet(self):
         t = int(now() * 1e6) + self.CLOCK
-        self.post(self.L.key_packet(self.ptt, self.key, t, self.n, self.ev[:12]))
+        self.post(self.L.key_packet(self.ptt, self.key, t, self.n, self.ev[:12], overs=self.overs))
     def beat(self):
         n = 0
         while True:   # a press ends the idle wait at once, as CwKey.kt's notify does
@@ -101,7 +101,7 @@ class Phone:
             if not busy and n % 10: continue
             if self.keyer and not OLD: self.packet()
     def note(self, ptt, down):
-        if ptt: self.ptt = down
+        if ptt: self.overs += down and not self.ptt; self.ptt = down
         else: self.key = down
         self.ev.insert(0, (int(now() * 1e6) + self.CLOCK, ptt, down)); del self.ev[12:]; self.n += 1
         if OLD: self.post(('%02x%02x40' % (0x90 if down else 0x80, 18 if ptt else 17),))
@@ -171,7 +171,16 @@ try:
     # the delay gets shorter again: the words stay apart
     P.delay = spread(0.002, 0.004); time.sleep(11); stop[:] = [now(), now() + 0.45]; P.delay = lambda: max(0.002, stop[1] - now()); time.sleep(1.2); since = now(); P.send('E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E', 25); heard('cw key: back to receive', 4); time.sleep(.3); got = sent(since)[0]
     gaps = [(b[0] - a[0]) * 1000 - a[1] for a, b in zip(got, got[1:])]
-    ck('the delay gets shorter while it keys: words stay apart (a word space is 336 ms, a letter space 144)', len(got) == 36 and min(gaps) > 245 and min(gaps) < 330, f'{len(got)}; {min(gaps):.0f}-{max(gaps):.0f} ms')
+    ck('the delay gets shorter while it keys: words stay apart (a word space is 336 ms, a letter space 144)', len(got) == 36 and 245 < min(gaps) < 330, f'{len(got)}; {min(gaps, default=0):.0f}-{max(gaps, default=0):.0f} ms')
+
+    # nothing for 0.45 s in the middle of an over (from 0.5 s on it's ended): what comes after is 0.4 s late at most, and 10 s later no more
+    P.delay = lambda: 0.002; time.sleep(11); t1 = now() + 1; P.delay = lambda: None if t1 <= now() < t1 + 0.45 else 0.002
+    P.send('TEST TEST TEST TEST TEST TEST', 25); t2 = now(); heard('cw key: back to receive', 4); time.sleep(.3); dn = sent(t2 - 1)[2]; time.sleep(11); since = now(); P.send('TEST', 25); heard('cw key: back to receive', 4); time.sleep(.3); got = sent(since)[0]
+    ck('0.45 s of nothing inside an over: the end of it at most 0.45 s late, an over 10 s later on time', dn and dn - t2 < 0.45 and len(got) == 6 and got[0][0] - since < 0.2, f'{1000 * (dn - t2 if dn else 0):.0f} ms, {len(got)} key-downs, the first {1000 * (got[0][0] - since if got else 0):.0f} ms after PTT')
+    # the over ended for a dead link, let go and a new one begun meanwhile, longer than the last 12 presses: that one goes out
+    t1 = now() + 0.7; P.delay = lambda: None if t1 <= now() < t1 + 3.5 else 0.002; P.send('TEST TEST', 25); time.sleep(.3); l = heard('no word from the CW key', 2); since = now()
+    P.send('TEST TEST TEST TEST TEST', 30); time.sleep(.6); got = sent(since)[0]
+    ck('a new over begun while the link was dead: the rest of it is sent', l and len(got) >= 6, (l is not None, len(got)))
 
     # the link dies with the key down
     P.delay = lambda: 0.002; time.sleep(11)

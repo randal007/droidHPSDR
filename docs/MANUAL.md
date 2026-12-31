@@ -1,6 +1,6 @@
 # droidHPSDR manual
 
-*For version 1.0-alpha1*
+*For version 1.0-alpha2*
 
 New here? Start with the short [getting started guide](GUIDE.md). It takes you from the download to your first contact. This manual explains everything else, page by page.
 
@@ -508,7 +508,7 @@ Some keyers send MIDI over USB: one note for PTT, another for the key. Plug it i
 
 In Remote, the phone sends each press with the time you made it. The server plays them a moment later (0.06 seconds at home, up to 0.4 on a poor connection), so your dits and dahs keep their length. The sidetone comes from the phone at once. Use the phone's speaker or headphones with a cable; Bluetooth headphones are too slow.
 
-If the connection drops while the key is down, the key goes up after about 0.15 seconds, and the radio goes back to receive after about half a second.
+If the connection drops while the key is down, the key goes up after about 0.15 seconds, and the radio goes back to receive after about half a second. When the connection is back, let go of PTT and press it again.
 
 This has been tested only with a simulated radio and keyer. Please tell us how it goes.
 
@@ -640,7 +640,7 @@ A CW keyer: see [CW](#15-cw).
 
 What can transmit is marked red, and works only with **MIDI may transmit** switched on.
 
-CAT and TCI have been tested only with a simulated radio. No real MIDI controller has been connected yet. Please tell us how it goes.
+CAT and TCI have been tested only with a simulated radio. One tester has connected a real MIDI keyer. Please tell us how it goes with yours.
 
 ## 21. Apps for talking
 
@@ -677,7 +677,7 @@ Tap **Change** beside **My station** and fill in your **callsign** and **grid**.
 - **List, Map, Split:** where there is a map, one finger moves it, two fingers zoom it, and two fingers up or down tilt it. **Auto** follows the activity, and **World** shows all of it. **Layers** has more to see.
 - **The phone's clock must be right** for FT8, FT4, FT2, JS8 and WSPR. Leave Android's automatic time on.
 
-> **Only FT8 has transmitted on the air so far**, with about half a dozen contacts. The others work on a simulated radio. Please start with low power, and check your signal.
+> **FT8 has made contacts on the air. Winlink and APRS have transmitted, but no mail and no answer has come back yet.** The others work on a simulated radio. Please start with low power, and check your signal.
 
 ### FT8, FT4 and FT2
 
@@ -1108,7 +1108,7 @@ You can also write on [github.com/randal007/droidHPSDR/issues](https://github.co
 
 ## 26. Not tested yet, and known limits
 
-**Has been on the air:** receive, SSB with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 (about half a dozen contacts), RADE receive, and remote voice over home WiFi and Tailscale.
+**Has been on the air:** receive, SSB with the phone's and a Bluetooth microphone, TUNE, PureSignal, FT8 contacts, RADE receive, and remote voice over home WiFi and Tailscale.
 
 **Has not been on the air yet:**
 
@@ -1120,7 +1120,7 @@ You can also write on [github.com/randal007/droidHPSDR/issues](https://github.co
 - Setting the OC outputs by hand
 - The mode finder and the listening apps in daily use
 - An HL2 without the HL2+, and Direct over WiFi
-- **Transverters and MIDI controllers: no real one has ever been connected**
+- **Transverters: no real one has ever been connected.** A MIDI CW keyer: one tester has connected one, but its new timing has only run on a simulated radio
 
 **Known limits:**
 

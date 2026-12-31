@@ -25,6 +25,6 @@ if missing:
 
 body = re.sub(r'(<img [^>]*src=")', rf'\g<1>{src.parent.as_uri()}/', body)
 title = re.search(r"<h1[^>]*>(.*?)</h1>", body).group(1)
-css = (here / "manual.css").read_text(encoding="utf-8").replace("1.0-alpha1", version)
+css = (here / "manual.css").read_text(encoding="utf-8").replace("1.0-alpha2", version)
 print(f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{title}</title>'
       f'<style>{css}</style></head><body class="{kind}">{body}</body></html>')

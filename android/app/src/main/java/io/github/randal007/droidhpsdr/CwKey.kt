@@ -53,13 +53,15 @@ internal class CwKey(
     private class Ev(val us: Long, val ptt: Boolean, val down: Boolean)
     private class Map(val event: Int, val channel: Int, val note: Int, val what: String, val invert: Boolean, val toggle: Boolean)
 
-    /** "Ignore controller pairs": controllers 32-63 don't count (midi_app.c). */
-    @Volatile var pairs = false
     private val lock = Object()
+    /** "Ignore controller pairs": controllers 32-63 don't count (midi_app.c). */
+    var pairs = false
+        set(on) = synchronized(lock) { if (on && !field) letGo(); field = on }   // a release may be among what doesn't count now
     private val open = HashMap<Int, Parser>()
     private val events = ArrayDeque<Ev>()   // the last 12, newest first
     private var count = 0L                  // the newest one's number
     private var ptt = false; private var key = false
+    private var overs = 0                   // PTT's presses, counted
     private var again = false               // one packet more, soon after a press
     private var learning = false
     private var ended = false
@@ -115,6 +117,7 @@ internal class CwKey(
     }
 
     private fun event(us: Long, isPtt: Boolean, down: Boolean) {
+        if (isPtt && down && !ptt) overs++
         if (isPtt) ptt = down else { key = down; sound(down) }
         events.addFirst(Ev(us, isPtt, down))
         if (events.size > EVENTS) events.removeLast()
@@ -134,7 +137,7 @@ internal class CwKey(
     private fun packet(): ByteArray {
         val now = nowUs()
         val b = ByteBuffer.allocate(HEADER + 5 * events.size).order(ByteOrder.LITTLE_ENDIAN)
-        b.put('K'.code.toByte()).put(1).put(((if (ptt) 1 else 0) or (if (key) 2 else 0)).toByte()).putInt(0)
+        b.put('K'.code.toByte()).put(1).put(((if (ptt) 1 else 0) or (if (key) 2 else 0) or (overs shl 2)).toByte()).putInt(0)
         b.putLong(now).putInt(count.toInt()).put(events.size.toByte())
         for (e in events) b.putInt((now - e.us).coerceIn(0, 0xffffffffL).toInt()).put(((if (e.down) 1 else 0) or (if (e.ptt) 2 else 0)).toByte())
         return b.array()

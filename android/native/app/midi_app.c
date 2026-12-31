@@ -69,11 +69,13 @@ static int r_head, r_len;
 static int r_lost;              /* what didn't fit: 1 a message (perhaps a release: what the controllers hold on the air ends), 2 << (EV_* - EV_GONE) */
 static pthread_mutex_t r_lock = PTHREAD_MUTEX_INITIALIZER;
 
-static void put(int event, int chan, int note, int val) {
+static int put(int event, int chan, int note, int val) {
   pthread_mutex_lock(&r_lock);
+  int fits = r_len < RING;
   if (r_len < RING) ring[(r_head + r_len++) % RING] = (midi_event){ (unsigned char)event, (unsigned char)chan, (unsigned char)note, (short)val };
   else r_lost |= event >= EV_GONE ? 2 << (event - EV_GONE) : 1;
   pthread_mutex_unlock(&r_lock);
+  return fits;
 }
 
 /* One parser per controller: messages may come in pieces, several at once, or with the status byte left out.
@@ -351,7 +353,12 @@ static void hold(int bit) {
 }
 
 int droid_midi_cw_on(void) { return (atomic_load(&held) & H_CW) != 0; }
-void droid_midi_cw_ptt(int down) { put(EV_CW_PTT, 0, 0, down); }
+static atomic_int cw_begins;    /* PTT presses of the keyer in the ring: what ends now is older than they are */
+void droid_midi_cw_ptt(int down) {
+  if (down == 1) atomic_fetch_add(&cw_begins, 1);
+  if (!put(EV_CW_PTT, 0, 0, down) && down == 1) atomic_fetch_sub(&cw_begins, 1);
+}
+int droid_midi_cw_begins(void) { return atomic_load(&cw_begins) > 0; }
 
 static int had(int bit) { return atomic_fetch_and(&held, ~bit) & bit; }
 
@@ -389,7 +396,7 @@ static void cw_up(void) {
 /* what the controllers hold is theirs no more (it ended, or the operator took it over on the screen) */
 static void forget(void) {
   if (atomic_exchange(&held, 0) & H_CW) {
-    droid_cwp_drop();
+    droid_cwp_drop(0);
     cw_up();
   }
 }
@@ -426,7 +433,7 @@ static int has_action(int action) {
 
 /* everything the controllers started on the air ends */
 static void all_off(const char *why, int vox_too) {
-  droid_cwp_drop();             /* a refused PTT's key too: its release may never come */
+  droid_cwp_drop(0);            /* a refused PTT's key too: its release may never come */
   if (atomic_load(&held)) {
     droid_log("MIDI: %s: back to receive", why);
     droid_tx_off_now();
@@ -581,7 +588,10 @@ void droid_midi_poll(void) {
     } else if (e.event == EV_CHANGED) {
       all_off("its buttons changed", 0);
       if (!has_action(MUTE_AUDIO)) unmute();
-    } else if (e.event == EV_CW_PTT) cw_ptt(e.val);
+    } else if (e.event == EV_CW_PTT) {
+      if (e.val == 1) atomic_fetch_sub(&cw_begins, 1);
+      cw_ptt(e.val);
+    }
     else if (atomic_load(&learning)) learn(&e);
     else {
       pthread_mutex_lock(&table_lock);
@@ -610,7 +620,7 @@ int droid_midi_refused(void) { return atomic_load(&refused); }
 
 /* radio_core.c's start and stop, with no loop thread: nothing from before counts */
 void droid_midi_reset(void) {
-  droid_cwp_drop();
+  droid_cwp_drop(1);
   forget();
   vox_armed = 0;                /* VOX is off at every start */
   let_go();

@@ -140,10 +140,15 @@ void droid_cwp_horizon(long long us) {
   pthread_mutex_unlock(&lock);
 }
 
-void droid_cwp_drop(void) {   /* the key goes up with the next sample: busy stays until then */
+void droid_cwp_drop(int all) {   /* the key goes up with the next sample: busy stays until then */
   pthread_mutex_lock(&lock);
-  q_n = 0;
-  held = want = 0;
+  want = 0;
+  if (all || !droid_midi_cw_begins()) {   /* else a new over's PTT is on its way to the loop thread: what waits is that one's */
+    int let_go = 0;
+    for (int i = 0; i < q_n; i++) let_go |= q[i].kind == CWP_PTT;
+    if (let_go) droid_midi_cw_ptt(2);     /* its release did come */
+    q_n = held = 0;
+  }
   pthread_mutex_unlock(&lock);
 }
 
