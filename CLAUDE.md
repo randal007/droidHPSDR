@@ -484,7 +484,7 @@ The tray icon (8e): `server/tray.c`, sd-bus from libsystemd (the server's one ex
 never saved over the phone's Direct ones: `Tx.enabled`, the SDR Device sheet via `Hl2.pollRemote`, the IARU region);
 what can't work in Remote is greyed with an amber line under it saying why (picture I1: `inRemote()` and
 `NotInRemote()` in Dsp.kt; `Seg(off = ...)` greys single choices). The server keeps the SDR Device sheet's changes in
-server.conf (`server_hl2_keep`, a second after the last change). Not coupled yet: CAT, TCI, MIDI's switches, the
+server.conf (`server_hl2_keep`, a second after the last change). Not coupled yet: CAT, TCI, the
 tuning delay (ROADMAP "Now").
 **The phone's two engines (remote section 2a):** the screens call `engine.x()`
 (Engine.kt), never `Native.x()`, for anything that talks to the radio:

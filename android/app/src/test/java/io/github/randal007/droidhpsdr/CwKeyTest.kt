@@ -18,7 +18,7 @@ private fun packets() {
     val out = ArrayList<ByteArray>()
     val heard = ArrayList<String>()
     val tone = object : CwKey.Tone { override fun ready() {}; override fun key(down: Boolean) { heard += if (down) "on" else "off" }; override fun close() { heard += "close" } }
-    val k = CwKey({ "1|9|18|1|125|0|0${W}PTT (CW Keyer)\n1|-1|17|1|124|0|0${W}CW Key (Keyer)\n2|0|5|1|124|1|0${W}CW Key (Keyer)\n1|0|20|1|1|0|0${W}Lock" }, { true }, { tone }) { synchronized(out) { out += it } }
+    val k = CwKey({ "1|9|18|1|125|0|0${W}PTT (CW Keyer)\n1|-1|17|1|124|0|0${W}CW Key (Keyer)\n2|0|5|1|124|1|0${W}CW Key (Keyer)\n2|1|40|1|124|0|0${W}CW Key (Keyer)\n1|0|20|1|1|0|0${W}Lock" }, { true }, { tone }) { synchronized(out) { out += it } }
     fun last() = ByteBuffer.wrap(synchronized(out) { out.last() }).order(ByteOrder.LITTLE_ENDIAN)
     fun number() = last().getInt(15)
     k.bytes(0, b(0x99, 18, 100), 0, 3, 0); ck("a controller not there: nothing", synchronized(out) { out.isEmpty() })
@@ -31,6 +31,7 @@ private fun packets() {
     ck("the status byte left out; velocity 0 is the release; any channel", number() == 3 && last().get(2).toInt() == 1 && heard == listOf("on", "off"), heard)
     k.bytes(0, b(0x90, 18, 100, 0x90, 20, 100, 0x90, 99, 9, 0xB1, 5, 0), 0, 12, 0); ck("another channel, another note, another control: nothing", number() == 3)
     k.bytes(0, b(0xB0, 5, 0), 0, 3, 0); ck("an inverted control: 0 is down", number() == 4 && last().get(2).toInt() == 3)
+    k.pairs = true; k.bytes(0, b(0xB1, 40, 9), 0, 3, 0); ck("\"Ignore controller pairs\": 32-63 don't key", number() == 4); k.pairs = false
     k.gone(0); ck("it's pulled out: key and PTT up", number() == 6 && last().get(2).toInt() == 0 && heard.last { it != "close" } == "off", number())
     k.open(0); repeat(20) { k.bytes(0, b(0x90, 17, 100, 0x80, 17, 0), 0, 6, 0) }
     ck("the last 12 in every packet", last().get(19).toInt() == 12 && synchronized(out) { out.last().size } == 20 + 60)

@@ -735,7 +735,7 @@ class RemoteEngine private constructor(
     override fun ocSet(field: Int, band: Int, value: Int) { send("ocSet", field, band, value) }
     override fun ocGet(): String = lists["oc/-"] ?: ""
 
-    override fun midiSet(field: Int, value: Double) { send("midiSet", field, value) }
+    override fun midiSet(field: Int, value: Double) { if (field == 1) cwKey.pairs = value != 0.0; send("midiSet", field, value) }   // MIDIF_PAIRS
     override fun midiOpen(slot: Int) { send("midiOpen", slot); cwKey.open(slot) }
     override fun midiGone(slot: Int) { cwKey.gone(slot); send("midiGone", slot) }
 

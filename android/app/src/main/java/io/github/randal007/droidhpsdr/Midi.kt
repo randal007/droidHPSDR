@@ -523,7 +523,7 @@ internal fun MidiSheet() {
                         sure = !sure
                     })
             }
-            if (running && inRemote()) Text("In Remote these are the server's own: set them up here once more.", color = Dim, fontSize = 10.5.sp)
+            if (running && inRemote()) Text("In Remote, the server has its own list", color = Dim, fontSize = 10.5.sp)
             if (!running) Text("Start the radio first: the controls are kept with its settings.", color = Amb, fontSize = 12.sp)
             else {
                 val tx = remember { actions.filter { it.tx }.map { it.id }.toSet() }

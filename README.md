@@ -100,7 +100,7 @@ What has been on the air: receive, SSB voice with the phone's and a Bluetooth mi
 - One receiver. RX2 comes later
 - Landscape only
 - PureSignal needs the radio on a cable: to the phone, or to the PC in Remote. WiFi is too uneven for it
-- In Remote these don't work yet: the CW keyer, VOX, CAT and TCI. What can't work there is greyed, with the reason
+- In Remote these don't work yet: a paddle at the phone (a MIDI keyer does), VOX, CAT and TCI. What can't work there is greyed, with the reason
 - No voice keyer yet, and transmitting in AM and FM isn't finished (no CTCSS, for example)
 - Scanning the pairing code uses Google Play services. On a phone without them, type the key
 - Other apps on the phone can't share the sound: Android has no virtual audio cable

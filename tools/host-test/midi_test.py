@@ -142,6 +142,9 @@ try:
             k+=1
     far=[abs(x-y) for x,y in zip(got,keyed)]
     ck('the dits of a keyer on the phone: as long as they were keyed (1 ms)',len(got)==len(keyed) and max(far)<=1,f'{len(got)} of {len(keyed)}, off by {max(far,default=0):.1f} ms at most: '+' '.join(f'{x-y:+.1f}' for x,y in zip(got,keyed)))
+    # a PTT refused with the key down, the cable pulled: that key isn't down in the next over (review of 10b52005)
+    cmd('tx 0 0'); w(.2); on(27); on(28); w(.2); cmd('mg 0 0'); w(.2); cmd('mo 0 0'); cmd('tx 0 1'); w(.2); on(27); w(.4); g=get()
+    ck('a key pressed while refused, then unplugged: the next over starts with the key up',g['onair']+g['cwdown']=='10',g['onair']+g['cwdown']); off(27); w(.4)
     cmd('tx %d %s'%(DRIVE,d0)); cmd('mode 1 0'); w(.3)
     # --- what the code review of d82f0fc found
     on(34); w(.8); a=int(get()['rit']); off(34); w(.5); b=int(get()['rit']); w(.6); c=int(get()['rit']); ck('RIT+ repeats while held, then stops',0<a<=b==c,f'{a} {b} {c}')

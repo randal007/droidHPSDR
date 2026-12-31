@@ -94,9 +94,11 @@ class Phone:
         t = int(now() * 1e6) + self.CLOCK
         self.post(self.L.key_packet(self.ptt, self.key, t, self.n, self.ev[:12]))
     def beat(self):
-        while True:
+        n = 0
+        while True:   # a press ends the idle wait at once, as CwKey.kt's notify does
+            time.sleep(0.02); n += 1
             busy = self.ptt or self.key or (self.ev and now() * 1e6 + self.CLOCK - self.ev[0][0] < 1e6)
-            time.sleep(0.02 if busy else 0.2)
+            if not busy and n % 10: continue
             if self.keyer and not OLD: self.packet()
     def note(self, ptt, down):
         if ptt: self.ptt = down
@@ -152,6 +154,24 @@ try:
     P.send('CQ TEST', 20); l = heard('cw key: back to receive', 4); time.sleep(0.3); got = sent(since)[0]
     ck('0.25 s of nothing in a space: all of it still sent, no key-down longer', len(got) == len(el) and all(abs(g[1] - (b - a) * 1000) < 2 for g, (a, b) in zip(got, el)),
        (len(got), len(el), [round(g[1] - (b - a) * 1000, 1) for g, (a, b) in zip(got, el)], l and l.split('; ')[1:]))
+
+    # a hold-up that begins inside a dah: that one may come out wrong (40 ms longer at most), all the others are right
+    P.delay = lambda: 0.002; time.sleep(11); since = now(); d0 = el[4]
+    stop[:] = [since + 0.05 + d0[0] + 0.04, since + 0.05 + d0[0] + 0.29]
+    P.delay = lambda: max(0.002, stop[1] - now()) if stop[0] <= now() < stop[1] else 0.002
+    P.send('CQ TEST', 20); l = heard('cw key: back to receive', 4); time.sleep(0.3); got = sent(since)[0]
+    off = [g[1] - (b - a) * 1000 for g, (a, b) in zip(got, el)]
+    ck('0.25 s of nothing from inside a dah on: only that dah may be wrong, 40 ms longer at most', len(got) == len(el) and off[4] < 42 and all(abs(o) < 2 for i, o in enumerate(off) if i != 4),
+       (len(got), len(el), [round(o, 1) for o in off], l and l.split('; ')[1:]))
+    # nothing gets through from the start of an over on, for longer than the last 12 presses: the rest still goes out
+    P.delay = lambda: 0.002; time.sleep(1); since = now(); z = morse('TEST TEST TEST TEST', 30); t1 = since + 1.4
+    P.delay = lambda: None if now() < t1 else 0.002
+    P.send('TEST TEST TEST TEST', 30); l = heard('cw key: back to receive', 4); time.sleep(0.3); got = sent(since)[0]; want = [(b - a) * 1000 for a, b in z][-len(got):] if got else []
+    ck('the first 1.4 s of an over lost: what comes after is sent', len(got) >= 10 and all(abs(g[1] - x) < 2 for g, x in list(zip(got, want))[1:]), (len(got), len(z), l and l.split('; ')[1:]))
+    # the delay gets shorter again: the words stay apart
+    P.delay = spread(0.002, 0.004); time.sleep(11); stop[:] = [now(), now() + 0.45]; P.delay = lambda: max(0.002, stop[1] - now()); time.sleep(1.2); since = now(); P.send('E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E E', 25); heard('cw key: back to receive', 4); time.sleep(.3); got = sent(since)[0]
+    gaps = [(b[0] - a[0]) * 1000 - a[1] for a, b in zip(got, got[1:])]
+    ck('the delay gets shorter while it keys: words stay apart (a word space is 336 ms, a letter space 144)', len(got) == 36 and min(gaps) > 245 and min(gaps) < 330, f'{len(got)}; {min(gaps):.0f}-{max(gaps):.0f} ms')
 
     # the link dies with the key down
     P.delay = lambda: 0.002; time.sleep(11)

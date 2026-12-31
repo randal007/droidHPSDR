@@ -53,6 +53,8 @@ internal class CwKey(
     private class Ev(val us: Long, val ptt: Boolean, val down: Boolean)
     private class Map(val event: Int, val channel: Int, val note: Int, val what: String, val invert: Boolean, val toggle: Boolean)
 
+    /** "Ignore controller pairs": controllers 32-63 don't count (midi_app.c). */
+    @Volatile var pairs = false
     private val lock = Object()
     private val open = HashMap<Int, Parser>()
     private val events = ArrayDeque<Ev>()   // the last 12, newest first
@@ -104,7 +106,7 @@ internal class CwKey(
         val now = nowUs()
         val at = if (nanos <= 0 || nanos / 1000 > now || nanos / 1000 < now - 1_000_000) now else nanos / 1000
         for (i in offset until offset + count) p.take(msg[i].toInt() and 0xff) { ev, ch, note, v ->
-            if (learning || (ev == 1 && ch == 15 && note == 0)) return@take
+            if (learning || (ev == 1 && ch == 15 && note == 0) || (ev == 2 && pairs && note in 32..63)) return@take
             // the first match counts, as in deskHPSDR's NewMidiEvent()
             val m = table().firstOrNull { it.event == ev && it.note == note && (it.channel == ch || it.channel == -1) } ?: return@take
             if (m.toggle || (m.what != PTT && m.what != KEY)) return@take

@@ -62,7 +62,7 @@ typedef struct { unsigned char event, chan, note; short val; } midi_event;
 enum { EV_GONE = 100,           /* a controller went away */
        EV_NO_TX,                /* "MIDI may transmit" off */
        EV_CHANGED,              /* what the buttons mean changed: a release may not come, or mean something else */
-       EV_CW_PTT = 90 };        /* cw_play.c: the keyer's PTT, val 1 down */
+       EV_CW_PTT = 90 };        /* cw_play.c: the keyer's PTT, val 1 down, 2 released and pressed again */
 #define RING 512
 static midi_event ring[RING];
 static int r_head, r_len;
@@ -426,6 +426,7 @@ static int has_action(int action) {
 
 /* everything the controllers started on the air ends */
 static void all_off(const char *why, int vox_too) {
+  droid_cwp_drop();             /* a refused PTT's key too: its release may never come */
   if (atomic_load(&held)) {
     droid_log("MIDI: %s: back to receive", why);
     droid_tx_off_now();
@@ -439,6 +440,7 @@ static void all_off(const char *why, int vox_too) {
 
 /* the keyer's PTT (cw_play.c): actions.c CW_KEYER_PTT; its key: droid_midi_cw_on() */
 static void cw_ptt(int press) {
+  if (press == 2) { wait_release &= ~H_CW; return; }   /* let go and pressed again at once: no gap on the air */
   if (active_receiver == NULL || atomic_load(&droid_playback_on) || !can_transmit || transmitter == NULL) return;
   if (press && may_start(H_CW)) {
     if (tune) droid_tx_apply(TX_TUNE, 0);
@@ -608,6 +610,7 @@ int droid_midi_refused(void) { return atomic_load(&refused); }
 
 /* radio_core.c's start and stop, with no loop thread: nothing from before counts */
 void droid_midi_reset(void) {
+  droid_cwp_drop();
   forget();
   vox_armed = 0;                /* VOX is off at every start */
   let_go();

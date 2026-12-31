@@ -51,8 +51,8 @@ private fun setOn(f: Int, b: Boolean) = Tx.set(f, if (b) 1.0 else 0.0)
 
 /** Remote (Randal's list, 2026-12-19): the paddle is at the shack. A MIDI keyer on the phone keys through the server
  *  (section 9 B), its sidetone made on the phone with the pitch and level from here. */
-private const val REMOTE_CW = "Not in Remote: the paddle is at the shack. A MIDI keyer on this phone works (☰ → MIDI): " +
-    "Pitch and Sidetone level are for it, and its sidetone comes from the phone."
+private const val REMOTE_CW = "The paddle only works at the shack. A MIDI keyer on this phone works in Remote too (☰ → MIDI), " +
+    "with the pitch and sidetone level below."
 
 internal val CW_MODES = listOf("Straight", "Iambic A", "Iambic B")
 
@@ -103,7 +103,7 @@ private fun BigButton(t: String, enabled: Boolean, onClick: () -> Unit) {
 private fun CwStatus(v: DoubleArray) {
     when {
         !live -> Text("Start the radio to use CW.", color = Amb, fontSize = 10.5.sp)
-        inRemote() -> CwDot(false, "Not in Remote")
+        inRemote() -> CwDot(false, "Paddle: not in Remote")
         v[Tx.CW_NOW] == 0.0 -> CwDot(false, "Not a CW mode")
         v[Tx.CW_ARMED] != 0.0 -> CwDot(true, "Paddle ready")
         else -> CwDot(false, "Paddle off")

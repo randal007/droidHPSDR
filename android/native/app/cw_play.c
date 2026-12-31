@@ -80,14 +80,18 @@ static void sample(void) {
   pthread_mutex_lock(&lock);
   play((long long)clk);
   if (want && horizon && now > horizon + GRACE) { want = 0; cut++; }
-  if (want && !on && droid_midi_cw_on() && radio_is_transmitting()) {
+  int cw = droid_midi_cw_on();
+  if (on && !cw) want = 0;   /* the over was ended: not on again with the next one */
+  /* the last part: actions.c CW_KEYER_KEYDOWN; the paddle at the radio took over */
+  if (want && !on && cw && radio_is_transmitting() && (!cw_keyer_internal || atomic_load(&MIDI_cw_is_active))) {
     on = keying = 1;
     pressed++;
     cw_key_up = 0;
     cw_key_down = DOWN_MAX;
   } else if (!want) {
+    int was = on;
     on = 0;
-    if (droid_midi_cw_on() || !radio_is_transmitting()) cw_key_down = 0;   /* else somebody else may be keying by now */
+    if (was || cw || !radio_is_transmitting()) cw_key_down = 0;   /* else somebody else may be keying by now */
   }
   if (!q_n && !want && !held) atomic_store(&busy, 0);
   pthread_mutex_unlock(&lock);
@@ -113,7 +117,9 @@ void droid_cwp_event(long long due, int kind, int down) {
   if (kind == CWP_PTT && down) {
     int k = 0;
     for (int i = 0; i < q_n; i++) if (q[i].kind != CWP_PTT) q[k++] = q[i];
+    if (k < q_n) droid_midi_cw_ptt(2);   /* that release still counts where an over was ended for it (TX timeout) */
     q_n = k;
+    if (!held) want = 0;
     held = 1;
     droid_midi_cw_ptt(1);
   } else {
