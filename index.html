@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>droidHPSDR: the Hermes Lite 2 on your Android phone</title>
-<meta name="description" content="Run a Hermes Lite 2 from an Android phone, by cable, WiFi or remotely through a Linux PC. Built on deskHPSDR and WDSP. First alpha.">
+<meta name="description" content="Run a Hermes Lite 2 from an Android phone, by cable, WiFi or remotely through a Linux PC. Built on deskHPSDR and WDSP. An alpha for testers.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>📻</text></svg>">
 <style>
   :root{
@@ -101,9 +101,9 @@
   <p class="tagline">Run a Hermes Lite 2 from your Android phone: with the radio on the phone's own cable, or through a Linux PC in the shack.</p>
   <p class="lineage">Built on <a href="https://git.bzsax.de/dl1bz/deskhpsdr">deskHPSDR</a> (DL1BZ), which comes from <a href="https://github.com/dl1ycf/pihpsdr">piHPSDR</a> (DL1YCF), and on WDSP (NR0V). Free, GPL&nbsp;v3 or later.</p>
   <div class="btns">
-    <a class="btn primary" href="https://github.com/randal007/droidHPSDR/releases">Download 1.0-alpha1</a>
-    <a class="btn" href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha1/docs/GUIDE.md">Getting started</a>
-    <a class="btn" href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha1/docs/MANUAL.md">Manual</a>
+    <a class="btn primary" href="https://github.com/randal007/droidHPSDR/releases">Download 1.0-alpha2</a>
+    <a class="btn" href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha2/docs/GUIDE.md">Getting started</a>
+    <a class="btn" href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha2/docs/MANUAL.md">Manual</a>
     <a class="btn" href="https://github.com/randal007/droidHPSDR">Source</a>
     <a class="btn" href="https://github.com/randal007/droidHPSDR/issues">Report a bug</a>
   </div>
@@ -112,7 +112,7 @@
 <figure><img src="images/main.jpg" width="1000" height="461" alt="The main screen: a 3D spectrum over the waterfall, the frequency on top, a row of buttons below"><figcaption>The main screen. Drag to tune, pinch to zoom, tap a signal to go there.</figcaption></figure>
 
 <div class="status">
-  <strong>First alpha.</strong> So far it has run on one radio and one phone, and a good part of it only on a simulated radio.
+  <strong>An alpha.</strong> I only have one radio and one phone to test it on, and a good part of it has only run on a simulated radio.
   It will have bugs. Start with a dummy load or low power, and stay near the radio the first times you transmit.
 </div>
 
@@ -121,12 +121,12 @@
 <table>
   <tbody>
     <tr><td>Receive</td><td>LSB, USB, CW, AM, SAM, FM and digital, with deskHPSDR's noise reduction, notches, AGC and equalizer. Sound on the HL2+ speaker, the phone or Bluetooth headphones, also with the screen off</td></tr>
-    <tr><td>Transmit</td><td>SSB, TUNE, PureSignal, CW with a paddle on the HL2+. Off until you switch it on</td></tr>
-    <tr><td>Apps</td><td>FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, JTTY, WSPR, SSTV. For listening: WeFax, NAVTEX, DSC, a CW reader. A log with a map, saved channels, a recorder</td></tr>
+    <tr><td>Transmit</td><td>SSB, TUNE, PureSignal, CW with a paddle on the HL2+ or a MIDI keyer on the phone. Off until you switch it on</td></tr>
+    <tr><td>Apps</td><td>FT8, FT4, FT2, JS8, PSK31, RTTY, Olivia, Hell, JTTY, WSPR, SSTV. Winlink e-mail over the radio, and APRS with the APRSdroid app. For listening: WeFax, NAVTEX, DSC, a CW reader. A log with a map, saved channels, a recorder</td></tr>
     <tr><td>Digital voice</td><td>RADE V1 and V2, from FreeDV, as modes like any other</td></tr>
     <tr><td>Mode finder</td><td>Names the digital signals on the waterfall. A tap opens the right app</td></tr>
     <tr><td>Station</td><td>DX cluster and Reverse Beacon Network calls on the spectrum, CAT, TCI, MIDI, the N2ADR filter board, the HL2 IO board, transverter bands</td></tr>
-    <tr><td>Remote</td><td>Controls, waterfall, sound and voice transmit through a Linux PC beside the radio, at home or away over Tailscale</td></tr>
+    <tr><td>Remote</td><td>Controls, waterfall, sound, and transmitting (voice, digital, CW from a MIDI keyer) through a Linux PC beside the radio, at home or away over Tailscale</td></tr>
   </tbody>
 </table>
 </div>
@@ -144,7 +144,7 @@
 <h2>What you need</h2>
 <ul class="plain">
   <li><strong>A Hermes Lite 2.</strong> It is made for one with the HL2+ companion board and its gateware. A plain HL2 should work with sound on the phone, but nobody has tried it yet.</li>
-  <li><strong>An Android phone</strong> with Android 12 or newer, 64-bit ARM. The only one it has really run on is a Galaxy S26 Ultra.</li>
+  <li><strong>An Android phone</strong> with Android 12 or newer, 64-bit ARM. I use a Galaxy S26 Ultra; one tester has it running on a Samsung tablet.</li>
   <li><strong>A way to the radio:</strong> a USB-C Ethernet adapter (best), the radio on your WiFi, or a Linux PC (x86_64) beside the radio.</li>
 </ul>
 
@@ -155,20 +155,21 @@
   <li>With an Ethernet adapter, give the phone's Ethernet the fixed address <code>169.254.1.1</code>, netmask <code>255.255.0.0</code>, once.</li>
   <li>For Remote, install the Linux server from the same page on the PC and scan its code with the app.</li>
 </ol>
-<p>The <a href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha1/docs/GUIDE.md">guide</a> has every step. No radio at hand? The app has a demo band.</p>
+<p>The <a href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha2/docs/GUIDE.md">guide</a> has every step. No radio at hand? The app has a demo band.</p>
 
 <h2>Not tested on the air yet</h2>
 <ul class="plain">
-  <li>Sending with the apps other than FT8. FT8 has made about half a dozen contacts</li>
+  <li>Sending with the apps other than FT8. FT8 has made contacts, in full auto too</li>
+  <li>Winlink has called real gateways, but no mail has gone through one yet. APRS has sent a few packets</li>
   <li>Transmitting in RADE (receiving works), and the mode finder on a live band</li>
   <li>The speech processor, CFC, VOX, the HL2+ microphone jack, most of the CW settings</li>
   <li>CAT and TCI with other programs, an HL2 without the HL2+, the radio straight over WiFi</li>
-  <li><strong>MIDI controllers and transverters: testers wanted.</strong> No real one has been connected</li>
+  <li><strong>MIDI CW keyers and transverters: testers wanted.</strong> The new CW timing has only run on a simulated radio, and no real transverter has been connected</li>
 </ul>
 <p>There is one receiver for now, and the screen is landscape only. Protocol 2 radios are not supported.</p>
 
 <footer>
-  <p><strong>Thanks</strong> to Heiko Amft DL1BZ (<a href="https://git.bzsax.de/dl1bz/deskhpsdr">deskHPSDR</a>), John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF (<a href="https://github.com/dl1ycf/pihpsdr">piHPSDR</a>), Warren Pratt NR0V (WDSP), the <a href="https://github.com/OpenX6100">OpenX6100</a> team, the WSJT-X and FreeDV teams, Chris Olson AC9KH and the JS8Call-improved team, whose Android port is the core of JS8 here, and everybody in the <a href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha1/README.md">README</a>.</p>
+  <p><strong>Thanks</strong> to Heiko Amft DL1BZ (<a href="https://git.bzsax.de/dl1bz/deskhpsdr">deskHPSDR</a>), John Melton G0ORX/N6LYT and Christoph van Wüllen DL1YCF (<a href="https://github.com/dl1ycf/pihpsdr">piHPSDR</a>), Warren Pratt NR0V (WDSP), the <a href="https://github.com/OpenX6100">OpenX6100</a> team, the WSJT-X and FreeDV teams, Chris Olson AC9KH and the JS8Call-improved team, whose Android port is the core of JS8 here, and everybody in the <a href="https://github.com/randal007/droidHPSDR/blob/v1.0-alpha2/README.md">README</a>.</p>
   <p>GPL v3 or later. An unofficial fork: please <a href="https://github.com/randal007/droidHPSDR/issues">report bugs here</a>, not to the authors above.</p>
 </footer>
 
