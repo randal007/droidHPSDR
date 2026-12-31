@@ -265,14 +265,14 @@ JNIEXPORT void JNICALL FN(ocSet)(JNIEnv *env, jobject self, jint field, jint ban
 JNIEXPORT void JNICALL FN(midiSet)(JNIEnv *env, jobject self, jint field, jdouble value) { (void)env; (void)self; droid_midi_set(field, value); }
 JNIEXPORT void JNICALL FN(midiOpen)(JNIEnv *env, jobject self, jint slot) { (void)env; (void)self; droid_midi_open(slot); }
 JNIEXPORT void JNICALL FN(midiGone)(JNIEnv *env, jobject self, jint slot) { (void)env; (void)self; droid_midi_gone(slot); }
-JNIEXPORT void JNICALL FN(midiBytes)(JNIEnv *env, jobject self, jint slot, jbyteArray msg, jint offset, jint count) {
+JNIEXPORT void JNICALL FN(midiBytes)(JNIEnv *env, jobject self, jint slot, jbyteArray msg, jint offset, jint count, jlong nanos) {
   (void)self;
   unsigned char b[512];
   if (offset < 0 || count < 0 || offset > (*env)->GetArrayLength(env, msg) - count) return;
   for (int n; count > 0; offset += n, count -= n) {
     n = count < (int)sizeof b ? count : (int)sizeof b;
     (*env)->GetByteArrayRegion(env, msg, offset, n, (jbyte *)b);
-    droid_midi_bytes(slot, b, n);
+    droid_midi_bytes(slot, b, n, nanos > 0 ? nanos / 1000 : droid_cwp_now());   /* System.nanoTime() is CLOCK_MONOTONIC */
   }
 }
 JNIEXPORT jint JNICALL FN(midiRefused)(JNIEnv *env, jobject self) { (void)env; (void)self; return droid_midi_refused(); }
@@ -708,6 +708,9 @@ JNIEXPORT void JNICALL FN(phoneBeep)(JNIEnv *env, jobject self, jint n) {
   (void)env; (void)self;
   droid_phone_beep(n);
 }
+JNIEXPORT void JNICALL FN(cwSideReady)(JNIEnv *env, jobject self, jint hz, jint level) { (void)env; (void)self; droid_cw_side_ready(hz, level); }
+JNIEXPORT void JNICALL FN(cwSideKey)(JNIEnv *env, jobject self, jboolean down) { (void)env; (void)self; droid_cw_side_key(down); }
+JNIEXPORT void JNICALL FN(cwSideClose)(JNIEnv *env, jobject self) { (void)env; (void)self; droid_cw_side_close(); }
 /* the audio waterfall's rows since the last call */
 JNIEXPORT jbyteArray JNICALL FN(awfTake)(JNIEnv *env, jobject self) {
   (void)self;

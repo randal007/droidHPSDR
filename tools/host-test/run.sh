@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 export OUT=${OUT:-$PWD/build-android/host-test}
 server/build.sh >/dev/null   # compiles the core (tools/host-test/build.sh) and links droidhpsdr-server (the remote test)
 # the remote test also runs the phone's RemoteEngine.kt on the PC: its compiled classes and their classpath
-if [[ " ${TESTS:-remote} " == *" remote "* ]]; then
+if [[ " ${TESTS:-remote} " == *" remote "* || " $TESTS " == *" cwnet "* ]]; then
   [ -n "$JAVA_HOME" ] || export JAVA_HOME=$(mise where java@temurin-21 2>/dev/null || ls -d "$HOME"/.local/share/mise/installs/java/temurin-21* | tail -1)
   (cd android && ./gradlew -q remoteTestClasspath)
 fi
@@ -17,6 +17,7 @@ gcc -o "$OUT/cattest" $(ls "$OUT"/o/*.o | grep -v '/wspr_[a-z]*\.o$') "$OUT"/wsp
 tools/ft8/build.sh --robot >/dev/null 2>&1   # the radio simulator with FT8 stations that answer
 tools/wspr/build.sh --band >/dev/null      # ...and with a WSPR band
 tools/rade/build.sh >/dev/null; tools/winlink/build.sh station; tools/apps/build.sh; tools/text/build.sh -b 2>/dev/null; tools/hell/build.sh -b 2>/dev/null; tools/sstv/build.sh -b 2>/dev/null; tools/jtty/build.sh -b; tools/dsc/build.sh -b; tools/wefax/build.sh -b; tools/navtex/build.sh -b; tools/cwread/build.sh -b; tools/finder/build.sh --band   # ...and one that plays a sound file, for the newer apps
+gcc -shared -fPIC -O2 -o "$OUT/ep2_tap.so" tools/host-test/ep2_tap.c -ldl   # the transmitted signal, for cwnet
 gcc -O2 -Iandroid/native/app tools/host-test/sound_test.c android/native/app/remote_sound.c android/native/app/recorder.c -lopus -lm -pthread -o "$OUT/soundtest"
 export WISDOM="$OUT/"
 [ -f "$OUT/wdspWisdom01" ] || "$OUT/cattest" > /dev/null
@@ -32,4 +33,4 @@ test1() {
   return "$(cat "$OUT/t/$1/rc")"
 }
 export -f test1; export JOBS=${JOBS:-$(nproc)}
-printf '%s\n' ${TESTS:-cat tci midi oc tx ft8 ft8qso ft4qso ft2qso js8 wspr text hell sstv jtty wefax navtex dsc cw rade winlink wlnoise wlmail aprs cwbuf finder scroll xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'
+printf '%s\n' ${TESTS:-cat tci midi oc tx ft8 ft8qso ft4qso ft2qso js8 wspr text hell sstv jtty wefax navtex dsc cw rade winlink wlnoise wlmail aprs cwbuf cwnet finder scroll xvtr remote ps sound txsafe voice page tray} | xargs -P"$JOBS" -I{} bash -c 'test1 {}'

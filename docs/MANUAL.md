@@ -495,8 +495,22 @@ Good to know:
 - In CW, the HL2 always puts out about 1 W or more, even at very low drive.
 - If the TX timeout switches the keyer off, tap **Arm the keyer again**.
 - There is no sending from a keyboard or from stored messages yet.
-- In Remote, only the pitch and Zero beat work.
+- In Remote, the paddle stays at the shack. The pitch, the sidetone level and Zero beat work, and so does a MIDI keyer on the phone (below).
 - Most of the CW settings haven't been tested on the air yet.
+
+### A MIDI keyer on the phone
+
+Some keyers send MIDI over USB: one note for PTT, another for the key. Plug it into the phone or tablet. It works in Direct and in Remote.
+
+1. In ☰ → **MIDI**, add both notes: **PTT (CW Keyer)** and **CW Key (Keyer)**. In Remote, do this while you're connected, because the server keeps its own list.
+2. Switch on **MIDI may transmit** there, and **Transmit enabled** in ☰ → **TX**.
+3. Choose **CWU** or **CWL**, and send.
+
+In Remote, the phone sends each press with the time you made it. The server plays them a moment later (0.06 seconds at home, up to 0.4 on a poor connection), so your dits and dahs keep their length. The sidetone comes from the phone at once. Use the phone's speaker or headphones with a cable; Bluetooth headphones are too slow.
+
+If the connection drops while the key is down, the key goes up after about 0.15 seconds, and the radio goes back to receive after about half a second.
+
+This has been tested only with a simulated radio and keyer. Please tell us how it goes.
 
 To *read* Morse, use the [CW reader](#cw-reader).
 
@@ -619,6 +633,10 @@ With **My network too**, everybody on your network can connect. Don't use it on 
 1. Plug it in, or tap **Find Bluetooth controllers**.
 2. Tap **+ Add a control**, and turn or press the control on the controller.
 3. Choose what it does, and tap **Save**.
+
+In Remote, the server keeps its own list of controls. Set them up there once more.
+
+A CW keyer: see [CW](#15-cw).
 
 What can transmit is marked red, and works only with **MIDI may transmit** switched on.
 
@@ -1005,7 +1023,9 @@ Open **DroidHPSDR server** from the applications menu, or `http://127.0.0.1:5010
 
 Receiving, tuning, voice, TUNE, PureSignal (if the PC is wired to the radio), and the apps.
 
-Not yet: the CW keyer, VOX, CAT and TCI. The Monitor needs headphones. The radio's settings in Remote are the server's own. They're separate from those you use in Direct.
+CW with a MIDI keyer on the phone works too (see [CW](#15-cw)).
+
+Not yet: a paddle at the phone, VOX, CAT and TCI. The Monitor needs headphones. The radio's settings in Remote are the server's own. They're separate from those you use in Direct.
 
 ### For a PC without a screen
 

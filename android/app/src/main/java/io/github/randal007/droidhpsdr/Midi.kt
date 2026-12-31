@@ -131,7 +131,7 @@ internal object Midi {
     private class Rx(val slot: Int) : MidiReceiver() {
         @Volatile var dead = false
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-            if (!dead) engine.midiBytes(slot, msg, offset, count)
+            if (!dead) engine.midiBytes(slot, msg, offset, count, timestamp)
         }
     }
     private class Port(val port: MidiOutputPort, val rx: Rx)
@@ -148,11 +148,15 @@ internal object Midi {
         }
     }
 
-    /** After every start of the radio, from its start thread. */
+    /** After every start of the radio, from its start thread; in Remote too: the controllers are this phone's, so its two
+     *  switches go to the server (what each control does is kept with the radio's settings, there). */
     fun apply() {
         engine.midiSet(F_TX, if (mayTx.value) 1.0 else 0.0)
         engine.midiSet(F_PAIRS, if (pairs.value) 1.0 else 0.0)
-        main.post { begin() }
+        main.post {
+            begin()
+            for (o in open.values) for (p in o.ports) engine.midiOpen(p.rx.slot)   // a link that came back: a new engine
+        }
     }
 
     fun setMayTx(v: Boolean) {
@@ -509,6 +513,7 @@ internal fun MidiSheet() {
         Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             var maps by remember(running) { mutableStateOf(Midi.maps()) }
             var sure by remember { mutableStateOf(false) }
+            if (running && inRemote()) LaunchedEffect(Unit) { while (true) { delay(1000); maps = Midi.maps() } }   // the server's, as they come
             LaunchedEffect(sure) { if (sure) { delay(4000); sure = false } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Label("WHAT EACH CONTROL DOES")
@@ -518,6 +523,7 @@ internal fun MidiSheet() {
                         sure = !sure
                     })
             }
+            if (running && inRemote()) Text("In Remote these are the server's own: set them up here once more.", color = Dim, fontSize = 10.5.sp)
             if (!running) Text("Start the radio first: the controls are kept with its settings.", color = Amb, fontSize = 12.sp)
             else {
                 val tx = remember { actions.filter { it.tx }.map { it.id }.toSet() }

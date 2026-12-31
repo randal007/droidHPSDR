@@ -61,7 +61,8 @@ static atomic_int refused;      /* times it wasn't allowed (the UI shows it when
 typedef struct { unsigned char event, chan, note; short val; } midi_event;
 enum { EV_GONE = 100,           /* a controller went away */
        EV_NO_TX,                /* "MIDI may transmit" off */
-       EV_CHANGED };            /* what the buttons mean changed: a release may not come, or mean something else */
+       EV_CHANGED,              /* what the buttons mean changed: a release may not come, or mean something else */
+       EV_CW_PTT = 90 };        /* cw_play.c: the keyer's PTT, val 1 down */
 #define RING 512
 static midi_event ring[RING];
 static int r_head, r_len;
@@ -88,7 +89,9 @@ void droid_midi_open(int dev) {
   pthread_mutex_unlock(&p_lock);
 }
 
-void droid_midi_bytes(int dev, const unsigned char *p, int n) {
+static void cw_note(int event, int chan, int note, int val, long long when);
+
+void droid_midi_bytes(int dev, const unsigned char *p, int n, long long when) {
   if (dev < 0 || dev >= MIDI_DEVICES || !droid_radio_running()) return;
   pthread_mutex_lock(&p_lock);
   for (int i = 0; parser[dev].open && i < n; i++) {
@@ -106,9 +109,9 @@ void droid_midi_bytes(int dev, const unsigned char *p, int n) {
     parser[dev].have = 0;
     int chan = s & 0x0F, d0 = parser[dev].data[0], d1 = parser[dev].data[1];
     switch (type) {
-    case 0x80: put(MIDI_NOTE, chan, d0, 0); break;
-    case 0x90: put(MIDI_NOTE, chan, d0, d1 ? 1 : 0); break;   /* Hercules: "on" with velocity 0 is a release */
-    case 0xB0: if (!midiIgnoreCtrlPairs || d0 < 32 || d0 >= 64) put(MIDI_CTRL, chan, d0, d1); break;
+    case 0x80: put(MIDI_NOTE, chan, d0, 0); cw_note(MIDI_NOTE, chan, d0, 0, when); break;
+    case 0x90: put(MIDI_NOTE, chan, d0, d1 ? 1 : 0); cw_note(MIDI_NOTE, chan, d0, d1, when); break;   /* Hercules: "on" with velocity 0 is a release */
+    case 0xB0: if (!midiIgnoreCtrlPairs || d0 < 32 || d0 >= 64) { put(MIDI_CTRL, chan, d0, d1); cw_note(MIDI_CTRL, chan, d0, d1, when); } break;
     case 0xE0: put(MIDI_PITCH, chan, 0, d0 + 128 * d1); break;
     default: break;
     }
@@ -127,6 +130,26 @@ void droid_midi_gone(int dev) {
 /* ---- the assignments: MidiCommandsTable (midi2.c), also edited from the UI's thread ---- */
 
 static pthread_mutex_t table_lock = PTHREAD_MUTEX_INITIALIZER;
+
+/* A CW keyer's key and PTT (Direct): to cw_play.c with their time, as long after it as Android may take to hand them over,
+ * so the loop thread's rounds aren't in the dits. The first match counts, as in NewMidiEvent(); a toggle can't key. */
+#define CW_LATE 10000   /* us */
+static void cw_note(int event, int chan, int note, int val, long long when) {
+  if (!when || (event == MIDI_NOTE && chan == 15 && note == 0)) return;   /* midi2.c: a "heart beat" */
+  int action = 0, down = val != 0;
+  pthread_mutex_lock(&table_lock);
+  for (struct desc *d = MidiCommandsTable[note]; d; d = d->next)
+    if (d->event == event && (d->channel == chan || d->channel == -1)) {
+      if (d->type == MIDI_KEY && !d->toggle) action = d->action;
+      if (event == MIDI_CTRL && d->invert) down = !down;
+      break;
+    }
+  pthread_mutex_unlock(&table_lock);
+  if (action != CW_KEYER_KEYDOWN && action != CW_KEYER_PTT) return;
+  long long now = droid_cwp_now();
+  if (when > now || when < now - 1000000) when = now;   /* not a time of ours */
+  droid_cwp_event(when + CW_LATE, action == CW_KEYER_PTT ? CWP_PTT : CWP_KEY, down);
+}
 
 /* what a phone can do with MIDI */
 static const short supported[] = {
@@ -284,6 +307,8 @@ void droid_midi_learn(int on) {
   put(EV_CHANGED, 0, 0, 0);     /* a PTT held when learning starts: its release won't be seen */
 }
 
+int droid_midi_learning(void) { return atomic_load(&learning); }
+
 void droid_midi_learned(int *o) {
   pthread_mutex_lock(&learn_lock);
   memcpy(o, learned, sizeof learned);
@@ -325,6 +350,9 @@ static void hold(int bit) {
   seen_on_air = 0;
 }
 
+int droid_midi_cw_on(void) { return (atomic_load(&held) & H_CW) != 0; }
+void droid_midi_cw_ptt(int down) { put(EV_CW_PTT, 0, 0, down); }
+
 static int had(int bit) { return atomic_fetch_and(&held, ~bit) & bit; }
 
 static int allowed(void) {
@@ -360,7 +388,10 @@ static void cw_up(void) {
 
 /* what the controllers hold is theirs no more (it ended, or the operator took it over on the screen) */
 static void forget(void) {
-  if (atomic_exchange(&held, 0) & H_CW) cw_up();
+  if (atomic_exchange(&held, 0) & H_CW) {
+    droid_cwp_drop();
+    cw_up();
+  }
 }
 
 void droid_midi_operator(void) { forget(); }   /* radio_core.c: PTT or TUNE on the screen; its release ends it */
@@ -404,6 +435,26 @@ static void all_off(const char *why, int vox_too) {
     droid_tx_apply(TXA_VOX, 0);   /* also ends what it has on the air */
   }
   let_go();
+}
+
+/* the keyer's PTT (cw_play.c): actions.c CW_KEYER_PTT; its key: droid_midi_cw_on() */
+static void cw_ptt(int press) {
+  if (active_receiver == NULL || atomic_load(&droid_playback_on) || !can_transmit || transmitter == NULL) return;
+  if (press && may_start(H_CW)) {
+    if (tune) droid_tx_apply(TX_TUNE, 0);
+    had(H_TUNE);
+    hold(H_CW);
+    atomic_store(&MIDI_cw_is_active, 1);
+    cw_key_hit = 1;
+    schedule_transmit_specific();
+    radio_mox_update(1);
+  } else if (!press) {
+    wait_release &= ~H_CW;
+    if (had(H_CW)) {
+      cw_up();
+      ptt_off();
+    }
+  }
 }
 
 void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
@@ -486,26 +537,8 @@ void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
       droid_tx_apply(TX_TUNE_USE_DRIVE, 0);
     }
     break;
-  case CW_KEYER_PTT:       /* actions.c, at once: a keyer's first dit may come right behind it */
-    if (press && may_start(H_CW)) {
-      if (tune) droid_tx_apply(TX_TUNE, 0);
-      had(H_TUNE);
-      hold(H_CW);
-      atomic_store(&MIDI_cw_is_active, 1);
-      cw_key_hit = 1;
-      schedule_transmit_specific();
-      radio_mox_update(1);
-    } else if (release) {
-      wait_release &= ~H_CW;
-      if (had(H_CW)) {
-        cw_up();
-        ptt_off();
-      }
-    }
-    break;
-  case CW_KEYER_KEYDOWN:   /* actions.c: only while CW_KEYER_PTT is down, at most 20 s */
-    if (press && (atomic_load(&held) & H_CW)) schedule_action(CW_KEYER_KEYDOWN, PRESSED, 0);
-    else if (release) schedule_action(CW_KEYER_KEYDOWN, RELEASED, 0);
+  case CW_KEYER_PTT:       /* these two come through cw_play.c, at their own time, not from here */
+  case CW_KEYER_KEYDOWN:
     break;
   case PS:                 /* with the app's "TX ATT is 0" warning */
     if (press) droid_ps_apply(TXP_ENABLE, !transmitter->puresignal);
@@ -520,6 +553,7 @@ void droid_midi_action(int action, enum ACTION_MODE mode, int val) {
 }
 
 void droid_midi_poll(void) {
+  droid_cwp_poll();
   for (int n = 0; n < 256; n++) {   /* the actions wait in the callback table (1024): not too many at once */
     pthread_mutex_lock(&r_lock);
     int have = r_len > 0, lost = r_lost;
@@ -545,7 +579,8 @@ void droid_midi_poll(void) {
     } else if (e.event == EV_CHANGED) {
       all_off("its buttons changed", 0);
       if (!has_action(MUTE_AUDIO)) unmute();
-    } else if (atomic_load(&learning)) learn(&e);
+    } else if (e.event == EV_CW_PTT) cw_ptt(e.val);
+    else if (atomic_load(&learning)) learn(&e);
     else {
       pthread_mutex_lock(&table_lock);
       NewMidiEvent(e.event, e.chan, e.note, e.val);

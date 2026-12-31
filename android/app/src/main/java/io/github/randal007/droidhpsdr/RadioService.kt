@@ -246,8 +246,9 @@ class RadioService : Service() {
 
     /**
      * Remote (section 2): connect to droidhpsdr-server and start its radio. Connecting changes nothing on
-     * the radio (step 2b5): none of the phone's own settings (frequency, volume, HL2, transmit, CAT, TCI,
-     * MIDI) are sent; the screens take the server's. Only the phone's display settings go (spectrum rows).
+     * the radio (step 2b5): none of the phone's own settings (frequency, volume, HL2, transmit, CAT,
+     * TCI) are sent; the screens take the server's. Only the phone's display settings go (spectrum rows), and what its
+     * MIDI controllers may do.
      * Not bound to Ethernet: the default network (WiFi, mobile data, Tailscale).
      * true: the link dropped again while the radio was starting: once more (mobile data does that).
      */
@@ -296,6 +297,7 @@ class RadioService : Service() {
             Radio.fitSpan()
             Radio.setDisplay()
             engine.setRowDelayMs(Radio.rowDelayMs.value)   // the tuning delay trim: the phone's, as the display settings
+            Midi.apply()   // the controllers are at this phone, a CW keyer too (section 9 B)
             getSystemService(NotificationManager::class.java).notify(1, notification("Receiving through the shack PC (${Remote.via.value})"))
         } else {
             synchronized(this) { engine.stop() }   // hang up: the server lets go of the HL2

@@ -93,6 +93,11 @@ object Remote {
             override fun stop() { Native.remoteMic(false) }
             override fun mute(on: Boolean) = Native.remoteMute(on)
         }
+        RemoteEngine.sideTone = object : RemoteEngine.Companion.SideTone {   // a CW keyer on the phone (9 B): cw_side.c
+            override fun ready(hz: Int, level: Int) = Native.cwSideReady(hz, level)
+            override fun key(down: Boolean) = Native.cwSideKey(down)
+            override fun close() = Native.cwSideClose()
+        }
         val app = ctx.applicationContext
         RemoteEngine.onMicTrouble = {
             Tx.note.value = (if (Tx.hasMicPermission(app)) "The phone's mic couldn't open: silence goes out"

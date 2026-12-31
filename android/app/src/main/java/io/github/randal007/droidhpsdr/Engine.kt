@@ -56,7 +56,7 @@ interface Engine {
     fun midiSet(field: Int, value: Double)
     fun midiOpen(slot: Int)
     fun midiGone(slot: Int)
-    fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
+    fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int, nanos: Long)   // when it came (System.nanoTime()'s clock)
     fun midiRefused(): Int
     fun midiAssign(v: IntArray): Boolean
     fun midiDelete(event: Int, channel: Int, note: Int)

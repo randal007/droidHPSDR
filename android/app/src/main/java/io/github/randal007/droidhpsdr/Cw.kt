@@ -49,8 +49,10 @@ private val CwRed = Color(0xFFFF4D4D)
 private val live get() = Radio.running && !Radio.playback.value
 private fun setOn(f: Int, b: Boolean) = Tx.set(f, if (b) 1.0 else 0.0)
 
-/** Remote (Randal's list, 2026-12-19): the paddle and the sidetone are at the shack; CW from Remote is section 9. */
-private const val REMOTE_CW = "Not in Remote: the paddle and sidetone are at the shack. Pitch and Zero beat still work."
+/** Remote (Randal's list, 2026-12-19): the paddle is at the shack. A MIDI keyer on the phone keys through the server
+ *  (section 9 B), its sidetone made on the phone with the pitch and level from here. */
+private const val REMOTE_CW = "Not in Remote: the paddle is at the shack. A MIDI keyer on this phone works (☰ → MIDI): " +
+    "Pitch and Sidetone level are for it, and its sidetone comes from the phone."
 
 internal val CW_MODES = listOf("Straight", "Iambic A", "Iambic B")
 
@@ -150,7 +152,7 @@ internal fun CwDrawer(close: () -> Unit) {
             Setting("Pitch · sidetone and receive offset", v[Tx.CW_PITCH], 100f..1000f, 10.0, { "%.0f Hz".format(it) }, en) {
                 Tx.set(Tx.CW_PITCH, it)
             }
-            Setting("Sidetone level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, k) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
+            Setting("Sidetone level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, en) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
             Setting("Hang time · back to receive after", v[Tx.CW_HANG], 0f..1000f, 10.0, { "%.0f ms".format(it) }, k) {
                 Tx.set(Tx.CW_HANG, it)
             }
@@ -215,7 +217,7 @@ private fun CwSettingsPage(v: DoubleArray, back: () -> Unit) {
                     Setting("Pitch · also the receive offset", v[Tx.CW_PITCH], 100f..1000f, 10.0, { "%.0f Hz".format(it) }, en) {
                         Tx.set(Tx.CW_PITCH, it)
                     }
-                    Setting("Level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, k) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
+                    Setting("Level", v[Tx.CW_SIDE_LEVEL], 0f..127f, 1.0, { "%.0f".format(it) }, en) { Tx.set(Tx.CW_SIDE_LEVEL, it) }
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Label("TIMING")

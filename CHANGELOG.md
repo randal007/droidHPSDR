@@ -2,10 +2,12 @@
 
 ## Not released yet
 
-The app and the server have to be updated together (connection version 22).
+The app and the server have to be updated together (connection version 23).
 
 - **Winlink**, a new app: e-mail over the radio, with VARA-compatible sound and no computer. Folders, attachments, the gateways nearest to you (their list also by radio, without internet), mail straight to another station, and a page that shows the whole link: both speeds, signal to noise, every signal on the waterfall *(not on the air yet)*
 - **APRS**, a new app: the radio and the modem for the **APRSdroid** app, over VARA HF's packets (10.1482 and 7.0835 MHz). TX is off until you enable it, and only packets with your own callsign go out. In Direct and in Remote
+- **CW with a MIDI keyer on the phone, in Remote:** the phone sends each press with its time and the server plays them evenly, so the dits keep their length on WiFi and mobile data. The sidetone comes from the phone, at once. If the connection drops, the key goes up. In Direct the timing is better too: before, each dit could be 3 to 4 ms off (issue 1, only tried with a simulated radio so far)
+- MIDI controllers in Remote: **MIDI may transmit** and **Ignore controller pairs** now reach the server, and a controller works again after the connection comes back
 - CW with the HL2 on WiFi: the radio now keeps 40 ms of transmit signal in store instead of 12, against "TX buffer ran dry" and chattering relays (issue 1, not tried on a radio yet). On a cable nothing changes. For transmitting a cable, or the server, is still the way to go
 - Winlink: the modem no longer takes the channel for busy without end after a strong station
 - Winlink on a noisy band: it calls again and again as it should; before, it could stop after the first call. **Ignore BUSY** for a band whose noise looks like a station. A gateway you tap is tuned to at once

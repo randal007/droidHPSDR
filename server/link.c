@@ -70,6 +70,9 @@
  * unless the phone picks the HL2+ jack (TX_MIC_LOCAL 0, link 8, Randal 2026-12-19: a hand mic at the radio with the
  * phone as a cordless control head): then its packets carry only the PTT, and the radio's own mic samples go out.
  *
+ * A CW keyer on the phone (section 9 B, link 23, key_net.h): 'K' packets by UDP, signed and numbered as the mic's: the
+ * keyer's PTT and key with the phone's time of each, played here with the same spacing.
+ *
  * RECEIVE ONLY unless server.conf says receive_only = 0: "Transmit enabled" can't be switched on from here, and
  * every way into transmit (PTT, TUNE, VOX, CW, CAT, TCI, MIDI) checks it (transmit.c).
  *
@@ -113,6 +116,7 @@
 #include "link.h"
 #include "web.h"
 #include "mic_net.h"
+#include "key_net.h"
 #include "rows.h"
 #include "ps_frame.h"
 #include "logcap.h"
@@ -278,6 +282,8 @@ static int have_session;               /* a phone is connected: its "hi" and pac
 static unsigned long long hi_last;     /* the number of the last "hi" taken: an older one is a replay */
 static uint32_t mic_last;              /* the number of the last mic packet taken (7b) */
 static int mic_any;                    /* one taken since this phone connected */
+static uint32_t key_last;              /* the same for the CW key's packets (9 B) */
+static int key_any;
 
 /* a signature after the handshake (7a): the first 16 bytes of HMAC-SHA256(session key, msg), as 32 hex digits */
 static void sig(const char *msg, size_t n, char out[33]) {
@@ -440,6 +446,7 @@ static void phone_gone(conn *c, const char *why) {
     droid_finder_on(0);
     droid_app_on(NULL, 0);                 /* and whichever of the newer ones is open */
     mic_net_reset("the phone went");
+    key_net_reset("the phone went");
     udp_forget();
     sound_wanted = 0;
     atomic_store(&droid_speaker_mute, 0);   /* the shack speaker back for whoever is there */
@@ -509,7 +516,20 @@ static void mic_in(const uint8_t *b, size_t r) {
   mic_net_packet(seq, b[2] & 1, b + MIC_HDR, (int)(r - MIC_HDR - MIC_SIG));
 }
 
-/* The phone's UDP: mic packets ('M'), and "hi <n> <sig>" (n counting up, sig over "hi <n>"): that's where the rows
+static void key_in(const uint8_t *b, size_t r) {
+  if (!have_session || r < KEY_HDR + KEY_SIG || b[1] != 1) return;
+  unsigned char m[32];
+  unsigned int len = sizeof m;
+  HMAC(EVP_sha256(), session, sizeof session, b, r - KEY_SIG, m, &len);
+  if (CRYPTO_memcmp(m, b + r - KEY_SIG, KEY_SIG)) return;
+  uint32_t seq = (uint32_t)b[3] | (uint32_t)b[4] << 8 | (uint32_t)b[5] << 16 | (uint32_t)b[6] << 24;
+  if (key_any && (int32_t)(seq - key_last) <= 0) return;
+  key_any = 1;
+  key_last = seq;
+  key_net_packet(b, r - KEY_SIG);
+}
+
+/* The phone's UDP: mic packets ('M'), the CW key's ('K'), and "hi <n> <sig>" (n counting up, sig over "hi <n>"): that's where the rows
  * go. Anything else, an old number (a replay) or a wrong signature, is dropped unread. */
 static void udp_in(void) {
   for (int i = 0; i < 64; i++) {
@@ -519,6 +539,7 @@ static void udp_in(void) {
     ssize_t r = recvfrom(udp_fd, b, sizeof b - 1, 0, (struct sockaddr *)&from, &fl);
     if (r < 0) return;
     if (r > 0 && b[0] == 'M') { mic_in((const uint8_t *)b, (size_t)r); continue; }
+    if (r > 0 && b[0] == 'K') { key_in((const uint8_t *)b, (size_t)r); continue; }
     if (r > 80) continue;
     b[r] = 0;
     unsigned long long n;
@@ -669,6 +690,8 @@ static void hello(conn *c, char *line) {
   pthread_mutex_unlock(&peer_lock);
   c->in_n = 0;
   mic_any = 0;
+  key_any = 0;
+  key_net_reset("a new connection");
   mic_net_reset("a phone connected");
   atomic_store(&phone_mic, 1);
   droid_tx_set(TX_MIC_LOCAL, 1);   /* 7b: the phone's mic by the network (audio_net.c), until the phone picks the HL2+ jack */
@@ -786,7 +809,7 @@ static int run(const char *name, char **a, int n, char *res, size_t rn) {
     size_t k = strlen(a[1]) / 2;
     if (k > sizeof b) return -1;
     for (size_t i = 0; i < k; i++) { unsigned v; if (sscanf(a[1] + 2 * i, "%2x", &v) != 1) return -1; b[i] = (unsigned char)v; }
-    droid_midi_bytes(I(a, 0), b, (int)k);
+    droid_midi_bytes(I(a, 0), b, (int)k, 0);   /* 0: its CW key and PTT come in 'K' packets, with their times */
   }
   else if (!strcmp(name, "midiAssign")) {
     NEED(MIDI_ASSIGN);
@@ -1116,6 +1139,7 @@ void link_tick(double now) {
     droid_tx_link_lost();
   }
   if (!droid_tx_on_air()) link_lost_said = 0;
+  key_net_tick();                             /* 9 B: 0.5 s without the CW key's packets */
   mic_net_tick();                             /* 7c: the mic's release, or 0.5 s without its packets */
   droid_rows_pull(&rows_pulled, row_out, &t);   /* drained even with no phone listening: no old rows later */
   if (droid_tx_on_air()) tx_row_out(t);

@@ -8,7 +8,7 @@ Q=None; app=None
 def launch(mode='w'):
     global app,Q
     q=Q=queue.Queue()
-    app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app-midi.log',mode),text=True,cwd=S)
+    app=subprocess.Popen([S+'/cattest','127.0.0.1',P],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=open(S+'/app-midi.log',mode),text=True,cwd=S,env=dict(os.environ,LD_PRELOAD=os.path.join(S,'..','..','ep2_tap.so'),EP2_TAP=S+'/ep2'))
     def rd(a):
         for l in a.stdout:
             i=l.find('@@ ')
@@ -126,6 +126,23 @@ try:
     on(27); on(28); w(.3); cmd('mg 0 0'); w(.5); g=get(); ck('gone with the key down: key up, unkeyed',g['cwdown']+g['cwact']+g['onair']=='000',str(g)); cmd('mo 0 0')
     on(27); on(28); w(.3); cmd('ptt 0 1'); w(.2); g=get(); cmd('ptt 0 0'); off(28); off(27); w(.6); ck('the screen PTT with the key down: key up',g['cwdown']+g['cwact']=='00' and not air(),str(g))
     on(27); on(28); w(.3); cmd('stop 0 0'); line(); cmd('start 0 0'); line(); w(.6); g=get(); ck('a stop with the key down: key up, unkeyed',g['cwdown']+g['cwact']+g['onair']=='000',str(g)); off(28); off(27); cmd('mode 1 0'); w(.3)
+    # --- a keyer's dits as it keyed them (cw_play.c), measured in the signal to the radio (ep2_tap.c)
+    import struct
+    cmd('mode 4 0'); cmd('tx %d 100'%DRIVE); w(.5); t0=time.monotonic(); on(27); keyed=[]
+    for ms in (48,48,144,48,48,144,144,48,30,30,30,90,30,30)*3:
+        time.sleep(.05); a=time.monotonic(); cmd(f'mat 0 {int(a*1e6)}'); on(28); time.sleep(ms/1000); b=time.monotonic(); cmd(f'mat 0 {int(b*1e6)}'); off(28); keyed.append((b-a)*1000)
+    w(.1); off(27); w(.6); b=open(S+'/ep2','rb').read(); hot=None; got=[]; k=0
+    for p in range(0,len(b)-511,512):
+        if struct.unpack_from('<d',b,p)[0]<t0: continue
+        v=struct.unpack_from('<252h',b,p+8)
+        for i in range(126):
+            h=abs(v[2*i+1])>16383
+            if h and hot is None: hot=k
+            elif not h and hot is not None: got.append((k-hot)/48); hot=None
+            k+=1
+    far=[abs(x-y) for x,y in zip(got,keyed)]
+    ck('the dits of a keyer on the phone: as long as they were keyed (1 ms)',len(got)==len(keyed) and max(far)<=1,f'{len(got)} of {len(keyed)}, off by {max(far,default=0):.1f} ms at most: '+' '.join(f'{x-y:+.1f}' for x,y in zip(got,keyed)))
+    cmd('tx %d %s'%(DRIVE,d0)); cmd('mode 1 0'); w(.3)
     # --- what the code review of d82f0fc found
     on(34); w(.8); a=int(get()['rit']); off(34); w(.5); b=int(get()['rit']); w(.6); c=int(get()['rit']); ck('RIT+ repeats while held, then stops',0<a<=b==c,f'{a} {b} {c}')
     on(34); w(.6); cmd('mg 0 0'); w(.4); a=get()['rit']; w(1); ck('gone with RIT+ down: it stops',get()['rit']==a,f"{a} {get()['rit']}"); cmd('mo 0 0')

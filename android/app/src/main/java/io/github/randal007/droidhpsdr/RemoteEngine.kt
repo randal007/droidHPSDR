@@ -47,7 +47,7 @@ class RemoteEngine private constructor(
 
     companion object {
         const val DROPPED = "The link to the server dropped"
-        const val PROTO = 22   // server/link.h LINK_PROTO
+        const val PROTO = 23   // server/link.h LINK_PROTO
         /** Milliseconds that only go forward (not the wall clock, which the phone's time sync may set back: then no
          *  "here" would go out and the server would end a transmission; code review). For lastStatusAt too. */
         fun nowMs(): Long = System.nanoTime() / 1_000_000
@@ -73,6 +73,9 @@ class RemoteEngine private constructor(
             /** the phone's sound off (on = true) during an over with the HL2+ jack as the mic (link 8) */
             fun mute(on: Boolean) {} }
         @Volatile var mic: MicSource? = null
+        /** The sidetone of a CW keyer on the phone (9 B): ready with pitch and level, key, close (Remote.kt: cw_side.c). */
+        interface SideTone { fun ready(hz: Int, level: Int); fun key(down: Boolean); fun close() }
+        @Volatile var sideTone: SideTone? = null
         /** The mic couldn't open (silence goes out): the screen says so (Remote.kt). */
         @Volatile var onMicTrouble: (() -> Unit)? = null
         /** Transmit.PTT (not referenced: Transmit is Android only) */
@@ -183,6 +186,7 @@ class RemoteEngine private constructor(
     @Volatile private var tci: DoubleArray? = null
     @Volatile private var learned = IntArray(7)
     @Volatile private var refused = 0
+    private var refused0 = -1
     private val spots = StringBuilder()
     private val done = ConcurrentHashMap<Long, String>()
     /** calls someone waits on in answer(): never pruned from [done] (code review: AmpView's 60 s wait) */
@@ -213,6 +217,7 @@ class RemoteEngine private constructor(
             gone = why
             lock.notifyAll()
         }
+        cwKey.close()
         udp?.close()
         onSoundOn?.invoke(false)
         log("remote: link gone: $why")
@@ -257,7 +262,7 @@ class RemoteEngine private constructor(
                     "tci" -> tci = nums(w, 1)
                     "net" -> net = nums(w, 1)
                     "midilearned" -> learned = IntArray(w.size - 1) { w[it + 1].toInt() }
-                    "midirefused" -> refused = w[1].toInt()
+                    "midirefused" -> { val r = w[1].toInt(); if (refused0 < 0 || r < refused0) refused0 = r; refused = r - refused0 }   // since we connected
                     "spots" -> synchronized(spots) { spots.append(dec(w.getOrElse(1) { "" })) }
                     "ft8" -> synchronized(ft8Lines) { if (ft8Lines.length < 262144) ft8Lines.append(dec(w.getOrElse(1) { "" })) }
                     "js8" -> synchronized(js8Lines) { if (js8Lines.length < 4_000_000) js8Lines.append(dec(w.getOrElse(1) { "" })).append('\n') }
@@ -731,9 +736,30 @@ class RemoteEngine private constructor(
     override fun ocGet(): String = lists["oc/-"] ?: ""
 
     override fun midiSet(field: Int, value: Double) { send("midiSet", field, value) }
-    override fun midiOpen(slot: Int) { send("midiOpen", slot) }
-    override fun midiGone(slot: Int) { send("midiGone", slot) }
-    override fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int) {
+    override fun midiOpen(slot: Int) { send("midiOpen", slot); cwKey.open(slot) }
+    override fun midiGone(slot: Int) { cwKey.gone(slot); send("midiGone", slot) }
+
+    // a CW keyer among the controllers (section 9 B): its key and PTT go by UDP with their times, beside the bytes
+    // below, in which the server passes over them
+    private val keySigner by lazy { Signer(session) }
+    private var keySeq = 0
+    /** Its packets sent (for the tests). */
+    @Volatile var keySent = 0L; private set
+    private val tone = object : CwKey.Tone {
+        private fun v(i: Int, d: Double) = (tx?.getOrNull(i) ?: d).toInt()
+        override fun ready() { sideTone?.ready(v(Tx.CW_PITCH, 700.0), v(Tx.CW_SIDE_LEVEL, 50.0)) }
+        override fun key(down: Boolean) { sideTone?.key(down) }
+        override fun close() { sideTone?.close() }
+    }
+    private val cwKey = CwKey({ midiList() }, { st[2].toInt() == Modes.CWU || st[2].toInt() == Modes.CWL }, { tone }) { p ->   // under its lock
+        val n = ++keySeq
+        for (i in 0 until 4) p[3 + i] = (n shr (8 * i)).toByte()
+        val b = p + keySigner.raw(p, 0, p.size)
+        runCatching { udp?.send(DatagramPacket(b, b.size)) }
+        keySent++
+    }
+    override fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int, nanos: Long) {
+        cwKey.bytes(slot, msg, offset, count, nanos)
         var o = offset
         var left = count
         while (left > 0) {   // the server takes 512 bytes a call
@@ -748,7 +774,7 @@ class RemoteEngine private constructor(
     override fun midiClear() { send("midiClear") }
     override fun midiList(): String = lists["midilist/-"] ?: ""
     override fun midiActions(): String = lists["midiactions/-"] ?: ""
-    override fun midiLearn(on: Boolean) { send("midiLearn", on) }
+    override fun midiLearn(on: Boolean) { cwKey.learn(on); send("midiLearn", on) }
     override fun midiLearned(out: IntArray) { System.arraycopy(learned, 0, out, 0, minOf(learned.size, out.size)) }
 
     override fun bandRxAnt(band: Int): Int =

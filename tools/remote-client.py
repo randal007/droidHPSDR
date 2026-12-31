@@ -9,7 +9,7 @@ band 5, ... ("lists" shows the lists, "quit" ends). The key: droidhpsdr-server -
 Also used as a module by tools/host-test/remote_test.py."""
 import base64, hashlib, hmac, os, queue, socket, struct, sys, threading, time, zlib
 
-PROTO = 22
+PROTO = 23
 MODES = ['LSB', 'USB', 'DSB', 'CWL', 'CWU', 'FMN', 'AM', 'DIGU', 'SPEC', 'DIGL', 'SAM', 'DRM']
 
 
@@ -131,6 +131,13 @@ class Link:
         if self.mic_sock is None:
             self.mic_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); self.mic_sock.connect((self.host, self.port))
         self.mic_sock.send(pkt)
+
+    def key_packet(self, ptt, key, now_us, ev_n, events, seq=None):
+        """9 B: the CW key's packet (server/key_net.h); events: (time us, is PTT, down), newest first, the newest is number ev_n"""
+        if seq is None: self.key_n = getattr(self, 'key_n', 0) + 1; seq = self.key_n
+        p = b'K\x01' + bytes([(1 if ptt else 0) | (2 if key else 0)]) + struct.pack('<IQIB', seq, now_us, ev_n, len(events))
+        for t, is_ptt, down in events: p += struct.pack('<IB', now_us - t, (1 if down else 0) | (2 if is_ptt else 0))
+        return p + hmac.new(self.session, p, hashlib.sha256).digest()[:16]
 
     def hi(self, n=None):
         """the UDP hi, signed over its number (counting up; n: a test's own, to try a replay)"""

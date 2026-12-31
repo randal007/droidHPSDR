@@ -246,9 +246,7 @@ with "What happened" under them; Safety, Connect a phone, Addresses, Radio and c
 
 ### 9. CW
 
-Planned 2026-12-29 (Randal: "put that together as a plan for when we start work on that"). **Not started.** After the radio tests of APRS and Winlink. Two parts, each useful alone; **A first, B only when somebody with a MIDI keyer wants it through the server.**
-
-**Today, in Remote:** the paddle in the HL2+'s KEY jack works as always (the radio does the keying). A MIDI keyer on the phone keys on the server the moment its bytes arrive (`midiBytes` in link.c, `CW_KEYER_KEYDOWN` in midi_app.c), so the network's unevenness is in the dits and dahs. No CW from typed text. Issue 1's fix (40 ms of TX buffer) has nothing to do with this: it counts only where the HL2 itself is on WiFi.
+Planned 2026-12-29 (Randal: "put that together as a plan for when we start work on that"). **B is built (2026-12-31, link 23)**, tried with the simulator only; **A isn't started** (its six pictures first).
 
 **A. Typed CW** (in Direct too)
 1. Six pictures of the page first, Randal picks: the text, speed, saved messages (CQ, 73, his call), Stop, the log.
@@ -256,14 +254,15 @@ Planned 2026-12-29 (Randal: "put that together as a plan for when we start work 
 3. Phone gone: the server stops after what it does for the other apps, not after the whole text.
 4. Tests: a host test that reads the sent signal back (the dits' lengths; stop in the middle; the phone gone in the middle), the page on the virtual phone, then Randal: dummy load, low drive.
 
-**B. A MIDI keyer on the phone, through the server**
-1. The phone puts its own time on every key press (from Android's MIDI timestamp) and sends key events, not MIDI bytes. New link version: app and server together.
-2. The server plays them back late by a fixed time, evenly: start at 60-100 ms at home, more on mobile data, measured from how late they come. An event that comes too late makes that letter wrong, never a longer key-down.
-3. The sidetone comes from the phone, at once: a low-latency output (AAudio), headphones on a cable or the speaker; Bluetooth is too slow. The hardest part.
-4. **A key can't stay down.** Today's only limits are 20 s and the TX timeout. While the key is down the phone says so several times a second; nothing for 0.5-1 s: key up, back to receive. Proven in the simulator (the phone killed, the network cut, with the key down) before it is near the amplifier.
-5. Tests: a host test with made-up delay and loss (the dits' lengths at the radio against those sent), then Randal at home and on mobile data.
+**B. A MIDI keyer on the phone, through the server** (built)
+1. **The phone** (`CwKey.kt`) reads the keyer's PTT and key notes itself, by the server's list of controls, and sends them with the time Android's MIDI gave them: signed UDP 'K' packets (`server/key_net.h`), each with the last 12 events, at once, again 8 ms later, and every 20 ms while it keys. The raw bytes still go over TCP for the other controls; the server passes over the CW notes in them.
+2. **The server** (`key_net.c`) plays them a fixed time after they were made: 60 ms at least, 400 at most, as uneven as the link is plus 15 ms, changed only in a pause. A press that comes too late moves itself and what follows; it never makes a key-down longer. PTT down goes out at once.
+3. **The key itself** (`android/native/app/cw_play.c`, Direct too, there 10 ms late) is set per transmitted sample, on a clock that counts those samples: `tx_add_mic_sample()` comes through it by a linker wrap. Set from another thread, upstream's `cw_key_down` lost a release or a dit now and then on a busy PC.
+4. **The sidetone** (`cw_side.c`): the phone's own AAudio stream, pitch and level from the CW page. The server's, late, isn't sent.
+5. **A key can't stay down:** nothing heard for 40 ms past what is known: key up; 0.5 s: back to receive; it doesn't start again by itself when the link comes back.
+6. Host test `cwnet` (measures the signal to the radio, `ep2_tap.c`): the lengths within 0.3 ms with 2-40 ms of WiFi and 10 % lost, and with 40-160 ms of mobile data and 5 % lost. The way it was before: up to 32 ms off on WiFi, and 22 of 32 key-downs with 10 % lost. `cwKeyTest` is the phone's side.
 
-**What it can break:** little in voice, digital or receive (code of its own, only in CW); the stuck key (B4) is the real danger. **What it can't do:** break-in as quick as at the radio.
+**Open:** a real keyer on a real phone (dummy load, low drive), at home and on mobile data; how quick the S26's sidetone is.
 **Open for Randal:** would he use A; has he a MIDI keyer for B.
 
 ### 10 and 11

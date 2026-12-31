@@ -126,6 +126,8 @@ add_library(droidhpsdr SHARED
   app/jni_bridge.c
   app/engine_text.c              # the status and lists as text, shared with the remote server
   app/hl2.c
+  app/cw_play.c                  # a MIDI keyer's key presses, each at its own time
+  app/cw_side.c                  # ...and in Remote its sidetone, on the phone
   app/tx_buffer.c                # CW over WiFi: more transmit signal in store in the radio
   app/netcheck.c                 # PureSignal only on USB Ethernet; times the radio's packets (bursts)
   app/playback.c
@@ -242,6 +244,8 @@ foreach(f plan_dft_1d plan_dft_r2c_1d plan_r2r_1d destroy_plan export_wisdom_to_
 endforeach()
 # playback.c: no HL2+ audio while an IQ recording plays (receiver.c's call goes through playback.c)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=old_protocol_audio_samples)
+# cw_play.c: a MIDI keyer's key, set for each transmitted sample
+target_link_options(droidhpsdr PRIVATE -Wl,--wrap=tx_add_mic_sample)
 # display_bridge.c: the analyzer's real FFT size, for how old a spectrum row is (no smear while tuning)
 target_link_options(droidhpsdr PRIVATE -Wl,--wrap=SetAnalyzer)
 # netcheck.c: old_protocol.c's packets are timed on their way in (the second is the fortified recvfrom)

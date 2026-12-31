@@ -114,6 +114,7 @@ static void row_see(const droid_row *r, void *x) {
   printf("%.0f,%.0f,%.0f,%.0f,%.1f ", m < 0 ? 99999 : r->fmin + (m + 0.5) * r->hzpp - row_hz, (h - l + 1) * r->hzpp, r->fmin, r->fmin + r->width * r->hzpp, m < 0 ? -200 : r->db[m]);
 }
 /* the app's native side without the app: start the radio, then take "field value" lines for CAT / TX */
+static long long press_at;
 int main(int c, char **v) {
   if (getenv("WISDOM")) droid_wisdom(getenv("WISDOM"));   /* WDSP's FFT plans, made once (run.sh): else every start plans them again */
   if (c < 3) return 0;
@@ -138,7 +139,8 @@ int main(int c, char **v) {
     else if (!strcmp(k, "mset")) droid_midi_set(f, x);
     else if (!strcmp(k, "mlearn")) droid_midi_learn(f);
     else if (!strcmp(k, "mclear")) droid_midi_clear();
-    else if (!strcmp(k, "mb")) { static unsigned char b[65536]; int n = (int)x; for (int i = 0; i < n; i++) { unsigned u; if (scanf("%2x", &u) != 1) return 2; b[i] = u; } droid_midi_bytes(f, b, n); }
+    else if (!strcmp(k, "mb")) { static unsigned char b[65536]; int n = (int)x; for (int i = 0; i < n; i++) { unsigned u; if (scanf("%2x", &u) != 1) return 2; b[i] = u; } droid_midi_bytes(f, b, n, press_at ? press_at : droid_cwp_now()); press_at = 0; }
+    else if (!strcmp(k, "mat")) press_at = (long long)x;   /* "mat 0 us": when the next "mb" was pressed (Android says so too) */
     else if (!strcmp(k, "ma")) { int a[MIDI_ASSIGN]; for (int i = 0; i < MIDI_ASSIGN; i++) if (scanf("%d", &a[i]) != 1) return 2; printf("@@ assign %d\n", droid_midi_assign(a)); fflush(stdout); }
     else if (!strcmp(k, "mdel")) { int e, ch, no; if (scanf("%d %d %d", &e, &ch, &no) != 3) return 2; droid_midi_delete(e, ch, no); }
     else if (!strcmp(k, "mlist") || !strcmp(k, "mactions")) { static char t[65536]; if (k[1] == 'l') droid_midi_list(t, sizeof t); else droid_midi_actions(t, sizeof t);

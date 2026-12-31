@@ -134,7 +134,7 @@ object Native : Engine {
     override external fun midiSet(field: Int, value: Double)
     override external fun midiOpen(slot: Int)
     override external fun midiGone(slot: Int)
-    override external fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int)
+    override external fun midiBytes(slot: Int, msg: ByteArray, offset: Int, count: Int, nanos: Long)
     override external fun midiRefused(): Int
     override external fun midiAssign(v: IntArray): Boolean
     override external fun midiDelete(event: Int, channel: Int, note: Int)
@@ -188,6 +188,10 @@ object Native : Engine {
 
     /** 1 to 3 beeps on the phone (phone_beep.c). */
     external fun phoneBeep(n: Int)
+    /** The sidetone of a keyer on the phone, in Remote (cw_side.c). */
+    external fun cwSideReady(hz: Int, level: Int)
+    external fun cwSideKey(down: Boolean)
+    external fun cwSideClose()
 
     // GL thread only
     external fun glInit()

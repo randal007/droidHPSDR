@@ -330,7 +330,7 @@ void droid_oc_save(void);
 enum { MIDIF_TX, MIDIF_PAIRS };                /* Native.midiSet, Midi.kt */
 enum { MIDI_ASSIGN = 19, MIDI_LEARNED = 7 };   /* ints: droid_midi_assign(), droid_midi_learned() */
 void droid_midi_open(int dev);                 /* any thread: a controller is there */
-void droid_midi_bytes(int dev, const unsigned char *p, int n);   /* what it sends */
+void droid_midi_bytes(int dev, const unsigned char *p, int n, long long when);   /* what it sends, and when (droid_cwp_now()'s clock); 0: its CW key and PTT come another way (server/key_net.c) */
 void droid_midi_gone(int dev);                 /* it went away: what it held on the air ends */
 void droid_midi_set(int field, double v);      /* any thread */
 int droid_midi_refused(void);                  /* times "MIDI may transmit" was missing */
@@ -348,6 +348,23 @@ void droid_midi_tx_off(void);                  /* transmit.c's droid_tx_off_now(
 int droid_midi_ptt(void);                      /* a controller has the radio transmitting */
 void droid_midi_save(void);                    /* radio_core.c: the props file */
 void droid_midi_restore(void);
+int droid_midi_learning(void);                 /* the page is learning a control: nothing keys */
+void droid_midi_cw_ptt(int down);              /* cw_play.c: the keyer's PTT, to the loop thread */
+int droid_midi_cw_on(void);                    /* the keyer's PTT has the radio */
+
+/* ---- a MIDI keyer's key presses at their own time (cw_play.c); times: CLOCK_MONOTONIC, us; any thread ---- */
+enum { CWP_KEY, CWP_PTT };
+long long droid_cwp_now(void);
+void droid_cwp_event(long long due, int kind, int down);
+void droid_cwp_horizon(long long us);          /* what the key did is known up to here; 0: always (Direct) */
+void droid_cwp_drop(void);                     /* all of it, the key up */
+void droid_cwp_poll(void);                     /* loop thread, every round */
+int droid_cwp_idle(void);                      /* nothing waits, the key is up */
+/* the phone's own sidetone in Remote (cw_side.c, Android only) */
+void droid_cw_side_ready(int hz, int level);   /* again and again while a keyer is there */
+void droid_cw_side_key(int down);
+void droid_cw_side_close(void);
+void droid_cwp_counts(unsigned *pressed, unsigned *cut, unsigned *missed);
 
 /* ---- M8 step 1, CAT (cat.c): deskHPSDR's CAT server ---- */
 enum { CAT_ON, CAT_NET, CAT_PORT, CAT_TX, CAT_REPORT, CAT_TUNE_BLOCK, CAT_DEBUG };   /* Native.catSet, Cat.kt */
