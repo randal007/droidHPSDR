@@ -345,7 +345,10 @@ AGP), Gradle wrapper 9.9.2, Android SDK in ~/Android/Sdk with
 3. `android/build-release.sh` (signed; the key is on Randal's PC only, never in the repository, never printed: **every later version needs the same key**), `server/package.sh` (in a container, Ubuntu 22.04's libraries; `JOBS=4`),
    `tools/manual/make-pdf.sh`. Everything lands in `build-android/release/`, with checksums.
 4. Try that APK on the virtual phone (uninstall there first): a fresh start, the demo band, a server, every app, About → Licences, no crash. The release build can't be opened with `run-as`: use the lab's root.
-5. Tag, push, `gh release create --prerelease`. The web page is the branch `gh-pages`. `master` is what visitors see: fast-forward it to `m3-app` with every release.
+   Install the previous release first and the new one over it: the settings must stay. The package's server: copy it and `droidhpsdr-mail` over those in `build-android/host-test/` before `lab.sh start` (its first start measures for 10 minutes), `server/build.sh` afterwards.
+   The virtual phone then has the release's signature: uninstall before the next `lab.sh install` (since 2026-12-31 it has 1.0-alpha2 on it).
+   The page's text: `build-android/release/notes-<version>.md` (the template is 1.0-alpha2's, on GitHub too).
+5. Tag, push, `gh release create --prerelease`. The web page is the branch `gh-pages` (a minute until it shows). `master` is what visitors see: fast-forward it to `m3-app` with every release.
 
 **Traps (each cost time once):**
 - **Android 17 local network permission.** Without `ACCESS_LOCAL_NETWORK`
@@ -442,6 +445,9 @@ everything). Run it after
 any change under `android/native/`. `tools/host-test/build.sh` does the
 compiling (its file lists: a new app or upstream .c file goes there); `run.sh`
 and the remote server's `server/build.sh` link from it.
+Never start the same host test twice at once, nor build while one runs: they share `build-android/host-test/t/<test>` and
+the programs (2026-12-31: 28 key-downs for 14). `scroll` fails now and then on a busy PC, `ps` "no data" by itself: compare
+with an older commit in a worktree before blaming a change.
 
 **The remote server** (`server/`, docs/REMOTE-PLAN.md): `server/build.sh`
 makes `build-android/host-test/droidhpsdr-server`, the native core plus
